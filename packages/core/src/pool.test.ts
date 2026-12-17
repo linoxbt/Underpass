@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ANONYMITY_GATE_DEFAULTS, MAX_BNB_RELAY_FEE_WEI, MIN_BNB_DEPOSIT_WEI } from "./pool";
+import { getNetworkConfig } from "./network";
+import { ANONYMITY_GATE_DEFAULTS } from "./pool";
 
-describe("pool constants", () => {
-  it("matches the BNB pool limits", () => {
-    expect(MIN_BNB_DEPOSIT_WEI).toBe(20_000_000_000_000_000n);
-    expect(MAX_BNB_RELAY_FEE_WEI).toBe(2_000_000_000_000_000_000n);
+describe("pool limits", () => {
+  it("matches the BNB mainnet pool", () => {
+    const pools = getNetworkConfig("mainnet").privacyPools;
+    expect(pools?.nativeMinDepositWei).toBe(20_000_000_000_000_000n);
+    expect(pools?.nativeMaxRelayFeeWei).toBe(2_000_000_000_000_000_000n);
   });
 
   it("gates on 20 later deposits and 24 hours", () => {

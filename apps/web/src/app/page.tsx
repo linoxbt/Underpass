@@ -1,6 +1,8 @@
 import { ConfigStatus } from "@/components/config-status";
 import { DirectionCard } from "@/components/direction-card";
 import { Header } from "@/components/header";
+import { NetworkBadge } from "@/components/network-badge";
+import { network } from "@/lib/network";
 
 const BRIDGE_OUT = [
   "Deposit into the Privacy Pools BNB pool",
@@ -15,10 +17,15 @@ const BRIDGE_IN = [
   "Deposit it into the pool for your account",
 ] as const;
 
+// Both directions need the pool and a 1Click swap, so they share the same blockers.
+const blockedBy = [network.unavailable.privacyPools, network.unavailable.oneClick].filter(
+  (reason): reason is string => reason !== undefined,
+);
+
 export default function Home() {
   return (
     <>
-      <Header />
+      <Header badge={<NetworkBadge />} />
       <main className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-10">
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -35,12 +42,14 @@ export default function Home() {
             route="BNB pool → NEAR Intents → shielded ZEC"
             steps={BRIDGE_OUT}
             availableIn="phase 9"
+            blockedBy={blockedBy}
           />
           <DirectionCard
             title="Bridge in"
             route="shielded ZEC → NEAR Intents → BNB pool"
             steps={BRIDGE_IN}
             availableIn="phase 11"
+            blockedBy={blockedBy}
           />
         </div>
         <ConfigStatus />

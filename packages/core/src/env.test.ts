@@ -2,14 +2,26 @@ import { describe, expect, it } from "vitest";
 import { parsePublicEnv } from "./env";
 
 describe("parsePublicEnv", () => {
-  it("accepts an empty environment", () => {
-    expect(parsePublicEnv({})).toEqual({});
+  it("defaults to testnet with nothing else set", () => {
+    expect(parsePublicEnv({})).toEqual({ NEXT_PUBLIC_NETWORK: "testnet" });
   });
 
   it("treats blank values as unset", () => {
     expect(
-      parsePublicEnv({ NEXT_PUBLIC_BSC_RPC_URL: "  ", NEXT_PUBLIC_ONE_CLICK_API_KEY: "" }),
-    ).toEqual({});
+      parsePublicEnv({
+        NEXT_PUBLIC_NETWORK: "",
+        NEXT_PUBLIC_BSC_RPC_URL: "  ",
+        NEXT_PUBLIC_ONE_CLICK_API_KEY: "",
+      }),
+    ).toEqual({ NEXT_PUBLIC_NETWORK: "testnet" });
+  });
+
+  it("accepts mainnet", () => {
+    expect(parsePublicEnv({ NEXT_PUBLIC_NETWORK: "mainnet" }).NEXT_PUBLIC_NETWORK).toBe("mainnet");
+  });
+
+  it("rejects an unknown network and names the field", () => {
+    expect(() => parsePublicEnv({ NEXT_PUBLIC_NETWORK: "Mainnet" })).toThrow(/NEXT_PUBLIC_NETWORK/);
   });
 
   it("keeps valid values", () => {
