@@ -3,10 +3,12 @@ type Props = {
   route: string;
   steps: readonly string[];
   availableIn: string;
+  /** Why this direction can't run on the current network, if it can't. */
+  blockedBy?: readonly string[];
 };
 
 /** Placeholder for one bridge direction until its flow lands. */
-export function DirectionCard({ title, route, steps, availableIn }: Props) {
+export function DirectionCard({ title, route, steps, availableIn, blockedBy = [] }: Props) {
   return (
     <section className="flex flex-col gap-4 rounded-md border border-line bg-panel p-5">
       <div>
@@ -18,6 +20,13 @@ export function DirectionCard({ title, route, steps, availableIn }: Props) {
           <li key={step}>{step}</li>
         ))}
       </ol>
+      {blockedBy.length > 0 && (
+        <ul className="flex flex-col gap-1 rounded-sm border border-amber-900/60 bg-amber-950/30 p-3 text-xs text-amber-300">
+          {blockedBy.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      )}
       <button
         type="button"
         disabled

@@ -30,4 +30,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm build
+      # One build per network: each must compile on its own settings.
+      - name: Build (testnet)
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_NETWORK: testnet
+      - name: Build (mainnet)
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_NETWORK: mainnet

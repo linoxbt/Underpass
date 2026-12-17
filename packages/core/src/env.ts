@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NETWORKS } from "./network";
 
 const blankToUndefined = (value: unknown): unknown =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
@@ -12,13 +13,18 @@ const optionalText = z.preprocess(blankToUndefined, z.string().trim().min(1).opt
  * residual-risk note; Phase 5 decides whether a proxy replaces it.
  */
 export const publicEnvSchema = z.object({
-  /** Archive-capable BSC RPC. The public bsc-dataseed nodes reject eth_getLogs over wide ranges. */
+  /**
+   * Which network this build talks to. One build serves one network. Defaults to testnet so
+   * a build that forgets to set it cannot move real funds; production sets `mainnet`.
+   */
+  NEXT_PUBLIC_NETWORK: z.preprocess(blankToUndefined, z.enum(NETWORKS).default("testnet")),
+  /** Archive-capable BSC RPC for the selected network. The public bsc-dataseed nodes reject eth_getLogs over wide ranges. */
   NEXT_PUBLIC_BSC_RPC_URL: optionalHttpUrl,
   /** Reown (WalletConnect) project id, needed for WalletConnect in RainbowKit and NoirWallet. */
   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: optionalText,
   /** NEAR Intents 1Click API key, sent as X-API-Key. */
   NEXT_PUBLIC_ONE_CLICK_API_KEY: optionalText,
-  /** lightwalletd gRPC-web endpoint for the in-browser Zcash signer (Phase 8). */
+  /** lightwalletd gRPC-web endpoint for the selected Zcash network (Phase 8). */
   NEXT_PUBLIC_ZCASH_LIGHTWALLETD_URL: optionalHttpUrl,
 });
 

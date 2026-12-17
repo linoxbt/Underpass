@@ -6,9 +6,9 @@ import {
   trustWallet,
   walletConnectWallet,
 } from "@rainbow-me/rainbowkit/wallets";
-import { BSC } from "@underpass/core";
 import { createConfig, http } from "wagmi";
 import { env } from "./env";
+import { network } from "./network";
 
 const projectId = env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
 
@@ -24,11 +24,12 @@ const connectors = connectorsForWallets([{ groupName: "BNB Chain wallets", walle
 });
 
 export const wagmiConfig = createConfig({
-  chains: [BSC],
+  // One build serves one network, so wallets are only offered that network's chain.
+  chains: [network.bsc],
   connectors,
-  // Falls back to viem's default BSC RPC, which is fine for balances but not for
-  // the wide eth_getLogs scans note discovery needs (Phase 6).
-  transports: { [BSC.id]: http(env.NEXT_PUBLIC_BSC_RPC_URL) },
+  // Falls back to viem's default RPC for the chain, which is fine for balances but not
+  // for the wide eth_getLogs scans note discovery needs (Phase 6).
+  transports: { [network.bsc.id]: http(env.NEXT_PUBLIC_BSC_RPC_URL) },
   ssr: true,
 });
 

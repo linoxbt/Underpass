@@ -14,10 +14,10 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 
 ## Repository layout
 
-| Path            | What it holds                                                                        |
-| --------------- | ------------------------------------------------------------------------------------ |
-| `apps/web`      | Next.js app, exported as static files. wagmi, viem and RainbowKit for BNB Chain.     |
-| `packages/core` | Chain config, contract addresses, API endpoints, env schema and shared types. No UI. |
+| Path            | What it holds                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `apps/web`      | Next.js app, exported as static files. wagmi, viem and RainbowKit for BNB Chain.                    |
+| `packages/core` | Per-network config (chains, contract addresses, API endpoints), env schema and shared types. No UI. |
 
 ## Setup
 
@@ -40,6 +40,20 @@ pnpm dev
 ```
 
 The app runs with every setting blank, using browser wallets only. Each setting in `.env.example` says what it unlocks. They are all public: they end up in the browser bundle.
+
+## Networks
+
+Each build serves one network, chosen by `NEXT_PUBLIC_NETWORK`. It defaults to `testnet`, so a build that forgets the setting can't move real funds. Set `mainnet` for production.
+
+| Part                          | Mainnet                  | Testnet                  |
+| ----------------------------- | ------------------------ | ------------------------ |
+| BNB Chain                     | Chain 56                 | Chain 97                 |
+| Privacy Pools v2              | 0xbow's BNB deployment   | None confirmed yet       |
+| NEAR Intents 1Click           | Yes                      | None confirmed           |
+| Zcash                         | Mainnet (`t1` addresses) | Testnet (`tm` addresses) |
+| NoirWallet over WalletConnect | Yes                      | No (mainnet-only)        |
+
+So testnet covers wallets, local state and Zcash shielding, while the full bridge runs end to end on mainnet only. Testnet entries stay empty until a phase 1 probe confirms them. The app then disables the step and says why, rather than calling a guessed address. Everything network-specific lives in `packages/core/src/network.ts`.
 
 ## Checks
 
