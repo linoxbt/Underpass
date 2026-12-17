@@ -5,13 +5,13 @@ export function NetworkBadge() {
   const mainnet = network.network === "mainnet";
   return (
     <span
-      className={
-        mainnet
-          ? "rounded-sm border border-emerald-700 px-2 py-0.5 text-xs text-emerald-400"
-          : "rounded-sm border border-amber-700 px-2 py-0.5 text-xs text-amber-400"
-      }
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[0.68rem] tracking-[0.12em] uppercase ${
+        mainnet ? "border-shield/60 text-shield-light" : "border-ember/60 text-ember-light"
+      }`}
     >
-      {mainnet ? "Mainnet" : "Testnet"}
+      <span className={`size-1.5 rounded-full ${mainnet ? "bg-shield-light" : "bg-ember-light"}`} />
+      <span className="hidden sm:inline">{mainnet ? "Mainnet" : "Testnet"}</span>
+      <span className="sm:hidden">{mainnet ? "Main" : "Test"}</span>
     </span>
   );
 }

@@ -4,20 +4,64 @@ A privacy bridge between BNB Chain and shielded Zcash. **Nobody can tell which B
 
 That a bridge happened is still public. Underpass hides who is on each side by joining three systems:
 
-1. **Privacy Pools v2** on BNB Chain breaks the link between your BSC wallet and the funds that leave it.
-2. **NEAR Intents 1Click** swaps BNB for ZEC, with Confidential Intents keeping the swap itself off public NEAR.
-3. **Zcash shielding** puts the ZEC into a shielded address through a one-time t-address, so your NoirWallet t-address never appears in a bridge.
+1. **Privacy Pools v2** (0xbow) on BNB Chain breaks the link between your BSC wallet and the funds that leave it. Its ASP admits only approved deposits; anything declined can always leave by ragequit.
+2. **NEAR Intents 1Click** swaps BNB and ZEC with `confidentiality: "advanced"`, so the swap is not public on NEAR.
+3. **Zcash's shielded pool** receives bridge-out payouts directly (a dry 1Click quote to a shielded unified address passes) and funds bridge-in payments from NoirWallet's shielded balance.
 
 No Underpass server holds keys or funds. The app is a static site; everything signs in your browser.
 
-> Status: phase 0 of 15 (foundation). Bridging does not work yet.
+> Status: phases 0 to 13 are built. The full flows are code-complete but have not yet run end to end with real funds; see [What still needs funds](#what-still-needs-funds).
+
+## How it works
+
+**Bridge out (BNB → shielded ZEC)**
+
+1. Your wallet deposits BNB into the pool (public).
+2. The ASP reviews the deposit.
+3. The anonymity gate holds the note until **5 later deposits and 24 hours** have passed, counted from the ASP's public event snapshot.
+4. A fresh one-time BSC key is made in the browser. The 0xbow relayer withdraws the note to it; your wallet signs nothing on-chain.
+5. 1Click quotes BNB → ZEC for what arrived (refunds go back to the one-time address) and the one-time key forwards the BNB to the quote's deposit address.
+6. 1Click pays ZEC straight to your shielded address.
+
+**Bridge in (shielded ZEC → a private BNB pool note)**
+
+1. 1Click quotes ZEC → exactly the BNB to deposit plus a little gas, paid to a fresh one-time BSC address (`EXACT_OUTPUT`).
+2. NoirWallet pays the quote from its shielded balance.
+3. The one-time key derives a one-time Privacy Pools account and deposits the BNB into the pool.
+4. After the ASP approves it, **Private exit** has the relayer withdraw the note to any address you name, once the same anonymity gate is open.
+
+Every transfer is a state machine (`packages/core/src/machine.ts`) persisted in an encrypted IndexedDB vault, so a reload resumes where it stopped. Each transfer page has a **privacy receipt** listing every public event it left and what each can be paired with.
+
+## Threat model
+
+| Hidden                                                | Public                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| Which BSC wallet funds which Zcash wallet             | That your wallet deposited into Privacy Pools                           |
+| Your Zcash balance and history                        | The relayer's withdrawal and the 1Click deposit and payout              |
+| The swap's details on NEAR (confidential intents)     | Amounts on BNB Chain                                                    |
+| Which wallet owns a bridge-in note (one-time account) | Your IP address, to the RPC, ASP, relayer and 1Click your browser calls |
+
+Residual risks:
+
+- **Timing and amount on a quiet pool.** The BNB pool saw about 0.77 deposits a day in Phase 1, so the gate typically waits about a week. A forced early exit is allowed but warned against.
+- **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
+- **The 1Click partner key ships in the bundle.** Anyone can read it; the worst case is someone using its fee rate.
+- **Browser storage.** One-time keys live only in this browser's vault. Clearing site data before exiting a bridge-in note loses it.
+- **Private-shard hold is not shipped.** Both legs quote (open question 6), but spending from a Confidential Intents account is untested, so the hold stays off.
+
+## Pages
+
+The landing page (`/`) stands alone. The app (`/app/*`) has a hamburger menu with: Bridge out, Bridge in, Activity, Private exit, Pool health, Privacy model and Settings. A transfer's progress and receipt live at `/app/transfer?id=…`.
+
+The visual direction takes its cues from Penumbra's site (Awwwards Honorable Mention): near-black surfaces, a frosted glass card, uppercase display type with a lowercase phrase, `+` expanders and radial glows. Its theme tokens are MIT-licensed; no Penumbra brand assets are used. The logo is original: an arch crossing from violet (public BNB Chain) to teal (shielded Zcash) over its own faint reflection, which together read as the U of Underpass.
 
 ## Repository layout
 
-| Path            | What it holds                                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| `apps/web`      | Next.js app, exported as static files. wagmi, viem and RainbowKit for BNB Chain.                    |
-| `packages/core` | Per-network config (chains, contract addresses, API endpoints), env schema and shared types. No UI. |
+| Path              | What it holds                                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`        | Next.js app, exported as static files. wagmi, viem and RainbowKit for BNB Chain; the Privacy Pools v2 SDK, the 1Click SDK and the NoirWallet adapter. |
+| `packages/core`   | Network config, env schema, the transfer state machine, the anonymity gate and 1Click quote bodies. No UI.                                            |
+| `packages/probes` | The Phase 1 probes that answer the spec's open questions against live services.                                                                       |
 
 ## Setup
 
@@ -65,17 +109,32 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 
 ## Build phases
 
-| #   | Phase                                     | #   | Phase                                          |
-| --- | ----------------------------------------- | --- | ---------------------------------------------- |
-| 0   | Foundation                                | 8   | Zcash one-time t-address and shielding         |
-| 1   | Day 1 probes                              | 9   | Bridge out, end to end                         |
-| 2   | Wallets (BSC and NoirWallet)              | 10  | Private-shard hold (if open question 6 passes) |
-| 3   | Encrypted local vault                     | 11  | Bridge in                                      |
-| 4   | Bridge state machine                      | 12  | Private exit                                   |
-| 5   | 1Click client                             | 13  | Receipt, UI, threat model, deploy              |
-| 6   | Privacy Pools deposit and notes           | 14  | Demo and submission                            |
-| 7   | Relayed withdrawal and anonymity-set gate |     |                                                |
+| #   | Phase                                     | Status                                          |
+| --- | ----------------------------------------- | ----------------------------------------------- |
+| 0   | Foundation                                | Done                                            |
+| 1   | Day 1 probes                              | Done; Q4, Q5 and Q7 need funds                  |
+| 2   | Wallets (BSC and NoirWallet)              | Done                                            |
+| 3   | Encrypted local vault                     | Done                                            |
+| 4   | Bridge state machine                      | Done, unit-tested                               |
+| 5   | 1Click client                             | Done                                            |
+| 6   | Privacy Pools deposit and notes           | Done                                            |
+| 7   | Relayed withdrawal and anonymity-set gate | Done                                            |
+| 8   | Zcash payout                              | Direct shielded payout (Q3); t-address path cut |
+| 9   | Bridge out, end to end                    | Code-complete; needs a funded run               |
+| 10  | Private-shard hold                        | Not shipped (Q6 spend untested)                 |
+| 11  | Bridge in                                 | Code-complete; needs a funded run               |
+| 12  | Private exit                              | Code-complete; needs a funded run               |
+| 13  | Receipt, UI, threat model                 | Done; deploy waits for your go-ahead            |
+| 14  | Demo and submission                       | Drafts in `docs/`                               |
+
+## What still needs funds
+
+- **Q4/Q5:** a 0.02 BNB deposit, to confirm the ASP approves a deposit and to measure how long it takes.
+- **Bridge out:** one small run to confirm the shielded payout actually arrives (Q3 only proved the quote).
+- **Bridge in:** one small run from NoirWallet, which also confirms the one-time pool account flow.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Dependency notes: the 1Click SDK is MIT, but some of its runtime dependencies are GPL-3.0, which applies to a distributed bundle. The NoirWallet adapter (`@rhea-finance/zcash-wallet-adapter`) has no license yet; its maintainers list it as pending.

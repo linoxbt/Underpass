@@ -1,21 +1,164 @@
 @import "tailwindcss";
+@import "@fontsource-variable/work-sans";
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource-variable/jetbrains-mono";
 
+/*
+ * Underpass design tokens. Dark, quiet, precise. Colour carries meaning:
+ * violet = the public BNB Chain side, teal = the shielded Zcash side,
+ * ember = the one action you should take next.
+ */
 @theme {
-  --color-ink: #0d0f12;
-  --color-panel: #15181d;
-  --color-line: #262a31;
-  --color-muted: #8b93a1;
-  --color-zec: #e8b04b;
-  --color-bnb: #f0b90b;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --color-void: #000000;
+  --color-base: #0a0a0b;
+  --color-raised: #121214;
+  --color-line: rgb(250 250 250 / 0.1);
+  --color-line-strong: rgb(250 250 250 / 0.18);
+  --color-fg: #fafafa;
+  --color-dim: #a3a3a3;
+  --color-faint: #6b6b6b;
+
+  --color-ember: #ba4d14;
+  --color-ember-light: #f49c43;
+  --color-ember-deep: #200b04;
+  --color-shield: #226362;
+  --color-shield-light: #53aea8;
+  --color-shield-deep: #031516;
+  --color-public: #705279;
+  --color-public-light: #c1a6cc;
+  --color-public-deep: #180e1b;
+
+  --color-ok: #53aea8;
+  --color-warn: #f49c43;
+  --color-bad: #e5675f;
+
+  --font-display: "Work Sans Variable", "Work Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --animate-reveal: reveal 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  --animate-drift: drift 18s ease-in-out infinite alternate;
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      filter: blur(12px);
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+      transform: none;
+    }
+  }
+  @keyframes drift {
+    from {
+      transform: translate3d(-3%, 0, 0) scale(1);
+    }
+    to {
+      transform: translate3d(3%, -2%, 0) scale(1.08);
+    }
+  }
 }
 
 html {
   color-scheme: dark;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--color-ink);
-  color: #e7e9ee;
+  background: var(--color-base);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgb(83 174 168 / 0.35);
+}
+
+@layer components {
+  /* Frosted card with a light edge that fades toward the bottom right. */
+  .glass {
+    background: linear-gradient(136deg, rgb(250 250 250 / 0.08) 6%, rgb(250 250 250 / 0.012) 76%);
+    border: 1px solid var(--color-line);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-dim);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.7rem 1.35rem;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 0.95rem;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      color 0.2s,
+      opacity 0.2s;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--color-ember);
+    color: var(--color-fg);
+  }
+  .btn-primary:not(:disabled):hover {
+    background: #cf5a1a;
+  }
+  .btn-ghost {
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-fg);
+  }
+  .btn-ghost:not(:disabled):hover {
+    background: rgb(250 250 250 / 0.06);
+  }
+  .field {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-line);
+    background: rgb(250 250 250 / 0.03);
+    padding: 0.8rem 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    color: var(--color-fg);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .field:focus {
+    border-color: var(--color-shield-light);
+  }
+  .glow-ember {
+    background: radial-gradient(50% 100% at 50% 100%, rgb(186 77 20 / 0.35), transparent 95%);
+  }
+  .glow-shield {
+    background: radial-gradient(60% 60% at 0% 0%, rgb(34 99 98 / 0.45), transparent 80%);
+  }
+  .glow-public {
+    background: radial-gradient(60% 60% at 100% 0%, rgb(112 82 121 / 0.4), transparent 80%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

@@ -1,0 +1,293 @@
+"use client";
+
+import {
+  applyEvent,
+  isTerminal,
+  type InTransfer,
+  type OutTransfer,
+  type Transfer,
+} from "@underpass/core";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState, type ReactNode } from "react";
+import { RequireUnlock } from "@/components/app/unlock";
+import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
+import { StepBadge, Timeline } from "@/components/app/timeline";
+import { fundBridgeIn, ragequitIn } from "@/lib/flows/in";
+import { ragequitOut } from "@/lib/flows/out";
+import { bscAddress, bscTx, fmtBnb, fmtZec, short, zecTx } from "@/lib/format";
+import { saveTransfer } from "@/lib/transfers";
+import { useSession } from "@/lib/session";
+import { useZcashWallet } from "@/lib/zcash";
+
+export default function TransferPage() {
+  return (
+    <RequireUnlock needsBridge={false}>
+      <Suspense>
+        <TransferView />
+      </Suspense>
+    </RequireUnlock>
+  );
+}
+
+function TransferView() {
+  const id = useSearchParams().get("id");
+  const s = useSession();
+  const t = s.transfers.find((x) => x.id === id);
+  if (!t) {
+    return (
+      <Notice>
+        No transfer with that id in this browser&apos;s vault.{" "}
+        <Link className="underline" href="/app/activity">
+          See all activity
+        </Link>
+        .
+      </Notice>
+    );
+  }
+  const out = t.direction === "out";
+  return (
+    <>
+      <PageHead
+        tone={out ? "shield" : "public"}
+        eyebrow={`${out ? "Bridge out" : "Bridge in"} · ${short(t.id, 8, 0).replace("…", "")}`}
+        title={
+          out
+            ? `${fmtBnb(t.facts.amountIn)} to shielded ZEC`
+            : `${fmtBnb(t.facts.noteValue)} into the pool`
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+        <Card>
+          <div className="mb-6 flex items-center justify-between">
+            <p className="eyebrow">Progress</p>
+            <StepBadge t={t} />
+          </div>
+          <Timeline t={t} detail={s.live[t.id]?.detail} />
+          <Actions t={t} />
+        </Card>
+        <div className="flex flex-col gap-6">
+          <Receipt t={t} />
+          <Facts t={t} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Actions({ t }: { t: Transfer }) {
+  const s = useSession();
+  const z = useZcashWallet();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const run = (f: () => Promise<Transfer>) => {
+    setBusy(true);
+    setErr(null);
+    f()
+      .then((n) => s.upsert(n))
+      .catch((e: unknown) =>
+        setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
+      )
+      .finally(() => setBusy(false));
+  };
+  const vault = s.vault;
+  if (!vault) return null;
+
+  let body: ReactNode = null;
+  if (t.step === "failed") {
+    body = (
+      <>
+        <Notice tone="bad">{t.error}</Notice>
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const n = applyEvent(t, "retry", Date.now());
+              await saveTransfer(vault, n);
+              return n;
+            })
+          }
+        >
+          Try again from “{t.resumeStep}”
+        </button>
+      </>
+    );
+  } else if (t.direction === "in" && t.step === "funding") {
+    body = (
+      <>
+        <p className="text-sm text-dim">
+          Send exactly <span className="font-mono text-fg">{fmtZec(t.facts.amountIn, 8)}</span> from
+          your shielded balance before{" "}
+          {t.facts.oneClickDeadline
+            ? new Date(t.facts.oneClickDeadline).toLocaleTimeString()
+            : "the quote expires"}
+          .
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary mt-4 w-full"
+          disabled={busy || !z.isConnected}
+          onClick={() => run(() => fundBridgeIn({ vault }, t as InTransfer, z))}
+        >
+          {busy
+            ? "Confirm in NoirWallet…"
+            : z.isConnected
+              ? "Send ZEC from NoirWallet"
+              : "Connect NoirWallet first"}
+        </button>
+      </>
+    );
+  } else if (t.step === "rejected") {
+    body = (
+      <>
+        <Notice tone="warn">
+          The ASP declined this deposit. You can always take it back out: a ragequit returns it to
+          the address that deposited it, publicly.
+        </Notice>
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy || (t.direction === "out" && !s.pool)}
+          onClick={() =>
+            run(() =>
+              t.direction === "out" && s.pool && s.owner
+                ? ragequitOut({ vault, pool: s.pool, owner: s.owner }, t as OutTransfer)
+                : ragequitIn({ vault }, t as InTransfer),
+            )
+          }
+        >
+          Ragequit
+        </button>
+      </>
+    );
+  } else if (t.direction === "in" && t.step === "in_pool" && !t.facts.exitTx) {
+    body = (
+      <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
+        Exit this note privately
+      </Link>
+    );
+  }
+  if (!body) return null;
+  return (
+    <div className="mt-8 border-t border-line pt-6">
+      {body}
+      {err && <p className="mt-3 text-sm text-bad">{err}</p>}
+    </div>
+  );
+}
+
+/** What an outside observer can see, and what they can pair, for this one transfer. */
+function Receipt({ t }: { t: Transfer }) {
+  const out = t.direction === "out";
+  const set = t.facts.laterDepositsAtSpend;
+  const items: { label: string; seen: string; pairs: string }[] = out
+    ? [
+        {
+          label: "Your deposit",
+          seen: "Your wallet put BNB into the pool.",
+          pairs: "Nothing. It ends at the pool.",
+        },
+        {
+          label: "Relayed withdrawal",
+          seen: "The relayer paid BNB to a fresh address.",
+          pairs:
+            set === undefined
+              ? "Any of the deposits before it."
+              : `Any of at least ${String(set)} later deposits, plus every earlier one.`,
+        },
+        {
+          label: "Swap deposit",
+          seen: "The fresh address paid 1Click.",
+          pairs: "The withdrawal above. Neither names you.",
+        },
+        {
+          label: "ZEC payout",
+          seen: "1Click paid a shielded Zcash address.",
+          pairs: "The swap deposit, by timing. The recipient stays shielded.",
+        },
+      ]
+    : [
+        {
+          label: "ZEC payment",
+          seen: "A shielded Zcash spend to 1Click.",
+          pairs: "Nothing on Zcash: sender and amount stay shielded.",
+        },
+        {
+          label: "BNB payout",
+          seen: "1Click paid a fresh BSC address.",
+          pairs: "The ZEC payment, by timing. Neither names you.",
+        },
+        {
+          label: "Pool deposit",
+          seen: "The fresh address deposited into the pool.",
+          pairs: "The BNB payout. Still no known wallet.",
+        },
+        {
+          label: "Private exit",
+          seen: "The relayer paid your chosen address.",
+          pairs: "Any deposit before it.",
+        },
+      ];
+  return (
+    <Card className="relative overflow-hidden">
+      <div
+        aria-hidden
+        className={`absolute inset-0 -z-10 ${out ? "glow-shield" : "glow-public"} opacity-50`}
+      />
+      <p className="eyebrow">Privacy receipt</p>
+      <p className="mt-2 font-display text-xl tracking-tight">
+        {out
+          ? "No public event links your BSC wallet to your Zcash wallet."
+          : "No public event links your Zcash wallet to the pool note."}
+      </p>
+      <ul className="mt-5 space-y-4">
+        {items.map((i) => (
+          <li key={i.label} className="grid grid-cols-[7.5rem_1fr] gap-3 text-sm">
+            <span className="text-dim">{i.label}</span>
+            <span>
+              <span className="block">{i.seen}</span>
+              <span className="block text-faint">Pairs with: {i.pairs}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function Facts({ t }: { t: Transfer }) {
+  const f = t.facts;
+  const link = (href: string, v: string) => <ExtLink href={href}>{short(v)}</ExtLink>;
+  return (
+    <Card>
+      <p className="eyebrow mb-2">Details</p>
+      {f.depositTx && <Row k="Pool deposit" v={link(bscTx(f.depositTx), f.depositTx)} />}
+      {f.oneTimeBscAddress && (
+        <Row k="One-time address" v={link(bscAddress(f.oneTimeBscAddress), f.oneTimeBscAddress)} />
+      )}
+      {f.withdrawTx && <Row k="Relayed withdrawal" v={link(bscTx(f.withdrawTx), f.withdrawTx)} />}
+      {f.forwardTx && <Row k="Swap deposit" v={link(bscTx(f.forwardTx), f.forwardTx)} />}
+      {f.oneClickDepositAddress && (
+        <Row k="1Click deposit address" v={short(f.oneClickDepositAddress)} />
+      )}
+      {f.amountOut && (
+        <Row
+          k={t.direction === "out" ? "Quoted ZEC" : "Quoted BNB"}
+          v={t.direction === "out" ? fmtZec(f.amountOut) : fmtBnb(f.amountOut)}
+        />
+      )}
+      {f.zcashRecipient && <Row k="Zcash recipient" v={short(f.zcashRecipient, 8, 6)} />}
+      {f.zcashTx && <Row k="Zcash transaction" v={link(zecTx(f.zcashTx), f.zcashTx)} />}
+      {f.exitTx && <Row k="Private exit" v={link(bscTx(f.exitTx), f.exitTx)} />}
+      {f.ragequitTx && <Row k="Ragequit" v={link(bscTx(f.ragequitTx), f.ragequitTx)} />}
+      <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />
+      {!isTerminal(t) && (
+        <p className="mt-3 text-xs text-faint">
+          Keep this tab open and the steps run on their own.
+        </p>
+      )}
+    </Card>
+  );
+}
