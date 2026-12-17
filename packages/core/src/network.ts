@@ -93,6 +93,8 @@ const MAINNET: NetworkConfig = {
 /**
  * Testnet fills in a service only once a Phase 1 probe confirms it exists. Until then the
  * service is `null` and the app disables its steps, rather than calling a guessed address.
+ * Phase 1 (Dec 17): the relayer serves no testnet; the SDK's only testnet deployment is
+ * Ethereum Sepolia, where the ASP publishes no root; 1Click lists no testnet chains.
  */
 const TESTNET: NetworkConfig = {
   network: "testnet",
@@ -102,8 +104,9 @@ const TESTNET: NetworkConfig = {
   oneClickUrl: null,
   noirWalletConnect: false,
   unavailable: {
-    privacyPools: "No Privacy Pools v2 deployment on BNB testnet is confirmed yet.",
-    oneClick: "NEAR Intents 1Click has no confirmed testnet, so swaps run on mainnet only.",
+    privacyPools:
+      "Privacy Pools v2 has no BNB testnet deployment. Its only testnet, Ethereum Sepolia, has no ASP root or relayer.",
+    oneClick: "NEAR Intents 1Click lists no testnet chains, so swaps run on mainnet only.",
     noirWalletConnect: "NoirWallet's WalletConnect adapter is mainnet-only.",
   },
 };
