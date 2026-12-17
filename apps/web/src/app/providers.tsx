@@ -5,7 +5,9 @@ import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { WagmiProvider } from "wagmi";
+import { SessionProvider } from "@/lib/session";
 import { wagmiConfig } from "@/lib/wagmi";
+import { ZcashProvider } from "@/lib/zcash";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
@@ -13,7 +15,9 @@ export function Providers({ children }: { children: ReactNode }) {
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider theme={darkTheme({ accentColor: "#e8b04b", borderRadius: "small" })}>
-          {children}
+          <ZcashProvider>
+            <SessionProvider>{children}</SessionProvider>
+          </ZcashProvider>
         </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
