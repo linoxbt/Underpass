@@ -1,0 +1,196 @@
+"use client";
+
+import {
+  BNB_DECIMALS,
+  formatAmount,
+  isShieldedZcashAddress,
+  parseAmount,
+  zcashAddressKind,
+} from "@underpass/core";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { RequireUnlock } from "@/components/app/unlock";
+import { Card, Notice, PageHead, Row } from "@/components/app/ui";
+import { StepBadge } from "@/components/app/timeline";
+import { estimateBridgeOut } from "@/lib/estimate";
+import { startBridgeOut } from "@/lib/flows/out";
+import { duration, fmtBnb, fmtZec, ago } from "@/lib/format";
+import { network } from "@/lib/network";
+import { useSession } from "@/lib/session";
+import { useZcashWallet } from "@/lib/zcash";
+
+export default function BridgeOutPage() {
+  return (
+    <>
+      <PageHead
+        tone="shield"
+        eyebrow="Bridge out · BNB Chain → Zcash"
+        title={
+          <>
+            BNB in. <span className="text-shield-light">Shielded ZEC</span> out.
+          </>
+        }
+        lead="Deposit BNB into Privacy Pools. Once enough deposits land after yours, a relayer withdraws it to a one-time address and NEAR Intents swaps it straight into your shielded Zcash wallet."
+      />
+      <RequireUnlock>
+        <BridgeOutForm />
+      </RequireUnlock>
+    </>
+  );
+}
+
+function BridgeOutForm() {
+  const s = useSession();
+  const z = useZcashWallet();
+  const router = useRouter();
+  const [amount, setAmount] = useState("0.05");
+  const [recipient, setRecipient] = useState("");
+  const [est, setEst] = useState<{ zecOut: bigint; seconds: number | null } | null>(null);
+  const [estErr, setEstErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const to = recipient || z.shieldedAddress || "";
+  const wei = parseAmount(amount, BNB_DECIMALS);
+  const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
+  const kind = to ? zcashAddressKind(to, network.network) : null;
+  const shielded = Boolean(to) && isShieldedZcashAddress(to, network.network);
+  const amountOk = wei !== null && wei >= min;
+  const ready = amountOk && kind !== null && Boolean(s.pool);
+
+  useEffect(() => {
+    if (!amountOk || !kind || wei === null) return;
+    let live = true;
+    const h = window.setTimeout(() => {
+      estimateBridgeOut(wei, to)
+        .then((r) => live && (setEst(r), setEstErr(null)))
+        .catch(
+          (e: unknown) =>
+            live && (setEst(null), setEstErr(e instanceof Error ? e.message : String(e))),
+        );
+    }, 500);
+    return () => {
+      live = false;
+      window.clearTimeout(h);
+    };
+  }, [wei, to, amountOk, kind]);
+
+  const active = s.transfers.filter((t) => t.direction === "out").slice(0, 4);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+      <Card>
+        <label className="eyebrow" htmlFor="amount">
+          Amount
+        </label>
+        <div className="relative mt-2">
+          <input
+            id="amount"
+            inputMode="decimal"
+            className="field pr-16 text-2xl"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.trim())}
+          />
+          <span className="absolute top-1/2 right-4 -translate-y-1/2 font-mono text-dim">BNB</span>
+        </div>
+        {!amountOk && (
+          <p className="mt-2 text-sm text-ember-light">
+            The pool takes at least {formatAmount(min, BNB_DECIMALS)} BNB per deposit.
+          </p>
+        )}
+
+        <label className="eyebrow mt-7 block" htmlFor="to">
+          Zcash recipient
+        </label>
+        <input
+          id="to"
+          className="field mt-2 text-sm"
+          placeholder={z.shieldedAddress ?? "u1… shielded address, or connect NoirWallet"}
+          value={recipient}
+          onChange={(e) => setRecipient(e.target.value.trim())}
+        />
+        <p className="mt-2 text-sm text-dim">
+          {!to
+            ? "Connect NoirWallet to use your shielded address, or paste one."
+            : kind === null
+              ? "That is not a Zcash address for this network."
+              : shielded
+                ? `Shielded (${kind}) address. The payout lands straight in the shielded pool.`
+                : "Transparent address. It works, but the payout is public on Zcash."}
+        </p>
+
+        <div className="mt-7 rounded-xl border border-line bg-fg/[0.02] px-4">
+          <Row k="You deposit" v={wei !== null ? fmtBnb(wei) : "—"} />
+          <Row k="Relayer fee (est.)" v="0.10%" />
+          <Row
+            k="You receive (est.)"
+            v={est ? fmtZec(est.zecOut) : estErr ? "quote unavailable" : "…"}
+          />
+          <Row k="Swap time once released" v={est?.seconds ? duration(est.seconds) : "—"} />
+          <Row k="Release" v="after 5 later deposits and 24 h" mono={false} />
+        </div>
+        {estErr && <p className="mt-3 text-sm text-ember-light">{estErr}</p>}
+
+        <button
+          type="button"
+          className="btn btn-primary mt-7 w-full py-3.5"
+          disabled={!ready || busy}
+          onClick={() => {
+            if (!s.vault || !s.pool || !s.owner || wei === null) return;
+            setBusy(true);
+            setErr(null);
+            startBridgeOut(
+              { vault: s.vault, pool: s.pool, owner: s.owner },
+              { amountWei: wei, zcashRecipient: to },
+            )
+              .then((t) => {
+                s.upsert(t);
+                router.push(`/app/transfer?id=${t.id}`);
+              })
+              .catch((e: unknown) =>
+                setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
+              )
+              .finally(() => setBusy(false));
+          }}
+        >
+          {busy ? "Confirm in your wallet…" : "Deposit into the pool"}
+        </button>
+        {!s.pool && <p className="mt-3 text-sm text-dim">Opening your pool account…</p>}
+        {err && <p className="mt-3 text-sm text-bad">{err}</p>}
+      </Card>
+
+      <div className="flex flex-col gap-6">
+        <Notice>
+          The deposit is public: anyone can see your wallet put BNB into the pool. What nobody can
+          see is which later withdrawal is yours, or where it went. Underpass will not spend your
+          note until <span className="text-fg">5 more deposits</span> and{" "}
+          <span className="text-fg">24 hours</span> have passed.
+        </Notice>
+        <Card>
+          <p className="eyebrow">Your bridge-outs</p>
+          {active.length === 0 ? (
+            <p className="mt-3 text-sm text-dim">None yet on this device.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {active.map((t) => (
+                <li key={t.id}>
+                  <Link
+                    href={`/app/transfer?id=${t.id}`}
+                    className="flex items-center justify-between gap-3 py-3 hover:opacity-80"
+                  >
+                    <span>
+                      <span className="block font-mono text-sm">{fmtBnb(t.facts.amountIn)}</span>
+                      <span className="text-xs text-faint">{ago(t.createdAt)}</span>
+                    </span>
+                    <StepBadge t={t} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
