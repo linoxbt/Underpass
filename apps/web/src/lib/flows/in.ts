@@ -11,7 +11,14 @@ import { hexToBigInt, numberToHex, type Address } from "viem";
 import { deriveOneTimeProtocolKeys, newOneTimeKey, type OneTimeKey } from "../keys";
 import { network } from "../network";
 import { getQuote, getStatus, submitDepositTx } from "../oneclick";
-import { ensureKeystore, findNote, openPool, poolNotes, savePool, type PoolSession } from "../pools";
+import {
+  ensureKeystore,
+  findNote,
+  openPool,
+  poolNotes,
+  savePool,
+  type PoolSession,
+} from "../pools";
 import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
 import {
@@ -78,7 +85,13 @@ export async function startBridgeIn(
 
   const ask = (zcashRefundTo: string) =>
     getQuote(
-      bridgeInQuote({ dry: false, now: Date.now(), bnbOutWei, oneTimeBscAddress: key.address, zcashRefundTo }),
+      bridgeInQuote({
+        dry: false,
+        now: Date.now(),
+        bnbOutWei,
+        oneTimeBscAddress: key.address,
+        zcashRefundTo,
+      }),
     );
   let quote;
   try {
@@ -115,9 +128,12 @@ export async function fundBridgeIn(
 ): Promise<InTransfer> {
   const deposit = t.facts.oneClickDepositAddress;
   const zats = t.facts.amountIn;
-  if (t.step !== "funding" || !deposit || !zats) throw new Error("This transfer is not waiting for ZEC.");
+  if (t.step !== "funding" || !deposit || !zats)
+    throw new Error("This transfer is not waiting for ZEC.");
   if (t.facts.oneClickDeadline && Date.parse(t.facts.oneClickDeadline) < Date.now()) {
-    const expired = applyEvent(t, "quote_expired", Date.now(), { note: "The quote expired before ZEC was sent." });
+    const expired = applyEvent(t, "quote_expired", Date.now(), {
+      note: "The quote expired before ZEC was sent.",
+    });
     await saveTransfer(ctx.vault, expired);
     return expired;
   }
@@ -147,7 +163,9 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
           case "success":
             return save(applyEvent(t, "swap_succeeded", Date.now()));
           case "refunded":
-            return save(applyEvent(t, "swap_refunded", Date.now(), { note: "1Click refunded the ZEC." }));
+            return save(
+              applyEvent(t, "swap_refunded", Date.now(), { note: "1Click refunded the ZEC." }),
+            );
           case "failed":
             return save(applyEvent(t, "fail", Date.now(), { error: `1Click reported ${status}.` }));
           default:
@@ -170,9 +188,13 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
         const pool = await openOneTimePool(ctx.vault, t.id);
         await ensureKeystore(pool);
         const receipt = await pool.deposit({ tokenId: nativeAsset(), value: numberToHex(value) });
-        let next = applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: receipt.txHash } });
+        let next = applyEvent(t, "deposit_sent", Date.now(), {
+          facts: { depositTx: receipt.txHash },
+        });
         if (!receipt.status) {
-          return save(applyEvent(next, "fail", Date.now(), { error: "The pool deposit reverted." }));
+          return save(
+            applyEvent(next, "fail", Date.now(), { error: "The pool deposit reverted." }),
+          );
         }
         await pool.discoverNotes();
         const note = (await poolNotes(pool))[0];
@@ -197,8 +219,10 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
           ? await findNote(pool, t.facts.noteCommitment)
           : (await poolNotes(pool))[0];
         const facts = note && !t.facts.noteCommitment ? { noteCommitment: note.commitment } : {};
-        if (note?.status === "ACTIVE") return save(applyEvent(t, "asp_approved", Date.now(), { facts }));
-        if (note?.status === "REJECTED") return save(applyEvent(t, "asp_rejected", Date.now(), { facts }));
+        if (note?.status === "ACTIVE")
+          return save(applyEvent(t, "asp_approved", Date.now(), { facts }));
+        if (note?.status === "REJECTED")
+          return save(applyEvent(t, "asp_rejected", Date.now(), { facts }));
         return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP to review the deposit" };
       }
 

@@ -12,7 +12,9 @@ export const NOIR_WALLET = "noir-zcash-wallet";
 /** NoirWallet via its injected provider. WalletConnect is added once its testnet is confirmed. */
 export function ZcashProvider({ children }: { children: ReactNode }) {
   const [adapters] = useState(() =>
-    typeof window === "undefined" ? [] : [new NoirZcashWalletAdapter({ network: network.zcash.name })],
+    typeof window === "undefined"
+      ? []
+      : [new NoirZcashWalletAdapter({ network: network.zcash.name })],
   );
   return (
     <WalletProvider adapters={adapters} autoConnect={false}>
