@@ -3,11 +3,13 @@ export const ASP_STATES = ["PENDING", "ACTIVE", "REJECTED"] as const;
 export type AspState = (typeof ASP_STATES)[number];
 
 /**
- * Anonymity-set gate: a note is spent only after enough later deposits of the same
- * denomination and enough time. K = 20 is a starting value chosen in the spec, not a
- * figure from 0xbow; tune it once the pool's deposit rate is known.
+ * Anonymity-set gate: a note is spent only after enough later deposits of the same asset
+ * and enough time. Privacy Pools v2 has no fixed denominations, so every later deposit of
+ * the asset counts. K = 5 is a value chosen in the spec, not a figure from 0xbow: the BNB
+ * pool took 0.77 deposits a day on Dec 17, 2026, so K = 5 waits about a week (K = 20 would
+ * wait about 27 days).
  */
 export const ANONYMITY_GATE_DEFAULTS = {
-  minLaterDeposits: 20,
+  minLaterDeposits: 5,
   minAgeSeconds: 24 * 60 * 60,
 } as const;

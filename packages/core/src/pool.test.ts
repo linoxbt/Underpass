@@ -9,7 +9,7 @@ describe("pool limits", () => {
     expect(pools?.nativeMaxRelayFeeWei).toBe(2_000_000_000_000_000_000n);
   });
 
-  it("gates on 20 later deposits and 24 hours", () => {
-    expect(ANONYMITY_GATE_DEFAULTS).toEqual({ minLaterDeposits: 20, minAgeSeconds: 86_400 });
+  it("gates on 5 later deposits and 24 hours", () => {
+    expect(ANONYMITY_GATE_DEFAULTS).toEqual({ minLaterDeposits: 5, minAgeSeconds: 86_400 });
   });
 });
