@@ -126,6 +126,13 @@ export type TransferFacts = {
   zcashTx?: string;
   oneTimeBscAddress?: string;
   laterDepositsAtSpend?: number;
+  /** Bridge out: the one-time address's transfer into the 1Click deposit address. */
+  forwardTx?: string;
+  /** Bridge in: the relayed withdrawal that takes the note out to the user's chosen address. */
+  exitTx?: string;
+  exitRecipient?: string;
+  /** Note value in wei, so the UI can show it without opening the pool. */
+  noteValue?: string;
 };
 
 export type HistoryEntry<S extends string> = { step: S; at: number; event: string; note?: string };
