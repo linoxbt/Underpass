@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Native speed-ups for WalletConnect and keccak. Pure-JS fallbacks work, so their
+# install scripts stay off.
+ignoredBuiltDependencies:
+  - bufferutil
+  - keccak
+  - utf-8-validate
