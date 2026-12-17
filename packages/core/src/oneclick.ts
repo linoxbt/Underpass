@@ -1,0 +1,112 @@
+import type { Confidentiality, DepositType, RecipientType, SwapType } from "./intents";
+import { DEFAULT_CONFIDENTIALITY } from "./intents";
+
+/** 1Click asset ids for the two sides of the bridge (non-deprecated variants). */
+export const ONE_CLICK_ASSETS = {
+  bnb: "nep141:bnb.omdep.near",
+  zec: "nep141:zec.omft.near",
+} as const;
+
+export const DEFAULT_SLIPPAGE_BPS = 100;
+/** A quote's deposit address stays valid this long; the relayer withdraws well within it. */
+export const QUOTE_DEADLINE_MS = 30 * 60 * 1000;
+
+/** The `POST /v0/quote` body, typed here so core stays free of the SDK. */
+export type QuoteBody = {
+  dry: boolean;
+  swapType: SwapType;
+  slippageTolerance: number;
+  originAsset: string;
+  depositType: DepositType;
+  destinationAsset: string;
+  amount: string;
+  refundTo: string;
+  refundType: "ORIGIN_CHAIN" | "INTENTS" | "CONFIDENTIAL_INTENTS";
+  recipient: string;
+  recipientType: RecipientType;
+  deadline: string;
+  confidentiality: Confidentiality;
+};
+
+type Common = { dry: boolean; now: number; slippageBps?: number };
+
+/**
+ * Bridge out: the relayer's withdrawal lands on the deposit address, so the quote is
+ * EXACT_INPUT for exactly what the relayer delivers. Refunds go to a one-time BSC address
+ * the browser holds, never to the user's wallet. With `hold`, ZEC goes to the user's
+ * Confidential Intents account instead of straight to Zcash.
+ */
+export function bridgeOutQuote(
+  p: Common & {
+    amountWei: bigint;
+    zcashRecipient: string;
+    refundTo: string;
+    hold?: { nearAccount: string };
+  },
+): QuoteBody {
+  return {
+    dry: p.dry,
+    swapType: "EXACT_INPUT",
+    slippageTolerance: p.slippageBps ?? DEFAULT_SLIPPAGE_BPS,
+    originAsset: ONE_CLICK_ASSETS.bnb,
+    depositType: "ORIGIN_CHAIN",
+    destinationAsset: ONE_CLICK_ASSETS.zec,
+    amount: p.amountWei.toString(),
+    refundTo: p.refundTo,
+    refundType: "ORIGIN_CHAIN",
+    recipient: p.hold ? p.hold.nearAccount : p.zcashRecipient,
+    recipientType: p.hold ? "CONFIDENTIAL_INTENTS" : "DESTINATION_CHAIN",
+    deadline: new Date(p.now + QUOTE_DEADLINE_MS).toISOString(),
+    confidentiality: DEFAULT_CONFIDENTIALITY,
+  };
+}
+
+/**
+ * Bridge in: EXACT_OUTPUT so the one-time BSC address receives exactly the BNB it will
+ * deposit plus the gas it needs; ZEC refunds go back to the user's Zcash address.
+ */
+export function bridgeInQuote(
+  p: Common & { bnbOutWei: bigint; oneTimeBscAddress: string; zcashRefundTo: string },
+): QuoteBody {
+  return {
+    dry: p.dry,
+    swapType: "EXACT_OUTPUT",
+    slippageTolerance: p.slippageBps ?? DEFAULT_SLIPPAGE_BPS,
+    originAsset: ONE_CLICK_ASSETS.zec,
+    depositType: "ORIGIN_CHAIN",
+    destinationAsset: ONE_CLICK_ASSETS.bnb,
+    amount: p.bnbOutWei.toString(),
+    refundTo: p.zcashRefundTo,
+    refundType: "ORIGIN_CHAIN",
+    recipient: p.oneTimeBscAddress,
+    recipientType: "DESTINATION_CHAIN",
+    deadline: new Date(p.now + QUOTE_DEADLINE_MS).toISOString(),
+    confidentiality: DEFAULT_CONFIDENTIALITY,
+  };
+}
+
+/** 1Click execution statuses, as `GET /v0/status` reports them. */
+export const ONE_CLICK_STATUSES = [
+  "KNOWN_DEPOSIT_TX",
+  "PENDING_DEPOSIT",
+  "INCOMPLETE_DEPOSIT",
+  "PROCESSING",
+  "SUCCESS",
+  "REFUNDED",
+  "FAILED",
+] as const;
+export type OneClickStatus = (typeof ONE_CLICK_STATUSES)[number];
+
+/** What a 1Click status means for a transfer that is in its swapping step. */
+export function swapOutcome(status: OneClickStatus): "pending" | "success" | "refunded" | "failed" {
+  switch (status) {
+    case "SUCCESS":
+      return "success";
+    case "REFUNDED":
+      return "refunded";
+    case "FAILED":
+      return "failed";
+    default:
+      return "pending";
+  }
+}
