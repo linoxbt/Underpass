@@ -1,0 +1,37 @@
+import { z } from "zod";
+
+const blankToUndefined = (value: unknown): unknown =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
+const optionalHttpUrl = z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).optional());
+const optionalText = z.preprocess(blankToUndefined, z.string().trim().min(1).optional());
+
+/**
+ * Public settings the web app reads at build time. Everything here ships to the browser,
+ * so nothing secret belongs in it. The 1Click key is the known exception: see the spec's
+ * residual-risk note; Phase 5 decides whether a proxy replaces it.
+ */
+export const publicEnvSchema = z.object({
+  /** Archive-capable BSC RPC. The public bsc-dataseed nodes reject eth_getLogs over wide ranges. */
+  NEXT_PUBLIC_BSC_RPC_URL: optionalHttpUrl,
+  /** Reown (WalletConnect) project id, needed for WalletConnect in RainbowKit and NoirWallet. */
+  NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: optionalText,
+  /** NEAR Intents 1Click API key, sent as X-API-Key. */
+  NEXT_PUBLIC_ONE_CLICK_API_KEY: optionalText,
+  /** lightwalletd gRPC-web endpoint for the in-browser Zcash signer (Phase 8). */
+  NEXT_PUBLIC_ZCASH_LIGHTWALLETD_URL: optionalHttpUrl,
+});
+
+export type PublicEnv = z.infer<typeof publicEnvSchema>;
+
+/** Parses public settings and names every bad field in one error. */
+export function parsePublicEnv(raw: Record<string, string | undefined>): PublicEnv {
+  const result = publicEnvSchema.safeParse(raw);
+  if (!result.success) {
+    const fields = result.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid public environment: ${fields}`);
+  }
+  return result.data;
+}
