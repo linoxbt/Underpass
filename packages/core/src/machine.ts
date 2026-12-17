@@ -1,0 +1,260 @@
+import type { Direction, TransferId } from "./bridge";
+import type { Network } from "./network";
+
+/**
+ * Every step a transfer can be in. The two directions share the pool steps (deposit, ASP
+ * review, ragequit) and differ in where value enters and leaves.
+ *
+ * Bridge out: deposit BNB into the pool, wait for ASP approval and the anonymity gate, then
+ * a relayer withdraws straight to a 1Click deposit address and 1Click pays shielded ZEC.
+ * Bridge in: send ZEC to a 1Click deposit address, 1Click pays BNB to a one-time BSC
+ * address, which deposits it into the pool for the user's pool account.
+ */
+export const OUT_STEPS = [
+  "draft",
+  "depositing",
+  "awaiting_asp",
+  "gated",
+  "quoting",
+  "withdrawing",
+  "swapping",
+  "holding",
+  "paying_out",
+  "delivered",
+  "rejected",
+  "ragequitting",
+  "exited",
+  "refunded",
+  "failed",
+] as const;
+export type OutStep = (typeof OUT_STEPS)[number];
+
+export const IN_STEPS = [
+  "draft",
+  "funding",
+  "swapping",
+  "received",
+  "depositing",
+  "awaiting_asp",
+  "in_pool",
+  "rejected",
+  "ragequitting",
+  "exited",
+  "refunded",
+  "failed",
+] as const;
+export type InStep = (typeof IN_STEPS)[number];
+
+export type OutEvent =
+  | "deposit_sent"
+  | "deposit_confirmed"
+  | "asp_approved"
+  | "asp_rejected"
+  | "gate_passed"
+  | "quote_accepted"
+  | "quote_expired"
+  | "withdraw_confirmed"
+  | "withdraw_failed"
+  | "swap_succeeded"
+  | "swap_to_hold"
+  | "swap_refunded"
+  | "payout_sent"
+  | "payout_succeeded"
+  | "payout_refunded"
+  | "ragequit_sent"
+  | "ragequit_confirmed"
+  | "fail"
+  | "retry";
+
+export type InEvent =
+  | "quote_accepted"
+  | "quote_expired"
+  | "zec_sent"
+  | "swap_succeeded"
+  | "swap_refunded"
+  | "deposit_sent"
+  | "deposit_confirmed"
+  | "asp_approved"
+  | "asp_rejected"
+  | "ragequit_sent"
+  | "ragequit_confirmed"
+  | "fail"
+  | "retry";
+
+type Table<S extends string, E extends string> = Partial<Record<S, Partial<Record<E, S>>>>;
+
+const OUT: Table<OutStep, OutEvent> = {
+  draft: { deposit_sent: "depositing" },
+  depositing: { deposit_confirmed: "awaiting_asp" },
+  awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected" },
+  gated: { gate_passed: "quoting" },
+  quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
+  withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
+  swapping: { swap_succeeded: "delivered", swap_to_hold: "holding", swap_refunded: "refunded" },
+  holding: { payout_sent: "paying_out" },
+  paying_out: { payout_succeeded: "delivered", payout_refunded: "holding" },
+  rejected: { ragequit_sent: "ragequitting" },
+  ragequitting: { ragequit_confirmed: "exited" },
+};
+
+const IN: Table<InStep, InEvent> = {
+  draft: { quote_accepted: "funding" },
+  funding: { zec_sent: "swapping", quote_expired: "draft" },
+  swapping: { swap_succeeded: "received", swap_refunded: "refunded" },
+  received: { deposit_sent: "depositing" },
+  depositing: { deposit_confirmed: "awaiting_asp" },
+  awaiting_asp: { asp_approved: "in_pool", asp_rejected: "rejected" },
+  rejected: { ragequit_sent: "ragequitting" },
+  ragequitting: { ragequit_confirmed: "exited" },
+};
+
+export const OUT_TERMINAL: readonly OutStep[] = ["delivered", "exited", "refunded"];
+export const IN_TERMINAL: readonly InStep[] = ["in_pool", "exited", "refunded"];
+
+/** Hashes, addresses and amounts gathered along the way. Amounts are base-unit strings. */
+export type TransferFacts = {
+  amountIn?: string;
+  amountOut?: string;
+  poolLabel?: string;
+  noteCommitment?: string;
+  depositTx?: string;
+  withdrawTx?: string;
+  ragequitTx?: string;
+  oneClickDepositAddress?: string;
+  oneClickDeadline?: string;
+  zcashRecipient?: string;
+  zcashTx?: string;
+  oneTimeBscAddress?: string;
+  laterDepositsAtSpend?: number;
+};
+
+export type HistoryEntry<S extends string> = { step: S; at: number; event: string; note?: string };
+
+type TransferOf<D extends Direction, S extends string> = {
+  id: TransferId;
+  direction: D;
+  network: Network;
+  createdAt: number;
+  updatedAt: number;
+  step: S;
+  /** The step to return to on `retry`; set when a transfer fails. */
+  resumeStep?: S;
+  error?: string;
+  facts: TransferFacts;
+  history: HistoryEntry<S>[];
+};
+
+export type OutTransfer = TransferOf<"out", OutStep>;
+export type InTransfer = TransferOf<"in", InStep>;
+export type Transfer = OutTransfer | InTransfer;
+
+export class InvalidTransition extends Error {
+  constructor(direction: Direction, step: string, event: string) {
+    super(`Bridge ${direction}: no transition from "${step}" on "${event}"`);
+    this.name = "InvalidTransition";
+  }
+}
+
+export function isTerminal(t: Transfer): boolean {
+  return t.direction === "out" ? OUT_TERMINAL.includes(t.step) : IN_TERMINAL.includes(t.step);
+}
+
+export function nextStep(direction: "out", step: OutStep, event: OutEvent): OutStep;
+export function nextStep(direction: "in", step: InStep, event: InEvent): InStep;
+export function nextStep(direction: Direction, step: string, event: string): string {
+  const table = (direction === "out" ? OUT : IN) as Record<string, Record<string, string>>;
+  const next = table[step]?.[event];
+  if (!next) throw new InvalidTransition(direction, step, event);
+  return next;
+}
+
+export function createTransfer<D extends Direction>(
+  direction: D,
+  network: Network,
+  id: TransferId,
+  now: number,
+  facts: TransferFacts = {},
+): D extends "out" ? OutTransfer : InTransfer {
+  return {
+    id,
+    direction,
+    network,
+    createdAt: now,
+    updatedAt: now,
+    step: "draft",
+    facts,
+    history: [{ step: "draft", at: now, event: "created" }],
+  } as D extends "out" ? OutTransfer : InTransfer;
+}
+
+/**
+ * Applies one event and returns a new transfer; the input is never mutated. `fail` works
+ * from any non-terminal step and remembers where to resume; `retry` goes back there.
+ */
+export function applyEvent<T extends Transfer>(
+  transfer: T,
+  event: T extends OutTransfer ? OutEvent : InEvent,
+  now: number,
+  update: { facts?: TransferFacts; note?: string; error?: string } = {},
+): T {
+  const e = event as string;
+  let step: string;
+  let resumeStep = transfer.resumeStep as string | undefined;
+  let error = transfer.error;
+  if (e === "fail") {
+    if (isTerminal(transfer) || transfer.step === "failed") {
+      throw new InvalidTransition(transfer.direction, transfer.step, e);
+    }
+    resumeStep = transfer.step;
+    step = "failed";
+    error = update.error ?? "Unknown error";
+  } else if (e === "retry") {
+    if (transfer.step !== "failed" || !resumeStep) {
+      throw new InvalidTransition(transfer.direction, transfer.step, e);
+    }
+    step = resumeStep;
+    resumeStep = undefined;
+    error = undefined;
+  } else {
+    step =
+      transfer.direction === "out"
+        ? nextStep("out", transfer.step, e as OutEvent)
+        : nextStep("in", transfer.step, e as InEvent);
+  }
+  const entry: Record<string, unknown> = { step, at: now, event: e };
+  if (update.note) entry.note = update.note;
+  const next: Record<string, unknown> = {
+    ...transfer,
+    step,
+    updatedAt: now,
+    facts: { ...transfer.facts, ...update.facts },
+    history: [...transfer.history, entry],
+  };
+  if (resumeStep === undefined) delete next.resumeStep;
+  else next.resumeStep = resumeStep;
+  if (error === undefined) delete next.error;
+  else next.error = error;
+  return next as T;
+}
+
+/** Plain-language label for a step, for the tracker and receipt. */
+export const STEP_LABELS: Record<OutStep | InStep, string> = {
+  draft: "Not started",
+  depositing: "Depositing into the pool",
+  awaiting_asp: "Waiting for ASP review",
+  gated: "Waiting for the anonymity set",
+  quoting: "Getting a swap quote",
+  withdrawing: "Relayer withdrawing",
+  swapping: "Swapping through NEAR Intents",
+  holding: "Held on the private shard",
+  paying_out: "Paying out ZEC",
+  delivered: "Delivered",
+  funding: "Waiting for your ZEC",
+  received: "BNB received",
+  in_pool: "In the pool",
+  rejected: "Rejected by the ASP",
+  ragequitting: "Exiting the pool",
+  exited: "Exited the pool",
+  refunded: "Refunded",
+  failed: "Needs attention",
+};
