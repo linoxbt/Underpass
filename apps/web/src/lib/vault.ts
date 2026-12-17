@@ -15,7 +15,11 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-function tx<T>(db: IDBDatabase, mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>) {
+function tx<T>(
+  db: IDBDatabase,
+  mode: IDBTransactionMode,
+  run: (s: IDBObjectStore) => IDBRequest<T>,
+) {
   return new Promise<T>((resolve, reject) => {
     const req = run(db.transaction(STORE, mode).objectStore(STORE));
     req.onsuccess = () => resolve(req.result);
@@ -38,9 +42,13 @@ export class Vault {
   ) {}
 
   static async open(owner: Address, signature: Hex): Promise<Vault> {
-    const ikm = await crypto.subtle.importKey("raw", new Uint8Array(hexToBytes(signature)), "HKDF", false, [
-      "deriveKey",
-    ]);
+    const ikm = await crypto.subtle.importKey(
+      "raw",
+      new Uint8Array(hexToBytes(signature)),
+      "HKDF",
+      false,
+      ["deriveKey"],
+    );
     const key = await crypto.subtle.deriveKey(
       {
         name: "HKDF",

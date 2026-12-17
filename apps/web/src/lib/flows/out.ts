@@ -125,7 +125,9 @@ export async function advanceBridgeOut(
         }
         const parts = [];
         if (gate.depositsNeeded > 0) {
-          parts.push(`${String(later)} of ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits`);
+          parts.push(
+            `${String(later)} of ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits`,
+          );
         }
         if (gate.secondsNeeded > 0) {
           parts.push(`${String(Math.ceil(gate.secondsNeeded / 3600))} h left of the 24 h wait`);
@@ -144,7 +146,9 @@ export async function advanceBridgeOut(
           : undefined;
         if (note?.status === "SPENT") return save(applyEvent(t, "withdraw_confirmed", Date.now()));
         return save(
-          applyEvent(t, "withdraw_failed", Date.now(), { note: "Withdrawal did not land; trying again." }),
+          applyEvent(t, "withdraw_failed", Date.now(), {
+            note: "Withdrawal did not land; trying again.",
+          }),
         );
       }
 
@@ -214,7 +218,9 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   try {
     const receipt = await ctx.pool.relayWithdraw(option);
     if (!receipt.status) throw new Error("The relayed withdrawal reverted.");
-    next = applyEvent(next, "withdraw_confirmed", Date.now(), { facts: { withdrawTx: receipt.txHash } });
+    next = applyEvent(next, "withdraw_confirmed", Date.now(), {
+      facts: { withdrawTx: receipt.txHash },
+    });
     await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
   } catch (e) {
     next = applyEvent(next, "withdraw_failed", Date.now(), { note: errorMessage(e) });
@@ -225,7 +231,10 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
 async function forwardAndTrack(
   ctx: OutContext,
   t: OutTransfer,
-  save: (n: OutTransfer, extra?: Omit<Advance<OutTransfer>, "transfer">) => Promise<Advance<OutTransfer>>,
+  save: (
+    n: OutTransfer,
+    extra?: Omit<Advance<OutTransfer>, "transfer">,
+  ) => Promise<Advance<OutTransfer>>,
 ): Promise<Advance<OutTransfer>> {
   const deposit = t.facts.oneClickDepositAddress;
   if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
@@ -248,7 +257,11 @@ async function forwardAndTrack(
     await waitForReceipt(hash);
     await submitDepositTx(hash, deposit).catch(() => undefined);
     return save(
-      { ...t, facts: { ...t.facts, forwardTx: hash, amountIn: value.toString() }, updatedAt: Date.now() },
+      {
+        ...t,
+        facts: { ...t.facts, forwardTx: hash, amountIn: value.toString() },
+        updatedAt: Date.now(),
+      },
       { waitMs: 15 * SECOND, detail: "Swap started" },
     );
   }
@@ -257,14 +270,24 @@ async function forwardAndTrack(
   switch (swapOutcome(status)) {
     case "success": {
       const zcashTx = payoutTxHash(raw);
-      return save(applyEvent(t, "swap_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }));
+      return save(
+        applyEvent(t, "swap_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
+      );
     }
     case "refunded":
-      return save(applyEvent(t, "swap_refunded", Date.now(), { note: "1Click refunded the one-time address." }));
+      return save(
+        applyEvent(t, "swap_refunded", Date.now(), {
+          note: "1Click refunded the one-time address.",
+        }),
+      );
     case "failed":
       return save(applyEvent(t, "fail", Date.now(), { error: `1Click reported ${status}.` }));
     default:
-      return { transfer: t, waitMs: 15 * SECOND, detail: `1Click: ${status.toLowerCase().replaceAll("_", " ")}` };
+      return {
+        transfer: t,
+        waitMs: 15 * SECOND,
+        detail: `1Click: ${status.toLowerCase().replaceAll("_", " ")}`,
+      };
   }
 }
 

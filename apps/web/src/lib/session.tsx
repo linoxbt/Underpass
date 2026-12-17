@@ -1,12 +1,16 @@
 "use client";
 
+import { isTerminal, type InTransfer, type OutTransfer, type Transfer } from "@underpass/core";
 import {
-  isTerminal,
-  type InTransfer,
-  type OutTransfer,
-  type Transfer,
-} from "@underpass/core";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
 import { advanceBridgeIn } from "./flows/in";
@@ -65,7 +69,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUnlocking(true);
     setError(null);
     try {
-      const sig = await walletClient.signMessage({ account: address, message: vaultUnlockMessage(address) });
+      const sig = await walletClient.signMessage({
+        account: address,
+        message: vaultUnlockMessage(address),
+      });
       const v = await Vault.open(address, sig);
       setVault(v);
       setTransfers(await loadTransfers(v));
@@ -84,14 +91,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         );
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message.split("\n")[0] ?? e.message : String(e));
+      setError(e instanceof Error ? (e.message.split("\n")[0] ?? e.message) : String(e));
     } finally {
       setUnlocking(false);
     }
   }, [address, walletClient]);
 
   const upsert = useCallback((t: Transfer) => {
-    setTransfers((all) => [t, ...all.filter((x) => x.id !== t.id)].sort((a, b) => b.createdAt - a.createdAt));
+    setTransfers((all) =>
+      [t, ...all.filter((x) => x.id !== t.id)].sort((a, b) => b.createdAt - a.createdAt),
+    );
   }, []);
 
   const refresh = useCallback(async () => {
@@ -104,7 +113,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!vault || vault.owner.toLowerCase() !== address?.toLowerCase()) return;
     const timers: number[] = [];
     for (const t of transfers) {
-      if (isTerminal(t) || t.step === "failed" || t.step === "draft" || running.current.has(t.id)) continue;
+      if (isTerminal(t) || t.step === "failed" || t.step === "draft" || running.current.has(t.id))
+        continue;
       if (t.direction === "in" && t.step === "funding") continue; // waits for the user
       if (t.direction === "out" && (t.step === "rejected" || !pool)) continue;
       if (t.direction === "in" && t.step === "rejected") continue;
@@ -115,7 +125,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           running.current.add(t.id);
           const step =
             t.direction === "out"
-              ? advanceBridgeOut({ vault, pool: pool as PoolSession, owner: vault.owner }, t as OutTransfer)
+              ? advanceBridgeOut(
+                  { vault, pool: pool as PoolSession, owner: vault.owner },
+                  t as OutTransfer,
+                )
               : advanceBridgeIn({ vault }, t as InTransfer);
           void step
             .then((r) => {
@@ -151,7 +164,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       upsert,
       refresh,
     }),
-    [address, sameOwner, vault, pool, unlocking, error, transfers, live, unlock, lock, upsert, refresh],
+    [
+      address,
+      sameOwner,
+      vault,
+      pool,
+      unlocking,
+      error,
+      transfers,
+      live,
+      unlock,
+      lock,
+      upsert,
+      refresh,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -40,10 +40,12 @@ export async function exitNote(
   recipient: Address,
   opts: { force?: boolean } = {},
 ): Promise<InTransfer> {
-  if (t.step !== "in_pool" || !t.facts.noteCommitment) throw new Error("This note is not ready to exit.");
+  if (t.step !== "in_pool" || !t.facts.noteCommitment)
+    throw new Error("This note is not ready to exit.");
   if (t.facts.exitTx) throw new Error("This note has already exited.");
   const gate = await gateFor(t.facts.noteCommitment);
-  if (!opts.force && gate && !gate.ready) throw new Error("The anonymity gate is still closed for this note.");
+  if (!opts.force && gate && !gate.ready)
+    throw new Error("The anonymity gate is still closed for this note.");
 
   const pools = network.privacyPools;
   if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
