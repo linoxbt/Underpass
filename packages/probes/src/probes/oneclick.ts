@@ -119,13 +119,45 @@ export const q3ShieldedPayout: Probe = {
     // checksum error does not.
     const recipient = given ?? `u1${"q".repeat(104)}`;
     const shielded = await dryQuote({ ...base, recipient });
+    // Underpass quotes with "advanced"; that needs a partner key, so it runs only with one.
+    const confidential = ctx.env.ONE_CLICK_API_KEY
+      ? await dryQuote({
+          ...base,
+          recipient,
+          confidentiality: QuoteRequest.confidentiality.ADVANCED,
+        })
+      : null;
     const evidence = {
       transparentControl: control.ok ? "accepted" : control,
       unifiedAddressSource: given ? "PROBE_ZEC_UNIFIED_ADDRESS" : "synthetic (invalid checksum)",
       unified: shielded.ok ? summarizeQuote(shielded.response) : shielded,
+      unifiedAdvanced:
+        confidential === null
+          ? "skipped: needs ONE_CLICK_API_KEY"
+          : confidential.ok
+            ? summarizeQuote(confidential.response)
+            : confidential,
     };
+    if (shielded.ok && confidential?.ok) {
+      return {
+        status: "pass",
+        detail:
+          'A dry quote to a shielded unified address works with confidentiality "public" and ' +
+          '"advanced". A dry quote checks the address; a real payout confirms delivery.',
+        evidence,
+      };
+    }
     if (shielded.ok) {
-      return { status: "pass", detail: "1Click accepted a unified-address recipient.", evidence };
+      return {
+        status: "partial",
+        detail:
+          confidential === null
+            ? 'A unified address is accepted with "public"; rerun with ONE_CLICK_API_KEY for "advanced".'
+            : `A unified address is accepted with "public" but not "advanced": ${
+                confidential.ok ? "unexpected" : confidential.message
+              }`,
+        evidence,
+      };
     }
     if (given) {
       return {
