@@ -77,6 +77,18 @@ export async function exitNote(
   const pool = await openOneTimePool(vault, t.id);
   await pool.discoverNotes();
   const note = await findNote(pool, t.facts.noteCommitment);
+  if (note?.status === "SPENT") {
+    // An earlier exit landed after its grace window had already put the transfer back.
+    await savePool(pool, { store: vault, name: poolName(t.id) });
+    const landed = applyEvent(t, "exit_sent", Date.now(), {
+      facts: { exitStartedAt: t.facts.exitStartedAt ?? Date.now() },
+    });
+    const done = applyEvent(landed, "exit_confirmed", Date.now(), {
+      facts: { exitedAt: Date.now() },
+    });
+    await saveTransfer(vault, done);
+    return done;
+  }
   if (note?.status !== "ACTIVE") throw new Error("The note is not spendable yet.");
 
   const check = checkExitRecipient(recipient, exitKnown(await loadTransfers(vault), vault.owner));

@@ -195,6 +195,12 @@ describe("private exit", () => {
     const back = (await trackExit(vault, stale)).transfer;
     expect(back.step).toBe("in_pool");
     expect(back.facts.exitStartedAt).toBeUndefined();
+
+    // The relayer lands it after all: the next exit attempt records it instead of failing.
+    world.note.status = "SPENT";
+    const late = await exitNote(vault, back, FRESH);
+    expect(late.step).toBe("withdrawn");
+    expect(world.relayed).toEqual([]);
   });
 
   it("lets a reverted withdrawal be tried again", async () => {
