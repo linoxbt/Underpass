@@ -27,6 +27,7 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 
 - Instead of paying Zcash at once, the swap pays ZEC into a Confidential Intents account owned by the one-time key's EVM address.
 - After a random 2–12 h wait, 1Click quotes a payout from that account to your shielded address and builds the intent that funds it. The browser checks the intent moves at most the held ZEC, only to that quote, on `intents.far`, then the one-time key signs it (ERC-191) and 1Click executes it. A refunded payout stays in the account and is retried.
+- Before paying out, the one-time key signs 1Click in with an empty intent, which moves nothing, and the app reads the account's real ZEC balance. It pays out what is there, not what the swap reported, so a refunded or half-finished payout is neither paid twice nor stuck on a stale amount. If the balance can't be read, it falls back to the swap's amount.
 
 **Bridge in (shielded ZEC → a private BNB pool note)**
 

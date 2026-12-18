@@ -25,7 +25,8 @@ import { type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { env } from "../env";
 import { duration } from "../format";
-import { newOneTimeKey, oneTimeAccount } from "../keys";
+import { readHeldZec } from "../confidential";
+import { newOneTimeKey, oneTimeAccount, type OneTimeKey } from "../keys";
 import { network } from "../network";
 import {
   generatePayoutIntent,
@@ -339,11 +340,23 @@ export async function advanceBridgeOut(
             detail: `Held on NEAR's private shard; payout in about ${duration(wait / 1000)}`,
           };
         }
+        const { holdAccount: account, holdAmount } = t.facts;
+        if (!account || !holdAmount) {
+          throw new Error("This transfer is missing its hold account or amount.");
+        }
+        const key = await loadOneTimeKey(ctx.vault, t.id);
+        if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
+        if (confidentialAccountId(key.address) !== account) {
+          throw new Error("The vault's one-time key does not match the hold account.");
+        }
+        // What the account really holds; unknown if 1Click can't be read right now.
+        const held = await readHeldZec(key, account).catch(() => undefined);
+
         // A payout whose intent was submitted before a reload is tracked, not sent twice.
         const prior = t.facts.payoutDepositAddress;
         if (prior && !t.facts.payoutIntentHash) {
           const { status } = await getStatus(prior);
-          if (swapOutcome(status) === "success" || IN_FLIGHT.has(status)) {
+          if (swapOutcome(status) === "success" || IN_FLIGHT.has(status) || held === 0n) {
             return save(
               applyEvent(t, "payout_sent", Date.now(), {
                 note: "Found the payout already under way after a reload.",
@@ -352,7 +365,17 @@ export async function advanceBridgeOut(
             );
           }
         }
-        return save(await payOutHold(ctx, t), { waitMs: 15 * SECOND, detail: "Payout sent" });
+        if (held === 0n) {
+          return {
+            transfer: t,
+            waitMs: 2 * MINUTE,
+            detail: "Waiting for the ZEC to show in the private account",
+          };
+        }
+        return save(await payOutHold(ctx, t, key, held ?? BigInt(holdAmount)), {
+          waitMs: 15 * SECOND,
+          detail: "Payout sent",
+        });
       }
 
       case "paying_out":
@@ -573,10 +596,15 @@ async function forwardAndTrack(
  * address, have 1Click build the intent that funds it, check that intent does only that,
  * then sign it with the one-time key and submit it.
  */
-async function payOutHold(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
-  const { holdAccount: account, holdAmount, zcashRecipient } = t.facts;
-  if (!account || !holdAmount || !zcashRecipient) {
-    throw new Error("This transfer is missing its hold account, amount or recipient.");
+async function payOutHold(
+  ctx: OutContext,
+  t: OutTransfer,
+  key: OneTimeKey,
+  amount: bigint,
+): Promise<OutTransfer> {
+  const { holdAccount: account, zcashRecipient } = t.facts;
+  if (!account || !zcashRecipient) {
+    throw new Error("This transfer is missing its hold account or recipient.");
   }
   const attempts = t.facts.payoutAttempts ?? 0;
   if (attempts >= MAX_PAYOUT_ATTEMPTS) {
@@ -585,14 +613,8 @@ async function payOutHold(ctx: OutContext, t: OutTransfer): Promise<OutTransfer>
         `${account}; retry later.`,
     );
   }
-  const amount = BigInt(holdAmount);
   if (amount <= ZEC_PAYOUT_FEE_ZAT) {
     throw new Error("The held ZEC does not cover 1Click's payout fee.");
-  }
-  const key = await loadOneTimeKey(ctx.vault, t.id);
-  if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
-  if (confidentialAccountId(key.address) !== account) {
-    throw new Error("The vault's one-time key does not match the hold account.");
   }
 
   const q = await getQuote(
