@@ -154,6 +154,12 @@ export type TransferFacts = {
   /** Bridge in: the relayed withdrawal that takes the note out to the user's chosen address. */
   exitTx?: string;
   exitRecipient?: string;
+  /** Epoch ms an exit was handed to the relayer; set before relaying so a reload can tell. */
+  exitStartedAt?: number;
+  /** Epoch ms the exit was seen done (the note spent), even if its hash was lost to a reload. */
+  exitedAt?: number;
+  /** The relayer's fee on the withdrawal, in wei. */
+  relayerFee?: string;
   /** Note value in wei, so the UI can show it without opening the pool. */
   noteValue?: string;
   /** Bridge out with the hold: the user asked for it when starting the transfer. */

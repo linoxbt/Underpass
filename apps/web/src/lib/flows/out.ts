@@ -7,6 +7,8 @@ import {
   confidentialAccountId,
   countLaterDeposits,
   createTransfer,
+  MIN_QUOTE_LIFE_TO_PREPARE_MS,
+  RelayerQuoteError,
   encodeErc191Signature,
   evaluateGate,
   holdPayoutQuote,
@@ -34,7 +36,6 @@ import {
 } from "../oneclick";
 import {
   loadDepositRecord,
-  nativeAsset,
   prepareDeposit,
   recordDepositSent,
   restoreDepositSecret,
@@ -44,6 +45,12 @@ import {
 import { findNote, savePool, type PoolSession } from "../pools";
 import { discardTransfer, loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
+import {
+  failedBeforeRelay,
+  prepareRelayedWithdraw,
+  stillRelayable,
+  type PreparedRelay,
+} from "../withdraw";
 import {
   MINUTE,
   SECOND,
@@ -347,7 +354,7 @@ export async function advanceBridgeOut(
     }
   } catch (e) {
     // A 1Click outage that outlasted the client's own retries: wait and try this step again.
-    if (e instanceof OneClickError && e.retryable) {
+    if ((e instanceof OneClickError || e instanceof RelayerQuoteError) && e.retryable) {
       return { transfer: t, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
     }
     return save(applyEvent(t, "fail", Date.now(), { error: errorMessage(e) }));
@@ -370,6 +377,9 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
         "BNB is on the one-time address; check it before retrying.",
     );
   }
+  if (note.status !== "ACTIVE") {
+    throw new Error(`The note can't be spent while the ASP shows it as ${note.status}.`);
+  }
 
   let key = await loadOneTimeKey(ctx.vault, t.id);
   if (!key) {
@@ -377,31 +387,39 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
     await saveOneTimeKey(ctx.vault, t.id, key);
   }
 
-  const prepared = await ctx.pool.prepareWithdraw({
-    inputCommitments: [note.commitment],
-    amount: note.value,
-    tokenId: nativeAsset(),
-    recipientAddress: key.address,
-  });
-  const option = prepared.relayerOptions[0];
-  if (!option) throw new Error("The relayer returned no quote for this withdrawal.");
-  const received = BigInt(option.selectedQuote.quote.amountReceived);
-  const swapIn = received - (await transferGasReserve());
-  if (swapIn <= 0n) throw new Error("The note is too small to cover the relayer fee and gas.");
+  // The relayer's fee commitment lives about 60 s and the 1Click quote has to fit inside it.
+  // If the 1Click quote took too long, prepare again; nothing has been sent yet.
+  let prepared: PreparedRelay | undefined;
+  let q: Awaited<ReturnType<typeof getQuote>> | undefined;
+  let swapIn = 0n;
+  let holdAccount: string | undefined;
+  for (let attempt = 1; attempt <= 2 && !(prepared && q && stillRelayable(prepared)); attempt++) {
+    prepared = await prepareRelayedWithdraw(
+      ctx.pool,
+      note,
+      key.address,
+      MIN_QUOTE_LIFE_TO_PREPARE_MS,
+    );
+    swapIn = prepared.amount - (await transferGasReserve());
+    if (swapIn <= 0n) throw new Error("The note is too small to cover the relayer fee and gas.");
 
-  // With the hold, ZEC lands in the one-time key's own Confidential Intents account.
-  const holdAccount =
-    t.facts.holdRequested && holdAvailable ? confidentialAccountId(key.address) : undefined;
-  const q = await getQuote(
-    bridgeOutQuote({
-      dry: false,
-      now: Date.now(),
-      amountWei: swapIn,
-      zcashRecipient: recipient,
-      refundTo: key.address,
-      ...(holdAccount ? { hold: { nearAccount: holdAccount } } : {}),
-    }),
-  );
+    // With the hold, ZEC lands in the one-time key's own Confidential Intents account.
+    holdAccount =
+      t.facts.holdRequested && holdAvailable ? confidentialAccountId(key.address) : undefined;
+    q = await getQuote(
+      bridgeOutQuote({
+        dry: false,
+        now: Date.now(),
+        amountWei: swapIn,
+        zcashRecipient: recipient,
+        refundTo: key.address,
+        ...(holdAccount ? { hold: { nearAccount: holdAccount } } : {}),
+      }),
+    );
+  }
+  if (!prepared || !q || !stillRelayable(prepared)) {
+    throw new RelayerQuoteError("The relayer's quote expired while quoting 1Click.", true);
+  }
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
 
   let next = applyEvent(t, "quote_accepted", Date.now(), {
@@ -411,26 +429,33 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       ...(q.deadline ? { oneClickDeadline: q.deadline } : {}),
       amountOut: q.amountOut.toString(),
       amountIn: swapIn.toString(),
+      relayerFee: prepared.fee.toString(),
       ...(holdAccount ? { holdAccount } : {}),
     },
   });
   await saveTransfer(ctx.vault, next);
 
   try {
-    const receipt = await ctx.pool.relayWithdraw(option);
+    const receipt = await ctx.pool.relayWithdraw(prepared.option);
     if (!receipt.status) throw new Error("The relayed withdrawal reverted.");
     next = applyEvent(next, "withdraw_confirmed", Date.now(), {
       facts: { withdrawTx: receipt.txHash },
     });
     await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
-  } catch {
-    // A relay error doesn't say whether the transaction went out (a timeout after broadcast
-    // looks the same as a refusal). Stay in `withdrawing`: its resume check waits for the
-    // note or the money, and only quotes again after the grace period.
+  } catch (e) {
+    // Failed before reaching the relayer (an expired quote, a proof error): nothing went out,
+    // so go back through the gate and quote again now.
+    if (failedBeforeRelay(e)) {
+      next = applyEvent(next, "withdraw_failed", Date.now(), {
+        note: `Not sent: ${errorMessage(e)} Quoting again.`,
+      });
+    }
+    // Otherwise a relay error doesn't say whether the transaction went out (a timeout after
+    // broadcast looks the same as a refusal). Stay in `withdrawing`: its resume check waits
+    // for the note or the money, and only quotes again after the grace period.
   }
   return next;
 }
-
 async function forwardAndTrack(
   ctx: OutContext,
   t: OutTransfer,

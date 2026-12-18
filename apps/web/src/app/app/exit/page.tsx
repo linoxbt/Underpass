@@ -1,13 +1,13 @@
 "use client";
 
-import type { InTransfer } from "@underpass/core";
+import { ANONYMITY_GATE_DEFAULTS, type InTransfer } from "@underpass/core";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { isAddress, type Address } from "viem";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, Notice, PageHead, Row } from "@/components/app/ui";
-import { exitNote, gateFor, type GateView } from "@/lib/flows/exit";
+import { exitNote, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
 import { duration, fmtBnb, short } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
@@ -67,7 +67,7 @@ function ExitCard({ t }: { t: InTransfer }) {
     gateFor(t.facts.noteCommitment).then(setGate, () => setGate(null));
   }, [t.facts.noteCommitment]);
 
-  if (t.facts.exitTx) {
+  if (hasExited(t)) {
     return (
       <Card>
         <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
@@ -88,7 +88,13 @@ function ExitCard({ t }: { t: InTransfer }) {
       <div className="mt-4 rounded-xl border border-line px-4">
         <Row
           k="Later deposits"
-          v={gate ? `${String(gate.laterDeposits)} / 5` : gate === null ? "unknown" : "…"}
+          v={
+            gate
+              ? `${String(gate.laterDeposits)} / ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)}`
+              : gate === null
+                ? "unknown"
+                : "…"
+          }
         />
         <Row k="Age" v={gate ? duration(gate.ageSeconds) : "…"} />
         <Row
