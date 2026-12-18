@@ -1,0 +1,103 @@
+---
+layout: home
+title: Underpass Docs
+titleTemplate: false
+
+hero:
+  name: Underpass Docs
+  text: Cross to Zcash. Leave no trail.
+  tagline: Everything you need to move funds between BNB Chain and shielded Zcash without linking your wallets, and to understand exactly what stays private.
+  image:
+    src: /logo.svg
+    alt: Underpass
+  actions:
+    - theme: brand
+      text: Quickstart
+      link: /quickstart
+    - theme: alt
+      text: How it works
+      link: /how-it-works
+    - theme: alt
+      text: Launch app
+      link: https://underpass-ujjw.netlify.app/app/bridge
+
+features:
+  - title: Bridge BNB → shielded ZEC
+    details: Deposit BNB into Privacy Pools and receive ZEC at a shielded Zcash address, with no on-chain link between the two wallets.
+    link: /guides/bridge-out
+    linkText: Bridge out
+  - title: Bridge shielded ZEC → BNB
+    details: Pay from NoirWallet's shielded balance and receive a private BNB note in the pool, ready to exit to any address.
+    link: /guides/bridge-in
+    linkText: Bridge in
+  - title: Understand the wait
+    details: Why a bridge takes days, not minutes. The ASP review, the anonymity gate, and how to estimate when yours finishes.
+    link: /privacy/anonymity-gate
+    linkText: Timings
+---
+
+## Use cases
+
+<div class="cards">
+  <a class="card" href="/guides/bridge-out">
+    <span class="card-kicker violet">BNB Chain → Zcash</span>
+    <strong>Move savings into shielded ZEC</strong>
+    <span class="card-body">Fund a private Zcash wallet from a public BNB wallet without tying the two together.</span>
+  </a>
+  <a class="card" href="/guides/bridge-in">
+    <span class="card-kicker">Zcash → BNB Chain</span>
+    <strong>Spend shielded ZEC on BNB Chain</strong>
+    <span class="card-body">Turn shielded ZEC into BNB that lands at a fresh address, not one linked to your Zcash wallet.</span>
+  </a>
+  <a class="card" href="/guides/private-exit">
+    <span class="card-kicker ember">Pool → any address</span>
+    <strong>Exit the pool privately</strong>
+    <span class="card-body">Withdraw a pool note through a relayer to an address that has never touched your wallet.</span>
+  </a>
+  <a class="card" href="/privacy/model">
+    <span class="card-kicker violet">Privacy model</span>
+    <strong>Know what is public</strong>
+    <span class="card-body">A plain table of what stays hidden, what is public, and what each service can see.</span>
+  </a>
+</div>
+
+## Workflows
+
+| Learn                                         | Use                                     | Fix                                        |
+| --------------------------------------------- | --------------------------------------- | ------------------------------------------ |
+| [Introduction](/introduction)                 | [Connect your wallets](/guides/wallets) | [Troubleshooting](/guides/troubleshooting) |
+| [How Underpass works](/how-it-works)          | [Bridge out](/guides/bridge-out)        | [Backups and recovery](/guides/recovery)   |
+| [ASP review](/privacy/asp-review)             | [Track a transfer](/guides/tracking)    | [FAQ](/guides/faq)                         |
+| [The anonymity gate](/privacy/anonymity-gate) | [Fees, minimums and gas](/guides/fees)  | [Transfer stages](/reference/stages)       |
+
+## Common questions
+
+<div class="cards">
+  <a class="card" href="/privacy/asp-review">
+    <strong>Does ASP review really take 7 days?</strong>
+    <span class="card-body">Usually under an hour. Seven days is the upper limit.</span>
+  </a>
+  <a class="card" href="/privacy/anonymity-gate">
+    <strong>When will my bridge finish?</strong>
+    <span class="card-body">At least 24 hours, and after 5 more deposits by other people.</span>
+  </a>
+  <a class="card" href="/guides/fees">
+    <strong>Why is the minimum 0.02 BNB?</strong>
+    <span class="card-body">The pool contract enforces it on-chain. Underpass can't lower it.</span>
+  </a>
+  <a class="card" href="/guides/troubleshooting">
+    <strong>My transfer looks stuck</strong>
+    <span class="card-body">What each status means and what to do about it.</span>
+  </a>
+</div>
+
+## What's new
+
+| Date         | Area   | Change                                                                                    |
+| ------------ | ------ | ----------------------------------------------------------------------------------------- |
+| Dec 18, 2026 | App    | The Bridge page shows your transfers and their stages beside the bridge card.             |
+| Dec 18, 2026 | Wallet | The Zcash wallet stays connected when you refresh the page.                               |
+| Dec 18, 2026 | Bridge | A deposit no longer sits at "Depositing" when the RPC can't read its receipt.             |
+| Dec 18, 2026 | Bridge | The gas reserve follows the live gas price, so 0.021 BNB is enough for a 0.02 BNB bridge. |
+
+See the full [changelog](/reference/changelog).

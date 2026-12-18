@@ -1,0 +1,54 @@
+# Privacy model
+
+<p class="lead">What Underpass hides, what it can't hide, and what each service involved can see.</p>
+
+## The goal
+
+**Nobody can tell which BNB wallet funds which Zcash wallet.** Underpass does not try to hide that you used a bridge.
+
+## Hidden and public
+
+| Hidden                                            | Public                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------- |
+| Which BNB wallet funds which Zcash wallet         | That your wallet deposited into Privacy Pools, and how much               |
+| Your Zcash balance and history                    | The relayer's withdrawal and the one-time address it pays                 |
+| The swap's details on NEAR (confidential intents) | The one-time address's payment to 1Click, and 1Click's payout transaction |
+| Which wallet owns a bridge-in note                | Amounts on BNB Chain                                                      |
+| Your recipient Zcash address                      | Your IP address, to the services your browser contacts                    |
+
+## How the link is broken
+
+1. **The pool.** Your deposit joins every other deposit in the Privacy Pools pool. A withdrawal proves it spends _an_ approved deposit without saying which. The proof is a zero-knowledge proof made in your browser.
+2. **The relayer.** The withdrawal is submitted by 0xbow's relayer, which pays the gas. Your wallet never signs or funds anything after the deposit.
+3. **One-time addresses.** Each transfer gets a fresh BNB address, made in your browser and used once.
+4. **Confidential intents.** 1Click runs the swap with `confidentiality: "advanced"`, so it is not published on NEAR.
+5. **Shielded Zcash.** ZEC is paid only to shielded receivers, so the payout's amount and recipient are encrypted on Zcash.
+6. **The anonymity gate.** Underpass waits until your deposit has company before withdrawing. See [The anonymity gate](/privacy/anonymity-gate).
+
+## What each service sees
+
+Beyond what is public on-chain:
+
+| Service                   | Sees                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1Click (NEAR Intents)** | Which one-time BNB address paid which Zcash address (bridge out), or which Zcash payment funded which one-time address (bridge in). Not your BNB wallet. |
+| **0xbow relayer**         | The withdrawal's recipient (a one-time address or your exit address) and your IP address. Not who deposited.                                             |
+| **0xbow ASP**             | Deposits, which are public anyway. It reviews them.                                                                                                      |
+| **BNB Chain RPCs**        | Your IP address and which addresses your browser asks about.                                                                                             |
+| **Netlify (site host)**   | Your IP address and which pages you load.                                                                                                                |
+| **Underpass**             | Nothing. There is no Underpass server.                                                                                                                   |
+
+::: tip Hide your IP address too
+Your browser talks to the RPCs, the ASP, the relayer and 1Click directly. If your IP address matters, use a VPN or Tor.
+:::
+
+## Two RPCs, kept apart
+
+Underpass sends your own wallet's traffic and the one-time addresses' traffic to different BNB Chain RPC providers by default, so one provider doesn't see both sides of a transfer from the same browser. One-time traffic never falls back to your wallet's RPC.
+
+## Residual risks
+
+- **A quiet pool.** If few people deposit, timing and amounts can narrow down which deposit a withdrawal spends. The gate reduces this but can't remove it. See [Timing and amounts](/privacy/timing-and-amounts).
+- **The withdrawal pairs with the swap by timing.** The relayer withdrawal and 1Click's payout happen minutes apart. Neither names you; the pool is what breaks the link to your wallet.
+- **Ragequit is public.** A rejected deposit leaves the pool back to the wallet that made it.
+- **Your browser holds the keys.** Malware in your browser could read them while the vault is unlocked.

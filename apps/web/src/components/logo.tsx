@@ -87,7 +87,7 @@ export function Wordmark({ className }: { className?: string }) {
     <span
       className={`font-display text-[1.15rem] font-semibold tracking-[-0.03em] ${className ?? ""}`}
     >
-      underpass
+      Underpass
     </span>
   );
 }

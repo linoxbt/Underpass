@@ -316,6 +316,9 @@ function Nav() {
           <a href="#faq" className="hover:text-white">
             FAQ
           </a>
+          <a href="https://underpass.linoxbt.tech" className="hover:text-white">
+            Docs
+          </a>
         </div>
         <Link href="/app/bridge" className="text-[0.82rem] font-medium hover:text-white/70">
           Launch app
@@ -616,6 +619,7 @@ function Footer() {
         ["How it works", "#how"],
         ["Privacy model", "/app/privacy"],
         ["FAQ", "#faq"],
+        ["Docs", "https://underpass.linoxbt.tech"],
       ],
     ],
     [

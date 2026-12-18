@@ -16,6 +16,8 @@ export const APP_PAGES = [
   { href: "/app/settings", label: "Settings" },
 ] as const;
 
+export const DOCS_URL = "https://underpass.linoxbt.tech";
+
 /** The inner app: a slim bar and a hamburger drawer with the pages, labels only. */
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -154,10 +156,13 @@ function Drawer({
             );
           })}
         </ul>
-        <div className="border-t border-line px-5 py-4 text-sm text-dim">
+        <div className="flex justify-between border-t border-line px-5 py-4 text-sm text-dim">
           <Link href="/" onClick={onClose} className="hover:text-fg">
             ← Home
           </Link>
+          <a href={DOCS_URL} target="_blank" rel="noopener" className="hover:text-fg">
+            Docs ↗
+          </a>
         </div>
       </nav>
     </div>

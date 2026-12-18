@@ -1,0 +1,59 @@
+# Bridge BNB to shielded ZEC
+
+<p class="lead">Send BNB from your wallet and receive ZEC at a shielded Zcash address, with no on-chain link between the two.</p>
+
+::: info Time to complete
+A few minutes of your time, then usually **3 to 6 days** of waiting while the pool gathers other deposits around yours. The wait is what makes the transfer private. See [The anonymity gate](/privacy/anonymity-gate).
+:::
+
+## Prerequisites
+
+- A regular BNB Chain wallet with at least 0.02 BNB plus about 0.0005 BNB for gas.
+- A shielded Zcash unified address (`u1…`). NoirWallet fills it in when connected.
+- A [backup of your vault](/guides/recovery#back-up-your-vault) is strongly recommended.
+
+## Start the bridge
+
+<ol class="steps">
+<li><strong>Open the Bridge page</strong> and make sure the direction reads <em>From BNB Chain, To Zcash</em>. The arrow button between the panels flips it.</li>
+<li><strong>Connect and unlock.</strong> The main button walks you through whatever is missing: connect your BNB wallet, switch to BNB Chain, then unlock with two free signatures.</li>
+<li><strong>Enter an amount</strong> of at least 0.02 BNB. <em>Max</em> fills in your balance minus the gas reserve. The ZEC panel shows the estimated payout.</li>
+<li><strong>Set the recipient.</strong> With NoirWallet connected, its shielded address is used. Otherwise paste a <code>u1…</code> address. Transparent <code>t1…</code> addresses are refused.</li>
+<li><strong>Review the details</strong> under the panels: relayer fee, release rule and estimated swap time.</li>
+<li><strong>Choose Bridge to Zcash</strong> and confirm in your wallet. Underpass first proves the deposit in your browser, which takes a few seconds, then asks your wallet to send it.</li>
+</ol>
+
+Once the deposit is sent, the card switches to your transfer's stages. The [Activity panel](/guides/tracking) beside it lists all your transfers.
+
+## The stages
+
+| #   | Stage                         | What is happening                                                             | Typical time                        |
+| --- | ----------------------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
+| 1   | Depositing into the pool      | Your deposit is being mined and recorded in your pool account.                | Under a minute                      |
+| 2   | Waiting for ASP review        | 0xbow's ASP is reviewing the deposit.                                         | Usually under an hour, up to 7 days |
+| 3   | Waiting for the anonymity set | Underpass waits for 24 hours and 5 later BNB deposits.                        | 1 to 6 days                         |
+| 4   | Getting a swap quote          | A one-time address is made and 1Click quotes BNB → ZEC.                       | Seconds                             |
+| 5   | Relayer withdrawing           | The relayer withdraws your note to the one-time address.                      | 1 to 2 minutes                      |
+| 6   | Swapping through NEAR Intents | The one-time address pays 1Click, which swaps and pays your shielded address. | 3 to 8 minutes                      |
+| 7   | Delivered                     | ZEC is at your shielded address.                                              | —                                   |
+
+Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit, not from approval.
+
+## While you wait
+
+- **Close the tab if you like.** Progress is saved in your browser's vault.
+- **Come back now and then.** Underpass has no server, so the next stage only starts while an Underpass tab is open.
+- **Don't clear this site's data.** That would delete the vault. Keep the [backup](/guides/recovery#back-up-your-vault).
+- **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Finish your open deposit** until it does.
+
+## When it arrives
+
+NoirWallet shows the ZEC once it syncs. The transfer's page links the relayer withdrawal on BscScan and the 1Click swap. The [privacy receipt](/privacy/receipt) lists every public event the transfer left and what each could be paired with.
+
+## If something goes wrong
+
+| What you see            | What to do                                                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Rejected by the ASP** | Choose **Ragequit** to get the BNB back to your wallet, publicly. See [ASP review](/privacy/asp-review#if-a-deposit-is-rejected). |
+| **Refunded**            | 1Click returned the BNB to the one-time address. Choose **Recover BNB** on the transfer page and send it to a fresh address.      |
+| **Needs attention**     | Read the message on the transfer page and choose **Try again**. See [Troubleshooting](/guides/troubleshooting).                   |

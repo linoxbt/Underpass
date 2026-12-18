@@ -1,0 +1,34 @@
+# Timing and amounts
+
+<p class="lead">Zero-knowledge proofs hide which deposit a withdrawal spends. Timing and amounts can still give it away. Here is how Underpass limits that, and what you can do.</p>
+
+## Amounts
+
+Amounts on BNB Chain are public. A deposit of 0.0731 BNB followed later by a withdrawal of about 0.0731 BNB is easy to pair, even in a large pool.
+
+- Prefer **common amounts** such as 0.02, 0.05 or 0.1 BNB.
+- Underpass warns you on the Bridge page when an amount looks distinctive.
+- Whole-note withdrawals leave only a tiny remainder (dust) in the pool.
+
+## Timing
+
+Underpass separates your deposit and withdrawal with the [anonymity gate](/privacy/anonymity-gate): at least 24 hours and 5 later deposits.
+
+After the gate, the relayer's withdrawal, the one-time address's payment to 1Click and 1Click's Zcash payout happen within minutes. That chain of events is public on BNB Chain, but none of it names your wallet. The link to your wallet is broken in the pool.
+
+## The optional delay
+
+Underpass can add a random 2 to 12 hour delay between the swap and the Zcash payout, by holding the ZEC in a confidential account on NEAR's private shard:
+
+1. The swap pays ZEC into a confidential account owned by the transfer's one-time key.
+2. After a random wait between 2 and 12 hours, 1Click quotes a payout from that account to your shielded address.
+3. The browser checks the payout moves at most the held ZEC, only to that quote, then the one-time key signs it.
+
+This is built but **off on the live app** until a funded test has run. When enabled, a **Delay 2–12 h** button appears on the Bridge card.
+
+## What you can do
+
+- Use common amounts.
+- Use a fresh BNB address for a private exit.
+- Don't bridge out and then immediately move the ZEC in a way that reveals the amount.
+- Wait longer than the gate if you can; it only helps.

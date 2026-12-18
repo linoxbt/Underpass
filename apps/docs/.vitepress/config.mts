@@ -1,0 +1,151 @@
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { defineConfig, type DefaultTheme } from "vitepress";
+
+const SITE = "https://underpass.linoxbt.tech";
+const APP = "https://underpass-ujjw.netlify.app";
+
+const gettingStarted: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Get started",
+    items: [
+      { text: "Introduction", link: "/introduction" },
+      { text: "How Underpass works", link: "/how-it-works" },
+      { text: "Quickstart", link: "/quickstart" },
+    ],
+  },
+];
+
+const guides: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Before you bridge",
+    items: [
+      { text: "Wallets", link: "/guides/wallets" },
+      { text: "Fees, minimums and gas", link: "/guides/fees" },
+    ],
+  },
+  {
+    text: "Move funds",
+    items: [
+      { text: "Bridge BNB to shielded ZEC", link: "/guides/bridge-out" },
+      { text: "Bridge shielded ZEC to BNB", link: "/guides/bridge-in" },
+      { text: "Private exit", link: "/guides/private-exit" },
+    ],
+  },
+  {
+    text: "After you bridge",
+    items: [
+      { text: "Track a transfer", link: "/guides/tracking" },
+      { text: "Backups and recovery", link: "/guides/recovery" },
+      { text: "Troubleshooting", link: "/guides/troubleshooting" },
+      { text: "FAQ", link: "/guides/faq" },
+    ],
+  },
+];
+
+const privacy: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Privacy",
+    items: [
+      { text: "Privacy model", link: "/privacy/model" },
+      { text: "ASP review", link: "/privacy/asp-review" },
+      { text: "The anonymity gate", link: "/privacy/anonymity-gate" },
+      { text: "Timing and amounts", link: "/privacy/timing-and-amounts" },
+      { text: "The privacy receipt", link: "/privacy/receipt" },
+    ],
+  },
+];
+
+const reference: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Reference",
+    items: [
+      { text: "Timings", link: "/reference/timings" },
+      { text: "Transfer stages", link: "/reference/stages" },
+      { text: "Contracts and services", link: "/reference/contracts" },
+      { text: "Architecture", link: "/reference/architecture" },
+      { text: "Security", link: "/reference/security" },
+      { text: "Changelog", link: "/reference/changelog" },
+    ],
+  },
+];
+
+export default defineConfig({
+  title: "Underpass Docs",
+  titleTemplate: ":title · Underpass Docs",
+  description:
+    "Documentation for Underpass, the private bridge between BNB Chain and shielded Zcash.",
+  lang: "en-US",
+  cleanUrls: true,
+  appearance: "force-dark",
+  lastUpdated: false,
+  sitemap: { hostname: SITE },
+  head: [
+    ["link", { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }],
+    ["meta", { name: "theme-color", content: "#0a0a0b" }],
+    ["meta", { property: "og:type", content: "website" }],
+    ["meta", { property: "og:site_name", content: "Underpass Docs" }],
+    ["meta", { property: "og:url", content: SITE }],
+    ["link", { rel: "canonical", href: SITE }],
+  ],
+  themeConfig: {
+    logo: { src: "/logo.svg", alt: "Underpass" },
+    siteTitle: "Underpass",
+    nav: [
+      {
+        text: "Get started",
+        link: "/introduction",
+        activeMatch: "^/(introduction|how-it-works|quickstart)",
+      },
+      { text: "Guides", link: "/guides/bridge-out", activeMatch: "^/guides/" },
+      { text: "Privacy", link: "/privacy/model", activeMatch: "^/privacy/" },
+      { text: "Reference", link: "/reference/timings", activeMatch: "^/reference/" },
+      { text: "Launch app", link: `${APP}/app/bridge` },
+    ],
+    sidebar: {
+      "/guides/": guides,
+      "/privacy/": privacy,
+      "/reference/": reference,
+      "/": gettingStarted,
+    },
+    outline: { level: [2, 3], label: "On this page" },
+    search: { provider: "local" },
+    socialLinks: [{ icon: "github", link: "https://github.com/linoxbt/underpass" }],
+    docFooter: { prev: "Previous", next: "Next" },
+    footer: {
+      message: `<a href="${APP}">Underpass app</a> · <a href="/llms.txt">llms.txt</a> · <a href="/reference/security">Security</a>`,
+      copyright: "Underpass is open source under the MIT license.",
+    },
+  },
+  // Plain-text copies of every page for AI tools and offline reading.
+  buildEnd({ outDir, srcDir }) {
+    const pages = walk(srcDir)
+      .filter((f) => f.endsWith(".md"))
+      .sort();
+    const index: string[] = [
+      "# Underpass Docs",
+      "",
+      "> Underpass is a private bridge between BNB Chain and shielded Zcash.",
+      "",
+    ];
+    const full: string[] = [];
+    for (const file of pages) {
+      const rel = relative(srcDir, file).replace(/\.md$/, "");
+      const route = rel === "index" ? "/" : `/${rel.replace(/\/index$/, "")}`;
+      const text = readFileSync(file, "utf8").replace(/^---[\s\S]*?---\n/, "");
+      const title = /^#\s+(.+)$/m.exec(text)?.[1] ?? rel;
+      index.push(`- [${title}](${SITE}${route})`);
+      full.push(`<!-- ${SITE}${route} -->\n${text.trim()}\n`);
+    }
+    writeFileSync(join(outDir, "llms.txt"), `${index.join("\n")}\n`);
+    writeFileSync(join(outDir, "llms-full.txt"), full.join("\n"));
+  },
+});
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (name.startsWith(".") || name === "node_modules" || name === "public") return [];
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}

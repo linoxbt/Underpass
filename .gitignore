@@ -13,3 +13,4 @@ next-env.d.ts
 .netlify
 # Probe output can hold addresses and quote ids; keep it out of git.
 packages/probes/out/
+.vitepress/cache/

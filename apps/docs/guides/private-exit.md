@@ -1,0 +1,40 @@
+# Private exit
+
+<p class="lead">Withdraw a bridge-in note from the pool to any BNB address, through a relayer, so nothing ties the address to your Zcash payment.</p>
+
+## When you can exit
+
+A note can leave privately when both are true:
+
+1. The ASP has **approved** the deposit.
+2. The **anonymity gate** is open: at least 24 hours and 5 later BNB deposits since yours.
+
+The Private exit page shows the gate's progress for each note: **Later deposits** (for example 3 / 5), the note's **Age**, and when the **Gate** opens.
+
+## Exit
+
+<ol class="steps">
+<li>Open <strong>Private exit</strong> from the menu, or choose <strong>Exit privately</strong> on a transfer that is <em>In the pool</em>.</li>
+<li>Enter the recipient: a BNB address that has never been linked to you. A brand-new address is best.</li>
+<li>Choose <strong>Exit</strong>. Your browser builds a zero-knowledge proof, then the relayer submits the withdrawal and pays the gas.</li>
+</ol>
+
+The relayer's fee, 0.10% plus gas, comes out of the note. The rest arrives at the recipient, usually within a couple of minutes.
+
+## Recipients Underpass refuses
+
+Some addresses would publicly link the exit back to its deposit, or might lose the funds. Underpass refuses:
+
+- **This browser's one-time addresses.** They paid into the pool publicly, so exiting to one links the deposit and the withdrawal.
+- **The pool's own contracts** and the **zero address**.
+- **Contracts that may not accept BNB.** Smart-account wallets (EIP-7702) are allowed.
+
+Your connected wallet is allowed, with a warning: a fresh address keeps the exit unlinked from it.
+
+## Exiting before the gate opens
+
+You can tick **Exit early (smaller crowd)** to leave before the gate opens. The exit still works, but with fewer later deposits your withdrawal is easier to pair with your deposit by timing. The [privacy receipt](/privacy/receipt) records how small the crowd was.
+
+## If the relayer doesn't answer
+
+If the relayer errors without saying whether it sent the withdrawal, Underpass waits 10 minutes before allowing another try, so the same note isn't withdrawn twice. A withdrawal that reverted can be retried at once. While a withdrawal is with the relayer, the page shows **Exit to … is with the relayer…** and Underpass settles it in the background, after a reload too.

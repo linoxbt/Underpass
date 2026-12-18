@@ -1,0 +1,61 @@
+# FAQ
+
+## General
+
+### Is Underpass custodial?
+
+No. Underpass is a static website. Keys are made and kept in your browser, encrypted with your wallet's signature, and every transaction is signed in your browser or wallet. There is no Underpass server that holds funds or keys.
+
+### Is it a "privacy bridge"?
+
+Yes, in the sense that matters: it hides which BNB wallet funds which Zcash wallet. It does not hide that a bridge happened, or the amounts on BNB Chain. See the [privacy model](/privacy/model).
+
+### Does Underpass charge a fee?
+
+No. You pay the relayer's 0.10% plus gas, the swap's costs inside the 1Click quote, and BNB Chain gas. See [Fees](/guides/fees).
+
+## Timing
+
+### Must ASP review take up to 7 days?
+
+No. Seven days is the longest it can take, not the usual time. Privacy Pools' documentation says most deposits are approved within an hour. Only a deposit flagged for a closer look takes longer. See [ASP review](/privacy/asp-review).
+
+### Can the ASP review be made faster?
+
+Not by Underpass or by you. 0xbow runs the ASP, and the pool contract only accepts a private withdrawal of an approved deposit. No setting or fee changes that.
+
+### Why does a bridge take days?
+
+Because of the anonymity gate, not the ASP. Underpass waits for 24 hours and 5 later BNB deposits so your withdrawal can't be paired with your deposit by timing. With about one BNB deposit a day, that is usually 3 to 6 days. See [The anonymity gate](/privacy/anonymity-gate).
+
+### Can I skip the anonymity gate?
+
+For a bridge-in note, Private exit lets you leave early, with a warning. A bridge out always waits for the gate, because leaving early would make the payout easy to trace.
+
+### Do I need to keep the tab open?
+
+Not all the time. Progress is saved. But the next stage only starts while an Underpass tab is open, so open the app now and then.
+
+## Amounts
+
+### Why is the minimum 0.02 BNB?
+
+The Privacy Pools contract enforces it on-chain. Only 0xbow can change it.
+
+### Which amounts are most private?
+
+Common amounts blend in. A distinctive amount like 0.0731 BNB can be matched to its withdrawal. Underpass warns you when an amount stands out.
+
+## Wallets
+
+### Which BNB wallets work?
+
+Any regular wallet (EOA): MetaMask, Rabby, Trust Wallet, Coinbase Wallet, or WalletConnect. Smart-contract wallets don't. See [Wallets](/guides/wallets).
+
+### Can I receive ZEC in a wallet other than NoirWallet?
+
+Yes, for a bridge out. Paste any unified address. Bridge in needs NoirWallet to pay from its shielded balance.
+
+### What if I clear my browser?
+
+The vault is deleted from that browser. Restore it from your [encrypted backup](/guides/recovery) with the same wallet.

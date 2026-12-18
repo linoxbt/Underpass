@@ -1,0 +1,51 @@
+# The anonymity gate
+
+<p class="lead">Underpass withdraws your note only once it has company: at least 24 hours after your deposit and after 5 other BNB deposits. This is what usually decides how long a bridge takes.</p>
+
+## Why it exists
+
+If you deposit and withdraw a few minutes later, and nobody else deposited in between, anyone can pair the two by timing, however good the zero-knowledge proof is. The pool hides you among the deposits that could have funded the withdrawal. The gate makes sure there are some.
+
+## The rule
+
+A note can leave when **both** are true:
+
+| Condition              | Default           |
+| ---------------------- | ----------------- |
+| Later BNB deposits     | At least 5        |
+| Age since your deposit | At least 24 hours |
+
+Both count from your deposit's time on-chain. They are read from the ASP's public event snapshot, which lists every deposit into the pool.
+
+## Estimating when yours opens
+
+The 24 hours are fixed. The 5 deposits depend on other people.
+
+The quickest way is the **Pool** page in the app. Its **New deposit waits** figure is this estimate for a deposit made now, worked out from the last 30 days' rate (shown under **Last 30 days**, for example _0.90 a day_).
+
+To work it out yourself:
+
+1. Take the pool's recent rate of BNB deposits per day.
+2. Divide 5 by that rate.
+3. Take whichever is longer: that result or 24 hours.
+
+In mid-December 2026, the BNB pool was getting roughly one to two deposits a day. That puts a typical bridge at about **3 to 6 days**. A busy week is faster.
+
+::: info Example
+A deposit at 15:59 UTC on Dec 18 passes the 24-hour mark at 15:59 UTC on Dec 19. At about one BNB deposit a day, the fifth later deposit arrives around Dec 22 or 23, and that is when the gate opens.
+:::
+
+## While it waits
+
+The transfer shows _Waiting for the anonymity set_, with a status such as _2 of 5 later deposits, 19 h left of the 24 h wait_. Underpass checks every 5 minutes while a tab is open. When the gate opens, the withdrawal and swap start on their own.
+
+## Leaving early
+
+| Transfer       | Early exit?                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bridge out     | No. The payout always waits for the gate.                                                                                                   |
+| Bridge-in note | Yes, with **Exit early (smaller crowd)** on the Private exit page. The [privacy receipt](/privacy/receipt) records how small the crowd was. |
+
+## Why not lower it?
+
+The thresholds are a privacy setting, not a technical limit. Lower numbers finish sooner and make your transfer easier to trace. With one or two deposits a day, a smaller crowd would often mean the one or two people who deposited near you.

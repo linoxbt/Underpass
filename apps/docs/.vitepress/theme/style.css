@@ -1,0 +1,336 @@
+/*
+ * Underpass palette: violet = the public BNB Chain side, teal = the shielded Zcash side,
+ * ember = the one action to take next. Matches the app.
+ */
+:root,
+.dark {
+  --up-base: #0a0a0b;
+  --up-raised: #121214;
+  --up-line: rgb(250 250 250 / 0.1);
+  --up-line-strong: rgb(250 250 250 / 0.18);
+  --up-fg: #fafafa;
+  --up-dim: #a3a3a3;
+  --up-ember: #ba4d14;
+  --up-ember-light: #f49c43;
+  --up-shield: #226362;
+  --up-shield-light: #53aea8;
+  --up-public-light: #c1a6cc;
+  --up-bad: #e5675f;
+
+  --vp-font-family-base: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --vp-font-family-mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
+
+  --vp-c-bg: var(--up-base);
+  --vp-c-bg-alt: #070708;
+  --vp-c-bg-elv: var(--up-raised);
+  --vp-c-bg-soft: var(--up-raised);
+  --vp-c-divider: var(--up-line);
+  --vp-c-border: var(--up-line-strong);
+  --vp-c-gutter: #000;
+  --vp-c-text-1: var(--up-fg);
+  --vp-c-text-2: var(--up-dim);
+  --vp-c-text-3: #878787;
+
+  --vp-c-brand-1: var(--up-shield-light);
+  --vp-c-brand-2: #6fc2bc;
+  --vp-c-brand-3: var(--up-shield);
+  --vp-c-brand-soft: rgb(83 174 168 / 0.14);
+
+  --vp-c-tip-1: var(--up-shield-light);
+  --vp-c-tip-soft: rgb(83 174 168 / 0.1);
+  --vp-c-warning-1: var(--up-ember-light);
+  --vp-c-warning-soft: rgb(244 156 67 / 0.1);
+  --vp-c-danger-1: var(--up-bad);
+  --vp-c-danger-soft: rgb(229 103 95 / 0.1);
+  --vp-c-note-1: var(--up-public-light);
+  --vp-c-note-soft: rgb(193 166 204 / 0.08);
+
+  --vp-button-brand-bg: var(--up-ember);
+  --vp-button-brand-hover-bg: #d45b1b;
+  --vp-button-brand-active-bg: #a3430f;
+  --vp-button-brand-text: #fff;
+  --vp-button-brand-hover-text: #fff;
+  --vp-button-alt-bg: var(--up-raised);
+  --vp-button-alt-border: var(--up-line-strong);
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(100deg, #c1a6cc 0%, #8a86b4 45%, #53aea8 100%);
+  --vp-home-hero-image-background-image: radial-gradient(
+    circle at 50% 50%,
+    rgb(244 156 67 / 0.35),
+    rgb(83 174 168 / 0.25) 45%,
+    transparent 70%
+  );
+  --vp-home-hero-image-filter: blur(64px);
+
+  --vp-code-block-bg: #0e0e10;
+  --vp-local-search-bg: var(--up-raised);
+  --vp-local-search-result-bg: var(--up-base);
+  --vp-local-search-highlight-bg: var(--up-shield);
+  --vp-layout-top-height: 38px;
+}
+
+h1,
+h2,
+h3,
+h4,
+.VPNavBarTitle .title,
+.VPHero .name,
+.VPHero .text,
+.VPFeature .title {
+  font-family: "Work Sans Variable", "Work Sans", ui-sans-serif, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.VPNavBarTitle .title {
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.VPNavBarTitle .title::after {
+  content: "Docs";
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--up-line-strong);
+  border-radius: 999px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--up-dim);
+}
+
+/* Announcement bar, like a hosted docs banner. */
+.up-banner {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  height: var(--vp-layout-top-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  font-size: 13px;
+  color: var(--up-fg);
+  background: linear-gradient(90deg, rgb(186 77 20 / 0.28), rgb(34 99 98 / 0.28));
+  border-bottom: 1px solid var(--up-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.up-banner a {
+  color: var(--up-ember-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.up-banner-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--up-ember-light);
+  box-shadow: 0 0 10px var(--up-ember-light);
+}
+
+.VPNav {
+  top: var(--vp-layout-top-height) !important;
+}
+
+.up-banner-short {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .up-banner {
+    font-size: 12px;
+  }
+  .up-banner-long {
+    display: none;
+  }
+  .up-banner-short {
+    display: inline;
+  }
+}
+
+/* Content */
+.vp-doc h1 {
+  font-weight: 600;
+  font-size: 2.1rem;
+}
+
+.vp-doc h2 {
+  font-weight: 600;
+  border-top-color: var(--up-line);
+}
+
+.vp-doc p.lead {
+  font-size: 1.08rem;
+  color: var(--up-dim);
+  margin-top: -0.25rem;
+}
+
+.vp-doc a {
+  text-underline-offset: 3px;
+}
+
+.vp-doc table {
+  display: table;
+  width: 100%;
+}
+
+.vp-doc th {
+  font-family: var(--vp-font-family-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--up-dim);
+}
+
+.vp-doc tr:nth-child(2n) {
+  background: transparent;
+}
+
+.custom-block {
+  border-radius: 14px;
+}
+
+/* Cards, as on a hosted docs home page. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 20px 0 8px;
+}
+
+.vp-doc .card,
+.card {
+  display: block;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--up-line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgb(250 250 250 / 0.03), transparent);
+  color: var(--up-fg);
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
+}
+
+.vp-doc .card:hover {
+  border-color: var(--up-line-strong);
+  transform: translateY(-1px);
+}
+
+.card .card-kicker {
+  display: block;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--up-shield-light);
+  margin-bottom: 8px;
+}
+
+.card .card-kicker.ember {
+  color: var(--up-ember-light);
+}
+
+.card .card-kicker.violet {
+  color: var(--up-public-light);
+}
+
+.card strong {
+  display: block;
+  font-family: "Work Sans Variable", sans-serif;
+  font-size: 1.02rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.card span.card-body {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--up-dim);
+}
+
+/* A step list with numbered pills. */
+.vp-doc ol.steps {
+  list-style: none;
+  counter-reset: step;
+  padding-left: 0;
+}
+
+.vp-doc ol.steps > li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 44px;
+  margin: 18px 0;
+}
+
+.vp-doc ol.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--up-line-strong);
+  border-radius: 999px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  color: var(--up-dim);
+}
+
+/* Home */
+.VPHome .VPHero .name {
+  font-weight: 650;
+}
+
+.VPHome .VPFeature {
+  border-radius: 16px;
+  border: 1px solid var(--up-line);
+  background: linear-gradient(180deg, rgb(250 250 250 / 0.03), transparent);
+}
+
+.VPHome .VPFeature:hover {
+  border-color: var(--up-line-strong);
+}
+
+.VPHome .vp-doc h2 {
+  border-top: 0;
+  margin-top: 40px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--up-line-strong);
+  border-radius: 999px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--up-dim);
+  vertical-align: 1px;
+}
+
+.pill.public {
+  color: var(--up-public-light);
+  border-color: rgb(193 166 204 / 0.4);
+}
+
+.pill.shielded {
+  color: var(--up-shield-light);
+  border-color: rgb(83 174 168 / 0.45);
+}
+
+.pill.ember {
+  color: var(--up-ember-light);
+  border-color: rgb(244 156 67 / 0.45);
+}

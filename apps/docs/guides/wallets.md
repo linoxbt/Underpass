@@ -1,0 +1,58 @@
+# Wallets
+
+<p class="lead">Underpass uses two wallets: a BNB Chain wallet for the public side and a Zcash wallet for the shielded side. Neither is ever linked to the other on-chain.</p>
+
+## BNB Chain wallet
+
+Connect any wallet that RainbowKit supports: MetaMask, Rabby, Trust Wallet, Coinbase Wallet, or WalletConnect on your phone. Underpass asks you to switch to BNB Chain (chain 56) if you're on another network.
+
+### Two signatures to unlock
+
+The first time you choose **Unlock** in a browser, your wallet asks for two signatures. Neither sends a transaction or costs gas.
+
+| Signature                    | What it is for                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Vault unlock (plain message) | Derives the key that encrypts your vault: the browser store holding one-time keys and your transfers. |
+| Pool keys (typed data)       | Derives your Privacy Pools account keys, which make and spend your notes.                             |
+
+Because the keys come from signatures, the same wallet always produces the same keys. That is how an [encrypted backup](/guides/recovery#back-up-your-vault) opens on another browser.
+
+### Regular wallets only
+
+The wallet must be an EOA, a regular wallet with a private key. Smart-contract wallets (Safe, Argent and other ERC-1271 wallets) and some MPC wallets can produce a different signature each time, which would make your vault unreadable on the next visit. Underpass checks this and refuses such wallets with a clear message. EIP-7702 accounts, which are EOAs with delegated code, are supported.
+
+### The first deposit registers your account
+
+The first time you deposit, Privacy Pools needs your account registered in its keystore contract. Your wallet asks for that transaction just before the deposit. It happens once per wallet.
+
+## Zcash wallet: NoirWallet
+
+Underpass connects to NoirWallet in two ways:
+
+- **Browser extension.** Choose **Connect NoirWallet** in the header or on the Bridge page.
+- **Phone app over WalletConnect.** On mainnet, the connect dialog also offers a QR code you scan with the NoirWallet app.
+
+Once connected, the header shows your shielded address. The Bridge card shows your shielded balance and uses your address as the default recipient.
+
+### It stays connected
+
+When you refresh the page, Underpass reconnects the wallet you used last without asking again. The extension answers if this site is still approved in it; WalletConnect restores its saved session. If you choose **Disconnect**, Underpass forgets the wallet until you connect again.
+
+::: info If the extension was locked
+If NoirWallet was locked when the page loaded, the silent reconnect fails and Underpass forgets the wallet. Unlock NoirWallet and connect once more.
+:::
+
+### Shielded addresses only
+
+Bridge-out payouts go only to shielded receivers.
+
+- A **unified address** (`u1…`) can carry a transparent receiver next to its shielded ones. Underpass removes the transparent receiver before quoting. Your wallet still owns the Sapling and Orchard receivers that remain, so it still sees the ZEC.
+- A **transparent address** (`t1…`) is refused. Paying it would publish the amount and the recipient.
+
+You can use any Zcash wallet as the bridge-out recipient by pasting its unified address. Bridge in needs NoirWallet, because Underpass asks the wallet to pay from its shielded balance.
+
+## Wallet privacy tips
+
+- Use a Zcash address that has never been linked to your identity.
+- For a [private exit](/guides/private-exit), use a brand-new BNB address, not the wallet you deposited from.
+- Your wallet's RPC and the services your browser talks to can see your IP address. Use a VPN or Tor if that matters to you. See [What each service sees](/privacy/model#what-each-service-sees).
