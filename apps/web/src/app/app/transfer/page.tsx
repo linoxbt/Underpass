@@ -15,13 +15,15 @@ import { RequireUnlock } from "@/components/app/unlock";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
 import { fundBridgeIn, ragequitIn } from "@/lib/flows/in";
-import { ragequitOut } from "@/lib/flows/out";
+import { discardDraftOut, ragequitOut, resumeDraftDeposit } from "@/lib/flows/out";
 import { bscAddress, bscTx, fmtBnb, fmtZec, short, zecTx } from "@/lib/format";
 import { withTransferLock } from "@/lib/locks";
 import { sweepOneTime } from "@/lib/flows/sweep";
 import { loadTransfer, saveTransfer } from "@/lib/transfers";
 import { useSession } from "@/lib/session";
+import { useSendTx } from "@/lib/use-send-tx";
 import { useZcashWallet } from "@/lib/zcash";
+import { useRouter } from "next/navigation";
 
 export default function TransferPage() {
   return (
@@ -96,6 +98,8 @@ function Actions({ t }: { t: Transfer }) {
   const [err, setErr] = useState<string | null>(null);
   const [sweepTo, setSweepTo] = useState("");
   const [info, setInfo] = useState<string | null>(null);
+  const sendTx = useSendTx();
+  const router = useRouter();
   /**
    * A user action holds the transfer's lock (waiting out a background step in any tab) and
    * refuses to act on a copy another tab has since moved on.
@@ -141,6 +145,54 @@ function Actions({ t }: { t: Transfer }) {
         >
           Try again from “{t.resumeStep}”
         </button>
+      </>
+    );
+  } else if (t.direction === "out" && t.step === "draft") {
+    body = (
+      <>
+        <Notice tone="warn">
+          This deposit was prepared but Underpass never saw your wallet send it. “Check deposit”
+          looks for it on-chain first and only asks your wallet again if it isn’t there.
+        </Notice>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy || !s.pool || !sendTx || !s.owner}
+            onClick={() =>
+              run(async () => {
+                if (!s.pool || !sendTx || !s.owner) throw new Error("Unlock and connect first.");
+                return resumeDraftDeposit(
+                  { vault, pool: s.pool, owner: s.owner },
+                  t as OutTransfer,
+                  sendTx,
+                );
+              })
+            }
+          >
+            Check deposit
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setErr(null);
+              withTransferLock(t.id, () => discardDraftOut({ vault }, t as OutTransfer))
+                .then(async () => {
+                  await s.refresh();
+                  router.push("/app/activity");
+                })
+                .catch((e: unknown) =>
+                  setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
+                )
+                .finally(() => setBusy(false));
+            }}
+          >
+            Discard
+          </button>
+        </div>
       </>
     );
   } else if (t.direction === "in" && t.step === "funding") {

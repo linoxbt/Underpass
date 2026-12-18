@@ -17,7 +17,8 @@ import {
   swapOutcome,
   type OutTransfer,
 } from "@underpass/core";
-import { hexToBigInt, numberToHex, type Address, type Hex } from "viem";
+import type { PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
+import { type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { env } from "../env";
 import { duration } from "../format";
@@ -31,8 +32,17 @@ import {
   submitDepositTx,
   submitPayoutIntent,
 } from "../oneclick";
-import { ensureKeystore, findNote, poolNotes, savePool, type PoolSession } from "../pools";
-import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
+import {
+  loadDepositRecord,
+  nativeAsset,
+  prepareDeposit,
+  recordDepositSent,
+  restoreDepositSecret,
+  settleDeposit,
+  type DepositRecord,
+} from "../deposit";
+import { findNote, savePool, type PoolSession } from "../pools";
+import { discardTransfer, loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
 import {
   MINUTE,
@@ -76,55 +86,131 @@ function secureRandom01(): number {
   return (n ?? 0) / 2 ** 32;
 }
 
-function nativeAsset(): Address {
-  const pools = network.privacyPools;
-  if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
-  return pools.nativeAsset;
+/** Sends a prepared transaction from the user's wallet and returns its hash. */
+export type SendTx = (tx: PreparedTransaction) => Promise<Hex>;
+
+/** True when the wallet says the user declined, so nothing was sent. */
+function declined(e: unknown): boolean {
+  const code = (e as { code?: unknown; cause?: { code?: unknown } } | null)?.code;
+  const causeCode = (e as { cause?: { code?: unknown } } | null)?.cause?.code;
+  return code === 4001 || causeCode === 4001 || /user (rejected|denied)/i.test(errorMessage(e));
 }
 
 /**
  * Step 1 of bridge out: deposit BNB into the pool from the user's wallet. The deposit is
  * public by design; the privacy comes from the withdrawal the pool later makes on its own.
+ * See `lib/deposit.ts` for why the note is saved before the wallet sends anything.
  */
 export async function startBridgeOut(
   ctx: OutContext,
   input: { amountWei: bigint; zcashRecipient: string; hold?: boolean },
+  sendTx: SendTx,
 ): Promise<OutTransfer> {
-  const now = Date.now();
-  let t = createTransfer("out", network.network, newTransferId(), now, {
+  let t = createTransfer("out", network.network, newTransferId(), Date.now(), {
     amountIn: input.amountWei.toString(),
     zcashRecipient: input.zcashRecipient,
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
   });
   await saveTransfer(ctx.vault, t);
 
-  await ensureKeystore(ctx.pool);
-  const before = new Set((await poolNotes(ctx.pool)).map((n) => n.commitment.toLowerCase()));
-  const receipt = await ctx.pool.deposit({
-    tokenId: nativeAsset(),
-    value: numberToHex(input.amountWei),
-  });
-  t = applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: receipt.txHash } });
-  if (!receipt.status) {
-    t = applyEvent(t, "fail", Date.now(), { error: "The deposit transaction reverted." });
-    await saveTransfer(ctx.vault, t);
-    return t;
-  }
-  await ctx.pool.discoverNotes();
-  const note = (await poolNotes(ctx.pool)).find((n) => !before.has(n.commitment.toLowerCase()));
-  t = applyEvent(t, "deposit_confirmed", Date.now(), {
-    facts: note
-      ? {
-          noteCommitment: note.commitment,
-          poolLabel: note.label.toString(),
-          noteValue: hexToBigInt(note.value).toString(),
-        }
-      : {},
-    ...(note ? {} : { note: "Deposit mined; the note will appear once discovery catches up." }),
-  });
-  await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+  // Builds the deposit proof (in the proving worker) and saves the note before sending.
+  const record = await prepareDeposit(ctx.vault, t.id, ctx.pool, input.amountWei);
+  t = {
+    ...t,
+    facts: {
+      ...t.facts,
+      noteCommitment: record.pendingNote.commitment,
+      poolLabel: record.pendingNote.label.toString(),
+      noteValue: input.amountWei.toString(),
+    },
+    updatedAt: Date.now(),
+  };
   await saveTransfer(ctx.vault, t);
-  return t;
+
+  let hash: Hex;
+  try {
+    hash = await sendTx(record.tx);
+  } catch (e) {
+    if (declined(e)) {
+      await discardTransfer(ctx.vault, t.id);
+      throw new Error("You declined the deposit in your wallet. Nothing was sent.");
+    }
+    // The wallet may or may not have sent it; the transfer page checks the chain.
+    throw e;
+  }
+  const sent = await recordDepositSent(ctx.vault, t.id, record, hash);
+  t = applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: hash } });
+  await saveTransfer(ctx.vault, t);
+
+  await publicClient.waitForTransactionReceipt({ hash, timeout: 180_000 }).catch(() => null);
+  const settled = await settleOutDeposit(ctx, t, sent);
+  return settled.transfer;
+}
+
+/**
+ * A draft whose deposit was prepared but whose hash never got saved (the page closed while
+ * the wallet was open, or the wallet errored). The ASP's snapshot shows whether a deposit
+ * with this note's commitment reached the chain; if so it is adopted, otherwise the same
+ * prepared deposit may be sent again.
+ */
+export async function resumeDraftDeposit(
+  ctx: OutContext,
+  t: OutTransfer,
+  sendTx: SendTx,
+): Promise<OutTransfer> {
+  const record = await loadDepositRecord(ctx.vault, t.id);
+  if (!record) throw new Error("This transfer has no prepared deposit.");
+  let sent = record;
+  if (!record.txHash) {
+    const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
+    const hash = onChain ? onChain.txHash : await sendTx(record.tx);
+    sent = await recordDepositSent(ctx.vault, t.id, record, hash);
+  }
+  let next = applyEvent(t, "deposit_sent", Date.now(), {
+    facts: { depositTx: sent.txHash as Hex },
+  });
+  await saveTransfer(ctx.vault, next);
+  next = (await settleOutDeposit(ctx, next, sent)).transfer;
+  return next;
+}
+
+/** Deletes a draft whose deposit never reached the chain. */
+export async function discardDraftOut(ctx: { vault: Vault }, t: OutTransfer): Promise<void> {
+  if (t.step !== "draft") throw new Error("Only a deposit that was never sent can be discarded.");
+  const record = await loadDepositRecord(ctx.vault, t.id);
+  if (record) {
+    const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
+    if (onChain) {
+      throw new Error("This deposit is on-chain. Use “Check deposit” to pick it up instead.");
+    }
+  }
+  await discardTransfer(ctx.vault, t.id);
+}
+
+async function settleOutDeposit(
+  ctx: OutContext,
+  t: OutTransfer,
+  record: DepositRecord,
+): Promise<Advance<OutTransfer>> {
+  const r = await settleDeposit(ctx.pool, record);
+  if (r.state === "pending") {
+    return { transfer: t, waitMs: 15 * SECOND, detail: "Deposit pending on BNB Chain" };
+  }
+  const next =
+    r.state === "reverted"
+      ? applyEvent(t, "fail", Date.now(), { error: "The deposit transaction reverted." })
+      : applyEvent(t, "deposit_confirmed", Date.now(), {
+          facts: {
+            noteCommitment: r.commitment,
+            poolLabel: r.label,
+            noteValue: r.value.toString(),
+          },
+        });
+  if (r.state === "confirmed") {
+    await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+  }
+  await saveTransfer(ctx.vault, next);
+  return { transfer: next };
 }
 
 /** Moves a bridge-out transfer forward by one step, without asking the user anything. */
@@ -138,8 +224,19 @@ export async function advanceBridgeOut(
   };
   try {
     switch (t.step) {
+      case "depositing": {
+        const record = await loadDepositRecord(ctx.vault, t.id);
+        if (!record) throw new Error("This transfer has no deposit record.");
+        return await settleOutDeposit(ctx, t, record);
+      }
+
       case "awaiting_asp": {
         await ctx.pool.discoverNotes();
+        // Discovery rebuilds notes without their deposit secret; put it back from the record.
+        const record = await loadDepositRecord(ctx.vault, t.id);
+        if (record && (await restoreDepositSecret(ctx.pool, record.pendingNote))) {
+          await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+        }
         if (!t.facts.noteCommitment) {
           return { transfer: t, waitMs: MINUTE, detail: "Looking for the deposit's note" };
         }
@@ -531,6 +628,10 @@ async function trackPayout(
 /** Exit a rejected deposit back to the depositing wallet (the pool's ragequit). */
 export async function ragequitOut(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
   if (!t.facts.noteCommitment) throw new Error("This transfer has no note.");
+  // Ragequit proves the deposit secret; make sure discovery hasn't left the note without it.
+  await ctx.pool.discoverNotes();
+  const record = await loadDepositRecord(ctx.vault, t.id);
+  if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
   const receipt = await ctx.pool.rageQuit({ commitment: t.facts.noteCommitment as Hex });
   let next = applyEvent(t, "ragequit_sent", Date.now(), { facts: { ragequitTx: receipt.txHash } });
   if (receipt.status) next = applyEvent(next, "ragequit_confirmed", Date.now());

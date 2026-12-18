@@ -60,6 +60,7 @@ export async function signTransfer(
   key: OneTimeKey,
   to: Address,
   value: bigint,
+  data?: Hex,
 ): Promise<{ hash: Hex; raw: Hex }> {
   const wallet = oneTimeWallet(key);
   const request = await wallet.prepareTransactionRequest({
@@ -67,6 +68,7 @@ export async function signTransfer(
     chain: network.bsc,
     to,
     value,
+    ...(data ? { data } : {}),
   });
   const raw = await wallet.signTransaction(request);
   return { hash: keccak256(raw), raw };

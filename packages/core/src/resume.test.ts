@@ -3,7 +3,6 @@ import {
   WITHDRAW_GRACE_MS,
   isDroppedSendError,
   resumeSignedSend,
-  resumeInDeposit,
   resumeWithdrawing,
 } from "./resume";
 
@@ -77,28 +76,5 @@ describe("isDroppedSendError", () => {
   it("leaves network and balance errors alone", () => {
     expect(isDroppedSendError("fetch failed")).toBe(false);
     expect(isDroppedSendError("insufficient funds for gas * price + value")).toBe(false);
-  });
-});
-
-describe("resumeInDeposit", () => {
-  it("records a deposit that went through before a reload", () => {
-    expect(resumeInDeposit({ hasNote: true, pendingTx: false, balance: 0n, depositWei: 10n })).toBe(
-      "record",
-    );
-  });
-  it("deposits once the BNB, plus something for gas, has arrived", () => {
-    expect(
-      resumeInDeposit({ hasNote: false, pendingTx: false, balance: 11n, depositWei: 10n }),
-    ).toBe("deposit");
-  });
-  it("waits for a deposit that is still pending, rather than sending a second one", () => {
-    expect(
-      resumeInDeposit({ hasNote: false, pendingTx: true, balance: 11n, depositWei: 10n }),
-    ).toBe("wait");
-  });
-  it("waits while the BNB hasn't arrived", () => {
-    expect(
-      resumeInDeposit({ hasNote: false, pendingTx: false, balance: 10n, depositWei: 10n }),
-    ).toBe("wait");
   });
 });
