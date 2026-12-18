@@ -53,6 +53,10 @@ This is expected on a quiet pool. The gate needs 24 hours and 5 later BNB deposi
 
 A step failed in a way Underpass won't retry by itself. The transfer page shows the reason. Choose **Try again from "…"**. Your saved progress is kept, so retrying never sends a second deposit or signs a second transfer.
 
+### "Couldn't read the pool … Trying again in 2 minutes"
+
+While a bridge waits for the ASP or the anonymity gate, Underpass only reads. If a read fails (a busy BNB node, a slow ASP), it tries again on its own every 2 minutes. Nothing has moved and nothing needs doing. A transfer that showed **Needs attention** for this reason before the fix resumes by itself the next time you open Underpass.
+
 ### A swap quote expired or 1Click was unavailable
 
 Underpass retries 1Click outages every minute. Relayer fee quotes last about 60 seconds, so a slow proof means a fresh quote is fetched automatically.

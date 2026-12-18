@@ -20,6 +20,8 @@ import {
   swapOutcome,
   type OutTransfer,
   type Transfer,
+  canAutoRetry,
+  READ_ONLY_STEPS,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
 import { type Address, type Hex } from "viem";
@@ -328,6 +330,7 @@ export async function advanceBridgeOut(
     await saveTransfer(ctx.vault, next);
     return { transfer: next, ...extra };
   };
+  if (canAutoRetry(t)) return save(applyEvent(t, "retry", Date.now()));
   try {
     switch (t.step) {
       case "draft": {
@@ -509,6 +512,14 @@ export async function advanceBridgeOut(
     // A 1Click outage that outlasted the client's own retries: wait and try this step again.
     if ((e instanceof OneClickError || e instanceof RelayerQuoteError) && e.retryable) {
       return { transfer: latest, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
+    }
+    // Waiting steps only read; a read that failed is tried again rather than stopping here.
+    if (READ_ONLY_STEPS.includes(latest.step)) {
+      return {
+        transfer: latest,
+        waitMs: 2 * MINUTE,
+        detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in 2 minutes.`,
+      };
     }
     return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
   }

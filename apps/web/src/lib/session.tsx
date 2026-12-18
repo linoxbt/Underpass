@@ -1,6 +1,12 @@
 "use client";
 
-import { isDelegatedEoaCode, isTerminal, WAITS_FOR_USER, type Transfer } from "@underpass/core";
+import {
+  canAutoRetry,
+  isDelegatedEoaCode,
+  isTerminal,
+  WAITS_FOR_USER,
+  type Transfer,
+} from "@underpass/core";
 import {
   createContext,
   useCallback,
@@ -179,7 +185,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // for it on-chain (reads only), so it is adopted without the user asking.
       const lookingForDeposit = draftMayHaveDeposited(t);
       if (isTerminal(t) || running.current.has(t.id)) continue;
-      if (WAITS_FOR_USER.includes(t.step) && !lookingForDeposit) continue;
+      // So is a failure in a step that only reads: it resumes without the user (canAutoRetry).
+      if (WAITS_FOR_USER.includes(t.step) && !lookingForDeposit && !canAutoRetry(t)) continue;
       if (paused.has(t.id)) continue;
       if (t.direction === "out" && !pool) continue;
       const due = live[t.id]?.nextAt ?? 0;

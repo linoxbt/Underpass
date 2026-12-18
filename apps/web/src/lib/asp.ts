@@ -12,7 +12,18 @@ type SnapshotDeposit = {
   asset: string;
 };
 
-type Snapshot = { snapshotBlockNumber: string; generatedAt: string; deposits: SnapshotDeposit[] };
+type SnapshotLeaf = { leaf: string | null; leafIndex: string | null };
+
+type Snapshot = {
+  snapshotBlockNumber: string;
+  generatedAt: string;
+  deposits: SnapshotDeposit[];
+  leaves?: SnapshotLeaf[];
+  keystoreLeaves?: SnapshotLeaf[];
+};
+
+/** A leaf cache the SDK can start from, in its own format: 32-byte hex, index-aligned. */
+export type LeafSeed = { toBlock: bigint; leaves: Hex[] };
 
 export type PoolDeposit = PoolDepositEvent & {
   commitment: bigint;
@@ -25,14 +36,39 @@ export type PoolActivity = {
   deposits: PoolDeposit[];
   generatedAt: string;
   snapshotBlock: bigint;
+  /** The pool's state tree and keystore tree up to `snapshotBlock`, when the ASP sent them whole. */
+  seeds: { state: LeafSeed | undefined; keystore: LeafSeed | undefined };
 };
+
+/**
+ * Turns snapshot leaf rows into an SDK leaf seed, or nothing if any row is missing or out of
+ * place: a seed with a gap would build the wrong tree, and without one the SDK reads the chain.
+ */
+export function leafSeed(rows: SnapshotLeaf[] | undefined, toBlock: bigint): LeafSeed | undefined {
+  if (!rows) return undefined;
+  const leaves: Hex[] = [];
+  for (const [i, row] of rows.entries()) {
+    if (row.leaf === null || row.leafIndex === null) return undefined;
+    let index: bigint, value: bigint;
+    try {
+      index = BigInt(row.leafIndex);
+      value = BigInt(row.leaf);
+    } catch {
+      return undefined;
+    }
+    if (index !== BigInt(i) || value < 0n || value >= 2n ** 256n) return undefined;
+    leaves.push(`0x${value.toString(16).padStart(64, "0")}`);
+  }
+  return { toBlock, leaves };
+}
 
 const TTL_MS = 60_000;
 let cache: { at: number; value: Promise<PoolActivity> } | undefined;
 
 /**
  * Every pool deposit, from the ASP's public event snapshot. The anonymity gate and the
- * privacy receipt count from this, so no archive RPC is needed (Phase 1 finding).
+ * privacy receipt count from this, so no archive RPC is needed (Phase 1 finding). Its tree
+ * leaves also seed each pool session, so the SDK reads only recent blocks from the chain.
  */
 export function loadPoolActivity(): Promise<PoolActivity> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.value;
@@ -43,9 +79,14 @@ export function loadPoolActivity(): Promise<PoolActivity> {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`ASP snapshot: HTTP ${String(res.status)}`);
     const snap = (await res.json()) as Snapshot;
+    const snapshotBlock = BigInt(snap.snapshotBlockNumber);
     return {
       generatedAt: snap.generatedAt,
-      snapshotBlock: BigInt(snap.snapshotBlockNumber),
+      snapshotBlock,
+      seeds: {
+        state: leafSeed(snap.leaves, snapshotBlock),
+        keystore: leafSeed(snap.keystoreLeaves, snapshotBlock),
+      },
       deposits: snap.deposits.map((d) => ({
         asset: d.asset,
         commitment: BigInt(d.outputCommitment),

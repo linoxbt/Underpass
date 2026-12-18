@@ -146,6 +146,24 @@ export const WAITS_FOR_USER: readonly (OutStep | InStep)[] = [
 ];
 
 /**
+ * Steps that only read: waiting for the ASP's review and for the anonymity gate. An error
+ * there (a node that has pruned old logs, an ASP timeout) moves nothing, so it is retried
+ * in place instead of failing the transfer.
+ */
+export const READ_ONLY_STEPS: readonly (OutStep | InStep)[] = ["awaiting_asp", "gated"];
+
+/**
+ * Whether a failed transfer can be resumed without asking the user: it failed in a step that
+ * only reads, so trying it again can't send anything twice. Covers transfers that failed
+ * there before such errors were retried in place.
+ */
+export function canAutoRetry(t: Transfer): boolean {
+  return (
+    t.step === "failed" && t.resumeStep !== undefined && READ_ONLY_STEPS.includes(t.resumeStep)
+  );
+}
+
+/**
  * Whether BNB may sit on the transfer's one-time address for the user to sweep out: after a
  * refund or a ragequit, and after any failure once the one-time address exists (a withdrawal
  * that landed late, a reverted forward, a failed swap or pool deposit). The sweep itself

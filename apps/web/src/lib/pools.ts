@@ -5,6 +5,7 @@ import {
   type ProtocolKeys,
 } from "@0xbow/privacy-pools-v2-sdk";
 import { createPublicClient, numberToHex, type Address, type Hex, type WalletClient } from "viem";
+import { loadPoolActivity, type PoolActivity } from "./asp";
 import { network } from "./network";
 import { sharedProver } from "./prover";
 import { loadRelayer } from "./relayer";
@@ -65,7 +66,7 @@ export type OpenPoolOptions = {
 export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
   const pools = network.privacyPools;
   if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
-  const { info } = await loadRelayer();
+  const [{ info }, seeds] = await Promise.all([loadRelayer(), leafSeeds()]);
   const config = {
     chainId: network.bsc.id,
     rpcUrl: opts.ownAccount ? poolAccountRpcUrl : bscRpcUrl,
@@ -85,6 +86,8 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
     aspUrl: pools.aspUrl,
     circuitGatewayUrls: circuitGatewayUrls(),
     circuitManifest: CIRCUIT_MANIFEST,
+    stateLeafCacheSeed: seeds.state,
+    keystoreLeafCacheSeed: seeds.keystore,
   } as Parameters<typeof PoolSessionBuilder.create>[0];
   // Proofs run in a Web Worker so the page stays responsive while they compute.
   // The SDK's own RPC client is a bare URL with no fallback; this one retries and falls back.
@@ -103,6 +106,23 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
     if (saved) await session.importAccount(saved);
   }
   return session;
+}
+
+/**
+ * The pool's tree leaves from the ASP snapshot. Without them the SDK rebuilds both trees
+ * from the deployment block with getLogs, which public BSC nodes no longer serve: they keep
+ * only recent history. With them it reads just the blocks since the snapshot. A wrong leaf
+ * can only make a proof fail on chain, never move funds, and without a snapshot the SDK
+ * falls back to reading the chain as before.
+ */
+async function leafSeeds(): Promise<PoolActivity["seeds"]> {
+  const none = { state: undefined, keystore: undefined };
+  if (network.bsc.id !== 56) return none;
+  try {
+    return (await loadPoolActivity()).seeds;
+  } catch {
+    return none;
+  }
 }
 
 export async function savePool(session: PoolSession, vault: { store: Vault; name: string }) {

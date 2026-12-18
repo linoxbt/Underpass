@@ -5,6 +5,7 @@
  * that a later step needs but nobody saved shows up here as a failure.
  */
 import {
+  applyEvent,
   CONFIDENTIAL_VERIFIER,
   ONE_CLICK_ASSETS,
   confidentialAccountId,
@@ -621,6 +622,41 @@ describe("bridge out, end to end", () => {
     });
     r = await tick(t.id);
     expect(r.transfer.step).toBe("refunded");
+  });
+
+  it("keeps waiting when the pool can't be read, instead of stopping", async () => {
+    const { t, commitment } = await depositedAndApproved();
+    pool.discoverNotes.mockRejectedValueOnce(
+      new Error(
+        "Note discovery scan failed: Event log fetch failed: Request exceeds defined limit.",
+      ),
+    );
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(r.waitMs).toBe(2 * 60_000);
+    expect(r.detail).toContain("Trying again");
+    expect(((await loadTransfer(vault, t.id)) as OutTransfer).step).toBe("awaiting_asp");
+
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+  });
+
+  it("resumes a transfer that failed while only waiting for the ASP", async () => {
+    const { t } = await depositedAndApproved();
+    const failed = applyEvent(t, "fail", Date.now(), { error: "Event log fetch failed" });
+    await saveTransfer(vault, failed);
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(r.transfer.resumeStep).toBeUndefined();
+  });
+
+  it("does not resume a failure in a step that sends", async () => {
+    const { t } = await depositedAndApproved();
+    const failed = { ...applyEvent(t, "fail", Date.now()), resumeStep: "swapping" as const };
+    await saveTransfer(vault, failed);
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("failed");
   });
 
   it("stops at rejected when the ASP declines the deposit", async () => {

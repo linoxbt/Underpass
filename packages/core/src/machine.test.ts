@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TransferId } from "./bridge";
 import {
   applyEvent,
+  canAutoRetry,
   createTransfer,
   InvalidTransition,
   isTerminal,
@@ -153,5 +154,19 @@ describe("bridge in", () => {
   it("goes back to draft when the deposit address expires unfunded", () => {
     const t = applyEvent(createTransfer("in", "mainnet", id, 1), "quote_accepted", 2);
     expect(applyEvent(t, "quote_expired", 3).step).toBe("draft");
+  });
+});
+
+describe("canAutoRetry", () => {
+  const base: OutTransfer = createTransfer("out", "mainnet", "t-retry" as TransferId, 1);
+  it("resumes a failure in a step that only reads", () => {
+    for (const s of ["awaiting_asp", "gated"] as const) {
+      expect(canAutoRetry({ ...base, step: "failed", resumeStep: s })).toBe(true);
+    }
+  });
+  it("leaves other failures and live steps to the user", () => {
+    expect(canAutoRetry({ ...base, step: "failed", resumeStep: "swapping" })).toBe(false);
+    expect(canAutoRetry({ ...base, step: "failed" })).toBe(false);
+    expect(canAutoRetry({ ...base, step: "awaiting_asp" })).toBe(false);
   });
 });

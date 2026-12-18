@@ -8,6 +8,8 @@ import {
   swapOutcome,
   zatsToZecString,
   type InTransfer,
+  canAutoRetry,
+  READ_ONLY_STEPS,
 } from "@underpass/core";
 import { hexToBigInt, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
@@ -228,6 +230,7 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
     await saveTransfer(ctx.vault, next);
     return { transfer: next, ...extra };
   };
+  if (canAutoRetry(t)) return save(applyEvent(t, "retry", Date.now()));
   try {
     switch (t.step) {
       case "funding": {
@@ -318,6 +321,14 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
     // A 1Click outage that outlasted the client's own retries: wait and try this step again.
     if (e instanceof OneClickError && e.retryable) {
       return { transfer: latest, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
+    }
+    // Waiting steps only read; a read that failed is tried again rather than stopping here.
+    if (READ_ONLY_STEPS.includes(latest.step)) {
+      return {
+        transfer: latest,
+        waitMs: 2 * MINUTE,
+        detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in 2 minutes.`,
+      };
     }
     return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
   }
