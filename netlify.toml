@@ -1,0 +1,29 @@
+# Underpass is a static export: no server, no functions. Netlify builds apps/web and serves
+# its `out` folder. Secrets don't belong here (this file is public); the 1Click key is set in
+# the Netlify UI as NEXT_PUBLIC_ONE_CLICK_API_KEY and ends up in the browser bundle anyway.
+
+[build]
+  command = "pnpm --filter @underpass/web build"
+  publish = "apps/web/out"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_PUBLIC_NETWORK = "mainnet"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# A wallet app must not be framed by other sites (clickjacking), and shouldn't leak which
+# transfer page a visitor came from.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Content-Security-Policy = "frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+
+# Hashed build assets never change; cache them for a year.
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
