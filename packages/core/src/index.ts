@@ -13,3 +13,4 @@ export * from "./pool";
 export * from "./zcash";
 export * from "./oneclick-response";
 export * from "./relayer-quote";
+export * from "./zcash-ua";

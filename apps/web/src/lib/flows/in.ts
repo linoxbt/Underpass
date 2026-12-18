@@ -3,6 +3,7 @@ import {
   bridgeInQuote,
   resumeSignedSend,
   createTransfer,
+  shieldedPayoutAddress,
   newTransferId,
   swapOutcome,
   zatsToZecString,
@@ -72,13 +73,17 @@ export async function openOneTimePool(vault: Vault, id: string): Promise<PoolSes
 
 /**
  * Quote ZEC → exactly `depositWei` plus pool gas, paid to a fresh one-time BSC address.
- * Refunds go back to the user's shielded address when 1Click takes it, else transparent.
+ * Refunds go back to the shielded receivers of the user's address when 1Click takes it, else
+ * to the transparent address (a refund is the only way a bridge in touches it).
  */
 export async function startBridgeIn(
   ctx: InContext,
   input: { depositWei: bigint; zcash: ZcashSender },
 ): Promise<InTransfer> {
-  const refund = input.zcash.shieldedAddress ?? input.zcash.transparentAddress;
+  const shielded = input.zcash.shieldedAddress
+    ? shieldedPayoutAddress(input.zcash.shieldedAddress, network.network)
+    : undefined;
+  const refund = shielded ?? input.zcash.transparentAddress;
   if (!refund) throw new Error("Connect a Zcash wallet first.");
   const id = newTransferId();
   const key: OneTimeKey = newOneTimeKey();

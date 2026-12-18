@@ -4,13 +4,13 @@ import {
   BNB_DECIMALS,
   HOLD_DEFAULTS,
   formatAmount,
-  isShieldedZcashAddress,
+  shieldedPayoutAddress,
   parseAmount,
   zcashAddressKind,
 } from "@underpass/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge } from "@/components/app/timeline";
@@ -62,15 +62,25 @@ function BridgeOutForm() {
   const wei = parseAmount(amount, BNB_DECIMALS);
   const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
   const kind = to ? zcashAddressKind(to, network.network) : null;
-  const shielded = Boolean(to) && isShieldedZcashAddress(to, network.network);
+  // What the payout is actually sent to: shielded receivers only (see shieldedPayoutAddress).
+  const payout = useMemo(() => {
+    if (!to) return { address: null, error: null, stripped: false };
+    try {
+      const address = shieldedPayoutAddress(to, network.network);
+      return { address, error: null, stripped: address !== to.trim() };
+    } catch (e) {
+      return { address: null, error: e instanceof Error ? e.message : String(e), stripped: false };
+    }
+  }, [to]);
   const amountOk = wei !== null && wei >= min;
-  const ready = amountOk && kind !== null && Boolean(s.pool);
+  const ready = amountOk && payout.address !== null && Boolean(s.pool);
 
   useEffect(() => {
-    if (!amountOk || !kind || wei === null) return;
+    const dest = payout.address;
+    if (!amountOk || !dest || wei === null) return;
     let live = true;
     const h = window.setTimeout(() => {
-      estimateBridgeOut(wei, to)
+      estimateBridgeOut(wei, dest)
         .then((r) => live && (setEst(r), setEstErr(null)))
         .catch(
           (e: unknown) =>
@@ -81,7 +91,7 @@ function BridgeOutForm() {
       live = false;
       window.clearTimeout(h);
     };
-  }, [wei, to, amountOk, kind]);
+  }, [wei, payout.address, amountOk]);
 
   const active = s.transfers.filter((t) => t.direction === "out").slice(0, 4);
 
@@ -120,11 +130,11 @@ function BridgeOutForm() {
         <p className="mt-2 text-sm text-dim">
           {!to
             ? "Connect NoirWallet to use your shielded address, or paste one."
-            : kind === null
-              ? "That is not a Zcash address for this network."
-              : shielded
-                ? `Shielded (${kind}) address. The payout lands straight in the shielded pool.`
-                : "Transparent address. It works, but the payout is public on Zcash."}
+            : payout.error
+              ? payout.error
+              : payout.stripped
+                ? "Unified address with a transparent receiver. Underpass pays only its shielded receivers, so the payout lands in the shielded pool."
+                : `Shielded (${kind ?? "unified"}) address. The payout lands straight in the shielded pool.`}
         </p>
 
         {holdAvailable && (
@@ -164,12 +174,13 @@ function BridgeOutForm() {
           className="btn btn-primary mt-7 w-full py-3.5"
           disabled={!ready || busy}
           onClick={() => {
-            if (!s.vault || !s.pool || !s.owner || !sendTx || wei === null) return;
+            if (!s.vault || !s.pool || !s.owner || !sendTx || wei === null || !payout.address)
+              return;
             setBusy(true);
             setErr(null);
             startBridgeOut(
               { vault: s.vault, pool: s.pool, owner: s.owner },
-              { amountWei: wei, zcashRecipient: to, hold },
+              { amountWei: wei, zcashRecipient: payout.address, hold },
               sendTx,
             )
               .then((t) => {
