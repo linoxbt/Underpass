@@ -12,7 +12,7 @@ import {
 } from "viem";
 import { oneTimeAccount, type OneTimeKey } from "../keys";
 import { network } from "../network";
-import { bscRpcUrl } from "../rpc";
+import { bscRpcUrl, walletRpcUrl } from "../rpc";
 
 /** What one call to a flow's `advance` produced. */
 export type Advance<T extends Transfer> = {
@@ -26,6 +26,12 @@ export type Advance<T extends Transfer> = {
 export const publicClient: PublicClient = createPublicClient({
   chain: network.bsc,
   transport: http(bscRpcUrl),
+});
+
+/** Reads about the user's own wallet, on a different RPC provider from one-time traffic. */
+export const walletPublicClient: PublicClient = createPublicClient({
+  chain: network.bsc,
+  transport: http(walletRpcUrl),
 });
 
 export function oneTimeWallet(key: OneTimeKey): WalletClient {
@@ -74,14 +80,69 @@ export async function signTransfer(
   return { hash: keccak256(raw), raw };
 }
 
-/** Sends signed bytes. "Already known" and "nonce too low" mean an earlier send got there. */
+/**
+ * Sends signed bytes. "Already known" means the node has these bytes. "Nonce too low" means
+ * the nonce is used; that is only fine if it was used by these same bytes, which the chain
+ * confirms by knowing the hash.
+ */
 export async function broadcast(raw: Hex): Promise<void> {
   try {
     await publicClient.sendRawTransaction({ serializedTransaction: raw });
   } catch (e) {
-    if (/already known|nonce too low|known transaction/i.test(errorMessage(e))) return;
+    const msg = errorMessage(e);
+    if (/already known|known transaction/i.test(msg)) return;
+    if (/nonce too low/i.test(msg)) {
+      const mine = await publicClient
+        .getTransaction({ hash: keccak256(raw) })
+        .then(() => true)
+        .catch(() => false);
+      if (mine) return;
+      throw new Error("Another transaction already used this nonce. Nothing was sent.");
+    }
     throw e;
   }
+}
+
+/**
+ * Zcash wallet errors that mean the payment certainly did not go out: the user declined, or
+ * the wallet refused the request before signing. Anything else (a timeout, a provider error)
+ * may have been sent, so the app keeps checking 1Click instead of offering to pay again.
+ */
+const ZCASH_NOT_SENT = new Set([
+  "USER_REJECTED",
+  "WALLET_NOT_FOUND",
+  "WALLET_NOT_CONNECTED",
+  "INVALID_INPUT",
+  "UNSUPPORTED_METHOD",
+  "UNSUPPORTED_CHAIN",
+]);
+export function zcashCertainlyNotSent(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  return (typeof code === "string" && ZCASH_NOT_SENT.has(code)) || declined(e);
+}
+
+/** Whether `address` has a transaction in the mempool that hasn't been mined yet. */
+export async function hasPendingTx(address: Address): Promise<boolean> {
+  const [pending, latest] = await Promise.all([
+    publicClient.getTransactionCount({ address, blockTag: "pending" }),
+    publicClient.getTransactionCount({ address, blockTag: "latest" }),
+  ]);
+  return pending > latest;
+}
+
+/** True when a wallet says the user declined, so nothing was sent. */
+export function declined(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  const causeCode = (e as { cause?: { code?: unknown } } | null)?.cause?.code;
+  const name = (e as { name?: unknown } | null)?.name;
+  return (
+    code === 4001 ||
+    code === "USER_REJECTED" ||
+    causeCode === 4001 ||
+    name === "UserRejectedRequestError" ||
+    name === "WalletUserRejectedError" ||
+    /user (rejected|denied|cancel)|rejected by (the )?user|request rejected/i.test(errorMessage(e))
+  );
 }
 
 /** Sends saved bytes again. `dropped` means the node refused them and a re-sign is safe. */

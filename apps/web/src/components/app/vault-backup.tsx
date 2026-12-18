@@ -1,14 +1,18 @@
 "use client";
 
+import { isTerminal } from "@underpass/core";
+import { keccak256, toHex } from "viem";
 import { useRef, useState } from "react";
 import { useSession } from "@/lib/session";
+import { loadTransfers, pauseTransfer } from "@/lib/transfers";
 import { Notice } from "./ui";
 
 type Msg = { tone: "ok" | "bad"; text: string };
 
 /**
- * Download and restore the encrypted vault. The file holds only ciphertext: it opens with
- * the same wallet's signature and nothing else, so it is safe to keep in ordinary storage.
+ * Download and restore the encrypted vault. The file holds only ciphertext that opens with
+ * the same wallet's signature, but anyone who gets both the file and that signature (a
+ * phishing page that asks for it, say) can read the one-time keys: keep it private.
  */
 export function VaultBackup() {
   const s = useSession();
@@ -31,11 +35,12 @@ export function VaultBackup() {
       );
       const a = document.createElement("a");
       a.href = url;
-      a.download = `underpass-vault-${vault.owner.slice(2, 8).toLowerCase()}-${new Date()
-        .toISOString()
-        .slice(0, 10)}.json`;
+      // The file name carries a hash, not the wallet address, so it names no wallet.
+      const tag = keccak256(toHex(`underpass:${vault.owner.toLowerCase()}`)).slice(2, 10);
+      a.download = `underpass-vault-${tag}-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
-      URL.revokeObjectURL(url);
+      // Some browsers start the download after click() returns; free the blob a little later.
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       const n = backup.records.length - 1;
       setMsg({
         tone: "ok",
@@ -59,7 +64,13 @@ export function VaultBackup() {
       } catch {
         throw new Error("That file isn't JSON.");
       }
+      const before = new Set((await loadTransfers(vault)).map((t) => t.id));
       const r = await vault.restoreBackup(json);
+      // An unfinished transfer from the backup may still be running in the browser it came
+      // from. Two browsers signing for one transfer can double-send, so it starts paused.
+      for (const t of await loadTransfers(vault)) {
+        if (!before.has(t.id) && !isTerminal(t)) await pauseTransfer(vault, t.id);
+      }
       await s.refresh();
       setMsg({
         tone: "ok",
@@ -104,6 +115,9 @@ export function VaultBackup() {
           }}
         />
       </div>
+      <p className="text-xs text-faint">
+        Keep the backup private: with your wallet’s signature it opens your one-time keys.
+      </p>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>
   );

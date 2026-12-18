@@ -1,6 +1,6 @@
 "use client";
 
-import { isTerminal, type Transfer } from "@underpass/core";
+import { isDelegatedEoaCode, isTerminal, WAITS_FOR_USER, type Transfer } from "@underpass/core";
 import {
   createContext,
   useCallback,
@@ -11,19 +11,24 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Address } from "viem";
-import { useAccount, useWalletClient } from "wagmi";
+import { size, type Address } from "viem";
+import { useAccount, useConfig, useWalletClient } from "wagmi";
+import { watchAccount } from "wagmi/actions";
 import type { Advance } from "./flows/common";
-import { advanceBridgeIn } from "./flows/in";
+import { walletPublicClient } from "./flows/common";
+import { advanceBridgeIn, closeOneTimePools } from "./flows/in";
 import { advanceBridgeOut } from "./flows/out";
 import { deriveProtocolKeys, poolKeysTypedData } from "./keys";
 import { network } from "./network";
 import { openPool, type PoolSession } from "./pools";
 import { tryTransferLock } from "./locks";
-import { loadTransfer, loadTransfers } from "./transfers";
+import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
 import { Vault, vaultUnlockMessage } from "./vault";
 
 type Live = { detail?: string; nextAt?: number };
+
+/** The shortest gap between two runs of one transfer's step. */
+const MIN_STEP_GAP_MS = 3_000;
 
 type SessionValue = {
   owner: Address | undefined;
@@ -33,6 +38,9 @@ type SessionValue = {
   error: string | null;
   transfers: Transfer[];
   live: Record<string, Live>;
+  /** Transfers restored from a backup that this browser hasn't been told to run yet. */
+  paused: ReadonlySet<string>;
+  resume(id: string): Promise<void>;
   unlock(): Promise<void>;
   lock(): void;
   /** Store or replace a transfer in memory after a flow action saved it to the vault. */
@@ -55,49 +63,87 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [live, setLive] = useState<Record<string, Live>>({});
+  const [paused, setPaused] = useState<ReadonlySet<string>>(new Set());
 
   const lock = useCallback(() => {
     setVault(null);
     setPool(null);
     setTransfers([]);
     setLive({});
+    setPaused(new Set());
+    closeOneTimePools();
   }, []);
 
+  // A different wallet means a different vault and pool account: lock rather than keep the
+  // old one's keys in memory.
+  const config = useConfig();
+  useEffect(
+    () =>
+      watchAccount(config, {
+        onChange(account, prev) {
+          if (account.address?.toLowerCase() !== prev.address?.toLowerCase()) lock();
+        },
+      }),
+    [config, lock],
+  );
+
+  const unlocking$ = useRef(false);
   const unlock = useCallback(async () => {
     if (!address || !walletClient) {
       setError("Connect a BNB Chain wallet first.");
       return;
     }
+    if (unlocking$.current) return;
+    unlocking$.current = true;
     setUnlocking(true);
     setError(null);
     try {
-      const sig = await walletClient.signMessage({
-        account: address,
-        message: vaultUnlockMessage(address),
-      });
-      const v = await Vault.open(address, sig);
-      setVault(v);
-      setTransfers(await loadTransfers(v));
-      if (network.privacyPools) {
+      // Keys come from signatures, so the signature must be the same on every visit. A smart
+      // contract wallet (EIP-1271) can't promise that; an EIP-7702 delegated account can.
+      const code = await walletPublicClient.getCode({ address });
+      if (code && code !== "0x" && !isDelegatedEoaCode(code)) {
+        throw new Error(
+          "This wallet is a smart contract. Underpass needs a regular wallet (an EOA) whose " +
+            "signatures are the same every time.",
+        );
+      }
+      // Already unlocked for this wallet (say the pool signature was declined): only the pool
+      // step is left.
+      let v = vault && vault.owner.toLowerCase() === address.toLowerCase() ? vault : null;
+      if (!v) {
+        const sig = await walletClient.signMessage({
+          account: address,
+          message: vaultUnlockMessage(address),
+        });
+        if (size(sig) !== 65) throw new Error("The wallet returned a non-standard signature.");
+        v = await Vault.open(address, sig);
+        setVault(v);
+        setTransfers(await loadTransfers(v));
+        setPaused(await pausedTransfers(v));
+      }
+      if (network.privacyPools && !pool) {
         const poolSig = await walletClient.signTypedData({
           account: address,
           ...poolKeysTypedData(address, network.bsc.id),
         });
+        if (size(poolSig) !== 65) throw new Error("The wallet returned a non-standard signature.");
         setPool(
           await openPool({
             owner: address,
             keys: deriveProtocolKeys(address, poolSig),
             walletClient,
             vault: { store: v, name: `pool/${address.toLowerCase()}` },
+            ownAccount: true,
           }),
         );
       }
     } catch (e) {
       setError(e instanceof Error ? (e.message.split("\n")[0] ?? e.message) : String(e));
     } finally {
+      unlocking$.current = false;
       setUnlocking(false);
     }
-  }, [address, walletClient]);
+  }, [address, walletClient, vault, pool]);
 
   const upsert = useCallback((t: Transfer) => {
     setTransfers((all) =>
@@ -106,8 +152,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (vault) setTransfers(await loadTransfers(vault));
+    if (!vault) return;
+    setTransfers(await loadTransfers(vault));
+    setPaused(await pausedTransfers(vault));
   }, [vault]);
+
+  const resume = useCallback(
+    async (id: string) => {
+      if (!vault) return;
+      await resumeTransfer(vault, id);
+      setPaused(await pausedTransfers(vault));
+    },
+    [vault],
+  );
 
   // Background runner: advance every unfinished transfer, one at a time per transfer.
   const running = useRef(new Set<string>());
@@ -115,10 +172,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!vault || vault.owner.toLowerCase() !== address?.toLowerCase()) return;
     const timers: number[] = [];
     for (const t of transfers) {
-      if (isTerminal(t) || t.step === "failed" || t.step === "draft" || running.current.has(t.id))
-        continue;
-      if (t.direction === "out" && (t.step === "rejected" || !pool)) continue;
-      if (t.direction === "in" && t.step === "rejected") continue;
+      // Terminal steps and steps that wait for the user (a draft, a rejected deposit, a note
+      // sitting in the pool, a failure) have nothing for the runner to do.
+      if (isTerminal(t) || WAITS_FOR_USER.includes(t.step) || running.current.has(t.id)) continue;
+      if (paused.has(t.id)) continue;
+      if (t.direction === "out" && !pool) continue;
       const due = live[t.id]?.nextAt ?? 0;
       const delay = Math.max(0, due - Date.now());
       timers.push(
@@ -145,11 +203,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 return;
               }
               upsert(r.value.transfer);
+              // A step that names no wait still pauses briefly, so a step that keeps returning
+              // without progress can't spin.
               setLive((l) => ({
                 ...l,
                 [t.id]: {
                   ...(r.value.detail ? { detail: r.value.detail } : {}),
-                  ...(r.value.waitMs ? { nextAt: Date.now() + r.value.waitMs } : {}),
+                  nextAt: Date.now() + Math.max(r.value.waitMs ?? 0, MIN_STEP_GAP_MS),
                 },
               }));
             })
@@ -168,7 +228,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       );
     }
     return () => timers.forEach((id) => window.clearTimeout(id));
-  }, [transfers, vault, pool, live, upsert, address]);
+  }, [transfers, vault, pool, live, paused, upsert, address]);
 
   // A different wallet means a different vault and pool account: treat it as locked.
   const sameOwner = Boolean(vault && vault.owner.toLowerCase() === address?.toLowerCase());
@@ -181,12 +241,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       error,
       transfers: sameOwner ? transfers : [],
       live,
+      paused,
+      resume,
       unlock,
       lock,
       upsert,
       refresh,
     }),
     [
+      paused,
+      resume,
       address,
       sameOwner,
       vault,

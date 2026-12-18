@@ -1,11 +1,20 @@
-import { applyEvent, needsSweep, resumeSignedSend, type Transfer } from "@underpass/core";
-import { getAddress, isAddress, type Address, type Hex } from "viem";
+import {
+  applyEvent,
+  checkExitRecipient,
+  isDelegatedEoaCode,
+  needsSweep,
+  resumeSignedSend,
+  type Transfer,
+} from "@underpass/core";
+import { getAddress, type Address, type Hex } from "viem";
 import type { OneTimeKey } from "../keys";
-import { loadOneTimeKey, saveTransfer } from "../transfers";
+import { loadOneTimeKey, loadTransfers, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
+import { exitKnown } from "./exit";
 import {
   broadcast,
   checkSignedSend,
+  hasPendingTx,
   NOT_SIGNED,
   publicClient,
   rebroadcast,
@@ -17,8 +26,9 @@ import {
 export type SweepResult = { transfer: Transfer; status: "swept" | "pending" };
 
 /**
- * Moves the BNB a refund or a ragequit left on a transfer's one-time address to an address
- * the user names. Like the forward into 1Click, the transfer is signed and saved before it is
+ * Moves the BNB a refund, a ragequit or a failure left on a transfer's one-time address to an
+ * address the user names. The address gets the same checks as a private exit: never another
+ * one-time address or a pool contract, and never a contract that may not accept BNB. Like the forward into 1Click, the transfer is signed and saved before it is
  * broadcast, so calling this again after a reload checks on that same transfer instead of
  * signing a second one.
  */
@@ -71,10 +81,18 @@ async function send(
   key: OneTimeKey,
   recipient: string | undefined,
 ): Promise<SweepResult> {
-  if (!recipient || !isAddress(recipient)) throw new Error("Enter a BNB Chain address.");
+  if (!recipient) throw new Error("Enter a BNB Chain address.");
+  const check = checkExitRecipient(recipient, exitKnown(await loadTransfers(vault), vault.owner));
+  if (!check.ok) throw new Error(check.reason);
   const to: Address = getAddress(recipient);
-  if (to.toLowerCase() === key.address.toLowerCase()) {
-    throw new Error("That is the one-time address itself.");
+  const code = await publicClient.getCode({ address: to });
+  if (code && code !== "0x" && !isDelegatedEoaCode(code)) {
+    throw new Error("That address is a contract. Recover to a plain wallet address.");
+  }
+  // Something from this address is still in flight (a forward, a deposit): signing now would
+  // race it for the nonce. Wait until it is mined.
+  if (await hasPendingTx(key.address)) {
+    throw new Error("A transaction from the one-time address is still pending. Try again shortly.");
   }
   const balance = await publicClient.getBalance({ address: key.address });
   const value = balance - (await transferGasReserve());
@@ -102,11 +120,9 @@ function clearSweep(t: Transfer): Transfer {
 }
 
 async function finish(vault: Vault, t: Transfer): Promise<SweepResult> {
-  const note = { note: "BNB recovered from the one-time address." };
-  const next =
-    t.direction === "out"
-      ? applyEvent(t, "swept", Date.now(), note)
-      : applyEvent(t, "swept", Date.now(), note);
+  const next = applyEvent(t, "swept", Date.now(), {
+    note: "BNB recovered from the one-time address.",
+  });
   await saveTransfer(vault, next);
   return { transfer: next, status: "swept" };
 }

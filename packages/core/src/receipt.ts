@@ -12,13 +12,21 @@ export type Receipt = { rows: ReceiptRow[]; summary: string; weak: boolean };
 const crowd = (n: number | undefined) =>
   n === undefined ? "the pool's other deposits" : `any of ${String(n)} later deposits`;
 
+/** One hundredth of a BNB: amounts on this grid are common, anything finer stands out. */
+const ROUND_WEI = 10n ** 16n;
+
 export function privacyReceipt(
   t: Transfer,
   minLater: number = ANONYMITY_GATE_DEFAULTS.minLaterDeposits,
+  minAgeSeconds: number = ANONYMITY_GATE_DEFAULTS.minAgeSeconds,
 ): Receipt {
   const f = t.facts;
   const rows: ReceiptRow[] = [];
-  const small = f.laterDepositsAtSpend !== undefined && f.laterDepositsAtSpend < minLater;
+  const few = f.laterDepositsAtSpend !== undefined && f.laterDepositsAtSpend < minLater;
+  const soon = f.ageAtSpendSeconds !== undefined && f.ageAtSpendSeconds < minAgeSeconds;
+  const small = few || soon;
+  // The amount survives the pool: a distinctive one pairs a deposit with its withdrawal.
+  const distinctive = f.noteValue !== undefined && BigInt(f.noteValue) % ROUND_WEI !== 0n;
 
   if (t.direction === "out") {
     if (f.depositTx) rows.push({ event: "Your deposit", pairsWith: "nothing past the pool" });
@@ -38,10 +46,12 @@ export function privacyReceipt(
         pairsWith: f.holdAccount ? "any swap in the 2–12 h window" : "the swap, by timing",
       });
   } else {
+    // The payment leaves the shielded pool to 1Click's address: its amount and time are
+    // public, the sending wallet is not.
     if (f.zcashTx || (f.oneClickDepositAddress && t.step !== "funding" && t.step !== "draft"))
-      rows.push({ event: "ZEC payment", pairsWith: "nothing (shielded)" });
+      rows.push({ event: "ZEC payment", pairsWith: "the BNB arrival, by amount and time" });
     if (f.depositTx) {
-      rows.push({ event: "BNB arrival", pairsWith: "the payment, by timing" });
+      rows.push({ event: "BNB arrival", pairsWith: "the ZEC payment, by amount and time" });
       rows.push({ event: "Pool deposit", pairsWith: "the arrival (same address)" });
     }
     if (f.exitTx || f.exitedAt !== undefined)
@@ -52,15 +62,23 @@ export function privacyReceipt(
 
   const ownSide =
     t.direction === "out" ? "your BSC and Zcash wallets" : "your Zcash wallet to the note";
+  const spent = Boolean(f.withdrawTx ?? f.exitTx ?? f.exitedAt);
   let summary: string;
   if (f.ragequitTx) {
     summary = "The ragequit is public and returns the funds along the deposit's own trail.";
-  } else if (small) {
+  } else if (f.sweepTx) {
+    summary = "The recovery is public: it links the one-time address to where it was sent.";
+  } else if (few) {
     summary = `Spent after ${String(f.laterDepositsAtSpend)} later deposits, under the ${String(minLater)} the gate asks for: a small crowd to hide in.`;
+  } else if (soon) {
+    summary = `Spent ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h after the deposit, under the ${String(minAgeSeconds / 3600)} h the gate asks for: easier to pair by timing.`;
   } else if (rows.length === 0) {
     summary = "Nothing public yet.";
+  } else if (distinctive && spent) {
+    summary = `Nothing links ${ownSide} on-chain, but the amount is unusual and can pair the deposit with the withdrawal.`;
   } else {
     summary = `Nothing links ${ownSide}.`;
   }
-  return { rows, summary, weak: Boolean(f.ragequitTx) || small };
+  const weak = Boolean(f.ragequitTx ?? f.sweepTx) || small || (distinctive && spent);
+  return { rows, summary, weak };
 }

@@ -2,6 +2,7 @@
 
 import {
   applyEvent,
+  checkExitRecipient,
   isTerminal,
   needsSweep,
   type InTransfer,
@@ -15,13 +16,13 @@ import { Suspense, useState, type ReactNode } from "react";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
-import { hasExited } from "@/lib/flows/exit";
+import { exitKnown, hasExited } from "@/lib/flows/exit";
 import { fundBridgeIn, fundingInFlight, ragequitIn } from "@/lib/flows/in";
-import { discardDraftOut, ragequitOut, resumeDraftDeposit } from "@/lib/flows/out";
+import { discardDraftOut, ragequitOut, resumeDraftDeposit, retryOut } from "@/lib/flows/out";
 import { bscAddress, bscTx, fmtBnb, fmtZec, short, zecTx } from "@/lib/format";
 import { withTransferLock } from "@/lib/locks";
 import { sweepOneTime } from "@/lib/flows/sweep";
-import { loadTransfer, saveTransfer } from "@/lib/transfers";
+import { loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
 import { useZcashWallet } from "@/lib/zcash";
@@ -89,6 +90,8 @@ function Actions({ t }: { t: Transfer }) {
   const [err, setErr] = useState<string | null>(null);
   const [sweepTo, setSweepTo] = useState("");
   const [info, setInfo] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const sweepCheck = sweepTo ? checkExitRecipient(sweepTo, exitKnown(s.transfers, s.owner)) : null;
   const sendTx = useSendTx();
   const router = useRouter();
   /**
@@ -118,7 +121,24 @@ function Actions({ t }: { t: Transfer }) {
   if (!vault) return null;
 
   let body: ReactNode = null;
-  if (t.step === "failed") {
+  if (s.paused.has(t.id)) {
+    body = (
+      <>
+        <Notice tone="warn">
+          Restored from a backup and paused. Resume only if no other browser is still working on
+          this transfer.
+        </Notice>
+        <button
+          type="button"
+          className="btn btn-primary mt-4"
+          disabled={busy}
+          onClick={() => void s.resume(t.id)}
+        >
+          Resume in this browser
+        </button>
+      </>
+    );
+  } else if (t.step === "failed") {
     body = (
       <>
         <Notice tone="bad">{t.error}</Notice>
@@ -128,7 +148,8 @@ function Actions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() =>
             run(async () => {
-              const n = applyEvent(t, "retry", Date.now());
+              // Bridge out clears its payout attempt count when it resumes a held payout.
+              const n = t.direction === "out" ? retryOut(t) : applyEvent(t, "retry", Date.now());
               await saveTransfer(vault, n);
               return n;
             })
@@ -240,21 +261,29 @@ function Actions({ t }: { t: Transfer }) {
             <ExtLink href={bscTx(t.facts.sweepTx ?? "")}>View transaction</ExtLink>
           </p>
         ) : (
-          <label className="mt-4 block text-sm">
-            <span className="text-dim">To</span>
-            <input
-              value={sweepTo}
-              onChange={(e) => setSweepTo(e.target.value.trim())}
-              placeholder="0x… a BNB Chain address"
-              spellCheck={false}
-              className="mt-2 w-full rounded-xl border border-line bg-transparent px-4 py-3 font-mono text-sm outline-none focus:border-line-strong"
-            />
-          </label>
+          <>
+            <label className="mt-4 block text-sm">
+              <span className="text-dim">To</span>
+              <input
+                value={sweepTo}
+                onChange={(e) => setSweepTo(e.target.value.trim())}
+                placeholder="0x… a BNB Chain address"
+                spellCheck={false}
+                className="mt-2 w-full rounded-xl border border-line bg-transparent px-4 py-3 font-mono text-sm outline-none focus:border-line-strong"
+              />
+            </label>
+            {sweepCheck && !sweepCheck.ok && (
+              <p className="mt-2 text-sm text-bad">{sweepCheck.reason}</p>
+            )}
+            {sweepCheck?.ok && sweepCheck.warning && (
+              <p className="mt-2 text-sm text-dim">{sweepCheck.warning}</p>
+            )}
+          </>
         )}
         <button
           type="button"
           className="btn btn-primary mt-4"
-          disabled={busy || (!pending && !sweepTo)}
+          disabled={busy || (!pending && !sweepCheck?.ok)}
           onClick={() =>
             run(async () => {
               const r = await sweepOneTime(vault, t, sweepTo);
@@ -266,6 +295,29 @@ function Actions({ t }: { t: Transfer }) {
         >
           {pending ? "Check recovery" : "Recover BNB"}
         </button>
+        {/* A way out that doesn't depend on Underpass: import the key into any wallet. */}
+        <details className="mt-5 text-sm text-dim">
+          <summary className="cursor-pointer hover:text-fg">One-time key</summary>
+          <p className="mt-2">
+            Anyone with this key controls {short(t.facts.oneTimeBscAddress ?? "")}. Import it into a
+            wallet only to recover these funds yourself.
+          </p>
+          {revealed ? (
+            <p className="mt-2 font-mono text-xs break-all text-fg select-all">{revealed}</p>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost mt-2"
+              onClick={() =>
+                void loadOneTimeKey(vault, t.id).then((k) =>
+                  setRevealed(k?.privateKey ?? "No key for this transfer in this vault."),
+                )
+              }
+            >
+              Show key
+            </button>
+          )}
+        </details>
       </>
     );
   } else if (t.direction === "in" && t.step === "in_pool" && !hasExited(t)) {

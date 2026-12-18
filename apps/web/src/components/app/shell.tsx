@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { NetworkBadge } from "@/components/network-badge";
 import { WalletButtons } from "./wallets";
@@ -20,6 +20,14 @@ export const APP_PAGES = [
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  // Focus goes back to the menu button when the drawer closes.
+  useEffect(() => {
+    if (wasOpen.current && !open) menuButton.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -42,8 +50,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-line bg-base/70 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <button
+            ref={menuButton}
             type="button"
             aria-label="Open menu"
+            aria-controls="app-drawer"
             aria-expanded={open}
             onClick={() => setOpen(true)}
             className="group grid size-10 place-items-center rounded-full border border-line hover:border-line-strong"
@@ -81,8 +91,20 @@ function Drawer({
   onClose: () => void;
   pathname: string;
 }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) close.current?.focus();
+  }, [open]);
+  // `inert` takes the closed drawer's links out of the tab order and the accessibility tree.
   return (
-    <div className={`fixed inset-0 z-50 ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
+    <div
+      id="app-drawer"
+      className={`fixed inset-0 z-50 ${open ? "" : "pointer-events-none"}`}
+      inert={!open}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menu"
+    >
       <div
         onClick={onClose}
         className={`absolute inset-0 bg-void/70 backdrop-blur-sm transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}
@@ -99,6 +121,7 @@ function Drawer({
             <Wordmark />
           </span>
           <button
+            ref={close}
             type="button"
             onClick={onClose}
             aria-label="Close menu"
@@ -119,6 +142,7 @@ function Drawer({
                 <Link
                   href={p.href}
                   onClick={onClose}
+                  aria-current={active ? "page" : undefined}
                   className={`group flex items-center justify-between rounded-xl px-4 py-3.5 font-display text-2xl tracking-tight transition-colors ${active ? "text-fg" : "text-dim hover:text-fg"}`}
                 >
                   {p.label}

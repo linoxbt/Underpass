@@ -18,7 +18,11 @@ export function checkExitRecipient(
     contracts?: readonly string[];
   },
 ): ExitRecipientCheck {
-  if (!isAddress(input, { strict: false })) return { ok: false, reason: "Not a BSC address." };
+  if (!/^0x[0-9a-fA-F]{40}$/.test(input)) return { ok: false, reason: "Not a BSC address." };
+  // Mixed case carries an EIP-55 checksum; a typo in it must not pay an unowned address.
+  if (!isAddress(input, { strict: true })) {
+    return { ok: false, reason: "The address checksum is wrong. Check it for a typo." };
+  }
   const to = getAddress(input);
   if (to === zeroAddress) return { ok: false, reason: "That is the zero address." };
   const same = (a: string) => isAddress(a, { strict: false }) && getAddress(a) === to;

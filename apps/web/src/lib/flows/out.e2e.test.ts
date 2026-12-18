@@ -45,6 +45,8 @@ const world = {
   relayError: undefined as Error | undefined,
   crashAfterSign: false,
   nonce: 0,
+  /** ZEC in the one-time key's Confidential Intents account; null when the read fails. */
+  held: 650_000n as bigint | null,
 };
 let seq = 0;
 const hex = (n: number, bytes = 32) => numberToHex(n, { size: bytes });
@@ -188,6 +190,16 @@ vi.mock("../oneclick", () => {
     },
   };
 });
+vi.mock("../confidential", async (orig) => {
+  const actual = await orig<typeof import("../confidential")>();
+  return {
+    ...actual,
+    readHeldZec: () =>
+      world.held === null
+        ? Promise.reject(new Error("1Click did not return the private balance (HTTP 502)."))
+        : Promise.resolve(world.held),
+  };
+});
 vi.mock("./common", async (orig) => {
   const actual = await orig<typeof import("./common")>();
   return {
@@ -196,6 +208,8 @@ vi.mock("./common", async (orig) => {
       getBalance: ({ address }: { address: Address }) =>
         Promise.resolve(world.balances.get(address.toLowerCase()) ?? 0n),
       waitForTransactionReceipt: () => Promise.resolve(null),
+      // The reserve is two plain transfers at today's price (see transferGasReserve).
+      getGasPrice: () => Promise.resolve(GAS_RESERVE / 2n / 21_000n),
     },
     transferGasReserve: () => Promise.resolve(GAS_RESERVE),
     signTransfer: (key: { address: Address }, to: Address, value: bigint) => {
@@ -234,7 +248,7 @@ vi.mock("./common", async (orig) => {
 });
 
 const { advanceBridgeOut, startBridgeOut } = await import("./out");
-const { loadOneTimeKey, loadTransfer } = await import("../transfers");
+const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
 
 /** The vault's interface over a plain map, with values copied in and out like IndexedDB. */
@@ -324,6 +338,7 @@ beforeEach(() => {
   world.intents = [];
   world.relayError = undefined;
   world.crashAfterSign = false;
+  world.held = 650_000n;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -422,6 +437,13 @@ describe("bridge out, end to end", () => {
     expect(world.intents).toHaveLength(0);
 
     vi.setSystemTime(r.transfer.facts.payoutAt! + 1000);
+    // A balance that can't be read is waited out, never guessed at.
+    world.held = null;
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("holding");
+    expect(r.detail).toMatch(/Can't read the private account/);
+    expect(world.intents).toHaveLength(0);
+    world.held = 650_000n;
     r = await tick(t.id);
     expect(r.transfer.step).toBe("paying_out");
     expect(world.intents).toHaveLength(1);
@@ -521,6 +543,36 @@ describe("bridge out, end to end", () => {
     expect(r.transfer.step).toBe("swapping");
     // The retry reuses the same one-time address.
     expect(new Set(world.relayed.map((a) => a.toLowerCase())).size).toBe(1);
+  });
+
+  it("quotes again before forwarding to a deposit address that has expired", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id); // gated
+    await tick(t.id); // quoting
+    let r = await tick(t.id); // withdraw
+    expect(r.transfer.step).toBe("swapping");
+    const first = r.transfer.facts.oneClickDepositAddress!;
+    const amount = r.transfer.facts.amountIn;
+    // The withdrawal took so long that the first deposit address is about to expire.
+    const stale = {
+      ...r.transfer,
+      facts: { ...r.transfer.facts, oneClickDeadline: new Date(Date.now() + 60_000).toISOString() },
+    };
+    await saveTransfer(vault, stale);
+    r = await tick(t.id);
+    expect(r.transfer.facts.oneClickDepositAddress).not.toBe(first);
+    expect(r.transfer.facts.amountIn).toBe(amount);
+    expect(r.transfer.facts.forwardTx).toBeUndefined();
+    expect(world.forwarded.size).toBe(0);
+    expect(world.quotes).toHaveLength(2);
+    expect(world.quotes[1]!.refundTo).toBe(r.transfer.facts.oneTimeBscAddress);
+    r = await tick(t.id);
+    expect(r.transfer.facts.forwardTx).toBeDefined();
+    expect(world.forwarded.get(r.transfer.facts.oneClickDepositAddress!.toLowerCase())).toBe(
+      BigInt(amount!),
+    );
   });
 
   it("re-sends the saved forward after a crash between signing and sending", async () => {

@@ -105,9 +105,7 @@ export function checkPayoutIntent(payload: string, expect: PayoutIntentExpectati
   if (entries.length !== 1) fail("it moves more than one token");
   const [token, amount] = entries[0] as [string, unknown];
   // Confidential balances are wrapped as `imt:<minter>:<token>`; the token underneath is ZEC.
-  if (token !== ONE_CLICK_ASSETS.zec && !token.endsWith(`:${ONE_CLICK_ASSETS.zec}`)) {
-    fail("it moves a token other than ZEC");
-  }
+  if (!isZecToken(token)) fail("it moves a token other than ZEC");
   if (typeof amount !== "string" || !/^\d+$/.test(amount)) fail("its amount is not a number");
   const value = BigInt(amount as string);
   if (value <= 0n || value > expect.maxAmount) fail("it moves more than the quoted amount");
@@ -184,13 +182,27 @@ export function authPayload(opts: { signerId: string; deadline: Date; nonce: str
 export function heldZec(response: unknown): bigint {
   const list = (response as { balances?: unknown } | null)?.balances;
   if (!Array.isArray(list)) throw new Error("1Click returned balances in an unexpected format.");
-  let total = 0n;
+  // One intent moves one token, so the payout can spend at most the largest single ZEC
+  // balance. Adding wrapped balances from different minters together would overstate it, and
+  // a token someone else credited to the account must not inflate it either.
+  let best = 0n;
   for (const entry of list as unknown[]) {
     const { tokenId, available } = (entry ?? {}) as { tokenId?: unknown; available?: unknown };
     if (typeof tokenId !== "string" || typeof available !== "string" || !/^\d+$/.test(available))
       throw new Error("1Click returned a balance entry in an unexpected format.");
-    if (tokenId === ONE_CLICK_ASSETS.zec || tokenId.endsWith(`:${ONE_CLICK_ASSETS.zec}`))
-      total += BigInt(available);
+    if (!isZecToken(tokenId)) continue;
+    const amount = BigInt(available);
+    if (amount > best) best = amount;
   }
-  return total;
+  return best;
+}
+
+/**
+ * ZEC as 1Click holds it: the bare token, or wrapped once as `imt:<minter>:<token>` on the
+ * private shard. Anything else, including a deeper wrapping, is not counted or signed.
+ */
+export function isZecToken(tokenId: string): boolean {
+  if (tokenId === ONE_CLICK_ASSETS.zec) return true;
+  const m = /^imt:([^:]+):(.+)$/.exec(tokenId);
+  return m !== null && m[2] === ONE_CLICK_ASSETS.zec;
 }

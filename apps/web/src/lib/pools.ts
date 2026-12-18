@@ -7,18 +7,12 @@ import { numberToHex, type Address, type Hex, type WalletClient } from "viem";
 import { network } from "./network";
 import { sharedProver } from "./prover";
 import { loadRelayer } from "./relayer";
-import { bscRpcUrl } from "./rpc";
+import { bscRpcUrl, poolAccountRpcUrl } from "./rpc";
 import type { Vault } from "./vault";
 
 export type PoolSession = Awaited<ReturnType<typeof PoolSessionBuilder.create>>;
 type AccountExport = Awaited<ReturnType<PoolSession["exportAccount"]>>;
 
-/**
- * The SDK's shipped manifest with each SHA-256 pin written as 0x-hex. SDK 1.1.0 ships the
- * digests bare, but its own config schema only accepts 0x-prefixed hex, so passing the
- * manifest as is fails with "Invalid builder config: circuitManifest.deposit.wasmSha256". The
- * download check strips the prefix before comparing, so the pinned digests are unchanged.
- */
 /**
  * Where the browser downloads the circuits. The SDK fetches `${gateway}/${cid}` and checks each
  * file against the manifest's SHA-256, so a gateway can only serve the right bytes or fail.
@@ -31,6 +25,12 @@ export function circuitGatewayUrls(origin = globalThis.location?.origin): string
   return origin ? [`${origin}/circuits`, ...fallbacks] : fallbacks;
 }
 
+/**
+ * The SDK's shipped manifest with each SHA-256 pin written as 0x-hex. SDK 1.1.0 ships the
+ * digests bare, but its own config schema only accepts 0x-prefixed hex, so passing the
+ * manifest as is fails with "Invalid builder config: circuitManifest.deposit.wasmSha256". The
+ * download check strips the prefix before comparing, so the pinned digests are unchanged.
+ */
 export const CIRCUIT_MANIFEST: typeof DEFAULT_CIRCUIT_MANIFEST = Object.fromEntries(
   Object.entries(DEFAULT_CIRCUIT_MANIFEST).map(([name, entry]) => [
     name,
@@ -52,6 +52,8 @@ export type OpenPoolOptions = {
   walletClient: WalletClient;
   /** When given, the account's notes are restored from and saved to this vault entry. */
   vault?: { store: Vault; name: string };
+  /** Set for the user's own account, not for one-time ones: see `poolAccountRpcUrl`. */
+  ownAccount?: boolean;
 };
 
 /**
@@ -65,7 +67,7 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
   const { info } = await loadRelayer();
   const config = {
     chainId: network.bsc.id,
-    rpcUrl: bscRpcUrl,
+    rpcUrl: opts.ownAccount ? poolAccountRpcUrl : bscRpcUrl,
     ownerAddress: opts.owner,
     deployment: {
       poolAddress: pools.contracts.poolVault,

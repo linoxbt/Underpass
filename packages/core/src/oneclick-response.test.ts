@@ -96,6 +96,13 @@ describe("checkQuote refuses", () => {
     ["a dry quote when a live one was asked", (r) => (r.quoteRequest.dry = true), /dry/],
     ["a missing deposit address", (r) => delete r.quote.depositAddress, /deposit address/],
     ["an expired deadline", (r) => (r.quote.deadline = "2026-12-18T05:00:00.000Z"), /expired/],
+    ["no deadline", (r) => delete r.quote.deadline, /no deadline/],
+    [
+      "a deadline too close to fund safely",
+      (r) => (r.quote.deadline = "2026-12-18T06:10:00.000Z"),
+      /too soon/,
+    ],
+    ["a deposit memo", (r) => ((r.quote as { depositMemo?: string }).depositMemo = "42"), /memo/],
     ["a minimum above the output", (r) => (r.quote.minAmountOut = "99999999"), /impossible/],
     ["a minimum below the slippage", (r) => (r.quote.minAmountOut = "1"), /slippage/],
     ["a non-numeric amount", (r) => (r.quote.amountOut = "6.6"), /can't read/],

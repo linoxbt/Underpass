@@ -3,7 +3,7 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { short } from "@/lib/format";
-import { NOIR_WALLET, useZcashWallet } from "@/lib/zcash";
+import { useConnectZcash, useZcashWallet } from "@/lib/zcash";
 
 function Pill({
   tone,
@@ -67,6 +67,7 @@ export function BscButton() {
 
 export function ZecButton() {
   const z = useZcashWallet();
+  const connectZcash = useConnectZcash();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (z.isConnected) {
@@ -90,7 +91,7 @@ export function ZecButton() {
         onClick={() => {
           setBusy(true);
           setErr(null);
-          z.connect(NOIR_WALLET)
+          connectZcash()
             .catch((e: unknown) => setErr(e instanceof Error ? e.message : "NoirWallet not found"))
             .finally(() => setBusy(false));
         }}

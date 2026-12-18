@@ -6,9 +6,11 @@ import type { Network } from "./network";
  * review, ragequit) and differ in where value enters and leaves.
  *
  * Bridge out: deposit BNB into the pool, wait for ASP approval and the anonymity gate, then
- * a relayer withdraws straight to a 1Click deposit address and 1Click pays shielded ZEC.
+ * a relayer withdraws to a one-time BSC address, which forwards the BNB to a 1Click deposit
+ * address, and 1Click pays shielded ZEC (optionally after a hold on NEAR's private shard).
  * Bridge in: send ZEC to a 1Click deposit address, 1Click pays BNB to a one-time BSC
- * address, which deposits it into the pool for the user's pool account.
+ * address, which deposits it into the pool under its own one-time pool account. A private
+ * exit later withdraws that note through the relayer to an address the user names.
  */
 export const OUT_STEPS = [
   "draft",
@@ -38,6 +40,8 @@ export const IN_STEPS = [
   "depositing",
   "awaiting_asp",
   "in_pool",
+  "exiting",
+  "withdrawn",
   "rejected",
   "ragequitting",
   "exited",
@@ -79,6 +83,9 @@ export type InEvent =
   | "deposit_confirmed"
   | "asp_approved"
   | "asp_rejected"
+  | "exit_sent"
+  | "exit_confirmed"
+  | "exit_failed"
   | "ragequit_sent"
   | "ragequit_confirmed"
   | "swept"
@@ -101,6 +108,9 @@ const OUT: Table<OutStep, OutEvent> = {
   ragequitting: { ragequit_confirmed: "exited" },
   // 1Click refunds bridge out to the one-time address; the user sweeps it out.
   refunded: { swept: "swept" },
+  // A failure can leave BNB on the one-time address (a late withdrawal, a reverted forward,
+  // a failed swap); the user can always sweep it out from there.
+  failed: { swept: "swept" },
 };
 
 const IN: Table<InStep, InEvent> = {
@@ -110,21 +120,39 @@ const IN: Table<InStep, InEvent> = {
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: { asp_approved: "in_pool", asp_rejected: "rejected" },
+  in_pool: { exit_sent: "exiting" },
+  exiting: { exit_confirmed: "withdrawn", exit_failed: "in_pool" },
   rejected: { ragequit_sent: "ragequitting" },
   ragequitting: { ragequit_confirmed: "exited" },
   // A bridge-in ragequit can only return BNB to the one-time address; the user sweeps it out.
   exited: { swept: "swept" },
+  failed: { swept: "swept" },
 };
 
 /**
- * Steps where nothing more happens on its own. `refunded` (out) and `exited` (in) are final
- * for the bridge but leave BNB on the one-time address until the user sweeps it.
+ * Steps where the transfer is over. `refunded` (out) and `exited` (in) are final for the
+ * bridge but leave BNB on the one-time address until the user sweeps it. A bridge-in note
+ * `in_pool` is not over (it still has to exit), but nothing moves it on its own either.
  */
 export const OUT_TERMINAL: readonly OutStep[] = ["delivered", "exited", "refunded", "swept"];
-export const IN_TERMINAL: readonly InStep[] = ["in_pool", "exited", "refunded", "swept"];
+export const IN_TERMINAL: readonly InStep[] = ["withdrawn", "exited", "refunded", "swept"];
 
-/** Whether the transfer ended with BNB on its one-time address that has not been swept yet. */
+/** Steps that wait for the user, not for the background runner. */
+export const WAITS_FOR_USER: readonly (OutStep | InStep)[] = [
+  "draft",
+  "rejected",
+  "in_pool",
+  "failed",
+];
+
+/**
+ * Whether BNB may sit on the transfer's one-time address for the user to sweep out: after a
+ * refund or a ragequit, and after any failure once the one-time address exists (a withdrawal
+ * that landed late, a reverted forward, a failed swap or pool deposit). The sweep itself
+ * checks the balance.
+ */
 export function needsSweep(t: Transfer): boolean {
+  if (t.step === "failed") return Boolean(t.facts.oneTimeBscAddress);
   return t.direction === "out" ? t.step === "refunded" : t.step === "exited";
 }
 
@@ -145,6 +173,8 @@ export type TransferFacts = {
   fundingRequestedAt?: number;
   oneTimeBscAddress?: string;
   laterDepositsAtSpend?: number;
+  /** How old the note's deposit was, in seconds, when it was spent. */
+  ageAtSpendSeconds?: number;
   /** Bridge out: the one-time address's transfer into the 1Click deposit address. */
   forwardTx?: string;
   /** The same transfer, signed and saved before broadcast so a reload can send it again. */
@@ -243,7 +273,11 @@ export function createTransfer<D extends Direction>(
  */
 export function applyEvent<T extends Transfer>(
   transfer: T,
-  event: T extends OutTransfer ? OutEvent : InEvent,
+  event: [T] extends [OutTransfer]
+    ? OutEvent
+    : [T] extends [InTransfer]
+      ? InEvent
+      : Extract<OutEvent, InEvent>,
   now: number,
   update: { facts?: TransferFacts; note?: string; error?: string } = {},
 ): T {
@@ -277,7 +311,7 @@ export function applyEvent<T extends Transfer>(
     ...transfer,
     step,
     updatedAt: now,
-    facts: { ...transfer.facts, ...update.facts },
+    facts: mergeFacts(transfer.facts, update.facts),
     history: [...transfer.history, entry],
   };
   if (resumeStep === undefined) delete next.resumeStep;
@@ -285,6 +319,15 @@ export function applyEvent<T extends Transfer>(
   if (error === undefined) delete next.error;
   else next.error = error;
   return next as T;
+}
+
+/** Adds `update` to `facts`; a key set to `undefined` in the update keeps the stored value. */
+function mergeFacts(facts: TransferFacts, update: TransferFacts | undefined): TransferFacts {
+  // Values are typed as present, but JSON from storage or a spread can still carry undefined.
+  const entries: [string, unknown][] = Object.entries(update ?? {});
+  const merged: Record<string, unknown> = { ...facts };
+  for (const [k, v] of entries) if (v !== undefined) merged[k] = v;
+  return merged;
 }
 
 /** Plain-language label for a step, for the tracker and receipt. */
@@ -302,6 +345,8 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   funding: "Waiting for your ZEC",
   received: "BNB received",
   in_pool: "In the pool",
+  exiting: "Relayer withdrawing",
+  withdrawn: "Withdrawn",
   rejected: "Rejected by the ASP",
   ragequitting: "Exiting the pool",
   exited: "Exited the pool",

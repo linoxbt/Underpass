@@ -21,24 +21,42 @@ function setActive(n: number) {
 
 /**
  * The SDK's prover with `fullProve` moved into a Web Worker. Verification stays on the main
- * thread (it is fast). Where workers are unavailable, proving falls back to the SDK's own
- * main-thread prover, so nothing breaks, it just blocks the page while it runs.
+ * thread (it is fast). Where workers are unavailable, or the worker script fails to load,
+ * proving falls back to the SDK's own main-thread prover: slower, but nothing breaks.
  */
 export class WorkerGroth16Prover implements IGroth16Prover {
   private readonly fallback = new Groth16Prover();
   private worker: Worker | null | undefined;
+  /** Whether the current worker has answered at least once (so it loaded). */
+  private answered = false;
   private nextId = 1;
   private readonly pending = new Map<
     number,
-    { resolve: (r: ProveResult) => void; reject: (e: Error) => void }
+    { args: Parameters<FullProve>; resolve: (r: ProveResult) => void; reject: (e: Error) => void }
   >();
+  /** Circuit buffers get a stable id; the worker keeps the ones it has been sent. */
+  private readonly fileIds = new WeakMap<Uint8Array, number>();
+  private nextFileId = 1;
+  private sent = new Set<number>();
+
+  private fileId(buf: Uint8Array): number {
+    let id = this.fileIds.get(buf);
+    if (id === undefined) {
+      id = this.nextFileId++;
+      this.fileIds.set(buf, id);
+    }
+    return id;
+  }
 
   private getWorker(): Worker | null {
     if (this.worker !== undefined) return this.worker;
     try {
       // Built from ./prove.worker.ts by scripts/build-worker.mjs before `next dev` and `next build`.
       const w = new Worker("/prover.worker.js");
+      this.answered = false;
+      this.sent = new Set();
       w.onmessage = (e: MessageEvent<ProveResponse>) => {
+        this.answered = true;
         const job = this.pending.get(e.data.id);
         if (!job) return;
         this.pending.delete(e.data.id);
@@ -49,12 +67,20 @@ export class WorkerGroth16Prover implements IGroth16Prover {
         }
       };
       w.onerror = (e) => {
-        // A crashed worker fails every job it held; the next proof starts a fresh one.
-        const err = new Error(`The proving worker stopped: ${e.message}`);
-        this.pending.forEach((job) => job.reject(err));
-        this.pending.clear();
         w.terminate();
+        const jobs = [...this.pending.values()];
+        this.pending.clear();
+        if (!this.answered) {
+          // The script never ran (a 404, a CSP block): prove on the main thread from now on.
+          this.worker = null;
+          for (const job of jobs)
+            this.fallback.fullProve(...job.args).then(job.resolve, job.reject);
+          return;
+        }
+        // A worker that crashed mid-proof fails its jobs; the next proof starts a fresh one.
         this.worker = undefined;
+        const err = new Error(`The proving worker stopped: ${e.message}`);
+        for (const job of jobs) job.reject(err);
       };
       this.worker = w;
     } catch {
@@ -70,15 +96,21 @@ export class WorkerGroth16Prover implements IGroth16Prover {
       const worker = typeof Worker === "undefined" ? null : this.getWorker();
       if (!worker) return await this.fallback.fullProve(input, wasm, provingKey);
       const id = this.nextId++;
+      const wasmId = this.fileId(wasm);
+      const keyId = this.fileId(provingKey);
       return await new Promise<ProveResult>((resolve, reject) => {
-        this.pending.set(id, { resolve, reject });
-        // Copies, not transfers: the SDK caches these buffers for the next proof.
+        this.pending.set(id, { args, resolve, reject });
+        // Copies, not transfers: the SDK caches these buffers for the next proof. Each file
+        // goes over once per worker; after that the worker uses its own copy.
         const msg: ProveRequest = {
           id,
           input: input as Record<string, unknown>,
-          wasm: wasm.slice(),
-          provingKey: provingKey.slice(),
+          wasmId,
+          keyId,
+          ...(this.sent.has(wasmId) ? {} : { wasm: wasm.slice() }),
+          ...(this.sent.has(keyId) ? {} : { provingKey: provingKey.slice() }),
         };
+        this.sent.add(wasmId).add(keyId);
         worker.postMessage(msg);
       });
     } finally {

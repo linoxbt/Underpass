@@ -1,8 +1,5 @@
-/** Which way value moves. Phase 4 adds the full state machine for each. */
+/** Which way value moves. Bridge out: BSC pool note to shielded ZEC. Bridge in: the reverse. */
 export type Direction = "out" | "in";
-
-/** Bridge out: BSC pool note to shielded ZEC. Bridge in: shielded ZEC to a BSC pool note. */
-export const DIRECTIONS: readonly Direction[] = ["out", "in"];
 
 /** Opaque local id for one transfer. Never derived from an address or amount. */
 export type TransferId = string & { readonly __brand: "TransferId" };

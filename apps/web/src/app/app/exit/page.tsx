@@ -36,7 +36,7 @@ function ExitList() {
   const s = useSession();
   const focus = useSearchParams().get("id");
   const notes = s.transfers.filter(
-    (t): t is InTransfer => t.direction === "in" && t.step === "in_pool",
+    (t): t is InTransfer => t.direction === "in" && (t.step === "in_pool" || t.step === "exiting"),
   );
   if (notes.length === 0) {
     return (
@@ -48,7 +48,10 @@ function ExitList() {
       </Card>
     );
   }
-  const sorted = focus ? [...notes].sort((a) => (a.id === focus ? -1 : 1)) : notes;
+  // The focused note first, then the rest in their existing (newest-first) order.
+  const sorted = focus
+    ? [...notes.filter((t) => t.id === focus), ...notes.filter((t) => t.id !== focus)]
+    : notes;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {sorted.map((t) => (
@@ -96,24 +99,15 @@ function ExitCard({ t }: { t: InTransfer }) {
       </Card>
     );
   }
-  // Handed to the relayer before a reload or an unclear error: check it rather than ask again.
-  if (t.facts.exitStartedAt && t.facts.exitRecipient) {
-    const recipient = t.facts.exitRecipient as Address;
+  // With the relayer: the runner settles it, either way, without being asked again.
+  if (exitInFlight(t)) {
     return (
       <Card>
         <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
-        <p className="mt-3 text-sm text-dim">
-          Exit sent to <span className="font-mono text-fg">{short(recipient)}</span>.
+        <p className="mt-3 text-sm text-dim" role="status">
+          Exit to <span className="font-mono text-fg">{short(t.facts.exitRecipient)}</span> is with
+          the relayer…
         </p>
-        <button
-          type="button"
-          className="btn btn-ghost mt-5 w-full"
-          disabled={busy}
-          onClick={() => exit(recipient, { force: true })}
-        >
-          {busy ? "Checking…" : exitInFlight(t) ? "Check exit" : "Try again"}
-        </button>
-        {err && <p className="mt-3 text-sm text-bad">{err}</p>}
       </Card>
     );
   }
@@ -165,7 +159,7 @@ function ExitCard({ t }: { t: InTransfer }) {
       />
       {check && !check.ok && <p className="mt-2 text-sm text-bad">{check.reason}</p>}
       {check?.ok && check.warning && <p className="mt-2 text-sm text-dim">{check.warning}</p>}
-      {!open && gate && (
+      {!open && gate !== undefined && (
         <label className="mt-4 flex items-start gap-2 text-sm text-dim">
           <input
             type="checkbox"
@@ -173,7 +167,7 @@ function ExitCard({ t }: { t: InTransfer }) {
             checked={force}
             onChange={(e) => setForce(e.target.checked)}
           />
-          Exit early (smaller crowd)
+          {gate ? "Exit early (smaller crowd)" : "Exit without the gate check (crowd unknown)"}
         </label>
       )}
       <button

@@ -62,6 +62,13 @@ export type CheckedQuote = {
   correlationId: string | undefined;
 };
 
+/**
+ * Time a live quote must still have before its deposit address stops accepting funds. Bridge
+ * out may wait up to the relayer's grace period before it forwards, so a quote that would
+ * expire within that window is refused rather than funded late and refunded.
+ */
+export const MIN_QUOTE_LIFE_MS = 15 * 60 * 1000;
+
 export class QuoteCheckError extends Error {
   override name = "QuoteCheckError";
 }
@@ -123,11 +130,16 @@ export function checkQuote(raw: unknown, sent: QuoteBody, now: number): CheckedQ
 
   if (!sent.dry) {
     if (!q.depositAddress) throw new QuoteCheckError("1Click returned no deposit address.");
-    if (q.deadline) {
-      const end = Date.parse(q.deadline);
-      if (Number.isNaN(end) || end <= now) {
-        throw new QuoteCheckError("1Click's quote has already expired.");
-      }
+    // Underpass deposits by plain transfer; a memo it would not send means funds go unmatched.
+    if (q.depositMemo)
+      throw new QuoteCheckError("1Click asked for a deposit memo. Nothing was sent.");
+    if (!q.deadline) throw new QuoteCheckError("1Click's quote has no deadline. Nothing was sent.");
+    const end = Date.parse(q.deadline);
+    if (Number.isNaN(end) || end <= now) {
+      throw new QuoteCheckError("1Click's quote has already expired.");
+    }
+    if (end - now < MIN_QUOTE_LIFE_MS) {
+      throw new QuoteCheckError("1Click's quote expires too soon to fund safely.");
     }
   }
 

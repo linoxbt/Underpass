@@ -146,7 +146,8 @@ describe("bridge in", () => {
       createTransfer("in", "mainnet", id, 1),
     );
     expect(t.step).toBe("in_pool");
-    expect(isTerminal(t)).toBe(true);
+    // The note still has to leave the pool through a private exit.
+    expect(isTerminal(t)).toBe(false);
   });
 
   it("goes back to draft when the deposit address expires unfunded", () => {

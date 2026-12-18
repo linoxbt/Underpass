@@ -19,7 +19,7 @@
   --color-line-strong: rgb(250 250 250 / 0.18);
   --color-fg: #fafafa;
   --color-dim: #a3a3a3;
-  --color-faint: #6b6b6b;
+  --color-faint: #878787; /* 5.4:1 on base, enough for small text */
 
   --color-ember: #ba4d14;
   --color-ember-light: #f49c43;
@@ -412,4 +412,10 @@ body {
   to {
     stroke-dashoffset: 0;
   }
+}
+
+/* A visible focus ring for keyboard users on every interactive element. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-ember-light);
+  outline-offset: 2px;
 }
