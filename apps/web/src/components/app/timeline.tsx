@@ -124,3 +124,33 @@ export function StepBadge({ t }: { t: Transfer }) {
     </span>
   );
 }
+
+/** The transfer's route as a row of segments, filled up to the current step. */
+export function StageBar({ t }: { t: Transfer }) {
+  const path = pathFor(t);
+  const idx = path.indexOf(effectiveStep(t));
+  const done = FINAL.has(t.step);
+  const failed = t.step === "failed" || t.step === "rejected";
+  return (
+    <span
+      className="flex gap-1"
+      role="img"
+      aria-label={`Step ${String(idx + 1)} of ${String(path.length)}`}
+    >
+      {path.map((step, i) => (
+        <span
+          key={step}
+          className={`h-1 flex-1 rounded-full ${
+            done || i < idx
+              ? "bg-shield-light/80"
+              : i === idx
+                ? failed
+                  ? "bg-bad/80"
+                  : "animate-pulse bg-ember-light"
+                : "bg-fg/10"
+          }`}
+        />
+      ))}
+    </span>
+  );
+}

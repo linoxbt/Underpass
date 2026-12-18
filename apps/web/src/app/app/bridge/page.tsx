@@ -17,12 +17,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useBalance, useGasPrice, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
-import { StepBadge, Timeline } from "@/components/app/timeline";
+import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
 import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { duration, fmtBnb, fmtZec } from "@/lib/format";
+import { ago, duration, fmtBnb, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
@@ -225,7 +225,6 @@ function Bridge() {
         }),
     };
 
-  const open = s.transfers.filter((t) => !isTerminal(t)).length;
   const bnbPanel = (side: "From" | "To") => (
     <Panel
       side={side}
@@ -273,12 +272,17 @@ function Bridge() {
   );
 
   const watching = s.transfers.find((t) => t.id === params.get("t"));
+  const side = <ActivityPanel current={watching?.id} onPick={(t) => watch(t.id, t.direction)} />;
   if (watching) {
-    return <Progress t={watching} detail={s.live[watching.id]?.detail} onNew={flipTo(dir)} />;
+    return (
+      <Layout side={side}>
+        <Progress t={watching} detail={s.live[watching.id]?.detail} onNew={flipTo(dir)} />
+      </Layout>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-[30rem] pt-2 sm:pt-8">
+    <Layout side={side}>
       <div className="relative">
         <div
           aria-hidden
@@ -375,17 +379,76 @@ function Bridge() {
           )}
         </div>
       </div>
+    </Layout>
+  );
+}
 
-      {open > 0 && (
-        <Link
-          href="/app/activity"
-          className="mt-5 flex items-center justify-center gap-2 text-sm text-dim hover:text-fg"
-        >
-          <span className="size-1.5 animate-pulse rounded-full bg-ember-light" />
-          {open} in progress →
-        </Link>
-      )}
+/** The bridge card stays centred; activity sits in the free space beside it (below on phones). */
+function Layout({ children, side }: { children: ReactNode; side: ReactNode }) {
+  return (
+    <div className="mx-auto grid max-w-[30rem] gap-8 pt-2 sm:pt-8 lg:max-w-none lg:grid-cols-[1fr_30rem_1fr] lg:items-start lg:gap-10">
+      <div className="lg:col-start-2">{children}</div>
+      <aside className="lg:sticky lg:top-24 lg:max-w-[19rem]">{side}</aside>
     </div>
+  );
+}
+
+/** Every transfer in this browser with its stage; picking one shows its steps in the card. */
+function ActivityPanel({
+  current,
+  onPick,
+}: {
+  current: string | undefined;
+  onPick: (t: Transfer) => void;
+}) {
+  const s = useSession();
+  // Unfinished first, then the latest finished ones.
+  const list = [
+    ...s.transfers.filter((t) => !isTerminal(t)),
+    ...s.transfers.filter((t) => isTerminal(t)).slice(0, 4),
+  ];
+  return (
+    <section className="glass rounded-[1.5rem] p-2.5">
+      <div className="flex items-center justify-between px-3 pt-2 pb-3">
+        <h2 className="font-display tracking-tight">Activity</h2>
+        {s.transfers.length > 0 && (
+          <Link href="/app/activity" className="text-xs text-dim hover:text-fg">
+            All →
+          </Link>
+        )}
+      </div>
+      {list.length === 0 ? (
+        <p className="px-3 pb-3 text-sm text-faint">
+          {s.vault ? "No transfers yet." : "Unlock to see your transfers."}
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {list.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => onPick(t)}
+                aria-current={t.id === current ? "true" : undefined}
+                className={`w-full space-y-2.5 rounded-2xl border px-3.5 py-3 text-left transition-colors ${t.id === current ? "border-line-strong bg-fg/[0.05]" : "border-transparent hover:bg-fg/[0.03]"}`}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm">
+                    {t.direction === "out"
+                      ? `${fmtBnb(t.facts.amountIn)} → ZEC`
+                      : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+                  </span>
+                  <StepBadge t={t} />
+                </span>
+                <StageBar t={t} />
+                <span className="block truncate text-xs text-faint">
+                  {s.live[t.id]?.detail ?? ago(t.createdAt)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -401,7 +464,7 @@ function Progress({
 }) {
   const out = t.direction === "out";
   return (
-    <div className="mx-auto max-w-[30rem] pt-2 sm:pt-8">
+    <>
       <div className="relative">
         <div
           aria-hidden
@@ -433,7 +496,7 @@ function Progress({
           Progress is saved. Keep a tab open so it keeps moving.
         </p>
       )}
-    </div>
+    </>
   );
 }
 

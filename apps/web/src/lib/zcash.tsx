@@ -54,12 +54,16 @@ export function useConnectZcash(): () => Promise<void> {
   }, [openChooser, z]);
 }
 
+/**
+ * Reconnects the last wallet on load without a prompt: the extension answers if this site is
+ * still authorised, and WalletConnect restores its saved session. Disconnecting forgets it.
+ */
 export function ZcashProvider({ children }: { children: ReactNode }) {
   const [adapters] = useState(makeAdapters);
   const [open, setOpen] = useState(false);
   const choose = useCallback(() => setOpen(true), []);
   return (
-    <WalletProvider adapters={adapters} autoConnect={false}>
+    <WalletProvider adapters={adapters} autoConnect>
       <ChooserCtx.Provider value={adapters.length > 1 ? choose : null}>
         {children}
         {adapters.length > 1 && (
