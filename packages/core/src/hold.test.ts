@@ -5,9 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   CONFIDENTIAL_VERIFIER,
   HOLD_DEFAULTS,
+  authPayload,
   checkPayoutIntent,
   confidentialAccountId,
   encodeErc191Signature,
+  encodeVersionedNonce,
+  heldZec,
   pickPayoutAt,
 } from "./hold";
 import { applyEvent, createTransfer } from "./machine";
@@ -161,5 +164,69 @@ describe("hold path through the machine", () => {
     expect(t.step).toBe("holding");
     t = applyEvent(applyEvent(t, "payout_sent", NOW), "payout_succeeded", NOW);
     expect(t.step).toBe("delivered");
+  });
+});
+
+describe("encodeVersionedNonce", () => {
+  const random7 = new Uint8Array([1, 2, 3, 4, 5, 6, 7]);
+  const startMs = 1_766_000_000_000;
+  const deadlineMs = startMs + 300_000;
+
+  it("lays out magic, version, salt, deadline, start time and random bytes", () => {
+    const b64 = encodeVersionedNonce({ salt: "252812b3", deadlineMs, startMs, random7 });
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    expect(bytes.length).toBe(32);
+    expect([...bytes.slice(0, 5)]).toEqual([0x56, 0x28, 0xf6, 0xc6, 0]);
+    expect([...bytes.slice(5, 9)]).toEqual([0x25, 0x28, 0x12, 0xb3]);
+    const view = new DataView(bytes.buffer);
+    expect(view.getBigUint64(9, true)).toBe(BigInt(deadlineMs) * 1_000_000n);
+    expect(view.getBigUint64(17, true)).toBe(BigInt(startMs) * 1_000_000n);
+    expect([...bytes.slice(25)]).toEqual([...random7]);
+  });
+
+  it("refuses a malformed salt, short randomness or an inverted window", () => {
+    expect(() => encodeVersionedNonce({ salt: "xyz", deadlineMs, startMs, random7 })).toThrow();
+    expect(() =>
+      encodeVersionedNonce({ salt: "252812b3", deadlineMs, startMs, random7: new Uint8Array(6) }),
+    ).toThrow();
+    expect(() =>
+      encodeVersionedNonce({ salt: "252812b3", deadlineMs: startMs, startMs, random7 }),
+    ).toThrow();
+  });
+});
+
+describe("authPayload", () => {
+  it("signs in with no intents, in the verifier's key order", () => {
+    const s = authPayload({
+      signerId: "0xabc",
+      deadline: new Date("2026-12-18T10:00:00.000Z"),
+      nonce: "Vij2xg==",
+    });
+    expect(s).toBe(
+      '{"signer_id":"0xabc","verifying_contract":"intents.near","deadline":"2026-12-18T10:00:00.000Z","nonce":"Vij2xg==","intents":[]}',
+    );
+  });
+});
+
+describe("heldZec", () => {
+  const zec = ONE_CLICK_ASSETS.zec;
+  it("sums bare and wrapped ZEC and ignores other tokens", () => {
+    expect(
+      heldZec({
+        balances: [
+          { tokenId: zec, available: "100", source: "private" },
+          { tokenId: `imt:intents.far:${zec}`, available: "23", source: "private" },
+          { tokenId: "nep141:wrap.near", available: "999", source: "private" },
+        ],
+      }),
+    ).toBe(123n);
+  });
+  it("reads an empty account as zero", () => {
+    expect(heldZec({ balances: [] })).toBe(0n);
+  });
+  it("refuses malformed responses instead of reading zero", () => {
+    expect(() => heldZec({})).toThrow();
+    expect(() => heldZec({ balances: [{ tokenId: zec, available: "-1" }] })).toThrow();
+    expect(() => heldZec({ balances: [{ tokenId: zec, available: 5 }] })).toThrow();
   });
 });

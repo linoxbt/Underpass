@@ -112,3 +112,85 @@ export function checkPayoutIntent(payload: string, expect: PayoutIntentExpectati
   const value = BigInt(amount as string);
   if (value <= 0n || value > expect.maxAmount) fail("it moves more than the quoted amount");
 }
+
+/*
+ * Reading the private balance. 1Click serves a Confidential Intents account's balances only
+ * to a session the account's own key signed in to: an ERC-191 message with no intents, which
+ * moves nothing. The message carries a versioned nonce bound to the verifier's current salt.
+ */
+
+/** The contract a 1Click sign-in message names; balances are read for the private shard. */
+export const AUTH_VERIFYING_CONTRACT = "intents.near";
+
+const NONCE_MAGIC = [0x56, 0x28, 0xf6, 0xc6] as const;
+
+function u64le(value: bigint): Uint8Array {
+  if (value < 0n || value >= 1n << 64n) throw new RangeError("u64 out of range");
+  const out = new Uint8Array(8);
+  let v = value;
+  for (let i = 0; i < 8; i++) {
+    out[i] = Number(v & 0xffn);
+    v >>= 8n;
+  }
+  return out;
+}
+
+/**
+ * NEAR Intents' versioned expirable nonce, base64: magic ‖ version 0 ‖ salt (4 bytes) ‖
+ * deadline in ns (u64 LE) ‖ start time in ns (u64 LE) ‖ 7 random bytes. The verifier
+ * rejects a salt that is not current and a start time far from its clock.
+ */
+export function encodeVersionedNonce(opts: {
+  /** The verifier's `current_salt`, 4 bytes as 8 hex characters. */
+  salt: string;
+  deadlineMs: number;
+  startMs: number;
+  random7: Uint8Array;
+}): string {
+  if (!/^[0-9a-f]{8}$/i.test(opts.salt)) throw new Error("salt must be 4 bytes of hex");
+  if (opts.random7.length !== 7) throw new Error("expected 7 random bytes");
+  if (opts.deadlineMs <= opts.startMs) throw new RangeError("deadline must follow start");
+  const ns = (ms: number) => BigInt(Math.floor(ms)) * 1_000_000n;
+  const bytes = new Uint8Array(32);
+  bytes.set(NONCE_MAGIC, 0);
+  bytes[4] = 0;
+  bytes.set(hexToBytes(`0x${opts.salt}`), 5);
+  bytes.set(u64le(ns(opts.deadlineMs)), 9);
+  bytes.set(u64le(ns(opts.startMs)), 17);
+  bytes.set(opts.random7, 25);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/**
+ * The sign-in message a Confidential Intents account signs for 1Click: no intents, so it
+ * authorizes nothing but reading. Key order matches what the verifier parses.
+ */
+export function authPayload(opts: { signerId: string; deadline: Date; nonce: string }): string {
+  return JSON.stringify({
+    signer_id: opts.signerId,
+    verifying_contract: AUTH_VERIFYING_CONTRACT,
+    deadline: opts.deadline.toISOString(),
+    nonce: opts.nonce,
+    intents: [],
+  });
+}
+
+/**
+ * Sums the ZEC in a 1Click balances response. ZEC may be listed bare or wrapped as
+ * `imt:<minter>:<zec>`; anything malformed is refused rather than read as zero.
+ */
+export function heldZec(response: unknown): bigint {
+  const list = (response as { balances?: unknown } | null)?.balances;
+  if (!Array.isArray(list)) throw new Error("1Click returned balances in an unexpected format.");
+  let total = 0n;
+  for (const entry of list as unknown[]) {
+    const { tokenId, available } = (entry ?? {}) as { tokenId?: unknown; available?: unknown };
+    if (typeof tokenId !== "string" || typeof available !== "string" || !/^\d+$/.test(available))
+      throw new Error("1Click returned a balance entry in an unexpected format.");
+    if (tokenId === ONE_CLICK_ASSETS.zec || tokenId.endsWith(`:${ONE_CLICK_ASSETS.zec}`))
+      total += BigInt(available);
+  }
+  return total;
+}
