@@ -1,14 +1,22 @@
 "use client";
 
-import { ANONYMITY_GATE_DEFAULTS, type InTransfer } from "@underpass/core";
+import { ANONYMITY_GATE_DEFAULTS, checkExitRecipient, type InTransfer } from "@underpass/core";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { isAddress, type Address } from "viem";
+import { type Address } from "viem";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, Notice, PageHead, Row } from "@/components/app/ui";
-import { exitNote, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
+import {
+  exitInFlight,
+  exitKnown,
+  exitNote,
+  gateFor,
+  hasExited,
+  type GateView,
+} from "@/lib/flows/exit";
 import { duration, fmtBnb, short } from "@/lib/format";
+import { withTransferLock } from "@/lib/locks";
 import { useSession } from "@/lib/session";
 
 export default function ExitPage() {
@@ -59,9 +67,26 @@ function ExitCard({ t }: { t: InTransfer }) {
   const [force, setForce] = useState(false);
 
   useEffect(() => {
-    if (!t.facts.noteCommitment) return;
-    gateFor(t.facts.noteCommitment).then(setGate, () => setGate(null));
+    const commitment = t.facts.noteCommitment;
+    if (!commitment) return;
+    const load = () => gateFor(commitment).then(setGate, () => setGate(null));
+    void load();
+    const timer = window.setInterval(() => void load(), 2 * 60_000);
+    return () => window.clearInterval(timer);
   }, [t.facts.noteCommitment]);
+
+  const exit = (recipient: Address, opts: { force: boolean }) => {
+    if (!s.vault) return;
+    const vault = s.vault;
+    setBusy(true);
+    setErr(null);
+    withTransferLock(t.id, () => exitNote(vault, t, recipient, opts))
+      .then((n) => s.upsert(n))
+      .catch((e: unknown) =>
+        setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
+      )
+      .finally(() => setBusy(false));
+  };
 
   if (hasExited(t)) {
     return (
@@ -71,7 +96,29 @@ function ExitCard({ t }: { t: InTransfer }) {
       </Card>
     );
   }
-  const valid = isAddress(to);
+  // Handed to the relayer before a reload or an unclear error: check it rather than ask again.
+  if (t.facts.exitStartedAt && t.facts.exitRecipient) {
+    const recipient = t.facts.exitRecipient as Address;
+    return (
+      <Card>
+        <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
+        <p className="mt-3 text-sm text-dim">
+          Exit sent to <span className="font-mono text-fg">{short(recipient)}</span>.
+        </p>
+        <button
+          type="button"
+          className="btn btn-ghost mt-5 w-full"
+          disabled={busy}
+          onClick={() => exit(recipient, { force: true })}
+        >
+          {busy ? "Checking…" : exitInFlight(t) ? "Check exit" : "Try again"}
+        </button>
+        {err && <p className="mt-3 text-sm text-bad">{err}</p>}
+      </Card>
+    );
+  }
+  const check = to ? checkExitRecipient(to, exitKnown(s.transfers, s.owner)) : null;
+  const valid = check?.ok ?? false;
   const open = gate?.ready ?? false;
   return (
     <Card>
@@ -116,6 +163,8 @@ function ExitCard({ t }: { t: InTransfer }) {
         value={to}
         onChange={(e) => setTo(e.target.value.trim())}
       />
+      {check && !check.ok && <p className="mt-2 text-sm text-bad">{check.reason}</p>}
+      {check?.ok && check.warning && <p className="mt-2 text-sm text-dim">{check.warning}</p>}
       {!open && gate && (
         <label className="mt-4 flex items-start gap-2 text-sm text-dim">
           <input
@@ -131,17 +180,7 @@ function ExitCard({ t }: { t: InTransfer }) {
         type="button"
         className="btn btn-primary mt-5 w-full"
         disabled={!valid || busy || (!open && !force)}
-        onClick={() => {
-          if (!s.vault) return;
-          setBusy(true);
-          setErr(null);
-          exitNote(s.vault, t, to as Address, { force })
-            .then((n) => s.upsert(n))
-            .catch((e: unknown) =>
-              setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
-            )
-            .finally(() => setBusy(false));
-        }}
+        onClick={() => exit(to as Address, { force })}
       >
         {busy ? "Proving…" : "Exit"}
       </button>
