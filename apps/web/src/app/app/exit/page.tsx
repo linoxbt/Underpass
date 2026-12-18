@@ -14,11 +14,7 @@ import { useSession } from "@/lib/session";
 export default function ExitPage() {
   return (
     <>
-      <PageHead
-        eyebrow="Private exit"
-        title="Take a pool note out, to any address"
-        lead="The relayer submits the withdrawal and pays its gas, so the address you name never touches the one-time account, your Zcash wallet, or Underpass."
-      />
+      <PageHead title="Private exit" />
       <RequireUnlock>
         <Suspense>
           <ExitList />
@@ -37,9 +33,9 @@ function ExitList() {
   if (notes.length === 0) {
     return (
       <Card className="max-w-xl">
-        <p className="text-dim">No pool notes to exit yet. Bridge in from Zcash to make one.</p>
-        <Link href="/app/bridge-in" className="btn btn-primary mt-5">
-          Bridge in
+        <p className="text-dim">No pool notes yet.</p>
+        <Link href="/app/bridge?dir=in" className="btn btn-primary mt-5">
+          Bridge from Zcash
         </Link>
       </Card>
     );
@@ -82,7 +78,7 @@ function ExitCard({ t }: { t: InTransfer }) {
       <div className="flex items-baseline justify-between">
         <p className="font-display text-2xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <Link href={`/app/transfer?id=${t.id}`} className="text-sm text-dim hover:text-fg">
-          details →
+          →
         </Link>
       </div>
       <div className="mt-4 rounded-xl border border-line px-4">
@@ -104,19 +100,19 @@ function ExitCard({ t }: { t: InTransfer }) {
               ? open
                 ? "open"
                 : gate.etaSeconds === null
-                  ? "waiting, pool is quiet"
+                  ? "quiet pool"
                   : `opens in ~${duration(gate.etaSeconds)}`
               : "…"
           }
         />
       </div>
       <label className="eyebrow mt-6 block" htmlFor={`to-${t.id}`}>
-        Recipient on BNB Chain
+        To
       </label>
       <input
         id={`to-${t.id}`}
         className="field mt-2 text-sm"
-        placeholder="0x… a fresh address is best"
+        placeholder="0x… fresh address"
         value={to}
         onChange={(e) => setTo(e.target.value.trim())}
       />
@@ -128,7 +124,7 @@ function ExitCard({ t }: { t: InTransfer }) {
             checked={force}
             onChange={(e) => setForce(e.target.checked)}
           />
-          Exit before the gate opens. Fewer deposits to hide among makes the exit easier to match.
+          Exit early (smaller crowd)
         </label>
       )}
       <button
@@ -147,7 +143,7 @@ function ExitCard({ t }: { t: InTransfer }) {
             .finally(() => setBusy(false));
         }}
       >
-        {busy ? "Proving and relaying…" : "Exit privately"}
+        {busy ? "Proving…" : "Exit"}
       </button>
       {err && <p className="mt-3 text-sm text-bad">{err}</p>}
     </Card>

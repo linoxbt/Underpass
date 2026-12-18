@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { loadPoolActivity } from "@/lib/asp";
 import { network } from "@/lib/network";
 
-/** Live numbers from the ASP's public snapshot; static placeholders until they load. */
-export function LiveStrip() {
-  const [stats, setStats] = useState<{ total: number; month: number; rate: number } | null>(null);
+type Stats = { total: number; month: number; rate: number };
+
+/** Live numbers from the ASP's public snapshot; null until they load (or if they fail). */
+export function usePoolStats(): Stats | null {
+  const [stats, setStats] = useState<Stats | null>(null);
   useEffect(() => {
     const pools = network.privacyPools;
     if (!pools) return;
@@ -24,6 +26,22 @@ export function LiveStrip() {
       })
       .catch(() => undefined);
   }, []);
+  return stats;
+}
+
+/** A one-line live count for the hero. */
+export function LiveCount() {
+  const stats = usePoolStats();
+  return (
+    <span className="flex items-center gap-2">
+      <span className="size-1.5 animate-pulse rounded-full bg-shield-light" />
+      {stats ? `${String(stats.total)} deposits in the BNB pool` : "BNB pool · live"}
+    </span>
+  );
+}
+
+export function LiveStrip() {
+  const stats = usePoolStats();
 
   const items = [
     { k: "BNB pool deposits", v: stats ? String(stats.total) : "—", live: true },

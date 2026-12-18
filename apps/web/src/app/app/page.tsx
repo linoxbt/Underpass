@@ -1,10 +1,5 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { Redirect } from "@/components/app/redirect";
 
 export default function AppIndex() {
-  const router = useRouter();
-  useEffect(() => router.replace("/app/bridge-out"), [router]);
-  return null;
+  return <Redirect to="/app/bridge" />;
 }

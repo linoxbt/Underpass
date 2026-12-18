@@ -8,35 +8,18 @@ import { NetworkBadge } from "@/components/network-badge";
 import { WalletButtons } from "./wallets";
 
 export const APP_PAGES = [
-  { href: "/app/bridge-out", label: "Bridge out", hint: "BNB → shielded ZEC", tone: "shield" },
-  { href: "/app/bridge-in", label: "Bridge in", hint: "ZEC → the BNB pool", tone: "public" },
-  {
-    href: "/app/activity",
-    label: "Activity",
-    hint: "Every transfer on this device",
-    tone: "neutral",
-  },
-  {
-    href: "/app/exit",
-    label: "Private exit",
-    hint: "Withdraw a pool note anywhere",
-    tone: "neutral",
-  },
-  { href: "/app/pool", label: "Pool health", hint: "Anonymity set, live", tone: "neutral" },
-  {
-    href: "/app/privacy",
-    label: "Privacy model",
-    hint: "What is hidden, what is not",
-    tone: "neutral",
-  },
-  { href: "/app/settings", label: "Settings", hint: "Network, vault, services", tone: "neutral" },
+  { href: "/app/bridge", label: "Bridge" },
+  { href: "/app/activity", label: "Activity" },
+  { href: "/app/exit", label: "Private exit" },
+  { href: "/app/pool", label: "Pool" },
+  { href: "/app/privacy", label: "Privacy" },
+  { href: "/app/settings", label: "Settings" },
 ] as const;
 
-/** The inner app: a slim bar and a hamburger drawer. Each page stands on its own. */
+/** The inner app: a slim bar and a hamburger drawer with the pages, labels only. */
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  const current = APP_PAGES.find((p) => pathname.startsWith(p.href));
 
   useEffect(() => {
     if (!open) return;
@@ -71,15 +54,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="h-px w-full bg-fg transition-transform group-hover:-translate-x-0.5" />
             </span>
           </button>
-          <Link href="/app/bridge-out" className="flex items-center gap-2.5">
+          <Link href="/app/bridge" className="flex items-center gap-2.5">
             <LogoMark size={28} />
             <Wordmark className="hidden sm:inline" />
           </Link>
-          {current && (
-            <span className="hidden font-mono text-xs tracking-wider text-faint uppercase md:inline">
-              / {current.label}
-            </span>
-          )}
           <div className="ml-auto flex items-center gap-2">
             <NetworkBadge />
             <WalletButtons />
@@ -141,23 +119,11 @@ function Drawer({
                 <Link
                   href={p.href}
                   onClick={onClose}
-                  className={`group flex items-center gap-4 rounded-xl px-3 py-3.5 ${active ? "bg-fg/[0.06]" : "hover:bg-fg/[0.04]"}`}
+                  className={`group flex items-center justify-between rounded-xl px-4 py-3.5 font-display text-2xl tracking-tight transition-colors ${active ? "text-fg" : "text-dim hover:text-fg"}`}
                 >
-                  <span className="w-6 font-mono text-xs text-faint">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span className="flex-1">
-                    <span className="block font-display text-lg tracking-tight">{p.label}</span>
-                    <span className="block text-sm text-dim">{p.hint}</span>
-                  </span>
+                  {p.label}
                   <span
-                    className={`size-2 rounded-full ${
-                      p.tone === "shield"
-                        ? "bg-shield-light"
-                        : p.tone === "public"
-                          ? "bg-public-light"
-                          : "bg-faint/50"
-                    } ${active ? "" : "opacity-0 group-hover:opacity-100"} transition-opacity`}
+                    className={`size-1.5 rounded-full bg-ember-light transition-opacity ${active ? "opacity-100" : "opacity-0 group-hover:opacity-60"}`}
                   />
                 </Link>
               </li>
@@ -166,7 +132,7 @@ function Drawer({
         </ul>
         <div className="border-t border-line px-5 py-4 text-sm text-dim">
           <Link href="/" onClick={onClose} className="hover:text-fg">
-            ← Back to home
+            ← Home
           </Link>
         </div>
       </nav>

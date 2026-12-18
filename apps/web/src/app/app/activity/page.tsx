@@ -10,11 +10,7 @@ import { useSession } from "@/lib/session";
 export default function ActivityPage() {
   return (
     <>
-      <PageHead
-        eyebrow="Activity"
-        title="Every transfer on this device"
-        lead="Records live only in this browser's encrypted vault. Underpass has no server and keeps no history of you."
-      />
+      <PageHead title="Activity" />
       <RequireUnlock needsBridge={false}>
         <ActivityList />
       </RequireUnlock>
@@ -28,14 +24,9 @@ function ActivityList() {
     return (
       <Card className="max-w-xl">
         <p className="text-dim">No transfers yet.</p>
-        <div className="mt-5 flex gap-3">
-          <Link href="/app/bridge-out" className="btn btn-primary">
-            Bridge out
-          </Link>
-          <Link href="/app/bridge-in" className="btn btn-ghost">
-            Bridge in
-          </Link>
-        </div>
+        <Link href="/app/bridge" className="btn btn-primary mt-5">
+          Bridge
+        </Link>
       </Card>
     );
   }
