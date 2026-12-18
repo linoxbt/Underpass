@@ -11,7 +11,7 @@ import {
 import { hexToBigInt, numberToHex, type Address } from "viem";
 import { deriveOneTimeProtocolKeys, newOneTimeKey, type OneTimeKey } from "../keys";
 import { network } from "../network";
-import { getQuote, getStatus, submitDepositTx } from "../oneclick";
+import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
 import {
   ensureKeystore,
   findNote,
@@ -94,15 +94,16 @@ export async function startBridgeIn(
         zcashRefundTo,
       }),
     );
-  let quote;
+  let q;
   try {
-    quote = await ask(refund);
+    q = await ask(refund);
   } catch (e) {
+    // Only a refused refund address is worth retrying with the transparent one.
     const fallback = input.zcash.transparentAddress;
-    if (!fallback || fallback === refund) throw e;
-    quote = await ask(fallback);
+    const refundRefused = e instanceof OneClickError && /refund/i.test(e.message);
+    if (!refundRefused || !fallback || fallback === refund) throw e;
+    q = await ask(fallback);
   }
-  const q = quote.quote as { depositAddress?: string; amountIn: string; deadline?: string };
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
 
   let t = createTransfer("in", network.network, id, Date.now(), {
@@ -113,7 +114,7 @@ export async function startBridgeIn(
   t = applyEvent(t, "quote_accepted", Date.now(), {
     facts: {
       oneClickDepositAddress: q.depositAddress,
-      amountIn: q.amountIn,
+      amountIn: q.amountIn.toString(),
       ...(q.deadline ? { oneClickDeadline: q.deadline } : {}),
     },
   });
@@ -264,6 +265,10 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
         return { transfer: t };
     }
   } catch (e) {
+    // A 1Click outage that outlasted the client's own retries: wait and try this step again.
+    if (e instanceof OneClickError && e.retryable) {
+      return { transfer: t, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
+    }
     return save(applyEvent(t, "fail", Date.now(), { error: errorMessage(e) }));
   }
 }

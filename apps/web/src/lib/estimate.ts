@@ -20,8 +20,7 @@ export async function estimateBridgeOut(amountWei: bigint, zcashRecipient: strin
       refundTo: newOneTimeKey().address,
     }),
   );
-  const q = res.quote as { amountOut: string; timeEstimate?: number };
-  return { swapIn, zecOut: BigInt(q.amountOut), seconds: q.timeEstimate ?? null };
+  return { swapIn, zecOut: res.amountOut, seconds: res.seconds };
 }
 
 export async function estimateBridgeIn(bnbOutWei: bigint, zcashRefund: string) {
@@ -34,6 +33,5 @@ export async function estimateBridgeIn(bnbOutWei: bigint, zcashRefund: string) {
       zcashRefundTo: zcashRefund,
     }),
   );
-  const q = res.quote as { amountIn: string; timeEstimate?: number };
-  return { zecIn: BigInt(q.amountIn), seconds: q.timeEstimate ?? null };
+  return { zecIn: res.amountIn, seconds: res.seconds };
 }

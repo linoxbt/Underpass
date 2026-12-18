@@ -1,17 +1,49 @@
 import {
+  ApiError,
   GenerateSwapTransferIntentRequest,
   IntentStandardEnum,
   MultiPayloadErc191,
   OneClickService,
   OpenAPI,
   SubmitSwapTransferIntentRequest,
-  type GetExecutionStatusResponse,
+  verifyQuoteSignature,
+  type CancelablePromise,
+  type OneClickQuoteResponse,
   type QuoteRequest,
-  type QuoteResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
-import type { OneClickStatus, QuoteBody } from "@underpass/core";
+import {
+  checkQuote,
+  checkStatus,
+  describeOneClickFailure,
+  QuoteCheckError,
+  type CheckedQuote,
+  type CheckedStatus,
+  type QuoteBody,
+} from "@underpass/core";
 import { env } from "./env";
 import { network } from "./network";
+
+/**
+ * The one door to 1Click. Every response is validated in core (`checkQuote`, `checkStatus`)
+ * before a flow sees it, calls time out instead of hanging a step, and only failures a retry
+ * can fix (network, 429, 5xx) are retried, a few times with backoff.
+ */
+
+const TIMEOUT_MS = 20_000;
+const RETRY_DELAYS_MS = [1_000, 3_000];
+
+/** A 1Click failure with plain words for the user and whether trying later may help. */
+export class OneClickError extends Error {
+  override name = "OneClickError";
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+    readonly httpStatus: number | undefined,
+    readonly detail: string | undefined,
+  ) {
+    super(message);
+  }
+}
 
 let configured = false;
 
@@ -33,34 +65,92 @@ export function hasPartnerKey(): boolean {
   return Boolean(env.NEXT_PUBLIC_ONE_CLICK_API_KEY);
 }
 
-export async function getQuote(body: QuoteBody): Promise<QuoteResponse> {
-  configure();
-  return OneClickService.getQuote(body as unknown as QuoteRequest);
+function toOneClickError(e: unknown): OneClickError {
+  if (e instanceof OneClickError) return e;
+  if (e instanceof QuoteCheckError)
+    return new OneClickError(e.message, false, undefined, undefined);
+  const status = e instanceof ApiError ? e.status : undefined;
+  const body = e instanceof ApiError ? (e.body as unknown) : undefined;
+  const f = describeOneClickFailure(status, body);
+  return new OneClickError(f.message, f.retryable, status, f.detail);
 }
 
+/** Cancels the SDK request if it runs past the timeout. */
+function withTimeout<T>(p: CancelablePromise<T>): Promise<T> {
+  const timer = setTimeout(() => p.cancel(), TIMEOUT_MS);
+  return p
+    .finally(() => clearTimeout(timer))
+    .catch((e: unknown) => {
+      if (p.isCancelled)
+        throw new OneClickError("1Click took too long to answer.", true, undefined, undefined);
+      throw e;
+    });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function call<T>(make: () => CancelablePromise<T>, retries = RETRY_DELAYS_MS): Promise<T> {
+  configure();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await withTimeout(make());
+    } catch (e) {
+      const err = toOneClickError(e);
+      const wait = retries[attempt];
+      if (!err.retryable || wait === undefined) throw err;
+      await sleep(wait);
+    }
+  }
+}
+
+/**
+ * Checks a raw quote response: it must carry 1Click's ed25519 signature over the request and
+ * the quote (key pinned in the SDK), and echo `body` exactly. The signature proves the quote
+ * came from 1Click; the echo proves it is the quote for this request.
+ */
+export function acceptQuote(raw: unknown, body: QuoteBody, now: number): CheckedQuote {
+  let signed = false;
+  try {
+    signed = verifyQuoteSignature(raw as OneClickQuoteResponse);
+  } catch {
+    signed = false;
+  }
+  if (!signed) {
+    throw new OneClickError(
+      "1Click's quote failed its signature check. Nothing was sent.",
+      false,
+      undefined,
+      undefined,
+    );
+  }
+  try {
+    return checkQuote(raw, body, now);
+  } catch (e) {
+    throw toOneClickError(e);
+  }
+}
+
+/**
+ * Asks for a quote and returns it only if it is signed by 1Click and echoes `body` exactly.
+ * Retrying a live quote is safe: an unused deposit address simply expires.
+ */
+export async function getQuote(body: QuoteBody): Promise<CheckedQuote> {
+  const raw = await call(() => OneClickService.getQuote(body as unknown as QuoteRequest));
+  return acceptQuote(raw, body, Date.now());
+}
+
+/** Tells 1Click about a deposit so it starts sooner; it would find it anyway, so best effort. */
 export async function submitDepositTx(txHash: string, depositAddress: string): Promise<void> {
-  configure();
-  await OneClickService.submitDepositTx({ txHash, depositAddress });
+  await call(() => OneClickService.submitDepositTx({ txHash, depositAddress }));
 }
 
-export async function getStatus(depositAddress: string): Promise<{
-  status: OneClickStatus;
-  raw: GetExecutionStatusResponse;
-}> {
-  configure();
-  const raw = await OneClickService.getExecutionStatus(depositAddress);
-  return { status: raw.status as OneClickStatus, raw };
-}
-
-/** The destination-chain hash of a finished swap, when 1Click reports one. */
-export function payoutTxHash(raw: GetExecutionStatusResponse): string | undefined {
-  return raw.swapDetails?.destinationChainTxHashes?.[0]?.hash;
-}
-
-/** What a finished swap delivered, in the destination asset's base units. */
-export function swapAmountOut(raw: GetExecutionStatusResponse): bigint | undefined {
-  const out = raw.swapDetails?.amountOut;
-  return out ? BigInt(out) : undefined;
+export async function getStatus(depositAddress: string): Promise<CheckedStatus> {
+  const raw = await call(() => OneClickService.getExecutionStatus(depositAddress));
+  try {
+    return checkStatus(raw);
+  } catch (e) {
+    throw toOneClickError(e);
+  }
 }
 
 /**
@@ -71,31 +161,43 @@ export async function generatePayoutIntent(
   depositAddress: string,
   signerId: string,
 ): Promise<string> {
-  configure();
-  const { intent } = await OneClickService.generateIntent({
-    type: GenerateSwapTransferIntentRequest.type.SWAP_TRANSFER,
-    standard: IntentStandardEnum.ERC191,
-    signerId,
-    depositAddress,
-  });
+  const { intent } = await call(() =>
+    OneClickService.generateIntent({
+      type: GenerateSwapTransferIntentRequest.type.SWAP_TRANSFER,
+      standard: IntentStandardEnum.ERC191,
+      signerId,
+      depositAddress,
+    }),
+  );
   if (intent.standard !== "erc191" || typeof intent.payload !== "string") {
-    throw new Error("1Click returned an intent in an unexpected format.");
+    throw new OneClickError(
+      "1Click returned an intent in an unexpected format.",
+      false,
+      undefined,
+      undefined,
+    );
   }
   return intent.payload;
 }
 
-/** Submits a signed ERC-191 intent; returns the intent hash. */
+/**
+ * Submits a signed ERC-191 intent; returns the intent hash. Not retried here: the caller
+ * records the payout first and its tracker decides what happens next.
+ */
 export async function submitPayoutIntent(payload: string, signature: string): Promise<string> {
-  configure();
   const signed: MultiPayloadErc191 = {
     standard: MultiPayloadErc191.standard.ERC191,
     payload,
     signature,
   };
-  const res = await OneClickService.submitIntent({
-    type: SubmitSwapTransferIntentRequest.type.SWAP_TRANSFER,
-    // The SDK's generated MultiPayload union only names NEP-413; the API takes ERC-191 too.
-    signedData: signed as unknown as SubmitSwapTransferIntentRequest["signedData"],
-  });
+  const res = await call(
+    () =>
+      OneClickService.submitIntent({
+        type: SubmitSwapTransferIntentRequest.type.SWAP_TRANSFER,
+        // The SDK's generated MultiPayload union only names NEP-413; the API takes ERC-191 too.
+        signedData: signed as unknown as SubmitSwapTransferIntentRequest["signedData"],
+      }),
+    [],
+  );
   return res.intentHash;
 }

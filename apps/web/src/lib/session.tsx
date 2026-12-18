@@ -154,6 +154,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 },
               }));
             })
+            .catch((e: unknown) => {
+              // A step that throws outside its own handling (a vault write, say): try again later.
+              setLive((l) => ({
+                ...l,
+                [t.id]: {
+                  detail: e instanceof Error ? (e.message.split("\n")[0] ?? e.message) : String(e),
+                  nextAt: Date.now() + 60_000,
+                },
+              }));
+            })
             .finally(() => running.current.delete(t.id));
         }, delay),
       );
