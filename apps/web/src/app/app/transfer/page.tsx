@@ -15,7 +15,7 @@ import { RequireUnlock } from "@/components/app/unlock";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
 import { hasExited } from "@/lib/flows/exit";
-import { fundBridgeIn, ragequitIn } from "@/lib/flows/in";
+import { fundBridgeIn, fundingInFlight, ragequitIn } from "@/lib/flows/in";
 import { discardDraftOut, ragequitOut, resumeDraftDeposit } from "@/lib/flows/out";
 import { bscAddress, bscTx, fmtBnb, fmtZec, short, zecTx } from "@/lib/format";
 import { withTransferLock } from "@/lib/locks";
@@ -191,14 +191,18 @@ function Actions({ t }: { t: Transfer }) {
             ? ` · by ${new Date(t.facts.oneClickDeadline).toLocaleTimeString()}`
             : ""}
         </p>
-        <button
-          type="button"
-          className="btn btn-primary mt-4 w-full"
-          disabled={busy || !z.isConnected}
-          onClick={() => run(() => fundBridgeIn({ vault }, t as InTransfer, z))}
-        >
-          {busy ? "Confirm in NoirWallet…" : z.isConnected ? "Send ZEC" : "Connect NoirWallet"}
-        </button>
+        {fundingInFlight(t as InTransfer) && !busy ? (
+          <p className="mt-4 text-sm text-dim">Looking for your ZEC at 1Click…</p>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary mt-4 w-full"
+            disabled={busy || !z.isConnected}
+            onClick={() => run(() => fundBridgeIn({ vault }, t as InTransfer, z))}
+          >
+            {busy ? "Confirm in NoirWallet…" : z.isConnected ? "Send ZEC" : "Connect NoirWallet"}
+          </button>
+        )}
       </>
     );
   } else if (t.step === "rejected") {

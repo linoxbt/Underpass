@@ -117,7 +117,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     for (const t of transfers) {
       if (isTerminal(t) || t.step === "failed" || t.step === "draft" || running.current.has(t.id))
         continue;
-      if (t.direction === "in" && t.step === "funding") continue; // waits for the user
       if (t.direction === "out" && (t.step === "rejected" || !pool)) continue;
       if (t.direction === "in" && t.step === "rejected") continue;
       const due = live[t.id]?.nextAt ?? 0;

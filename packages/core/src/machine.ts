@@ -141,6 +141,8 @@ export type TransferFacts = {
   oneClickDeadline?: string;
   zcashRecipient?: string;
   zcashTx?: string;
+  /** Bridge in: epoch ms the wallet was asked to pay, saved first so a reload can't pay twice. */
+  fundingRequestedAt?: number;
   oneTimeBscAddress?: string;
   laterDepositsAtSpend?: number;
   /** Bridge out: the one-time address's transfer into the 1Click deposit address. */
