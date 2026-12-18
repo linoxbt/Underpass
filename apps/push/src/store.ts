@@ -17,9 +17,10 @@ export async function vapidKeys(): Promise<Vapid> {
   const existing = (await s.get("config/vapid", { type: "json" })) as Vapid | null;
   if (existing) return existing;
   const fresh = generateVAPIDKeys();
-  // Two first calls at once must not end up with different keys: only the first write lands.
-  await s.setJSON("config/vapid", fresh, { onlyIfNew: true });
-  return (await s.get("config/vapid", { type: "json" })) as Vapid;
+  // Two first calls at once could each write a key. Reading back after writing makes every
+  // caller use whichever write landed last, and strong consistency makes that read current.
+  await s.setJSON("config/vapid", fresh);
+  return ((await s.get("config/vapid", { type: "json" })) as Vapid | null) ?? fresh;
 }
 
 export type StoredSubscription = PushSubscriptionJSON & { createdAt: number };

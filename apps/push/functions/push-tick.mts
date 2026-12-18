@@ -1,5 +1,5 @@
 import { buildPoolTick } from "@underpass/core";
-import type { Config } from "@netlify/functions";
+import type { Config } from "../src/netlify";
 import { loadDeposits, NATIVE_ASSET } from "../src/asp";
 import { shouldBroadcast, stateAfter } from "../src/schedule";
 import { sendTick } from "../src/send";

@@ -1,4 +1,4 @@
-import type { Config } from "@netlify/functions";
+import type { Config } from "../src/netlify";
 import { deleteSubscription, saveSubscription } from "../src/store";
 import { parseSubscription, subscriptionKey } from "../src/subscription";
 

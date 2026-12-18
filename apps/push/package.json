@@ -12,13 +12,12 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
-    "@netlify/blobs": "11.1.15",
+    "@netlify/blobs": "8.2.0",
     "@underpass/core": "workspace:*",
     "web-push": "4.0.0"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
-    "@netlify/functions": "7.1.1",
     "@types/node": "22.20.8",
     "@types/web-push": "3.6.4",
     "eslint": "9.39.5",

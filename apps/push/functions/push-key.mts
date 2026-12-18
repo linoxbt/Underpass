@@ -1,4 +1,4 @@
-import type { Config } from "@netlify/functions";
+import type { Config } from "../src/netlify";
 import { vapidKeys } from "../src/store";
 
 /** The VAPID public key browsers subscribe with. */
