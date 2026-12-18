@@ -97,8 +97,11 @@ type Table<S extends string, E extends string> = Partial<Record<S, Partial<Recor
 const OUT: Table<OutStep, OutEvent> = {
   draft: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
-  awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected" },
-  gated: { gate_passed: "quoting" },
+  // The depositor can always take a note back publicly (ragequit), approved or not, without
+  // waiting out the review or the gate.
+  awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
+  // The ASP can withdraw an approval while the note waits for the gate.
+  gated: { gate_passed: "quoting", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
   quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
   withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
   swapping: { swap_succeeded: "delivered", swap_to_hold: "holding", swap_refunded: "refunded" },
@@ -119,8 +122,12 @@ const IN: Table<InStep, InEvent> = {
   swapping: { swap_succeeded: "received", swap_refunded: "refunded" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
-  awaiting_asp: { asp_approved: "in_pool", asp_rejected: "rejected" },
-  in_pool: { exit_sent: "exiting" },
+  awaiting_asp: {
+    asp_approved: "in_pool",
+    asp_rejected: "rejected",
+    ragequit_sent: "ragequitting",
+  },
+  in_pool: { exit_sent: "exiting", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
   exiting: { exit_confirmed: "withdrawn", exit_failed: "in_pool" },
   rejected: { ragequit_sent: "ragequitting" },
   ragequitting: { ragequit_confirmed: "exited" },
@@ -310,7 +317,13 @@ export function applyEvent<T extends Transfer>(
       ? InEvent
       : Extract<OutEvent, InEvent>,
   now: number,
-  update: { facts?: TransferFacts; note?: string; error?: string } = {},
+  update: {
+    facts?: TransferFacts;
+    /** Facts to remove, such as a low quote the user has since dealt with. */
+    unset?: readonly (keyof TransferFacts)[];
+    note?: string;
+    error?: string;
+  } = {},
 ): T {
   const e = event as string;
   let step: string;
@@ -338,11 +351,21 @@ export function applyEvent<T extends Transfer>(
   }
   const entry: Record<string, unknown> = { step, at: now, event: e };
   if (update.note) entry.note = update.note;
+  const unset = new Set<string>(update.unset ?? []);
+  const facts = Object.fromEntries(
+    Object.entries(mergeFacts(transfer.facts, update.facts)).filter(([k]) => !unset.has(k)),
+  ) as TransferFacts;
+  // A transfer that ends (a failed one swept out, say) keeps no error or step to resume.
+  const terminal = (transfer.direction === "out" ? OUT_TERMINAL : IN_TERMINAL) as readonly string[];
+  if (terminal.includes(step)) {
+    resumeStep = undefined;
+    error = undefined;
+  }
   const next: Record<string, unknown> = {
     ...transfer,
     step,
     updatedAt: now,
-    facts: mergeFacts(transfer.facts, update.facts),
+    facts,
     history: [...transfer.history, entry],
   };
   if (resumeStep === undefined) delete next.resumeStep;

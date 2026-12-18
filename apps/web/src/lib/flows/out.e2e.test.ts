@@ -266,6 +266,7 @@ const {
   acceptLowQuote,
   advanceBridgeOut,
   discardDraftOut,
+  ragequitOut,
   draftMayHaveDeposited,
   resumeDraftDeposit,
   reviveDiscardedDeposits,
@@ -300,7 +301,7 @@ function fakePool() {
       if (world.relayError) return Promise.reject(world.relayError);
       return Promise.resolve({ status: true, txHash: hex(7000 + world.relayed.length) });
     }),
-    rageQuit: vi.fn(),
+    rageQuit: vi.fn(() => Promise.resolve({ status: true, txHash: hex(990_099) })),
   };
 }
 
@@ -660,6 +661,43 @@ describe("bridge out, end to end", () => {
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
     r = await tick(t.id);
     expect(r.transfer.step).toBe("gated");
+  });
+
+  it("waits longer each time the pool keeps failing to read", async () => {
+    const { t } = await depositedAndApproved();
+    pool.discoverNotes.mockRejectedValue(new Error("Request exceeds defined limit."));
+    const waits: number[] = [];
+    for (let i = 0; i < 6; i++) waits.push((await tick(t.id)).waitMs ?? 0);
+    expect(waits.map((w) => w / 60_000)).toEqual([2, 4, 8, 16, 30, 30]);
+    // One good read ends the run.
+    pool.discoverNotes.mockResolvedValue(undefined);
+    await tick(t.id);
+    pool.discoverNotes.mockRejectedValueOnce(new Error("Request exceeds defined limit."));
+    expect((await tick(t.id)).waitMs).toBe(2 * 60_000);
+  });
+
+  it("stops at rejected when the ASP withdraws its approval during the gate", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    world.notes.get(commitment.toLowerCase())!.status = "REJECTED";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("rejected");
+    expect(world.quotes).toHaveLength(0);
+  });
+
+  it("ragequits while still waiting for the ASP, and not once the withdrawal is under way", async () => {
+    const { t } = await depositedAndApproved();
+    const back = await ragequitOut(ctx(), (await loadTransfer(vault, t.id)) as OutTransfer);
+    expect(back.step).toBe("exited");
+    expect(back.facts.ragequitTx).toBe(hex(990_099));
+    expect(pool.rageQuit).toHaveBeenCalledTimes(1);
+
+    const late = { ...(back as OutTransfer), step: "swapping" as const };
+    await expect(ragequitOut(ctx(), late)).rejects.toThrow(/no transition/);
+    expect(pool.rageQuit).toHaveBeenCalledTimes(1);
   });
 
   it("resumes a transfer that failed while only waiting for the ASP", async () => {

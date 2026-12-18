@@ -21,6 +21,7 @@ import {
   type OutTransfer,
   type Transfer,
   canAutoRetry,
+  nextStep,
   READ_ONLY_STEPS,
   acceptedFloor,
   minOutAt,
@@ -79,6 +80,8 @@ import {
   checkSignedSend,
   errorMessage,
   hasPendingTx,
+  readRetryDelay,
+  withReadBackoff,
   publicClient,
   walletPublicClient,
   signTransfer,
@@ -385,7 +388,11 @@ async function settleOutDeposit(
 }
 
 /** Moves a bridge-out transfer forward by one step, without asking the user anything. */
-export async function advanceBridgeOut(
+export function advanceBridgeOut(ctx: OutContext, t: OutTransfer): Promise<Advance<OutTransfer>> {
+  return withReadBackoff(t.id, () => advanceBridgeOutStep(ctx, t));
+}
+
+async function advanceBridgeOutStep(
   ctx: OutContext,
   t: OutTransfer,
 ): Promise<Advance<OutTransfer>> {
@@ -443,6 +450,15 @@ export async function advanceBridgeOut(
         const later = countLaterDeposits(activity.deposits, dep.asset, dep.timestamp);
         const gate = evaluateGate(dep.timestamp, later, nowSec, ANONYMITY_GATE_DEFAULTS);
         if (gate.ready) {
+          // The ASP can withdraw an approval during the wait; check before spending.
+          const note = await pooled(ctx, async () => {
+            await ctx.pool.discoverNotes();
+            return findNote(ctx.pool, commitment);
+          });
+          if (note?.status === "REJECTED") return save(applyEvent(t, "asp_rejected", Date.now()));
+          if (note?.status !== "ACTIVE") {
+            return { transfer: t, waitMs: 5 * MINUTE, detail: "Waiting for the ASP's approval" };
+          }
           return save(
             applyEvent(t, "gate_passed", Date.now(), {
               facts: { laterDepositsAtSpend: later, ageAtSpendSeconds: gate.ageSeconds },
@@ -485,10 +501,12 @@ export async function advanceBridgeOut(
       case "withdrawing": {
         // Reached after a reload, or a relay call that errored without saying whether the
         // withdrawal went out. The note, or money on the one-time address, tells us.
-        await ctx.pool.discoverNotes();
-        const note = t.facts.noteCommitment
-          ? await findNote(ctx.pool, t.facts.noteCommitment)
-          : undefined;
+        const note = await pooled(ctx, async () => {
+          await ctx.pool.discoverNotes();
+          return t.facts.noteCommitment
+            ? await findNote(ctx.pool, t.facts.noteCommitment)
+            : undefined;
+        });
         const addr = t.facts.oneTimeBscAddress as Address | undefined;
         const oneTimeBalance = addr ? await publicClient.getBalance({ address: addr }) : 0n;
         const quotedAt =
@@ -594,12 +612,14 @@ export async function advanceBridgeOut(
     if ((e instanceof OneClickError || e instanceof RelayerQuoteError) && e.retryable) {
       return { transfer: latest, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
     }
-    // Waiting steps only read; a read that failed is tried again rather than stopping here.
+    // Waiting steps only read; a read that failed is tried again rather than stopping here,
+    // less often the longer it keeps failing.
     if (READ_ONLY_STEPS.includes(latest.step)) {
+      const waitMs = readRetryDelay(latest.id);
       return {
         transfer: latest,
-        waitMs: 2 * MINUTE,
-        detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in 2 minutes.`,
+        waitMs,
+        detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in ${duration(waitMs / 1000)}.`,
       };
     }
     return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
@@ -702,10 +722,8 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
     throw new RateBelowFloor(q.amountOut, swapIn, minOutAt(swapIn, floor));
   }
 
-  const passed = { ...t, facts: { ...t.facts } };
-  delete passed.facts.lowQuoteOut;
-  delete passed.facts.lowQuoteIn;
-  let next = applyEvent(passed, "quote_accepted", Date.now(), {
+  let next = applyEvent(t, "quote_accepted", Date.now(), {
+    unset: ["lowQuoteOut", "lowQuoteIn"],
     facts: {
       oneTimeBscAddress: key.address,
       oneClickDepositAddress: q.depositAddress,
@@ -997,13 +1015,18 @@ async function trackPayout(
   }
 }
 
-/** Exit a rejected deposit back to the depositing wallet (the pool's ragequit). */
+/**
+ * Takes the deposit back to the wallet that made it (the pool's ragequit): after the ASP
+ * declines it, or whenever the user would rather not wait. Public: it links the two.
+ */
 export function ragequitOut(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
   return pooled(ctx, () => ragequitOutLocked(ctx, t));
 }
 
 async function ragequitOutLocked(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
   if (!t.facts.noteCommitment) throw new Error("This transfer has no note.");
+  // Only from a step that may ragequit: checked before anything is sent.
+  nextStep("out", t.step, "ragequit_sent");
   // Ragequit proves the deposit secret; make sure discovery hasn't left the note without it.
   await ctx.pool.discoverNotes();
   const record = await loadDepositRecord(ctx.vault, t.id);

@@ -132,6 +132,24 @@ export async function hasPendingTx(
   return pending > latest;
 }
 
+/** Read errors in a row per transfer, for backing off; kept in memory only. */
+const readFailures = new Map<string, number>();
+
+/** 2 minutes, doubling with each read error in a row, up to 30 minutes. */
+export function readRetryDelay(id: string): number {
+  const n = (readFailures.get(id) ?? 0) + 1;
+  readFailures.set(id, n);
+  return Math.min(2 * MINUTE * 2 ** (n - 1), 30 * MINUTE);
+}
+
+/** Runs a step; one that got through without a read error ends the run of errors. */
+export async function withReadBackoff<T>(id: string, step: () => Promise<T>): Promise<T> {
+  const before = readFailures.get(id);
+  const r = await step();
+  if (readFailures.get(id) === before) readFailures.delete(id);
+  return r;
+}
+
 /** True when a wallet says the user declined, so nothing was sent. */
 export function declined(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;

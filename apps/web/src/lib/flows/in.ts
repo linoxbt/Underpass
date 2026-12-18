@@ -9,6 +9,7 @@ import {
   zatsToZecString,
   type InTransfer,
   canAutoRetry,
+  nextStep,
   READ_ONLY_STEPS,
 } from "@underpass/core";
 import { hexToBigInt, type Hex } from "viem";
@@ -23,6 +24,7 @@ import {
   type DepositRecord,
 } from "../deposit";
 import { deriveOneTimeProtocolKeys, newOneTimeKey, type OneTimeKey } from "../keys";
+import { duration } from "../format";
 import { network } from "../network";
 import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
 import { findNote, openPool, poolNotes, savePool, type PoolSession } from "../pools";
@@ -42,6 +44,8 @@ import {
   poolGasReserve,
   publicClient,
   type Advance,
+  readRetryDelay,
+  withReadBackoff,
 } from "./common";
 
 /** The slice of the Zcash wallet bridge in needs; the NoirWallet adapter provides it. */
@@ -225,7 +229,11 @@ export function fundingInFlight(t: InTransfer, now = Date.now()): boolean {
   return at !== undefined && now - at < FUNDING_CHECK_MS;
 }
 
-export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
+export function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
+  return withReadBackoff(t.id, () => advanceBridgeInStep(ctx, t));
+}
+
+async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
   const save = async (next: InTransfer, extra: Omit<Advance<InTransfer>, "transfer"> = {}) => {
     await saveTransfer(ctx.vault, next);
     return { transfer: next, ...extra };
@@ -324,10 +332,11 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
     }
     // Waiting steps only read; a read that failed is tried again rather than stopping here.
     if (READ_ONLY_STEPS.includes(latest.step)) {
+      const waitMs = readRetryDelay(latest.id);
       return {
         transfer: latest,
-        waitMs: 2 * MINUTE,
-        detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in 2 minutes.`,
+        waitMs,
+        detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in ${duration(waitMs / 1000)}.`,
       };
     }
     return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
@@ -337,6 +346,8 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
 /** Exit a rejected bridge-in deposit to the one-time address (the only place it can go). */
 export async function ragequitIn(ctx: InContext, t: InTransfer): Promise<InTransfer> {
   if (!t.facts.noteCommitment) throw new Error("This transfer has no note.");
+  // Only from a step that may ragequit: checked before anything is sent.
+  nextStep("in", t.step, "ragequit_sent");
   const pool = await openOneTimePool(ctx.vault, t.id);
   await pool.discoverNotes();
   const record = await loadDepositRecord(ctx.vault, t.id);

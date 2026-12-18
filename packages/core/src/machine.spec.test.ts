@@ -28,8 +28,8 @@ import {
 const OUT_SPEC: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
   draft: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
-  awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected" },
-  gated: { gate_passed: "quoting" },
+  awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
+  gated: { gate_passed: "quoting", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
   quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
   withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
   swapping: { swap_succeeded: "delivered", swap_to_hold: "holding", swap_refunded: "refunded" },
@@ -50,8 +50,12 @@ const IN_SPEC: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   swapping: { swap_succeeded: "received", swap_refunded: "refunded" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
-  awaiting_asp: { asp_approved: "in_pool", asp_rejected: "rejected" },
-  in_pool: { exit_sent: "exiting" },
+  awaiting_asp: {
+    asp_approved: "in_pool",
+    asp_rejected: "rejected",
+    ragequit_sent: "ragequitting",
+  },
+  in_pool: { exit_sent: "exiting", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
   exiting: { exit_confirmed: "withdrawn", exit_failed: "in_pool" },
   withdrawn: {},
   rejected: { ragequit_sent: "ragequitting" },
@@ -285,7 +289,11 @@ describe("refund paths", () => {
       error: "late withdrawal",
     });
     expect(needsSweep(withdrawing)).toBe(true);
-    expect(applyEvent(withdrawing, "swept", 60).step).toBe("swept");
+    const swept = applyEvent(withdrawing, "swept", 60);
+    expect(swept.step).toBe("swept");
+    // Over: no error or step to resume is left behind.
+    expect(swept.error).toBeUndefined();
+    expect(swept.resumeStep).toBeUndefined();
     const inFailed = applyEvent(inAt("received"), "fail", 50, {
       facts: { oneTimeBscAddress: "0x1" },
       error: "deposit reverted",
@@ -303,6 +311,15 @@ describe("refund paths", () => {
       expect(failed.resumeStep).toBe(step);
       expect(needsSweep(failed)).toBe(false);
     }
+  });
+
+  it("removes facts named in unset", () => {
+    const t = applyEvent(outAt("gated"), "gate_passed", 50, {
+      facts: { lowQuoteOut: "1", lowQuoteIn: "2" },
+    });
+    const n = applyEvent(t, "quote_expired", 60, { unset: ["lowQuoteOut", "lowQuoteIn"] });
+    expect(n.facts.lowQuoteOut).toBeUndefined();
+    expect(n.facts.lowQuoteIn).toBeUndefined();
   });
 
   it("a bridge-in note exits through exiting to withdrawn, or back to in_pool", () => {

@@ -39,6 +39,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   const [sweepTo, setSweepTo] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
+  const [confirmBack, setConfirmBack] = useState(false);
   const sweepCheck = sweepTo ? checkExitRecipient(sweepTo, exitKnown(s.transfers, s.owner)) : null;
   const sendTx = useSendTx();
   const router = useRouter();
@@ -67,6 +68,72 @@ export function TransferActions({ t }: { t: Transfer }) {
   };
   const vault = s.vault;
   if (!vault) return null;
+
+  const doRagequit = () =>
+    run(() =>
+      t.direction === "out" && s.pool && s.owner
+        ? ragequitOut({ vault, pool: s.pool, owner: s.owner }, t as OutTransfer)
+        : ragequitIn({ vault }, t as InTransfer),
+    );
+  const ragequitBlocked = busy || (t.direction === "out" && (!s.pool || !s.owner));
+
+  /** Ragequit while waiting: public, so it asks once more in place. */
+  const takeBack = (
+    <div className="mt-5">
+      {confirmBack ? (
+        <>
+          <Notice tone="warn">
+            This returns the deposit to the wallet that made it, in public. Anyone can link the two;
+            nothing about it is private.
+          </Notice>
+          <div className="mt-3 flex gap-3">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={ragequitBlocked}
+              onClick={doRagequit}
+            >
+              Take it back
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
+              Keep waiting
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
+          onClick={() => setConfirmBack(true)}
+        >
+          Don&apos;t want to wait? Take it back publicly
+        </button>
+      )}
+    </div>
+  );
+
+  /** The one-time key, for recovering funds without Underpass. */
+  const keyReveal = (what: ReactNode) => (
+    <details className="mt-5 text-sm text-dim">
+      <summary className="cursor-pointer hover:text-fg">One-time key</summary>
+      <p className="mt-2">{what}</p>
+      {revealed ? (
+        <p className="mt-2 font-mono text-xs break-all text-fg select-all">{revealed}</p>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-ghost mt-2"
+          onClick={() =>
+            void loadOneTimeKey(vault, t.id).then((k) =>
+              setRevealed(k?.privateKey ?? "No key for this transfer in this vault."),
+            )
+          }
+        >
+          Show key
+        </button>
+      )}
+    </details>
+  );
 
   /** Moving BNB left on a one-time address to an address the user picks. */
   const sweepPanel = (lead: ReactNode) => {
@@ -116,28 +183,12 @@ export function TransferActions({ t }: { t: Transfer }) {
           {pending ? "Check recovery" : "Recover BNB"}
         </button>
         {/* A way out that doesn't depend on Underpass: import the key into any wallet. */}
-        <details className="mt-5 text-sm text-dim">
-          <summary className="cursor-pointer hover:text-fg">One-time key</summary>
-          <p className="mt-2">
+        {keyReveal(
+          <>
             Anyone with this key controls {short(t.facts.oneTimeBscAddress ?? "")}. Import it into a
             wallet only to recover these funds yourself.
-          </p>
-          {revealed ? (
-            <p className="mt-2 font-mono text-xs break-all text-fg select-all">{revealed}</p>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-ghost mt-2"
-              onClick={() =>
-                void loadOneTimeKey(vault, t.id).then((k) =>
-                  setRevealed(k?.privateKey ?? "No key for this transfer in this vault."),
-                )
-              }
-            >
-              Show key
-            </button>
-          )}
-        </details>
+          </>,
+        )}
       </>
     );
   };
@@ -185,6 +236,16 @@ export function TransferActions({ t }: { t: Transfer }) {
         >
           Try again from “{t.resumeStep}”
         </button>
+        {t.direction === "out" && (t.resumeStep === "holding" || t.resumeStep === "paying_out")
+          ? keyReveal(
+              <>
+                Your ZEC is held on NEAR&apos;s private shard for{" "}
+                {short(t.facts.holdAccount ?? t.facts.oneTimeBscAddress ?? "")}. If paying out keeps
+                failing, this key lets you withdraw it yourself in any NEAR Intents app that accepts
+                an EVM wallet.
+              </>,
+            )
+          : null}
         {needsSweep(t) && (
           <div className="mt-6">
             {sweepPanel("BNB is still on this transfer's one-time address. You can move it out.")}
@@ -290,14 +351,8 @@ export function TransferActions({ t }: { t: Transfer }) {
         <button
           type="button"
           className="btn btn-ghost mt-4"
-          disabled={busy || (t.direction === "out" && !s.pool)}
-          onClick={() =>
-            run(() =>
-              t.direction === "out" && s.pool && s.owner
-                ? ragequitOut({ vault, pool: s.pool, owner: s.owner }, t as OutTransfer)
-                : ragequitIn({ vault }, t as InTransfer),
-            )
-          }
+          disabled={ragequitBlocked}
+          onClick={doRagequit}
         >
           Ragequit
         </button>
@@ -311,10 +366,15 @@ export function TransferActions({ t }: { t: Transfer }) {
     );
   } else if (t.direction === "in" && t.step === "in_pool" && !hasExited(t)) {
     body = (
-      <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
-        Exit privately
-      </Link>
+      <>
+        <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
+          Exit privately
+        </Link>
+        {takeBack}
+      </>
     );
+  } else if (t.step === "awaiting_asp" || (t.direction === "out" && t.step === "gated")) {
+    body = takeBack;
   }
   if (!body) return null;
   return (
