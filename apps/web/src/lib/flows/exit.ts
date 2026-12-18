@@ -1,5 +1,9 @@
 import {
   ANONYMITY_GATE_DEFAULTS,
+  checkExitRecipient,
+  isDelegatedEoaCode,
+  WITHDRAW_GRACE_MS,
+  type Transfer,
   countLaterDeposits,
   depositRatePerDay,
   estimateGateWait,
@@ -10,10 +14,12 @@ import {
 } from "@underpass/core";
 import type { Address, Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
+import { network } from "../network";
 import { findNote, savePool } from "../pools";
-import { saveTransfer } from "../transfers";
+import { loadTransfers, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
 import { failedBeforeRelay, prepareRelayedWithdraw } from "../withdraw";
+import { publicClient } from "./common";
 import { openOneTimePool } from "./in";
 
 export type GateView = GateStatus & { etaSeconds: number | null; ratePerDay: number };
@@ -28,6 +34,21 @@ export async function gateFor(commitment: string): Promise<GateView | null> {
   const status = evaluateGate(dep.timestamp, later, now, ANONYMITY_GATE_DEFAULTS);
   const ratePerDay = depositRatePerDay(activity.deposits, dep.asset, now);
   return { ...status, ratePerDay, etaSeconds: estimateGateWait(status, ratePerDay) };
+}
+
+/** What an exit recipient is checked against: this browser's one-time addresses and the pool. */
+export function exitKnown(transfers: readonly Transfer[], owner?: string) {
+  const oneTimeAddresses = transfers.flatMap((x) =>
+    x.facts.oneTimeBscAddress ? [x.facts.oneTimeBscAddress] : [],
+  );
+  const contracts = Object.values(network.privacyPools?.contracts ?? {});
+  return { oneTimeAddresses, owner, contracts };
+}
+
+/** Whether an exit was handed to the relayer recently enough that it may still land. */
+export function exitInFlight(t: InTransfer, now = Date.now()): boolean {
+  const at = t.facts.exitStartedAt;
+  return at !== undefined && !hasExited(t) && now - at < WITHDRAW_GRACE_MS;
 }
 
 /** Whether a bridge-in note has been taken out through Private exit. */
@@ -71,6 +92,18 @@ export async function exitNote(
     );
   }
   if (note?.status !== "ACTIVE") throw new Error("The note is not spendable yet.");
+  // A relay that errored without saying whether it went out may still land; don't race it.
+  if (exitInFlight(t)) {
+    const at = new Date((t.facts.exitStartedAt ?? 0) + WITHDRAW_GRACE_MS).toLocaleTimeString();
+    throw new Error(`An exit is still with the relayer. Check again after ${at}.`);
+  }
+
+  const check = checkExitRecipient(recipient, exitKnown(await loadTransfers(vault), vault.owner));
+  if (!check.ok) throw new Error(check.reason);
+  const code = await publicClient.getCode({ address: recipient });
+  if (code && code !== "0x" && !isDelegatedEoaCode(code)) {
+    throw new Error("That address is a contract. Exit to a plain wallet address.");
+  }
 
   const gate = await gateFor(t.facts.noteCommitment);
   if (!opts.force) {
@@ -93,7 +126,13 @@ export async function exitNote(
     }
     throw e;
   }
-  if (!receipt.status) throw new Error("The relayed withdrawal reverted.");
+  if (!receipt.status) {
+    // A reverted withdrawal spent nothing; clear the mark so the exit can be tried again.
+    const facts = { ...started.facts };
+    delete facts.exitStartedAt;
+    await saveTransfer(vault, { ...started, facts, updatedAt: Date.now() });
+    throw new Error("The relayed withdrawal reverted. The note is unspent; try again.");
+  }
   await savePool(pool, { store: vault, name: `pool/in/${t.id}` });
   return record(
     vault,
