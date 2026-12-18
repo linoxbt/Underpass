@@ -1,0 +1,280 @@
+import { describe, expect, it } from "vitest";
+import type { TransferId } from "./bridge";
+import {
+  IN_STEPS,
+  IN_TERMINAL,
+  InvalidTransition,
+  OUT_STEPS,
+  OUT_TERMINAL,
+  STEP_LABELS,
+  applyEvent,
+  createTransfer,
+  isTerminal,
+  needsSweep,
+  nextStep,
+  type InEvent,
+  type InStep,
+  type InTransfer,
+  type OutEvent,
+  type OutStep,
+  type OutTransfer,
+} from "./machine";
+
+/**
+ * The transition tables written out a second time, by hand, as the spec. Every (step, event)
+ * pair is checked against the machine: listed pairs must go where listed, every other pair
+ * must throw. A change to the machine that isn't also made here fails this file.
+ */
+const OUT_SPEC: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
+  draft: { deposit_sent: "depositing" },
+  depositing: { deposit_confirmed: "awaiting_asp" },
+  awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected" },
+  gated: { gate_passed: "quoting" },
+  quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
+  withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
+  swapping: { swap_succeeded: "delivered", swap_to_hold: "holding", swap_refunded: "refunded" },
+  holding: { payout_sent: "paying_out" },
+  paying_out: { payout_succeeded: "delivered", payout_refunded: "holding" },
+  delivered: {},
+  rejected: { ragequit_sent: "ragequitting" },
+  ragequitting: { ragequit_confirmed: "exited" },
+  exited: {},
+  refunded: { swept: "swept" },
+  swept: {},
+  failed: {},
+};
+
+const IN_SPEC: Record<InStep, Partial<Record<InEvent, InStep>>> = {
+  draft: { quote_accepted: "funding" },
+  funding: { zec_sent: "swapping", quote_expired: "draft" },
+  swapping: { swap_succeeded: "received", swap_refunded: "refunded" },
+  received: { deposit_sent: "depositing" },
+  depositing: { deposit_confirmed: "awaiting_asp" },
+  awaiting_asp: { asp_approved: "in_pool", asp_rejected: "rejected" },
+  in_pool: {},
+  rejected: { ragequit_sent: "ragequitting" },
+  ragequitting: { ragequit_confirmed: "exited" },
+  exited: { swept: "swept" },
+  refunded: {},
+  swept: {},
+  failed: {},
+};
+
+const OUT_EVENTS: readonly OutEvent[] = [
+  "deposit_sent",
+  "deposit_confirmed",
+  "asp_approved",
+  "asp_rejected",
+  "gate_passed",
+  "quote_accepted",
+  "quote_expired",
+  "withdraw_confirmed",
+  "withdraw_failed",
+  "swap_succeeded",
+  "swap_to_hold",
+  "swap_refunded",
+  "payout_sent",
+  "payout_succeeded",
+  "payout_refunded",
+  "ragequit_sent",
+  "ragequit_confirmed",
+  "swept",
+];
+
+const IN_EVENTS: readonly InEvent[] = [
+  "quote_accepted",
+  "quote_expired",
+  "zec_sent",
+  "swap_succeeded",
+  "swap_refunded",
+  "deposit_sent",
+  "deposit_confirmed",
+  "asp_approved",
+  "asp_rejected",
+  "ragequit_sent",
+  "ragequit_confirmed",
+  "swept",
+];
+
+const id = "t-spec" as TransferId;
+
+/** Steps reachable from draft by ordinary events (fail and retry aside). */
+function reachable<S extends string>(spec: Record<S, Partial<Record<string, S>>>, from: S) {
+  const seen = new Set<S>([from]);
+  const queue = [from];
+  while (queue.length) {
+    const s = queue.shift() as S;
+    for (const n of Object.values(spec[s]) as S[]) {
+      if (!seen.has(n)) {
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+  }
+  return seen;
+}
+
+/** A transfer sitting at `step`, built by the shortest event path from draft. */
+function outAt(step: OutStep): OutTransfer {
+  const path = shortestPath(OUT_SPEC, "draft", step);
+  return path.reduce<OutTransfer>(
+    (t, e, i) => applyEvent(t, e as OutEvent, 10 + i),
+    createTransfer("out", "mainnet", id, 1),
+  );
+}
+function inAt(step: InStep): InTransfer {
+  const path = shortestPath(IN_SPEC, "draft", step);
+  return path.reduce<InTransfer>(
+    (t, e, i) => applyEvent(t, e as InEvent, 10 + i),
+    createTransfer("in", "mainnet", id, 1),
+  );
+}
+function shortestPath<S extends string>(
+  spec: Record<S, Partial<Record<string, S>>>,
+  from: S,
+  to: S,
+): string[] {
+  const prev = new Map<S, [S, string]>();
+  const queue = [from];
+  const seen = new Set<S>([from]);
+  while (queue.length) {
+    const s = queue.shift() as S;
+    if (s === to) break;
+    for (const [e, n] of Object.entries(spec[s]) as [string, S][]) {
+      if (!seen.has(n)) {
+        seen.add(n);
+        prev.set(n, [s, e]);
+        queue.push(n);
+      }
+    }
+  }
+  const path: string[] = [];
+  for (let s = to; s !== from;) {
+    const p = prev.get(s);
+    if (!p) throw new Error(`${to} is unreachable`);
+    path.unshift(p[1]);
+    s = p[0];
+  }
+  return path;
+}
+
+type Spec = Record<string, Partial<Record<string, string>>>;
+type TableCase = {
+  dir: "out" | "in";
+  steps: readonly string[];
+  events: readonly string[];
+  spec: Spec;
+  terminal: readonly string[];
+};
+const CASES: TableCase[] = [
+  { dir: "out", steps: OUT_STEPS, events: OUT_EVENTS, spec: OUT_SPEC, terminal: OUT_TERMINAL },
+  { dir: "in", steps: IN_STEPS, events: IN_EVENTS, spec: IN_SPEC, terminal: IN_TERMINAL },
+];
+
+describe.each(CASES)("bridge $dir transition table", ({ dir, steps, events, spec, terminal }) => {
+  it("the spec names exactly the machine's steps", () => {
+    expect(Object.keys(spec).sort()).toEqual([...steps].sort());
+  });
+
+  it("every step has a label", () => {
+    for (const s of steps) expect(STEP_LABELS[s as OutStep | InStep]).toBeTruthy();
+  });
+
+  const pairs = steps.flatMap((s) => events.map((e) => [s, e] as const));
+  it.each(pairs)("%s + %s", (step, event) => {
+    const expected = spec[step]?.[event];
+    const run = () =>
+      dir === "out"
+        ? nextStep("out", step as OutStep, event as OutEvent)
+        : nextStep("in", step as InStep, event as InEvent);
+    if (expected) expect(run()).toBe(expected);
+    else expect(run).toThrow(InvalidTransition);
+  });
+
+  it("every step is reachable from draft, except failed (reached by fail)", () => {
+    const seen = reachable(spec, "draft");
+    expect([...steps].filter((s) => !seen.has(s))).toEqual(["failed"]);
+  });
+
+  it("every non-terminal step can still reach a terminal one (no dead ends)", () => {
+    for (const s of steps) {
+      if (terminal.includes(s) || s === "failed") continue;
+      const ends = [...reachable(spec, s)].filter((n) => terminal.includes(n));
+      expect(ends, `${s} has no way to finish`).not.toHaveLength(0);
+    }
+  });
+
+  it("terminal steps only lead to other terminal steps", () => {
+    for (const s of terminal) {
+      for (const n of Object.values(spec[s] ?? {})) expect(terminal).toContain(n);
+    }
+  });
+});
+
+describe("fail and retry from every step", () => {
+  it.each(OUT_STEPS.filter((s) => s !== "failed"))("bridge out at %s", (step) => {
+    const t = outAt(step);
+    if (isTerminal(t)) {
+      expect(() => applyEvent(t, "fail", 99)).toThrow(InvalidTransition);
+      return;
+    }
+    const failed = applyEvent(t, "fail", 99, { error: "boom" });
+    expect(failed).toMatchObject({ step: "failed", resumeStep: step, error: "boom" });
+    expect(() => applyEvent(failed, "fail", 100)).toThrow(InvalidTransition);
+    const back = applyEvent(failed, "retry", 100);
+    expect(back.step).toBe(step);
+    expect(back).not.toHaveProperty("error");
+    expect(back).not.toHaveProperty("resumeStep");
+    expect(back.history.map((h) => h.event).slice(-2)).toEqual(["fail", "retry"]);
+  });
+
+  it.each(IN_STEPS.filter((s) => s !== "failed"))("bridge in at %s", (step) => {
+    const t = inAt(step);
+    if (isTerminal(t)) {
+      expect(() => applyEvent(t, "fail", 99)).toThrow(InvalidTransition);
+      return;
+    }
+    const failed = applyEvent(t, "fail", 99, { error: "boom" });
+    expect(failed).toMatchObject({ step: "failed", resumeStep: step });
+    expect(applyEvent(failed, "retry", 100).step).toBe(step);
+  });
+
+  it("retry is refused anywhere but failed", () => {
+    for (const s of OUT_STEPS.filter((x) => x !== "failed")) {
+      expect(() => applyEvent(outAt(s), "retry", 99)).toThrow(InvalidTransition);
+    }
+  });
+});
+
+describe("refund paths", () => {
+  it("a refunded bridge out needs a sweep, then ends swept", () => {
+    const t = outAt("refunded");
+    expect(isTerminal(t)).toBe(true);
+    expect(needsSweep(t)).toBe(true);
+    const swept = applyEvent(t, "swept", 50, { facts: { sweepTx: "0x1", sweepRecipient: "0x2" } });
+    expect(swept.step).toBe("swept");
+    expect(needsSweep(swept)).toBe(false);
+  });
+
+  it("a ragequit bridge in needs a sweep; a ragequit bridge out does not", () => {
+    expect(needsSweep(inAt("exited"))).toBe(true);
+    expect(needsSweep(outAt("exited"))).toBe(false); // ragequit pays the user's own wallet
+    expect(applyEvent(inAt("exited"), "swept", 50).step).toBe("swept");
+    expect(() => applyEvent(outAt("exited"), "swept", 50)).toThrow(InvalidTransition);
+  });
+
+  it("a bridge in refund needs no sweep: 1Click returns ZEC to the shielded address", () => {
+    expect(needsSweep(inAt("refunded"))).toBe(false);
+  });
+
+  it("a sweep in flight still needs sweeping until it is confirmed", () => {
+    const t = outAt("refunded");
+    expect(needsSweep({ ...t, facts: { ...t.facts, sweepTx: "0xabc" } })).toBe(true);
+  });
+
+  it("a held payout that 1Click refunds goes back to holding, not to refunded", () => {
+    const t = applyEvent(outAt("paying_out"), "payout_refunded", 50);
+    expect(t.step).toBe("holding");
+    expect(isTerminal(t)).toBe(false);
+  });
+});

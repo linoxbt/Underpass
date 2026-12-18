@@ -3,6 +3,7 @@
 import {
   applyEvent,
   isTerminal,
+  needsSweep,
   type InTransfer,
   type OutTransfer,
   type Transfer,
@@ -16,7 +17,9 @@ import { StepBadge, Timeline } from "@/components/app/timeline";
 import { fundBridgeIn, ragequitIn } from "@/lib/flows/in";
 import { ragequitOut } from "@/lib/flows/out";
 import { bscAddress, bscTx, fmtBnb, fmtZec, short, zecTx } from "@/lib/format";
-import { saveTransfer } from "@/lib/transfers";
+import { withTransferLock } from "@/lib/locks";
+import { sweepOneTime } from "@/lib/flows/sweep";
+import { loadTransfer, saveTransfer } from "@/lib/transfers";
 import { useSession } from "@/lib/session";
 import { useZcashWallet } from "@/lib/zcash";
 
@@ -91,10 +94,25 @@ function Actions({ t }: { t: Transfer }) {
   const z = useZcashWallet();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [sweepTo, setSweepTo] = useState("");
+  const [info, setInfo] = useState<string | null>(null);
+  /**
+   * A user action holds the transfer's lock (waiting out a background step in any tab) and
+   * refuses to act on a copy another tab has since moved on.
+   */
   const run = (f: () => Promise<Transfer>) => {
     setBusy(true);
     setErr(null);
-    f()
+    setInfo(null);
+    const vaultNow = s.vault;
+    withTransferLock(t.id, async () => {
+      const fresh = vaultNow ? await loadTransfer(vaultNow, t.id) : undefined;
+      if (fresh && fresh.updatedAt !== t.updatedAt) {
+        s.upsert(fresh);
+        throw new Error("This transfer moved on in another tab. Check its new state, then retry.");
+      }
+      return f();
+    })
       .then((n) => s.upsert(n))
       .catch((e: unknown) =>
         setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
@@ -173,6 +191,52 @@ function Actions({ t }: { t: Transfer }) {
         </button>
       </>
     );
+  } else if (needsSweep(t)) {
+    const pending = Boolean(t.facts.sweepTx);
+    body = (
+      <>
+        <Notice tone="warn">
+          {t.direction === "out"
+            ? "1Click refunded the swap to this transfer's one-time address."
+            : "The ragequit returned the BNB to this transfer's one-time address."}{" "}
+          Move it to an address you control. Sending it to the wallet you bridged from links the two
+          publicly; a fresh address keeps them apart.
+        </Notice>
+        {pending ? (
+          <p className="mt-4 text-sm text-dim">
+            Recovery sent to{" "}
+            <span className="font-mono">{short(t.facts.sweepRecipient ?? "")}</span>.{" "}
+            <ExtLink href={bscTx(t.facts.sweepTx ?? "")}>View transaction</ExtLink>
+          </p>
+        ) : (
+          <label className="mt-4 block text-sm">
+            <span className="text-dim">Send to</span>
+            <input
+              value={sweepTo}
+              onChange={(e) => setSweepTo(e.target.value.trim())}
+              placeholder="0x… a BNB Chain address"
+              spellCheck={false}
+              className="mt-2 w-full rounded-xl border border-line bg-transparent px-4 py-3 font-mono text-sm outline-none focus:border-line-strong"
+            />
+          </label>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary mt-4"
+          disabled={busy || (!pending && !sweepTo)}
+          onClick={() =>
+            run(async () => {
+              const r = await sweepOneTime(vault, t, sweepTo);
+              if (r.status === "pending")
+                setInfo("Recovery is pending on BNB Chain; check again shortly.");
+              return r.transfer;
+            })
+          }
+        >
+          {pending ? "Check recovery" : "Recover BNB"}
+        </button>
+      </>
+    );
   } else if (t.direction === "in" && t.step === "in_pool" && !t.facts.exitTx) {
     body = (
       <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
@@ -184,6 +248,7 @@ function Actions({ t }: { t: Transfer }) {
   return (
     <div className="mt-8 border-t border-line pt-6">
       {body}
+      {info && <p className="mt-3 text-sm text-dim">{info}</p>}
       {err && <p className="mt-3 text-sm text-bad">{err}</p>}
     </div>
   );
@@ -315,6 +380,7 @@ function Facts({ t }: { t: Transfer }) {
       {f.zcashTx && <Row k="Zcash transaction" v={link(zecTx(f.zcashTx), f.zcashTx)} />}
       {f.exitTx && <Row k="Private exit" v={link(bscTx(f.exitTx), f.exitTx)} />}
       {f.ragequitTx && <Row k="Ragequit" v={link(bscTx(f.ragequitTx), f.ragequitTx)} />}
+      {f.sweepTx && <Row k="Recovery" v={link(bscTx(f.sweepTx), f.sweepTx)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />
       {!isTerminal(t) && (
         <p className="mt-3 text-xs text-faint">
