@@ -83,6 +83,7 @@ import {
   broadcast,
   declined,
   NOT_SIGNED,
+  rawNonce,
   rebroadcast,
   checkSignedSend,
   errorMessage,
@@ -796,6 +797,38 @@ async function forwardAndTrack(
       : NOT_SIGNED;
   switch (resumeSignedSend(check)) {
     case "send": {
+      // A forward was signed before and dropped by a node. Another node may have mined it in
+      // the meantime: then that one is the forward, and signing again would find the money gone.
+      const prior = t.facts.priorForwards ?? [];
+      const pinnedNonce = priorNonce(prior);
+      if (prior.length) {
+        const landed = await landedPriorForward(prior);
+        if (landed) {
+          if (landed.deposit.toLowerCase() !== deposit.toLowerCase()) {
+            const moved: OutTransfer = {
+              ...t,
+              facts: { ...t.facts, forwardTx: landed.hash, oneClickDepositAddress: landed.deposit },
+              updatedAt: Date.now(),
+            };
+            return save(moved, {
+              waitMs: SECOND,
+              detail: "An earlier forward landed; following it",
+            });
+          }
+          break;
+        }
+        if (pinnedNonce !== undefined) {
+          const used = await publicClient.getTransactionCount({
+            address: key.address,
+            blockTag: "latest",
+          });
+          // The nonce is taken but no saved forward shows a receipt yet: a node that is
+          // behind. Wait for it rather than sign bytes that can never land.
+          if (used > pinnedNonce) {
+            return { transfer: t, waitMs: 15 * SECOND, detail: "Checking an earlier forward" };
+          }
+        }
+      }
       // The quote is EXACT_INPUT for `amountIn`; send exactly that, never a recomputed amount,
       // or 1Click sees an incomplete deposit and refunds. Gas comes out of what is left over.
       const value = BigInt(t.facts.amountIn ?? "0");
@@ -826,7 +859,10 @@ async function forwardAndTrack(
       }
       // Sign, save, then send: a reload after this point finds the bytes and the hash.
       // At the price just checked against the balance, so the forward pays for itself.
-      const signed = await signTransfer(key, deposit as Address, value, undefined, { gasPrice });
+      const signed = await signTransfer(key, deposit as Address, value, undefined, {
+        gasPrice,
+        ...(pinnedNonce === undefined ? {} : { nonce: pinnedNonce }),
+      });
       const recorded: OutTransfer = {
         ...t,
         facts: { ...t.facts, forwardTx: signed.hash, forwardRawTx: signed.raw },
@@ -843,7 +879,10 @@ async function forwardAndTrack(
         // dropped one is remembered in case another node mines it after all.
         const facts = {
           ...t.facts,
-          priorForwards: [...(t.facts.priorForwards ?? []), `${forwardTx ?? ""}|${deposit}`],
+          priorForwards: [
+            ...(t.facts.priorForwards ?? []),
+            `${forwardTx ?? ""}|${deposit}|${rawNonce(forwardRawTx as Hex) ?? ""}`,
+          ],
         };
         delete facts.forwardTx;
         delete facts.forwardRawTx;
@@ -923,6 +962,13 @@ const FORWARD_MIN_QUOTE_LIFE_MS = 5 * MINUTE;
  * A fresh quote for a forward whose deposit address expired (the tab was closed when the
  * withdrawal landed, say). Same amount, recipient, refund address and hold account.
  */
+/** The nonce of the latest dropped forward ("hash|deposit|nonce"), which a re-sign keeps. */
+export function priorNonce(prior: readonly string[]): number | undefined {
+  const last = prior.at(-1)?.split("|")[2];
+  if (!last || !/^\d+$/.test(last)) return undefined;
+  return Number(last);
+}
+
 /** The earlier forward that was mined, if any. */
 async function landedPriorForward(
   prior: readonly string[],

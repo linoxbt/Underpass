@@ -53,11 +53,28 @@ export async function setWatchesFor(
   watches: readonly Watch[],
   legacyOwner?: string,
 ): Promise<void> {
-  const map = await getWatchMap();
-  if (legacyOwner) delete map[legacyOwner.toLowerCase()];
-  if (watches.length) map[slot] = [...watches];
-  else delete map[slot];
-  await run("readwrite", (s) => s.put(map, "watches"));
+  // Read and write in one transaction, so two syncs at once can't each drop the other's slot.
+  const db = await open();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const req = store.get("watches");
+      req.onsuccess = () => {
+        const v: unknown = req.result;
+        const map: WatchMap =
+          v && typeof v === "object" && !Array.isArray(v) ? (v as WatchMap) : {};
+        if (legacyOwner) delete map[legacyOwner.toLowerCase()];
+        if (watches.length) map[slot] = [...watches];
+        else delete map[slot];
+        store.put(map, "watches");
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB write failed"));
+    });
+  } finally {
+    db.close();
+  }
 }
 
 export async function clearWatches(): Promise<void> {

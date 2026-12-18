@@ -14,8 +14,13 @@ import type { Vault } from "./vault";
  */
 
 const PREF_KEY = "underpass.notify";
-/** The endpoint last registered with the service, so an unchanged one isn't sent again. */
+/**
+ * The endpoint last registered with the service and when, as `endpoint|ms`. It is sent again
+ * once a day: the service drops a subscription after repeated send failures, and the browser
+ * would otherwise never find out.
+ */
 const SENT_KEY = "underpass.notify.endpoint";
+const RESEND_MS = 24 * 60 * 60 * 1000;
 export const NOTIFY_CHANGED = "underpass:notify-changed";
 
 /** The push service watches the mainnet pool only. */
@@ -82,9 +87,10 @@ async function sendSubscription(method: "POST" | "DELETE", sub: PushSubscription
 }
 
 /**
- * Subscribes this device and registers it with the service once. Needs permission, so the
- * first call must come from a tap. Later calls send nothing unless the browser has a new
- * subscription (it dropped the old one, or the worker let it lapse while idle).
+ * Subscribes this device and registers it with the service. Needs permission, so the first
+ * call must come from a tap. Later calls send nothing unless the browser has a new
+ * subscription (it dropped the old one, or the worker let it lapse while idle) or a day has
+ * passed since the last registration.
  */
 async function subscribe(): Promise<void> {
   const reg = await registration();
@@ -99,9 +105,10 @@ async function subscribe(): Promise<void> {
       applicationServerKey: b64urlToBytes(publicKey),
     });
   }
-  if (localStorage.getItem(SENT_KEY) === sub.endpoint) return;
+  const [sentFor, sentAt] = (localStorage.getItem(SENT_KEY) ?? "").split("|");
+  if (sentFor === sub.endpoint && Date.now() - Number(sentAt) < RESEND_MS) return;
   await sendSubscription("POST", sub);
-  localStorage.setItem(SENT_KEY, sub.endpoint);
+  localStorage.setItem(SENT_KEY, `${sub.endpoint}|${Date.now()}`);
 }
 
 async function unsubscribe(): Promise<void> {
@@ -157,21 +164,58 @@ export function watchKey(transfers: readonly Transfer[]): string {
  */
 const SLOT_NAME = "notify/slot";
 
+/** Slot lookups per wallet, shared so two syncs at once mint one slot, not two. */
+const slots = new Map<string, Promise<string>>();
+
 /** This wallet's watch slot: a random id kept in the vault (see notify-store). */
-async function watchSlot(vault: Vault): Promise<string> {
-  const have = await vault.get<string>(SLOT_NAME);
-  if (typeof have === "string" && have) return have;
-  const slot = crypto.randomUUID();
-  await vault.put(SLOT_NAME, slot);
+function watchSlot(vault: Vault): Promise<string> {
+  const owner = vault.owner.toLowerCase();
+  let slot = slots.get(owner);
+  if (!slot) {
+    slot = (async () => {
+      const have = await vault.get<string>(SLOT_NAME);
+      if (typeof have === "string" && have) return have;
+      const fresh = crypto.randomUUID();
+      await vault.put(SLOT_NAME, fresh);
+      return fresh;
+    })();
+    slots.set(owner, slot);
+    slot.catch(() => slots.delete(owner));
+  }
   return slot;
 }
 
-export async function syncWatches(vault: Vault, transfers: readonly Transfer[]): Promise<void> {
+function ownLaterOf(
+  own: readonly { asset: string; timestamp: number }[],
+  dep: { asset: string; timestamp: number },
+): { ownLater?: number[] } {
+  const later = own
+    .filter((o) => o.asset.toLowerCase() === dep.asset.toLowerCase() && o.timestamp > dep.timestamp)
+    .map((o) => o.timestamp);
+  return later.length ? { ownLater: later } : {};
+}
+
+/** Syncs run one after another, so the latest transfers always win. */
+let syncChain: Promise<void> = Promise.resolve();
+
+export function syncWatches(vault: Vault, transfers: readonly Transfer[]): Promise<void> {
+  const run = syncChain.then(() => syncWatchesNow(vault, transfers));
+  syncChain = run.catch(() => undefined);
+  return run;
+}
+
+async function syncWatchesNow(vault: Vault, transfers: readonly Transfer[]): Promise<void> {
   if (!notifyEnabled() || !notifyNetwork) return;
   const waiting = transfers.filter((t) => watchable(t) && t.facts.noteCommitment);
   const watches: Watch[] = [];
   if (waiting.length) {
     const activity = await loadPoolActivity();
+    // When each of the user's own deposits landed, so the device can leave them out.
+    const own = transfers.flatMap((t) => {
+      const c = t.facts.noteCommitment;
+      const d = c ? findDeposit(activity, c as `0x${string}`) : undefined;
+      return d ? [d] : [];
+    });
     for (const t of waiting) {
       const dep = findDeposit(activity, t.facts.noteCommitment as `0x${string}`);
       // Not in the ASP's list yet: the next sync adds it.
@@ -182,6 +226,7 @@ export async function syncWatches(vault: Vault, transfers: readonly Transfer[]):
         asset: dep.asset,
         depositedAt: dep.timestamp,
         ...(t.step === "awaiting_asp" ? { inReview: true } : {}),
+        ...ownLaterOf(own, dep),
       });
     }
   }

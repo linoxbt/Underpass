@@ -17,6 +17,7 @@ import {
   hasPendingTx,
   NOT_SIGNED,
   publicClient,
+  rawNonce,
   rebroadcast,
   signTransfer,
   transferGasReserve,
@@ -53,7 +54,8 @@ export async function sweepOneTime(
     case "rebroadcast":
       if ((await rebroadcast(sweepRawTx as Hex)) === "dropped") {
         // The nonce is unused, so signing again with it is safe; only one can land.
-        return send(vault, clearSweep(t), key, sweepRecipient);
+        const nonce = rawNonce(sweepRawTx as Hex);
+        return send(vault, clearSweep(t), key, sweepRecipient, nonce);
       }
       return { transfer: t, status: "pending" };
     case "wait":
@@ -80,6 +82,8 @@ async function send(
   t: Transfer,
   key: OneTimeKey,
   recipient: string | undefined,
+  /** The nonce of dropped bytes this signing replaces. */
+  nonce?: number,
 ): Promise<SweepResult> {
   if (!recipient) throw new Error("Enter a BNB Chain address.");
   const check = checkExitRecipient(recipient, exitKnown(await loadTransfers(vault), vault.owner));
@@ -91,7 +95,9 @@ async function send(
   }
   // Something from this address is still in flight (a forward, a deposit): signing now would
   // race it for the nonce. Wait until it is mined.
-  if (await hasPendingTx(key.address)) {
+  // A re-sign of dropped bytes skips this: those bytes may still sit in some node's mempool,
+  // and the pinned nonce already keeps the two from both landing.
+  if (nonce === undefined && (await hasPendingTx(key.address))) {
     throw new Error("A transaction from the one-time address is still pending. Try again shortly.");
   }
   const [balance, gasPrice, gas] = await Promise.all([
@@ -104,7 +110,11 @@ async function send(
   const value = balance - gasPrice * gas;
   if (value <= 0n) throw new Error("Nothing left on the one-time address after gas.");
   // Sign, save, then send: a reload after this point finds the bytes and the hash.
-  const signed = await signTransfer(key, to, value, undefined, { gasPrice, gas });
+  const signed = await signTransfer(key, to, value, undefined, {
+    gasPrice,
+    gas,
+    ...(nonce === undefined ? {} : { nonce }),
+  });
   const recorded: Transfer = {
     ...t,
     facts: { ...t.facts, sweepTx: signed.hash, sweepRawTx: signed.raw, sweepRecipient: to },

@@ -78,7 +78,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setTransfers([]);
     setLive({});
     setPaused(new Set());
-    void sdk().then((m) => m.closeOneTimePools());
+    void sdk()
+      .then((m) => m.closeOneTimePools())
+      .catch(() => undefined);
   }, []);
 
   // A different wallet means a different vault and pool account: lock rather than keep the
@@ -157,6 +159,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setTransfers((all) =>
       [t, ...all.filter((x) => x.id !== t.id)].sort((a, b) => b.createdAt - a.createdAt),
     );
+    // A changed transfer runs at once: after the user accepts a quote, say, it shouldn't
+    // sit out the rest of the wait set for the old state. The runner sets its own wait
+    // again right after it calls this.
+    setLive((m) => {
+      const cur = m[t.id];
+      if (!cur?.nextAt) return m;
+      return { ...m, [t.id]: { ...cur, nextAt: 0 } };
+    });
   }, []);
 
   const refresh = useCallback(async () => {

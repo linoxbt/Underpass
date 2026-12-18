@@ -66,7 +66,7 @@ export async function signTransfer(
   to: Address,
   value: bigint,
   data?: Hex,
-  fees: { gasPrice?: bigint; gas?: bigint } = {},
+  fees: { gasPrice?: bigint; gas?: bigint; nonce?: number } = {},
 ): Promise<{ hash: Hex; raw: Hex }> {
   const wallet = oneTimeWallet(key);
   // A legacy transaction at a set price costs exactly price × gas used, so a caller that
@@ -81,6 +81,9 @@ export async function signTransfer(
     gasPrice,
     ...(fees.gas ? { gas: fees.gas } : data ? {} : { gas: 21_000n }),
     ...(data ? { data } : {}),
+    // A re-sign of dropped bytes keeps their nonce, so at most one of the two can land. Left
+    // to the node, a mempool that still holds the old bytes would hand out the next nonce.
+    ...(fees.nonce === undefined ? {} : { nonce: fees.nonce }),
   });
   const raw = await wallet.signTransaction(request);
   return { hash: keccak256(raw), raw };
@@ -180,6 +183,15 @@ export async function rebroadcast(raw: Hex): Promise<"sent" | "dropped"> {
   } catch (e) {
     if (isDroppedSendError(errorMessage(e))) return "dropped";
     throw e;
+  }
+}
+
+/** The nonce in signed bytes, or undefined when they can't be read as a transaction. */
+export function rawNonce(raw: Hex): number | undefined {
+  try {
+    return parseTransaction(raw).nonce;
+  } catch {
+    return undefined;
   }
 }
 

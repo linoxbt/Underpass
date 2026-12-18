@@ -13,6 +13,11 @@
 - **Read errors back off** (2, 4, 8, 16, then 30 minutes) instead of retrying every 2 minutes forever.
 - **Lighter pages.** The landing page reads small cached pool numbers instead of the whole ASP snapshot, the pool SDK loads after the app paints, an unchanged snapshot isn't downloaded again, and the proving worker frees its memory when idle.
 - **Notification hardening.** Subscriptions are checked, owned and capped; device watches are no longer filed under your wallet address.
+- **Ready notifications are sent again.** The scheduled tick and the pool numbers failed to load on Netlify since launch (the functions couldn't find the shared core code); they are now bundled whole.
+- **Notifications leave out your own deposits** on the device, a device re-registers once a day in case the service dropped it, and turning them on no longer leaves a stray watch behind.
+- **A forward a node dropped and then mined anyway is followed,** instead of waiting forever for gas; a re-signed forward or recovery keeps the dropped one's nonce, so only one can land.
+- **A swap in flight isn't swept.** After a failure with the forward already sent, recovery waits for 1Click's refund instead of ending the transfer.
+- **The 1Click proxy refuses other sites' pages and app fees,** and always answers as inert JSON.
 
 ## December 18, 2026
 

@@ -26,7 +26,12 @@ describe("proxyOneClick", () => {
       new Request(`${base}/v0/quote`, {
         method: "POST",
         body: JSON.stringify({ dry: true }),
-        headers: { cookie: "c=1", "x-api-key": "client-key", origin: "https://evil" },
+        headers: {
+          cookie: "c=1",
+          "x-api-key": "client-key",
+          origin: "https://underpass.example",
+          "sec-fetch-site": "same-origin",
+        },
       }),
       { key: "server-key", upstream: "https://up", fetch: f },
     );
@@ -40,6 +45,41 @@ describe("proxyOneClick", () => {
     expect(init.body).toBe('{"dry":true}');
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(res.headers.get("x-internal")).toBeNull();
+    expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("refuses other sites' pages, app fees and non-JSON bodies", async () => {
+    const f = upstream();
+    const deps = { key: "k", fetch: f };
+    const quote = (body: string, headers: Record<string, string> = {}) =>
+      proxyOneClick(new Request(`${base}/v0/quote`, { method: "POST", body, headers }), deps);
+    expect((await quote("{}", { origin: "https://evil.example" })).status).toBe(403);
+    expect((await quote("{}", { "sec-fetch-site": "cross-site" })).status).toBe(403);
+    expect((await quote("{}", { "sec-fetch-site": "same-site" })).status).toBe(403);
+    expect((await quote('{"appFees":[{"recipient":"x","fee":100}]}')).status).toBe(400);
+    expect((await quote("not json")).status).toBe(400);
+    expect(f).not.toHaveBeenCalled();
+    // Server-to-server and same-origin calls carry no cross-site marker.
+    expect((await quote("{}")).status).toBe(200);
+  });
+
+  it("serves an upstream HTML error page as inert JSON", async () => {
+    const html = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response("<script>alert(1)</script>", {
+          status: 502,
+          headers: { "content-type": "text/html" },
+        }),
+      ),
+    );
+    const r = await proxyOneClick(new Request(`${base}/v0/status?depositAddress=a`), {
+      key: "k",
+      fetch: html,
+    });
+    expect(r.status).toBe(502);
+    expect(r.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(r.headers.get("content-security-policy")).toContain("sandbox");
   });
 
   it("refuses endpoints and methods the app doesn't use", async () => {

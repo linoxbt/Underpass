@@ -3,6 +3,10 @@
  * server, so the key never ships in the browser bundle. Only the endpoints Underpass uses
  * are forwarded, bodies are capped, and only the headers 1Click needs go either way. Nothing
  * is logged or stored: a request's quote, addresses and token pass through and are dropped.
+ *
+ * Requests from other sites' pages are refused, and a quote can't add app fees on top of
+ * Underpass's key. A script outside a browser can still call it like the app does; the rate
+ * limit and the partner terms bound what that gets.
  */
 
 export const ONE_CLICK_UPSTREAM = "https://1click.chaindefuser.com";
@@ -34,8 +38,22 @@ function deny(status: number, message: string): Response {
   return Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
 }
 
+/** True for a request from a page on another site, by the headers browsers always send. */
+function crossSite(req: Request, url: URL): boolean {
+  const site = req.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return true;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== url.host;
+  } catch {
+    return true;
+  }
+}
+
 export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Response> {
   const url = new URL(req.url);
+  if (crossSite(req, url)) return deny(403, "Only Underpass's own pages can use this");
   if (!url.pathname.startsWith(`${PROXY_PREFIX}/`)) return deny(404, "Not found");
   const path = url.pathname.slice(PROXY_PREFIX.length);
   const methods = ALLOWED[path];
@@ -58,6 +76,16 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
     if (declared > MAX_BODY) return deny(413, "Too large");
     body = await req.text();
     if (body.length > MAX_BODY) return deny(413, "Too large");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return deny(400, "Expected JSON");
+    }
+    // Underpass charges no app fee; a quote asking for one isn't from the app.
+    if (path === "/v0/quote" && parsed && typeof parsed === "object" && "appFees" in parsed) {
+      return deny(400, "App fees aren't allowed");
+    }
     headers.set("content-type", "application/json");
   }
 
@@ -74,8 +102,13 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
     const timedOut = e instanceof Error && e.name === "TimeoutError";
     return deny(timedOut ? 504 : 502, timedOut ? "1Click timed out" : "1Click unreachable");
   }
-  const out = new Headers({ "cache-control": "no-store" });
-  const type = res.headers.get("content-type");
-  if (type) out.set("content-type", type);
+  // Always served as inert JSON: an HTML error page from upstream must not render on this
+  // origin, next to the vault.
+  const out = new Headers({
+    "cache-control": "no-store",
+    "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox",
+  });
   return new Response(await res.arrayBuffer(), { status: res.status, headers: out });
 }

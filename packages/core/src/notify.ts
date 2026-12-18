@@ -37,6 +37,11 @@ export type Watch = {
   depositedAt: number;
   /** The ASP hadn't approved the deposit when the watch was saved. */
   inReview?: boolean;
+  /**
+   * Unix seconds of the user's own later deposits of `asset`. The gate doesn't count them,
+   * since they hide nothing from the user, so the device takes them off the tick's count.
+   */
+  ownLater?: number[];
 };
 
 export function buildPoolTick(
@@ -98,6 +103,11 @@ export function evaluateWatch(
   const sameAsset = watch.asset.toLowerCase() === tick.asset;
   const events = tick.deposits.map((timestamp) => ({ asset: tick.asset, timestamp }));
   let later = sameAsset ? countLaterDeposits(events, tick.asset, watch.depositedAt) : 0;
+  // The user's own deposits are in the tick like anyone's; only those it lists come off.
+  const own = (watch.ownLater ?? []).filter(
+    (ts) => ts > watch.depositedAt && ts >= tick.since && ts <= tick.at,
+  ).length;
+  later = Math.max(0, later - own);
   if (sameAsset && watch.depositedAt < tick.since) later = Math.max(later, rule.minLaterDeposits);
   const gate = evaluateGate(watch.depositedAt, later, now, rule);
   return {

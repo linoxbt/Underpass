@@ -97,6 +97,13 @@ describe("evaluateWatch", () => {
     expect(evaluateWatch(watch(dep), tickWith([dep]), NOW).laterDeposits).toBe(0);
   });
 
+  it("doesn't count the user's own later deposits", () => {
+    const dep = NOW - 2 * DAY;
+    const five = tickWith([dep, dep + 1, dep + 2, dep + 3, dep + 4, dep + 5]);
+    const mine = { ...watch(dep), ownLater: [dep + 2, dep + 4, dep - 9] };
+    expect(evaluateWatch(mine, five, NOW)).toMatchObject({ ready: false, laterDeposits: 3 });
+  });
+
   it("takes the deposit part as met for a deposit older than the tick's window", () => {
     expect(evaluateWatch(watch(NOW - 90 * DAY), tickWith([]), NOW).ready).toBe(true);
   });

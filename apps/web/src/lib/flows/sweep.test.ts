@@ -23,6 +23,7 @@ const world = {
   check: { recorded: false } as SignedSendCheck,
   receipt: "success" as "success" | "reverted" | null,
   rebroadcast: "sent" as "sent" | "dropped",
+  nonces: [] as (number | undefined)[],
 };
 
 vi.mock("../transfers", () => ({
@@ -39,8 +40,17 @@ vi.mock("./common", () => ({
   checkSignedSend: () => Promise.resolve(world.check),
   hasPendingTx: () => Promise.resolve(world.pending),
   transferGasReserve: () => Promise.resolve(21_000n * 1_000_000_000n),
-  signTransfer: (_k: unknown, to: Address, value: bigint) =>
-    Promise.resolve({ hash: `0x${"5".repeat(64)}`, raw: `0xraw-${to}-${String(value)}` }),
+  signTransfer: (
+    _k: unknown,
+    to: Address,
+    value: bigint,
+    _data: unknown,
+    fees: { nonce?: number } = {},
+  ) => {
+    world.nonces.push(fees.nonce);
+    return Promise.resolve({ hash: `0x${"5".repeat(64)}`, raw: `0xraw-${to}-${String(value)}` });
+  },
+  rawNonce: () => 7,
   broadcast: (raw: string) => {
     world.broadcasts.push(raw);
     return Promise.resolve();
@@ -77,6 +87,7 @@ beforeEach(() => {
     check: { recorded: false },
     receipt: "success",
     rebroadcast: "sent",
+    nonces: [],
   });
 });
 
@@ -145,10 +156,13 @@ describe("sweepOneTime", () => {
       pendingNonce: 0,
     } as SignedSendCheck;
     world.rebroadcast = "dropped";
+    // The dropped bytes may still sit in some node's mempool; the new ones keep their nonce.
+    world.pending = true;
     const r = await sweepOneTime(vault, signed);
     expect(r.status).toBe("swept");
     expect(world.broadcasts).toHaveLength(1);
     expect(world.broadcasts[0]).toContain(FRESH);
+    expect(world.nonces.at(-1)).toBe(7);
   });
 
   it("clears a reverted sweep so the next try signs afresh", async () => {

@@ -281,7 +281,20 @@ describe("refund paths", () => {
     expect(needsSweep({ ...t, facts: { ...t.facts, sweepTx: "0xabc" } })).toBe(true);
   });
 
-  it("a failure after the one-time address exists can always be swept", () => {
+  it("a failed swap whose forward went out is not swept while 1Click may still refund", () => {
+    const before = applyEvent(outAt("swapping"), "fail", 50, {
+      facts: { oneTimeBscAddress: "0x1" },
+      error: "status unreadable",
+    });
+    expect(needsSweep(before)).toBe(true);
+    const after = applyEvent(outAt("swapping"), "fail", 50, {
+      facts: { oneTimeBscAddress: "0x1", forwardTx: "0xf" },
+      error: "status unreadable",
+    });
+    expect(needsSweep(after)).toBe(false);
+  });
+
+  it("a failure after the one-time address exists can be swept", () => {
     const early = applyEvent(outAt("gated"), "fail", 50, { error: "x" });
     expect(needsSweep(early)).toBe(false); // no one-time address yet
     const withdrawing = applyEvent(outAt("withdrawing"), "fail", 50, {

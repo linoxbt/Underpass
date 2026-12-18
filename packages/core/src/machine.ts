@@ -183,7 +183,11 @@ export function needsSweep(t: Transfer): boolean {
     return (
       Boolean(t.facts.oneTimeBscAddress) &&
       t.resumeStep !== "holding" &&
-      t.resumeStep !== "paying_out"
+      t.resumeStep !== "paying_out" &&
+      // The forward went out and 1Click may still pay or refund: sweeping would end the
+      // transfer and nobody would watch for that refund. Retrying tracks it; a refund then
+      // offers the sweep.
+      !(t.direction === "out" && t.resumeStep === "swapping" && t.facts.forwardTx)
     );
   }
   return t.direction === "out" ? t.step === "refunded" : t.step === "exited";

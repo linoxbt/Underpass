@@ -657,7 +657,7 @@ describe("bridge out, end to end", () => {
     world.rebroadcastDrops = true;
     r = await advanceBridgeOut(ctx(), applyEvent(r.transfer, "retry", Date.now()));
     expect(r.transfer.facts.forwardTx).toBeUndefined();
-    expect(r.transfer.facts.priorForwards).toEqual([`${firstHash}|${firstDeposit}`]);
+    expect(r.transfer.facts.priorForwards).toEqual([`${firstHash}|${firstDeposit}|`]);
 
     // Signed again, this time to a fresh deposit address (as after a requote).
     world.rebroadcastDrops = false;
@@ -676,6 +676,40 @@ describe("bridge out, end to end", () => {
     expect(r.detail).toMatch(/earlier forward landed/);
     expect(r.transfer.facts.oneClickDepositAddress).toBe(firstDeposit);
     expect(r.transfer.facts.forwardTx).toBe(firstHash);
+  });
+
+  it("follows a dropped forward that a node mined before it could be signed again", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    await tick(t.id);
+    world.crashAfterSign = true;
+    let r = await tick(t.id);
+    const first = (await loadTransfer(vault, t.id)) as OutTransfer;
+    const firstHash = first.facts.forwardTx as Hex;
+    const firstDeposit = first.facts.oneClickDepositAddress!;
+    world.crashAfterSign = false;
+    world.rebroadcastDrops = true;
+    r = await advanceBridgeOut(ctx(), applyEvent(r.transfer, "retry", Date.now()));
+    expect(r.transfer.facts.forwardTx).toBeUndefined();
+    world.rebroadcastDrops = false;
+
+    // Another node mines the dropped bytes before the next pass signs again.
+    world.receipts.set(firstHash, "success");
+    world.oneClick.set(firstDeposit.toLowerCase(), { status: "PROCESSING" });
+    const signedBefore = world.nonce;
+    r = await tick(t.id);
+    expect(world.nonce).toBe(signedBefore);
+    expect(r.transfer.step).toBe("swapping");
+    expect(world.forwarded.size).toBe(0);
+
+    // 1Click pays out on the address that forward went to.
+    world.oneClick.set(firstDeposit.toLowerCase(), { status: "SUCCESS" });
+    r = await tick(t.id);
+    expect(world.nonce).toBe(signedBefore);
+    expect(r.transfer.step).not.toBe("swapping");
   });
 
   it("ends in refunded when 1Click refunds the one-time address", async () => {
