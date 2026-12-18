@@ -1,34 +1,70 @@
-# Submission checklist
+# Submission
 
-## Required links
+Due on HackQuest by **Jan 15, 2027, 23:59**. Live app: https://underpass-ujjw.netlify.app (mainnet build).
 
-- [ ] GitHub repository (public, MIT license, README with setup and threat model)
-- [ ] Live demo URL (static export of `apps/web`, built with `NEXT_PUBLIC_NETWORK=mainnet`)
-- [ ] Demo video, 3 minutes or less (see `demo-script.md`)
+## Checklist
+
+**Every submission**
+
+- [ ] Public GitHub repository. The repo is private today, and the work is on `claude/quirky-hawking-idjamr`, not `main`. Merge it and make the repo public before submitting.
+- [x] MIT license, README with setup, threat model, contract addresses and NoirWallet integration steps
+- [x] Live app website
+- [ ] Demo video, 3 minutes or less (`docs/demo-script.md`)
 - [ ] X post (draft below)
 
-## Before recording
+**Before recording**
 
-- [ ] Deposit at least 0.02 BNB by Dec 26 so the note clears the ASP and the anonymity gate before recording
-- [ ] Set `NEXT_PUBLIC_ONE_CLICK_API_KEY` (Distribution Channel key) in the deploy environment
-- [ ] Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` so mobile wallets can connect
-- [ ] Run one small bridge in from NoirWallet and one private exit
-- [ ] Ask in the builder Telegram whether one project may enter more than one track
+- [ ] Demo deposit of at least 0.02 BNB by Dec 26, so the ASP review (up to 7 days) and the anonymity gate (5 later deposits and 24 h) finish before the video
+- [ ] One small bridge in from NoirWallet (about 0.014 ZEC plus fees for a 0.02 BNB note), then one private exit to a fresh address
+- [ ] Fill in the transaction table below from those runs
+- [ ] Ask in the builder Telegram whether one project may enter all three tracks
+- [ ] Re-read fees, the pool minimum and relayer details from live endpoints: `pnpm --filter @underpass/probes probe infra.entrypoint infra.relayer q1`, with `ONE_CLICK_API_KEY` set for `q1`
 
-## Track write-ups
+## Transactions from one full flow
 
-**Zcash track (primary).** Underpass brings BNB Chain users into Zcash's shielded pool and back. Bridge-out payouts land directly in a shielded unified address (Underpass strips any transparent receiver from it first, so the payout can't be public), and bridge-in payments leave from NoirWallet's shielded balance through the NoirWallet adapter, so the user's Zcash activity is never transparent.
+Required by the Zcash track. Fill in after the funded runs.
 
-**Privacy Pools track.** Underpass uses Privacy Pools v2 on BNB Chain (deposit, ASP review, relayed withdrawal, ragequit) as the unlinking step of a cross-chain bridge, and adds an anonymity-set gate (5 later deposits and 24 hours) so withdrawals aren't matched by timing. Contracts used: Entrypoint `0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3`, PoolVault `0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed`, Keystore `0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71`, PrivacyPoolRelay `0x01a8Fa4dbb60187aD8d3c3d08E7Fb8C14198A461`, ASP registry `0x259C0BEa1d783c202509BD3b2688d23b8AEf58B0`.
+| Step                              | Chain     | Hash or status |
+| --------------------------------- | --------- | -------------- |
+| Pool deposit                      | BNB Chain |                |
+| Relayed withdrawal                | BNB Chain |                |
+| Forward to 1Click                 | BNB Chain |                |
+| 1Click swap status (confidential) | NEAR      |                |
+| Shielded ZEC payout               | Zcash     |                |
 
-**NEAR Intents track.** Every swap goes through 1Click with `confidentiality: "advanced"`, so swap details stay off public NEAR. Bridge out uses `EXACT_INPUT` from a one-time address; bridge in uses `EXACT_OUTPUT` so the one-time address receives exactly what it deposits.
+## Zcash track
+
+**The problem.** BNB Chain users who want Zcash's privacy have to pass through an exchange or a public bridge, and both tie their BNB Chain wallet to the ZEC they receive. The Zcash side can be fully shielded and still be linked by the hop that got there.
+
+**The ZEC use case.** Underpass moves value between BNB Chain and Zcash's shielded pool without that link. Bridge-out payouts land directly in a shielded unified address: Underpass decodes the address (ZIP 316), drops any transparent receiver and refuses transparent addresses, so the payout can't land in public. Bridge-in payments leave NoirWallet's shielded balance through the NoirWallet adapter. The user's Zcash activity is never transparent.
+
+**Value to BNB Chain.** It gives BNB Chain users a private route into and out of the largest shielded pool, and brings Zcash holders onto BNB Chain as private pool notes they can exit to any fresh address. Every step runs in the browser on existing mainnet infrastructure: no new contracts and no Underpass server.
+
+## NEAR Intents track
+
+**Nomination: Confidential payments.**
+
+`confidentiality: "advanced"` is set on every quote Underpass makes (`DEFAULT_CONFIDENTIALITY` in `packages/core/src/oneclick.ts`, used by `bridgeOutQuote`, `bridgeInQuote` and `holdPayoutQuote`). Before any funds move, the browser checks each quote carries 1Click's signature and echoes the request, confidentiality included. Bridge out uses `EXACT_INPUT` from a one-time address; bridge in uses `EXACT_OUTPUT` so the one-time address receives exactly what it deposits. An optional hold pays the swap into the one-time key's Confidential Intents account, waits a random 2 to 12 hours, then pays out through an ERC-191 intent the browser checks and the one-time key signs.
+
+**Value and users.** A public intent on NEAR would print the swap's two sides next to each other, which is exactly the link the rest of the bridge works to break. Confidential swaps keep that pairing off public NEAR. The target user is someone moving between BNB Chain and Zcash who doesn't want their BNB Chain wallet tied to their Zcash wallet: a saver moving into shielded ZEC, or a Zcash holder entering BNB Chain without exposing their Zcash history.
+
+## Privacy Pools v2 track
+
+**User problem.** Any bridge pays out to an address that can be traced back to the deposit. Privacy Pools breaks that link on BNB Chain while letting the ASP keep illicit funds out.
+
+**SDK features used:** account keys derived from a wallet signature, keystore registration, native BNB deposits with the deposit secret kept in an encrypted local vault (so a rejected deposit can always be ragequit, even after a crash), ASP status and note discovery, relayer fee quotes checked before relaying, relayed withdrawals with Groth16 proofs in a Web Worker, and ragequit. On top, Underpass adds an anonymity-set gate: a note is spent only after 5 later deposits and 24 hours, so a withdrawal can't be matched to its deposit by timing.
+
+**Contracts used** (BNB Chain): Entrypoint `0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3`, PoolVault `0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed`, Keystore `0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71`, PrivacyPoolRelay `0x01a8Fa4dbb60187aD8d3c3d08E7Fb8C14198A461`, ASP registry `0x259C0BEa1d783c202509BD3b2688d23b8AEf58B0`. The full list is in the README.
+
+**What stays private:** which deposit a withdrawal spends, so which BNB Chain wallet funded which Zcash wallet. Deposits, amounts on BNB Chain and the user's IP address stay visible, and the README says so. Each transfer has a privacy receipt listing its public events and what each can be paired with.
 
 ## X post draft
 
-> Built Underpass for the BNB Chain privacy hackathon: a privacy bridge between BNB Chain and shielded Zcash.
+> Underpass: a privacy bridge between BNB Chain and shielded Zcash.
 >
-> Privacy Pools breaks the link on BSC, NEAR Intents swaps with confidentiality on, ZEC lands shielded.
+> Privacy Pools breaks the link on BNB Chain, NEAR Intents swaps with confidentiality on, and the ZEC lands shielded.
 >
-> Nobody can tell which BSC wallet funds which Zcash wallet. Everything else is disclosed in a per-transfer privacy receipt.
+> Nobody can tell which BNB Chain wallet funds which Zcash wallet. Everything else is disclosed in a per-transfer privacy receipt.
 >
-> [demo link] [repo link]
+> https://underpass-ujjw.netlify.app
+> [repo link] [video link]

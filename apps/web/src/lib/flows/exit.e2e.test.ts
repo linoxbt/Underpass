@@ -10,7 +10,7 @@ import {
   type InEvent,
   type InTransfer,
 } from "@underpass/core";
-import { numberToHex, type Address, type Hex } from "viem";
+import { numberToHex, type Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWNER = "0x00000000000000000000000000000000000000AA" as Address;
