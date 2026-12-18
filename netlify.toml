@@ -27,3 +27,16 @@
   for = "/_next/static/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# The two bridge directions now share one page.
+[[redirects]]
+  from = "/app/bridge-out"
+  to = "/app/bridge?dir=out"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/app/bridge-in"
+  to = "/app/bridge?dir=in"
+  status = 301
+  force = true

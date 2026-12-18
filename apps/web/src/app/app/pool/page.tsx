@@ -45,11 +45,7 @@ export default function PoolPage() {
 
   return (
     <>
-      <PageHead
-        eyebrow="Pool health"
-        title="How many people you hide among"
-        lead="A private withdrawal is only as private as the crowd of deposits around it. These numbers come from the ASP's public event snapshot, the same data every client sees."
-      />
+      <PageHead title="Pool" />
       {!network.privacyPools ? (
         <Notice tone="warn">{network.unavailable.privacyPools}</Notice>
       ) : err ? (
@@ -59,7 +55,7 @@ export default function PoolPage() {
           <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
             <Card>
               <Stat
-                label="BNB deposits, all time"
+                label="Deposits"
                 value={a ? bnb.length : "…"}
                 sub={a ? fmtBnb(total, 2) : undefined}
               />
@@ -73,7 +69,7 @@ export default function PoolPage() {
             </Card>
             <Card>
               <Stat
-                label="Gate for a new deposit"
+                label="New deposit waits"
                 value={a ? (wait === null ? "quiet pool" : `~${duration(wait)}`) : "…"}
                 sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits + 24 h`}
               />
@@ -87,7 +83,7 @@ export default function PoolPage() {
             </Card>
           </div>
           <Card>
-            <p className="eyebrow mb-4">BNB deposits per day · last 30 days</p>
+            <p className="eyebrow mb-4">Per day · 30 days</p>
             {a ? (
               <DepositChart data={days} />
             ) : (

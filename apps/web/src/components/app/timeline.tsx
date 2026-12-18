@@ -21,17 +21,8 @@ const IN_PATH = [
 ] as const;
 
 const EXPLAIN: Record<string, string> = {
-  depositing: "Your wallet deposits into the Privacy Pools contract. This step is public.",
-  awaiting_asp:
-    "The pool's compliance gate (ASP) reviews the deposit, usually within hours, up to 7 days.",
-  gated: "Underpass waits for later deposits and 24 hours, so your withdrawal hides among them.",
-  quoting: "A one-time address is made and 1Click quotes the swap for what will arrive there.",
-  withdrawing: "The relayer withdraws to the one-time address. Your wallet signs nothing on-chain.",
-  swapping: "NEAR Intents swaps with confidentiality on and pays out to Zcash.",
-  delivered: "ZEC has been sent to your shielded address.",
-  funding: "Send the quoted ZEC from NoirWallet's shielded balance.",
-  received: "BNB has arrived at a one-time address that only this browser controls.",
-  in_pool: "Your BNB is a private note in the pool. Exit it to any address, any time.",
+  awaiting_asp: "Up to 7 days.",
+  gated: "5 later deposits and 24 h.",
 };
 
 /** Happy-path steps with the current one highlighted; side paths are shown as a notice. */

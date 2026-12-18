@@ -3,3 +3,5 @@ pnpm-lock.yaml
 out/
 dist/
 coverage/
+apps/web/public/prover.worker.js
+apps/web/public/prover.worker.js.LEGAL.txt

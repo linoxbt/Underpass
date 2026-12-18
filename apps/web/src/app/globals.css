@@ -39,6 +39,7 @@
 
   --animate-reveal: reveal 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) both;
   --animate-drift: drift 18s ease-in-out infinite alternate;
+  --animate-marquee: marquee 38s linear infinite;
 
   @keyframes reveal {
     from {
@@ -50,6 +51,11 @@
       opacity: 1;
       filter: blur(0);
       transform: none;
+    }
+  }
+  @keyframes marquee {
+    to {
+      transform: translate3d(-50%, 0, 0);
     }
   }
   @keyframes drift {
@@ -153,7 +159,97 @@ body {
   }
 }
 
+/*
+ * The eclipse: a ring of the three side colours (violet public, teal shielded, ember
+ * transfer), blurred like a corona. Used behind the hero and the bridge card.
+ */
+.eclipse {
+  border-radius: 999px;
+  background: conic-gradient(
+    from 210deg,
+    #ba4d14,
+    #f49c43 12%,
+    #8c7a3c 24%,
+    #53aea8 38%,
+    #226362 52%,
+    #705279 66%,
+    #c1a6cc 78%,
+    #ba4d14
+  );
+  -webkit-mask: radial-gradient(closest-side, transparent 70%, #000 78%, #000 86%, transparent 97%);
+  mask: radial-gradient(closest-side, transparent 70%, #000 78%, #000 86%, transparent 97%);
+  animation: eclipse-spin 60s linear infinite;
+}
+@keyframes eclipse-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Words that drift in and out of focus: privacy as depth of field. */
+@keyframes focus-pull {
+  0%,
+  100% {
+    filter: blur(0);
+    opacity: 1;
+  }
+  45%,
+  60% {
+    filter: blur(9px);
+    opacity: 0.55;
+  }
+}
+@keyframes focus-in {
+  from {
+    filter: blur(18px);
+    opacity: 0;
+    transform: translateY(0.12em);
+  }
+}
+.focus-in {
+  animation: focus-in 1.4s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+}
+.focus-pull {
+  animation:
+    focus-in 1.4s cubic-bezier(0.2, 0.7, 0.1, 1) both,
+    focus-pull 7s ease-in-out infinite;
+}
+
+/* Sections resolve from blur as they scroll into view. */
+.reveal {
+  opacity: 0;
+  filter: blur(14px);
+  transform: translateY(24px);
+  transition:
+    opacity 1s cubic-bezier(0.2, 0.7, 0.1, 1),
+    filter 1s cubic-bezier(0.2, 0.7, 0.1, 1),
+    transform 1s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.reveal.is-in {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+}
+
+/* Redacted until you look closely. */
+.redacted {
+  filter: blur(6px);
+  transition: filter 0.5s;
+}
+.redacted:hover,
+.group:hover .redacted {
+  filter: blur(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+  .redacted {
+    filter: none;
+  }
   *,
   *::before,
   *::after {

@@ -43,11 +43,10 @@ function TransferView() {
   if (!t) {
     return (
       <Notice>
-        No transfer with that id in this browser&apos;s vault.{" "}
+        Not found in this browser.{" "}
         <Link className="underline" href="/app/activity">
-          See all activity
+          Activity
         </Link>
-        .
       </Notice>
     );
   }
@@ -55,31 +54,21 @@ function TransferView() {
   return (
     <>
       <PageHead
-        tone={out ? "shield" : "public"}
-        eyebrow={`${out ? "Bridge out" : "Bridge in"} · ${short(t.id, 8, 0).replace("…", "")}`}
-        title={
-          out
-            ? `${fmtBnb(t.facts.amountIn)} to shielded ZEC`
-            : `${fmtBnb(t.facts.noteValue)} into the pool`
-        }
+        title={out ? `${fmtBnb(t.facts.amountIn)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+        aside={<StepBadge t={t} />}
       />
       <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         <Card>
-          <div className="mb-6 flex items-center justify-between">
-            <p className="eyebrow">Progress</p>
-            <StepBadge t={t} />
-          </div>
           <Timeline t={t} detail={s.live[t.id]?.detail} />
           <Actions t={t} />
           {!isTerminal(t) && (
             <div className="mt-6">
-              <Notice>
-                This transfer&apos;s one-time key exists only in this browser.{" "}
-                <Link href="/app/settings" className="underline underline-offset-4">
-                  Download an encrypted backup
-                </Link>{" "}
-                before you clear site data or switch browsers.
-              </Notice>
+              <Link
+                href="/app/settings"
+                className="text-sm text-ember-light underline-offset-4 hover:underline"
+              >
+                Back up this browser&apos;s keys →
+              </Link>
             </div>
           )}
         </Card>
@@ -151,10 +140,7 @@ function Actions({ t }: { t: Transfer }) {
   } else if (t.direction === "out" && t.step === "draft") {
     body = (
       <>
-        <Notice tone="warn">
-          This deposit was prepared but Underpass never saw your wallet send it. “Check deposit”
-          looks for it on-chain first and only asks your wallet again if it isn’t there.
-        </Notice>
+        <Notice tone="warn">Deposit not seen yet.</Notice>
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
@@ -200,12 +186,10 @@ function Actions({ t }: { t: Transfer }) {
     body = (
       <>
         <p className="text-sm text-dim">
-          Send exactly <span className="font-mono text-fg">{fmtZec(t.facts.amountIn, 8)}</span> from
-          your shielded balance before{" "}
+          <span className="font-mono text-fg">{fmtZec(t.facts.amountIn, 8)}</span>
           {t.facts.oneClickDeadline
-            ? new Date(t.facts.oneClickDeadline).toLocaleTimeString()
-            : "the quote expires"}
-          .
+            ? ` · by ${new Date(t.facts.oneClickDeadline).toLocaleTimeString()}`
+            : ""}
         </p>
         <button
           type="button"
@@ -213,21 +197,14 @@ function Actions({ t }: { t: Transfer }) {
           disabled={busy || !z.isConnected}
           onClick={() => run(() => fundBridgeIn({ vault }, t as InTransfer, z))}
         >
-          {busy
-            ? "Confirm in NoirWallet…"
-            : z.isConnected
-              ? "Send ZEC from NoirWallet"
-              : "Connect NoirWallet first"}
+          {busy ? "Confirm in NoirWallet…" : z.isConnected ? "Send ZEC" : "Connect NoirWallet"}
         </button>
       </>
     );
   } else if (t.step === "rejected") {
     body = (
       <>
-        <Notice tone="warn">
-          The ASP declined this deposit. You can always take it back out: a ragequit returns it to
-          the address that deposited it, publicly.
-        </Notice>
+        <Notice tone="warn">Declined by the ASP. Ragequit returns it publicly.</Notice>
         <button
           type="button"
           className="btn btn-ghost mt-4"
@@ -249,11 +226,7 @@ function Actions({ t }: { t: Transfer }) {
     body = (
       <>
         <Notice tone="warn">
-          {t.direction === "out"
-            ? "1Click refunded the swap to this transfer's one-time address."
-            : "The ragequit returned the BNB to this transfer's one-time address."}{" "}
-          Move it to an address you control. Sending it to the wallet you bridged from links the two
-          publicly; a fresh address keeps them apart.
+          {t.direction === "out" ? "Swap refunded." : "Ragequit done."} Send it to a fresh address.
         </Notice>
         {pending ? (
           <p className="mt-4 text-sm text-dim">
@@ -263,7 +236,7 @@ function Actions({ t }: { t: Transfer }) {
           </p>
         ) : (
           <label className="mt-4 block text-sm">
-            <span className="text-dim">Send to</span>
+            <span className="text-dim">To</span>
             <input
               value={sweepTo}
               onChange={(e) => setSweepTo(e.target.value.trim())}
@@ -293,7 +266,7 @@ function Actions({ t }: { t: Transfer }) {
   } else if (t.direction === "in" && t.step === "in_pool" && !hasExited(t)) {
     body = (
       <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
-        Exit this note privately
+        Exit privately
       </Link>
     );
   }
@@ -307,73 +280,30 @@ function Actions({ t }: { t: Transfer }) {
   );
 }
 
-/** What an outside observer can see, and what they can pair, for this one transfer. */
+/** What an outside observer sees for this transfer, and what each event pairs with. */
 function Receipt({ t }: { t: Transfer }) {
   const out = t.direction === "out";
   const set = t.facts.laterDepositsAtSpend;
-  const items: { label: string; seen: string; pairs: string }[] = out
+  const rows: [string, string][] = out
     ? [
-        {
-          label: "Your deposit",
-          seen: "Your wallet put BNB into the pool.",
-          pairs: "Nothing. It ends at the pool.",
-        },
-        {
-          label: "Relayed withdrawal",
-          seen: "The relayer paid BNB to a fresh address.",
-          pairs:
-            set === undefined
-              ? "Any of the deposits before it."
-              : `Any of at least ${String(set)} later deposits, plus every earlier one.`,
-        },
-        {
-          label: "Swap deposit",
-          seen: "The fresh address paid 1Click.",
-          pairs: "The withdrawal above. Neither names you.",
-        },
+        ["Your deposit", "ends at the pool"],
+        [
+          "Withdrawal",
+          set === undefined ? "any earlier deposit" : `any of ${String(set)}+ deposits`,
+        ],
+        ["Swap deposit", "the withdrawal"],
         ...(t.facts.holdAccount
-          ? [
-              {
-                label: "Private hold",
-                seen: "Nothing public: the ZEC waited on NEAR's private shard.",
-                pairs: "Nothing visible to pair.",
-              },
-              {
-                label: "ZEC payout",
-                seen: "1Click paid a shielded Zcash address, hours after the swap.",
-                pairs:
-                  "Every swap in the hold window, not just this one. The recipient stays shielded.",
-              },
-            ]
-          : [
-              {
-                label: "ZEC payout",
-                seen: "1Click paid a shielded Zcash address.",
-                pairs: "The swap deposit, by timing. The recipient stays shielded.",
-              },
-            ]),
+          ? ([
+              ["Private hold", "nothing public"],
+              ["ZEC payout", "any swap in the window"],
+            ] as [string, string][])
+          : ([["ZEC payout", "the swap, by timing"]] as [string, string][])),
       ]
     : [
-        {
-          label: "ZEC payment",
-          seen: "A shielded Zcash spend to 1Click.",
-          pairs: "Nothing on Zcash: sender and amount stay shielded.",
-        },
-        {
-          label: "BNB payout",
-          seen: "1Click paid a fresh BSC address.",
-          pairs: "The ZEC payment, by timing. Neither names you.",
-        },
-        {
-          label: "Pool deposit",
-          seen: "The fresh address deposited into the pool.",
-          pairs: "The BNB payout. Still no known wallet.",
-        },
-        {
-          label: "Private exit",
-          seen: "The relayer paid your chosen address.",
-          pairs: "Any deposit before it.",
-        },
+        ["ZEC payment", "nothing (shielded)"],
+        ["BNB payout", "the payment, by timing"],
+        ["Pool deposit", "the payout"],
+        ["Private exit", "any earlier deposit"],
       ];
   return (
     <Card className="relative overflow-hidden">
@@ -381,23 +311,20 @@ function Receipt({ t }: { t: Transfer }) {
         aria-hidden
         className={`absolute inset-0 -z-10 ${out ? "glow-shield" : "glow-public"} opacity-50`}
       />
-      <p className="eyebrow">Privacy receipt</p>
-      <p className="mt-2 font-display text-xl tracking-tight">
-        {out
-          ? "No public event links your BSC wallet to your Zcash wallet."
-          : "No public event links your Zcash wallet to the pool note."}
-      </p>
-      <ul className="mt-5 space-y-4">
-        {items.map((i) => (
-          <li key={i.label} className="grid grid-cols-[7.5rem_1fr] gap-3 text-sm">
-            <span className="text-dim">{i.label}</span>
-            <span>
-              <span className="block">{i.seen}</span>
-              <span className="block text-faint">Pairs with: {i.pairs}</span>
-            </span>
-          </li>
+      <div className="flex items-baseline justify-between">
+        <p className="eyebrow">Privacy receipt</p>
+        <p className="eyebrow text-faint">pairs with</p>
+      </div>
+      <div className="mt-2">
+        {rows.map(([k, v]) => (
+          <Row key={k} k={k} v={v} mono={false} />
         ))}
-      </ul>
+      </div>
+      <p className="mt-4 text-sm text-shield-light">
+        {out
+          ? "Nothing links your BSC and Zcash wallets."
+          : "Nothing links your Zcash wallet to the note."}
+      </p>
     </Card>
   );
 }
@@ -439,11 +366,7 @@ function Facts({ t }: { t: Transfer }) {
       {f.ragequitTx && <Row k="Ragequit" v={link(bscTx(f.ragequitTx), f.ragequitTx)} />}
       {f.sweepTx && <Row k="Recovery" v={link(bscTx(f.sweepTx), f.sweepTx)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />
-      {!isTerminal(t) && (
-        <p className="mt-3 text-xs text-faint">
-          Keep this tab open and the steps run on their own.
-        </p>
-      )}
+      {!isTerminal(t) && <p className="mt-3 text-xs text-faint">Keep this tab open.</p>}
     </Card>
   );
 }

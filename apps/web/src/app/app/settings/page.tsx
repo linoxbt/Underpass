@@ -12,14 +12,14 @@ export default function SettingsPage() {
   const pools = network.privacyPools;
   return (
     <>
-      <PageHead eyebrow="Settings" title="This build, this device" />
+      <PageHead title="Settings" />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <p className="eyebrow mb-2">Network</p>
           <Row k="Build" v={network.network} />
           <Row k="BNB Chain" v={`${network.bsc.name} (${String(network.bsc.id)})`} />
           <Row k="Zcash" v={network.zcash.name} />
-          <Row k="Full bridge available" v={canBridge(network) ? "yes" : "no"} />
+          <Row k="Bridge" v={canBridge(network) ? "on" : "off"} />
           {!canBridge(network) && (
             <div className="mt-4">
               <Notice tone="warn">{Object.values(network.unavailable).join(" ")}</Notice>
@@ -43,21 +43,11 @@ export default function SettingsPage() {
           <Row k="ASP" v={pools?.aspUrl.replace("https://", "") ?? "—"} />
           <Row k="Relayer" v={pools ? "0xbow relayer" : "—"} mono={false} />
           <Row k="1Click" v={network.oneClickUrl?.replace("https://", "") ?? "unavailable"} />
-          <Row
-            k="1Click partner key"
-            v={hasPartnerKey() ? "set" : "not set (confidential quotes fail)"}
-          />
+          <Row k="1Click partner key" v={hasPartnerKey() ? "set" : "missing"} />
         </Card>
         <Card className="lg:col-span-2">
           <p className="eyebrow mb-2">Vault</p>
-          <p className="max-w-3xl text-sm leading-relaxed text-dim">
-            One-time keys, one-time pool accounts and transfer records are encrypted in this
-            browser&apos;s IndexedDB with a key derived from your wallet&apos;s signature. Clearing
-            site data deletes them, and a one-time key that is gone takes its funds with it.
-            Download a backup after you start a transfer: the file stays encrypted and only this
-            wallet can open it, here or in another browser.
-          </p>
-          <div className="mt-5 flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <span className="font-mono text-sm">{s.vault ? "unlocked" : "locked"}</span>
             {s.vault && (
               <button type="button" className="btn btn-ghost" onClick={s.lock}>

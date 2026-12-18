@@ -2,31 +2,12 @@
 
 import type { ReactNode } from "react";
 
-export function PageHead({
-  eyebrow,
-  title,
-  lead,
-  tone,
-}: {
-  eyebrow: string;
-  title: ReactNode;
-  lead?: ReactNode;
-  tone?: "shield" | "public";
-}) {
+/** App pages carry a title and nothing else; the landing page does the explaining. */
+export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
   return (
-    <header className="mb-10 max-w-3xl animate-reveal">
-      <p className="eyebrow flex items-center gap-2">
-        {tone && (
-          <span
-            className={`size-1.5 rounded-full ${tone === "shield" ? "bg-shield-light" : "bg-public-light"}`}
-          />
-        )}
-        {eyebrow}
-      </p>
-      <h1 className="mt-3 font-display text-4xl font-medium tracking-[-0.035em] sm:text-5xl">
-        {title}
-      </h1>
-      {lead && <p className="mt-4 text-lg leading-relaxed text-dim">{lead}</p>}
+    <header className="mb-8 flex animate-reveal items-end justify-between gap-4">
+      <h1 className="font-display text-3xl font-medium tracking-[-0.03em] sm:text-4xl">{title}</h1>
+      {aside}
     </header>
   );
 }
