@@ -195,12 +195,12 @@ export async function resumeDraftDeposit(
     const hash = onChain ? onChain.txHash : await sendTx(record.tx);
     sent = await recordDepositSent(ctx.vault, t.id, record, hash);
   }
-  let next = applyEvent(t, "deposit_sent", Date.now(), {
+  const next = applyEvent(t, "deposit_sent", Date.now(), {
     facts: { depositTx: sent.txHash as Hex },
   });
   await saveTransfer(ctx.vault, next);
-  next = (await settleOutDeposit(ctx, next, sent)).transfer;
-  return next;
+  // Settling records the note in the pool account, so it takes the account's lock.
+  return (await pooled(ctx, () => settleOutDeposit(ctx, next, sent))).transfer;
 }
 
 /** Deletes a draft whose deposit never reached the chain. */
