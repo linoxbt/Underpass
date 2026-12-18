@@ -1,5 +1,19 @@
 # Changelog
 
+## December 19, 2026
+
+- **The 1Click partner key left the browser.** Calls to 1Click go through `/api/1click` on this site, which adds the key server-side and forwards only the calls the app makes.
+- **Tighter Content Security Policy.** The site may only connect to the hosts it uses.
+- **Your own deposits don't count toward the gate.** Other bridges you made no longer pad the crowd your withdrawal hides in.
+- **Wallet reads never fall back to the read RPC**, which sees the one-time addresses.
+- **Swap rate floor.** A bridge out waits for your OK if 1Click's rate falls more than 10% below the one you saw.
+- **Take a deposit back while it waits.** Ragequit is offered during ASP review and the gate wait, with a confirmation.
+- **Safer drafts.** A draft's deposit can't be discarded or re-sent while it may still be on its way.
+- **Late ASP rejections are caught** before a withdrawal is attempted.
+- **Read errors back off** (2, 4, 8, 16, then 30 minutes) instead of retrying every 2 minutes forever.
+- **Lighter pages.** The landing page reads small cached pool numbers instead of the whole ASP snapshot, the pool SDK loads after the app paints, an unchanged snapshot isn't downloaded again, and the proving worker frees its memory when idle.
+- **Notification hardening.** Subscriptions are checked, owned and capped; device watches are no longer filed under your wallet address.
+
 ## December 18, 2026
 
 - **Waiting bridges no longer stop on a read error.** Public BNB nodes now keep only a few hours of logs, which broke the pool's history scan ("Event log fetch failed: Request exceeds defined limit"). Underpass now starts from the ASP's copy of the pool's trees and reads only recent blocks. Read errors while waiting are retried every 2 minutes, and transfers that stopped for this reason resume on their own.

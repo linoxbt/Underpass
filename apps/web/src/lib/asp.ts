@@ -65,6 +65,8 @@ export function leafSeed(rows: SnapshotLeaf[] | undefined, toBlock: bigint): Lea
 const TTL_MS = 60_000;
 const SNAPSHOT_TIMEOUT_MS = 60_000;
 let cache: { at: number; value: Promise<PoolActivity> } | undefined;
+/** The last full snapshot and its ETag: an unchanged snapshot answers 304 and isn't re-sent. */
+let lastGood: { etag: string; value: PoolActivity } | undefined;
 
 /**
  * Every pool deposit, from the ASP's public event snapshot. The anonymity gate and the
@@ -79,30 +81,41 @@ export function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolAc
     const url = `${pools.aspUrl}/${String(network.bsc.id)}/public/event-snapshot/payload?entrypoint=${pools.contracts.entrypoint}`;
     // The snapshot is built live and runs to about a megabyte; a hung request must not stall
     // the runner, which waits on it.
-    const res = await fetch(url, { signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS) });
+    const prev = lastGood;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
+      ...(prev ? { headers: { "if-none-match": prev.etag } } : {}),
+    });
+    if (res.status === 304 && prev) return prev.value;
     if (!res.ok) throw new Error(`ASP snapshot: HTTP ${String(res.status)}`);
-    const snap = (await res.json()) as Snapshot;
-    const snapshotBlock = BigInt(snap.snapshotBlockNumber);
-    return {
-      generatedAt: snap.generatedAt,
-      snapshotBlock,
-      seeds: {
-        state: leafSeed(snap.leaves, snapshotBlock),
-        keystore: leafSeed(snap.keystoreLeaves, snapshotBlock),
-      },
-      deposits: snap.deposits.map((d) => ({
-        asset: d.asset,
-        commitment: BigInt(d.outputCommitment),
-        value: BigInt(d.depositedValue),
-        txHash: d.txHash,
-        blockNumber: BigInt(d.blockNumber),
-        timestamp: Math.floor(Date.parse(d.blockTimestamp) / 1000),
-      })),
-    };
+    const activity = parseSnapshot((await res.json()) as Snapshot);
+    const etag = res.headers.get("etag");
+    lastGood = etag ? { etag, value: activity } : undefined;
+    return activity;
   })();
   cache = { at: Date.now(), value };
   value.catch(() => (cache = undefined));
   return value;
+}
+
+function parseSnapshot(snap: Snapshot): PoolActivity {
+  const snapshotBlock = BigInt(snap.snapshotBlockNumber);
+  return {
+    generatedAt: snap.generatedAt,
+    snapshotBlock,
+    seeds: {
+      state: leafSeed(snap.leaves, snapshotBlock),
+      keystore: leafSeed(snap.keystoreLeaves, snapshotBlock),
+    },
+    deposits: snap.deposits.map((d) => ({
+      asset: d.asset,
+      commitment: BigInt(d.outputCommitment),
+      value: BigInt(d.depositedValue),
+      txHash: d.txHash,
+      blockNumber: BigInt(d.blockNumber),
+      timestamp: Math.floor(Date.parse(d.blockTimestamp) / 1000),
+    })),
+  };
 }
 
 /** The deposit that created a note, matched on its commitment (hex in the SDK, decimal in the ASP). */

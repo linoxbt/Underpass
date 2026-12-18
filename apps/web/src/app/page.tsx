@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Beam } from "@/components/landing/beam";
 import { How } from "@/components/landing/how";
 import { Reveal } from "@/components/landing/motion";
+import { RelayerFee } from "@/components/landing/pool-stats";
 import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
 import { network } from "@/lib/network";
@@ -31,11 +32,14 @@ const FAQ = [
   ],
   [
     "Who holds my funds?",
-    "Nobody but you. Underpass is a static site with no server. Keys and records stay encrypted in your browser, and contracts and protocols do the rest.",
+    "Nobody but you. Keys and records stay encrypted in your browser, and contracts and protocols do the rest. Underpass's small server only relays 1Click calls and sends optional ready notifications; it never holds keys or funds.",
   ],
   [
     "What does it cost?",
-    "The relayer's fee of 0.10%, the NEAR Intents swap spread, and a little BNB Chain gas for one-time addresses.",
+    <>
+      The relayer&apos;s fee (<RelayerFee /> right now), the NEAR Intents swap spread, and a little
+      BNB Chain gas for one-time addresses.
+    </>,
   ],
   [
     "Which wallets do I need?",
@@ -138,7 +142,7 @@ export default function Landing() {
         id="app"
         label="The app"
         title="Everything happens in your browser."
-        sub="No server and no account. Underpass is a static site."
+        sub="No account, and no server that holds keys or funds."
       >
         <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
           <Reveal>
@@ -492,7 +496,9 @@ function BridgeCard() {
           </p>
           <p className="flex justify-between">
             <span>Relayer fee</span>
-            <span>0.10%</span>
+            <span>
+              <RelayerFee />
+            </span>
           </p>
         </div>
         <div className="rounded-xl bg-white py-3 text-center text-sm font-medium text-black">
@@ -655,7 +661,7 @@ function Footer() {
         ))}
       </div>
       <div className="mx-auto max-w-5xl px-5 pb-10 text-xs text-white/40">
-        Built for the BNB Chain privacy hackathon · MIT · no server, no accounts, no tracking
+        Built for the BNB Chain privacy hackathon · MIT · no custody, no accounts, no tracking
       </div>
     </footer>
   );

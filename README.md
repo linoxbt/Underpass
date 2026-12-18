@@ -8,7 +8,7 @@ That a bridge happened is still public. Underpass hides who is on each side by j
 2. **NEAR Intents 1Click** swaps BNB and ZEC with `confidentiality: "advanced"`, so the swap is not public on NEAR.
 3. **Zcash's shielded pool** receives bridge-out payouts directly (a dry 1Click quote to a shielded unified address passes) and funds bridge-in payments from NoirWallet's shielded balance.
 
-No Underpass server holds keys or funds. The app is a static site; everything signs in your browser. One small optional service sends **ready notifications**, so a user can close the tab while a bridge waits and come back when it can finish.
+No Underpass server holds keys or funds. The app is a static site; everything signs in your browser. A few small Netlify functions sit beside it: **ready notifications** (optional, so a user can close the tab while a bridge waits), a **1Click proxy** that adds the partner key server-side, and a cached **pool-stats** endpoint for the landing page.
 
 **Live:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) (mainnet build) · **Docs:** [underpass.linoxbt.tech/docs](https://underpass.linoxbt.tech/docs/).
 
@@ -59,7 +59,7 @@ Every transfer is a state machine (`packages/core/src/machine.ts`) persisted in 
 
 What each service sees, beyond what is public:
 
-- **1Click** sees which one-time BSC address paid which Zcash address (bridge out), or which Zcash payment funded which one-time address (bridge in).
+- **1Click**, and Underpass's `/api/1click` proxy on the way, see which one-time BSC address paid which Zcash address (bridge out), or which Zcash payment funded which one-time address (bridge in).
 - **The 0xbow relayer** sees the withdrawal's recipient and your IP address, not who deposited.
 - **The ASP** sees deposits, which are public anyway, and reviews them.
 - **The BSC RPC and the site host** (Netlify) see your IP address and which pages and addresses your browser asks about.
@@ -69,7 +69,7 @@ Residual risks:
 
 - **Timing and amount on a quiet pool.** The BNB pool saw about 0.77 deposits a day in Phase 1, so the gate typically waits about a week. A forced early exit is allowed but warned against.
 - **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
-- **The 1Click partner key ships in the bundle.** Anyone can read it; the worst case is someone using its fee rate.
+- **1Click calls go through `/api/1click`.** The function adds the partner key (`ONE_CLICK_API_KEY`, set in Netlify with the Functions scope) so the key never reaches browsers. It forwards only the endpoints the app uses and logs nothing, but it sees what 1Click sees.
 - **Every 1Click quote is checked before funds move.** It must carry 1Click's ed25519 signature (key pinned in the SDK) and echo the exact request: assets, amount, recipient, refund address, slippage and confidentiality. A quote that fails either check is refused and nothing is sent. This proves the quote came from 1Click for this transfer; it can't prove 1Click itself will honour it.
 - **Browser storage.** One-time keys live only in this browser's vault, encrypted with a key derived from the BSC wallet's signature. Clearing site data loses them, and with them any funds they hold, unless you downloaded an encrypted backup from Settings; the backup opens only with the same wallet. Smart-contract and MPC wallets that sign the same message differently each time can't reopen the vault, and the app says so instead of showing an empty history.
 - **Recovering refunds.** If 1Click refunds a bridge out, or a bridge-in note is ragequit, the BNB lands on the transfer's one-time address. The transfer page asks for an address and sweeps it there. Sending it to the wallet you bridged from links the two publicly, so pick a fresh one.
@@ -148,9 +148,9 @@ pnpm dev
 
 The app runs with every setting blank, using browser wallets only. Each setting in `.env.example` says what it unlocks. They are all public: they end up in the browser bundle.
 
-Two BNB Chain RPCs keep your wallet and its one-time addresses apart. `NEXT_PUBLIC_BSC_RPC_URL` serves the one-time addresses and the public pool reads; it defaults to publicnode. `NEXT_PUBLIC_BSC_WALLET_RPC_URL` serves your own wallet; it defaults to BNB's dataseed for the wallet connection. Your own pool account also needs event queries over 10,000-block windows, which dataseed and the free tiers of other public RPCs refuse, so without your own wallet RPC it falls back to the first RPC. For the full split, set `NEXT_PUBLIC_BSC_WALLET_RPC_URL` to a provider of your own that allows `eth_getLogs`. Both must be `https`. Public RPCs refuse requests now and then (rate limits, and dataseed answers 403 at random), so every request is retried with backoff and then tried on the other RPC, except one-time traffic, which never leaves the read RPC (`apps/web/src/lib/rpc.ts`).
+Two BNB Chain RPCs keep your wallet and its one-time addresses apart. `NEXT_PUBLIC_BSC_RPC_URL` serves the one-time addresses and the public pool reads; it defaults to publicnode. `NEXT_PUBLIC_BSC_WALLET_RPC_URL` serves your own wallet; it defaults to BNB's dataseed for the wallet connection. Your own pool account also needs event queries over 10,000-block windows, which dataseed and the free tiers of other public RPCs refuse, so without your own wallet RPC it falls back to the first RPC. For the full split, set `NEXT_PUBLIC_BSC_WALLET_RPC_URL` to a provider of your own that allows `eth_getLogs`. Both must be `https`. Public RPCs refuse requests now and then (rate limits, and dataseed answers 403 at random), so every request is retried with backoff. Wallet reads then try dRPC, another wallet-side provider; they never fall back to the read RPC, and one-time traffic never leaves it (`apps/web/src/lib/rpc.ts`).
 
-`netlify.toml` sets the security headers: a Content Security Policy (scripts only from the site itself, no framing, no plugins), HSTS, `nosniff` and `no-referrer`. The policy keeps `'unsafe-inline'` for scripts because Next's static export inlines its boot scripts; `'wasm-unsafe-eval'` is there for the in-browser prover.
+`netlify.toml` sets the security headers: a Content Security Policy (scripts only from the site itself, network requests only to the hosts the app uses, no framing, no plugins), HSTS, `nosniff` and `no-referrer`. A build with a custom RPC must add its host to `connect-src`. The policy keeps `'unsafe-inline'` for scripts because Next's static export inlines its boot scripts; `'wasm-unsafe-eval'` is there for the in-browser prover.
 
 ## Networks
 
@@ -164,7 +164,7 @@ Each build serves one network, chosen by `NEXT_PUBLIC_NETWORK`. It defaults to `
 | Zcash                         | Mainnet (`t1` addresses) | Testnet (`tm` addresses) |
 | NoirWallet over WalletConnect | Yes                      | No (mainnet-only)        |
 
-So testnet covers wallets, local state and Zcash shielding, while the full bridge runs end to end on mainnet only. Testnet entries stay empty until a phase 1 probe confirms them. The app then disables the step and says why, rather than calling a guessed address. Everything network-specific lives in `packages/core/src/network.ts`.
+**Testnet can't bridge.** Privacy Pools has no BNB testnet deployment and 1Click serves no testnet chains, so a testnet build only exercises wallet connection, the vault and NoirWallet on Zcash testnet; the Bridge button says "Mainnet only". Every bridge test in this repo either runs against simulated services or on mainnet with real, small amounts. Testnet entries stay empty until a phase 1 probe confirms them. The app then disables the step and says why, rather than calling a guessed address. Everything network-specific lives in `packages/core/src/network.ts`.
 
 ## Checks
 

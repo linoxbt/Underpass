@@ -84,6 +84,8 @@ function Bridge() {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Set when bridge in can only refund to the public t-address; the user chooses in the card.
+  const [refundAsk, setRefundAsk] = useState<string | null>(null);
   const [feeBps, setFeeBps] = useState<number | null>(null);
   useEffect(() => {
     if (!canBridge(network)) return;
@@ -142,11 +144,11 @@ function Bridge() {
     };
   }, [dir, wei, amountOk, quoteKey]);
 
-  const go = (f: () => Promise<{ id: string }>) => {
+  const go = (f: () => Promise<{ id: string } | null>) => {
     setBusy(true);
     setErr(null);
     f()
-      .then((t) => watch(t.id))
+      .then((t) => t && watch(t.id))
       .catch((e: unknown) => setErr(firstLine(e)))
       .finally(() => setBusy(false));
   };
@@ -225,22 +227,16 @@ function Bridge() {
         go(async () => {
           if (!s.vault || wei === null) throw new Error("Not ready");
           const ctx = { vault: s.vault };
-          let t;
           try {
-            t = await startBridgeIn(ctx, { depositWei: wei, zcash: z });
+            const t = await startBridgeIn(ctx, { depositWei: wei, zcash: z });
+            s.upsert(t);
+            return t;
           } catch (e) {
             // A refund to the public t-address links the user's Zcash activity; ask first.
             if (!(e instanceof TransparentRefundNeeded)) throw e;
-            if (!window.confirm(`${e.message}\n\nUse the transparent address for refunds?`))
-              throw new Error("Cancelled: no shielded refund address.");
-            t = await startBridgeIn(ctx, {
-              depositWei: wei,
-              zcash: z,
-              allowTransparentRefund: true,
-            });
+            setRefundAsk(e.message);
+            return null;
           }
-          s.upsert(t);
-          return t;
         }),
     };
 
@@ -386,6 +382,40 @@ function Bridge() {
           >
             {action.label}
           </button>
+          {refundAsk && (
+            <div role="alertdialog" className="mt-3 rounded-2xl border border-line p-4 text-sm">
+              <p className="text-dim">{refundAsk}</p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-ghost flex-1"
+                  disabled={busy}
+                  onClick={() => setRefundAsk(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary flex-1"
+                  disabled={busy || !s.vault || wei === null}
+                  onClick={() => {
+                    setRefundAsk(null);
+                    go(async () => {
+                      if (!s.vault || wei === null) throw new Error("Not ready");
+                      const t = await startBridgeIn(
+                        { vault: s.vault },
+                        { depositWei: wei, zcash: z, allowTransparentRefund: true },
+                      );
+                      s.upsert(t);
+                      return t;
+                    });
+                  }}
+                >
+                  Refund to t-address
+                </button>
+              </div>
+            </div>
+          )}
           {distinctive && !err && (
             <p className="px-3 pt-3 text-center text-xs text-faint">
               Round amounts (like 0.05 or 0.1) are harder to pair with their withdrawal.

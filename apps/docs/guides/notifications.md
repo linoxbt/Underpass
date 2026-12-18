@@ -24,6 +24,8 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 
 The ready notification rings again every 6 hours while the bridge is still waiting for you.
 
+The service counts every later deposit, because it doesn't know which are yours. If some of them came from your own other bridges, the notification can come early; when you open the app it counts again without your deposits and keeps waiting if the crowd is still short.
+
 ## Finishing the bridge
 
 Tap the notification. Underpass opens on that transfer.

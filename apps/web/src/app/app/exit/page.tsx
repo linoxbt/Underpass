@@ -171,13 +171,20 @@ function ExitCard({ t }: { t: InTransfer }) {
           {gate ? "Exit early (smaller crowd)" : "Exit without the gate check (crowd unknown)"}
         </label>
       )}
+      {!open && force && (
+        <p role="alert" className="mt-3 text-sm text-ember-light">
+          {gate
+            ? `Only ${String(gate.laterDeposits)} deposit${gate.laterDeposits === 1 ? "" : "s"} since yours. Someone watching the pool may pair this exit with your deposit.`
+            : "The crowd can't be checked right now. This exit may be easy to pair with your deposit."}
+        </p>
+      )}
       <button
         type="button"
         className="btn btn-primary mt-5 w-full"
         disabled={!valid || busy || (!open && !force)}
         onClick={() => exit(to as Address, { force })}
       >
-        {busy ? "Proving…" : "Exit"}
+        {busy ? "Proving…" : !open && force ? "Exit anyway" : "Exit"}
       </button>
       {err && <p className="mt-3 text-sm text-bad">{err}</p>}
     </Card>

@@ -1,0 +1,28 @@
+import { loadDeposits, NATIVE_ASSET } from "../src/asp";
+import type { Config } from "../src/netlify";
+import { poolStats } from "../src/pool-stats";
+
+/**
+ * The landing page's pool numbers. The ASP snapshot runs to about a megabyte; this sends a
+ * few bytes, and Netlify's CDN keeps the answer for 15 minutes so the ASP is read rarely.
+ * Public data only: the request carries nothing about the visitor.
+ */
+export default async () => {
+  try {
+    const deposits = await loadDeposits(AbortSignal.timeout(60_000));
+    const stats = poolStats(deposits, NATIVE_ASSET, Math.floor(Date.now() / 1000));
+    return Response.json(stats, {
+      headers: {
+        "cache-control": "public, max-age=300",
+        "netlify-cdn-cache-control": "public, durable, s-maxage=900, stale-while-revalidate=3600",
+      },
+    });
+  } catch {
+    return Response.json(
+      { message: "Pool numbers are unavailable right now" },
+      { status: 503, headers: { "cache-control": "no-store" } },
+    );
+  }
+};
+
+export const config: Config = { path: "/api/pool/stats", method: "GET" };

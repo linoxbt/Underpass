@@ -37,7 +37,7 @@ A deposit at 15:59 UTC on Dec 18 passes the 24-hour mark at 15:59 UTC on Dec 19.
 
 ## While it waits
 
-The transfer shows _Waiting for the anonymity set_, with a status such as _2 of 5 later deposits, 19 h left of the 24 h wait_. Underpass checks every 5 minutes while a tab is open. When the gate opens, the withdrawal and swap start on their own.
+The transfer shows _Waiting for the anonymity set_, with a status such as _2 of 5 later deposits, 19 h left of the 24 h wait, opens in ~3 days_. The estimate comes from the pool's deposit rate over the last 30 days, the same one the Pool and Exit pages show. Deposits from your own other transfers in this vault aren't counted: they hide you from no one. Underpass checks every 5 minutes while a tab is open. When the gate opens, the withdrawal and swap start on their own.
 
 ## Leaving early
 

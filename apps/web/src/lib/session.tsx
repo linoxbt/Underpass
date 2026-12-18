@@ -21,16 +21,16 @@ import { size, type Address } from "viem";
 import { useAccount, useConfig, useWalletClient } from "wagmi";
 import { watchAccount } from "wagmi/actions";
 import type { Advance } from "./flows/common";
-import { walletPublicClient } from "./flows/common";
-import { advanceBridgeIn, closeOneTimePools } from "./flows/in";
-import { advanceBridgeOut, draftMayHaveDeposited, reviveDiscardedDeposits } from "./flows/out";
-import { deriveProtocolKeys, poolKeysTypedData } from "./keys";
+import { draftMayHaveDeposited } from "./flows/draft";
 import { network } from "./network";
 import { NOTIFY_CHANGED, syncWatches, watchKey } from "./notify";
-import { openPool, type PoolSession } from "./pools";
+import type { PoolSession } from "./pools";
 import { tryTransferLock } from "./locks";
 import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
 import { Vault, vaultUnlockMessage } from "./vault";
+
+/** The SDK-bound half of the session, loaded on first use (see session-sdk). */
+const sdk = () => import("./session-sdk");
 
 type Live = { detail?: string; nextAt?: number };
 
@@ -78,7 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setTransfers([]);
     setLive({});
     setPaused(new Set());
-    closeOneTimePools();
+    void sdk().then((m) => m.closeOneTimePools());
   }, []);
 
   // A different wallet means a different vault and pool account: lock rather than keep the
@@ -107,7 +107,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       // Keys come from signatures, so the signature must be the same on every visit. A smart
       // contract wallet (EIP-1271) can't promise that; an EIP-7702 delegated account can.
-      const code = await walletPublicClient.getCode({ address });
+      const m = await sdk();
+      const code = await m.walletPublicClient.getCode({ address });
       if (code && code !== "0x" && !isDelegatedEoaCode(code)) {
         throw new Error(
           "This wallet is a smart contract. Underpass needs a regular wallet (an EOA) whose " +
@@ -131,13 +132,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (network.privacyPools && !pool) {
         const poolSig = await walletClient.signTypedData({
           account: address,
-          ...poolKeysTypedData(address, network.bsc.id),
+          ...m.poolKeysTypedData(address, network.bsc.id),
         });
         if (size(poolSig) !== 65) throw new Error("The wallet returned a non-standard signature.");
         setPool(
-          await openPool({
+          await m.openPool({
             owner: address,
-            keys: deriveProtocolKeys(address, poolSig),
+            keys: m.deriveProtocolKeys(address, poolSig),
             walletClient,
             vault: { store: v, name: `pool/${address.toLowerCase()}` },
             ownAccount: true,
@@ -199,9 +200,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           void tryTransferLock(t.id, async (): Promise<Advance<Transfer>> => {
             const fresh = (await loadTransfer(vault, t.id)) ?? t;
             if (fresh.updatedAt !== t.updatedAt) return { transfer: fresh };
+            const m = await sdk();
             return fresh.direction === "out"
-              ? advanceBridgeOut({ vault, pool: pool as PoolSession, owner: vault.owner }, fresh)
-              : advanceBridgeIn({ vault }, fresh);
+              ? m.advanceBridgeOut({ vault, pool: pool as PoolSession, owner: vault.owner }, fresh)
+              : m.advanceBridgeIn({ vault }, fresh);
           })
             .then((r) => {
               if (r.busy) {
@@ -247,7 +249,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!vault) return;
     const run = () =>
-      void reviveDiscardedDeposits(vault)
+      void sdk()
+        .then((m) => m.reviveDiscardedDeposits(vault))
         .then((back) => back.forEach(upsert))
         .catch(() => undefined);
     run();

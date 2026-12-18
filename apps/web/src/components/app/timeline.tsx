@@ -7,7 +7,7 @@ const IN_BASE = ["funding", "swapping", "received", "depositing", "awaiting_asp"
 const FINAL = new Set(["delivered", "in_pool", "withdrawn", "exited", "refunded", "swept"]);
 
 const EXPLAIN: Record<string, string> = {
-  awaiting_asp: "Up to 7 days.",
+  awaiting_asp: "Usually within an hour; up to 7 days.",
   gated: `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits and ${String(
     ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
   )} h.`,

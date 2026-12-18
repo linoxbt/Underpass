@@ -45,7 +45,12 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 - **Get notified.** Press **Notify me when it's ready** and you'll be told when to come back. See [Ready notifications](/guides/notifications).
 - **Come back to finish.** Your keys stay in your browser, so the next stage only starts while an Underpass tab is open.
 - **Don't clear this site's data.** That would delete the vault. Keep the [backup](/guides/recovery#back-up-your-vault).
-- **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Finish your open deposit** until it does.
+- **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Finish your open deposit** until it does. **Discard** and **Check deposit** on a draft wait 10 minutes after it was prepared and refuse while your wallet has a transaction pending, so a deposit still on its way isn't sent twice or forgotten. A discarded draft whose deposit lands later comes back on its own.
+- **Changed your mind?** While the deposit waits for review or for the crowd, **Don't want to wait? Take it back publicly** ragequits it to your wallet. It is public and links the two, so it ends the privacy of this transfer.
+
+## The rate floor
+
+When you press Bridge, Underpass notes the rate it showed you. The swap runs only if 1Click's quote at withdrawal time is within 10% of it. If the rate has fallen further, the transfer waits and checks again every 15 minutes, and its card shows the offer with **Accept** if you'd rather take it. Accepting sets a new floor 2% under that offer.
 
 ## When it arrives
 

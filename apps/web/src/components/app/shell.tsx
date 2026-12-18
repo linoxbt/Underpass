@@ -50,7 +50,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="glow-public absolute -top-40 -right-40 size-[38rem] opacity-50" />
       </div>
 
-      <header className="sticky top-0 z-30 border-b border-line bg-base/70 backdrop-blur-xl">
+      {/* While the drawer is open the page behind it is inert, so Tab stays inside the menu. */}
+      <header
+        inert={open}
+        className="sticky top-0 z-30 border-b border-line bg-base/70 backdrop-blur-xl"
+      >
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <button
             ref={menuButton}
@@ -80,7 +84,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <Drawer open={open} onClose={() => setOpen(false)} pathname={pathname} />
 
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">{children}</main>
+      <main inert={open} className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+        {children}
+      </main>
     </div>
   );
 }

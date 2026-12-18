@@ -6,6 +6,8 @@ import {
   checkPayoutIntent,
   confidentialAccountId,
   countLaterDeposits,
+  depositRatePerDay,
+  estimateGateWait,
   ownCommitments,
   createTransfer,
   MIN_QUOTE_LIFE_TO_PREPARE_MS,
@@ -65,6 +67,9 @@ import {
   saveTransfer,
 } from "../transfers";
 import { withPoolAccount } from "../locks";
+import { draftMayHaveDeposited } from "./draft";
+
+export { draftMayHaveDeposited };
 import type { Vault } from "../vault";
 import {
   failedBeforeRelay,
@@ -257,11 +262,6 @@ async function adoptSentDraft(ctx: OutContext, t: OutTransfer): Promise<OutTrans
   });
   await saveTransfer(ctx.vault, next);
   return (await pooled(ctx, () => settleOutDeposit(ctx, next, sent))).transfer;
-}
-
-/** Whether a bridge-out draft holds a deposit that may already be on-chain. */
-export function draftMayHaveDeposited(t: Transfer): t is OutTransfer {
-  return t.direction === "out" && t.step === "draft" && Boolean(t.facts.noteCommitment);
 }
 
 /**
@@ -471,6 +471,7 @@ async function advanceBridgeOutStep(
             }),
           );
         }
+        // The same estimate the exit and pool pages show, from the pool's recent deposit rate.
         const parts = [];
         if (gate.depositsNeeded > 0) {
           parts.push(
@@ -478,8 +479,14 @@ async function advanceBridgeOutStep(
           );
         }
         if (gate.secondsNeeded > 0) {
-          parts.push(`${String(Math.ceil(gate.secondsNeeded / 3600))} h left of the 24 h wait`);
+          parts.push(
+            `${String(Math.ceil(gate.secondsNeeded / 3600))} h left of the ${String(
+              ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
+            )} h wait`,
+          );
         }
+        const eta = estimateGateWait(gate, depositRatePerDay(activity.deposits, dep.asset, nowSec));
+        parts.push(eta === null ? "quiet pool, no estimate" : `opens in ~${duration(eta)}`);
         return { transfer: t, waitMs: 5 * MINUTE, detail: parts.join(", ") };
       }
 

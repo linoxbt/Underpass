@@ -19,6 +19,9 @@ function setActive(n: number) {
   listeners.forEach((fn) => fn(n));
 }
 
+/** How long an idle proving worker is kept before it is stopped. */
+export const WORKER_IDLE_MS = 5 * 60_000;
+
 /**
  * The SDK's prover with `fullProve` moved into a Web Worker. Verification stays on the main
  * thread (it is fast). Where workers are unavailable, or the worker script fails to load,
@@ -38,6 +41,21 @@ export class WorkerGroth16Prover implements IGroth16Prover {
   private readonly fileIds = new WeakMap<Uint8Array, number>();
   private nextFileId = 1;
   private sent = new Set<number>();
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * The worker holds the circuit files (tens of megabytes). Once no proof has run for a while
+   * it is stopped and the memory freed; the next proof starts a fresh one and sends them again.
+   */
+  private scheduleRelease(): void {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      if (this.pending.size || !this.worker) return;
+      this.worker.terminate();
+      this.worker = undefined;
+      this.sent = new Set();
+    }, WORKER_IDLE_MS);
+  }
 
   private fileId(buf: Uint8Array): number {
     let id = this.fileIds.get(buf);
@@ -93,6 +111,7 @@ export class WorkerGroth16Prover implements IGroth16Prover {
     const [input, wasm, provingKey] = args;
     setActive(active + 1);
     try {
+      clearTimeout(this.idleTimer);
       const worker = typeof Worker === "undefined" ? null : this.getWorker();
       if (!worker) return await this.fallback.fullProve(input, wasm, provingKey);
       const id = this.nextId++;
@@ -115,6 +134,7 @@ export class WorkerGroth16Prover implements IGroth16Prover {
       });
     } finally {
       setActive(active - 1);
+      if (this.worker) this.scheduleRelease();
     }
   }
 

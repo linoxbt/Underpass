@@ -22,32 +22,37 @@ Underpass is new and has not had an external audit. Use amounts you can afford t
 | Relayer fee quotes are checked against the amount before signing                                   | A relayer can't take more than the quoted fee                    |
 | Transactions from one-time keys are signed and saved before sending                                | A resume re-sends the same transaction, so nothing is paid twice |
 | One Web Lock per transfer                                                                          | Two tabs can't send the same step                                |
+| Your own deposits don't count toward the anonymity gate's crowd                                    | Your other bridges can't open the gate on a crowd of one         |
+| Held ZEC counts only when wrapped by 1Click's ZEC minter (`imt:51e8f9…`)                           | A look-alike token credited to the hold account can't be signed  |
+| A bridge out's swap must clear a rate floor set when you started                                   | A much worse rate waits for your OK instead of running           |
 
 ## Site security
 
 The site is served with:
 
-- a Content Security Policy that only allows scripts from the site itself (`'unsafe-inline'` is needed by Next's static export);
+- a Content Security Policy that only allows scripts from the site itself (`'unsafe-inline'` is needed by Next's static export), and network requests only to the hosts the app uses: the BNB Chain RPCs, the ASP and relayer, NEAR's RPC, the circuit mirrors and the wallet connectors;
 - `frame-ancestors 'none'` and `X-Frame-Options: DENY`, so it can't be framed;
 - HSTS for a year;
 - `Referrer-Policy: no-referrer`.
 
 ## What you trust
 
-| Party                | Trusted to                | If it misbehaves                                                                            |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------- |
-| 0xbow ASP            | Review deposits fairly    | It can delay or decline; ragequit returns your BNB                                          |
-| 0xbow relayer        | Submit your withdrawal    | It can refuse; it can't redirect funds, the proof fixes the recipient                       |
-| NEAR Intents 1Click  | Complete the swap         | It can refund; it can't change a signed quote                                               |
-| BNB Chain RPCs       | Answer reads honestly     | They see your IP and what you query                                                         |
-| Netlify              | Serve the site unmodified | A changed site could steal keys; check the source on GitHub                                 |
-| Notification service | Send the public pool tick | It can stay silent or send a wrong tick; the app still checks the pool itself before acting |
+| Party                    | Trusted to                   | If it misbehaves                                                                            |
+| ------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------- |
+| 0xbow ASP                | Review deposits fairly       | It can delay or decline; ragequit returns your BNB                                          |
+| 0xbow relayer            | Submit your withdrawal       | It can refuse; it can't redirect funds, the proof fixes the recipient                       |
+| NEAR Intents 1Click      | Complete the swap            | It can refund; it can't change a signed quote                                               |
+| Underpass's 1Click proxy | Pass calls through unchanged | It sees quote contents and your IP, as 1Click does; it can't change a signed quote either   |
+| BNB Chain RPCs           | Answer reads honestly        | They see your IP and what you query                                                         |
+| Netlify                  | Serve the site unmodified    | A changed site could steal keys; check the source on GitHub                                 |
+| Notification service     | Send the public pool tick    | It can stay silent or send a wrong tick; the app still checks the pool itself before acting |
 
 ## Known limits
 
-- The two unlock signatures aren't tied to the site's domain. Changing that would lock existing accounts out of their notes.
-- The 1Click key is public in the site's code and has no origin restriction.
-- Free public RPCs sometimes refuse requests. For a fully separate wallet RPC, set your own in `NEXT_PUBLIC_BSC_WALLET_RPC_URL`.
+- **Unlock signatures aren't tied to the site's domain (accepted).** A phishing site that got you to sign the same two messages could open your vault and pool account. Binding them to the domain would change every derived key and lock existing users out of their notes, so Underpass keeps the messages as they are. Sign them only on underpass.linoxbt.tech.
+- **1Click calls go through this site.** The partner key stays on the server (`/api/1click`), so it isn't in the site's code. The proxy forwards only the calls the app makes, logs nothing and stores nothing, but like 1Click it sees each quote's addresses and your IP.
+- **RPC split.** One-time addresses and pool reads go to the read RPC (publicnode); your wallet's own reads go to BNB's dataseed, then dRPC, and never fall back to the read RPC. Your own pool account still reads through publicnode, because it is the only free BNB RPC that serves event queries. For a full split, set `NEXT_PUBLIC_BSC_WALLET_RPC_URL` to a wallet-side RPC that serves `eth_getLogs`, and add its host to the CSP.
+- **Device storage.** Ready-notification watches sit unencrypted in this browser so the service worker can read them while the vault is locked. They are filed under a random id kept in the vault, not under your wallet address. The vault's record names (not their contents) are readable on the device.
 
 ## Reporting a problem
 
