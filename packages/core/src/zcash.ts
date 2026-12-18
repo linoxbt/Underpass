@@ -1,4 +1,5 @@
 import type { Network } from "./network";
+import { shieldedOnlyUnifiedAddress } from "./zcash-ua";
 
 export type ZcashAddressKind = "transparent" | "sapling" | "unified";
 
@@ -30,4 +31,26 @@ export function zcashAddressKind(address: string, network: Network): ZcashAddres
 export function isShieldedZcashAddress(address: string, network: Network): boolean {
   const kind = zcashAddressKind(address, network);
   return kind === "sapling" || kind === "unified";
+}
+
+/**
+ * The address a ZEC payout or refund is actually sent to. Sapling addresses go as they are;
+ * a unified address loses its transparent receivers (see `shieldedOnlyUnifiedAddress`), so the
+ * only way to pay it is shielded. Transparent addresses are refused: a payout there is public
+ * and would tie the Zcash side to whoever owns that address.
+ */
+export function shieldedPayoutAddress(address: string, network: Network): string {
+  const a = address.trim();
+  switch (zcashAddressKind(a, network)) {
+    case "sapling":
+      return a;
+    case "unified":
+      return shieldedOnlyUnifiedAddress(a, network);
+    case "transparent":
+      throw new Error(
+        "Underpass pays only shielded Zcash addresses. A transparent address would make the payout public.",
+      );
+    default:
+      throw new Error("That is not a Zcash address for this network.");
+  }
 }

@@ -39,6 +39,8 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 
 **Relayed withdrawals are sized and checked.** The relayer adds its fee on top of what the recipient gets, so spending a whole note asks for the note minus the fee (10 bps plus gas: 0.000081 BNB on a 0.02 BNB note on Dec 18, 2026, leaving about 81 gwei of change in the pool). Before relaying, Underpass checks the signed quote pays the right address, fits in the note, charges at most 3%, and has time left: fee commitments expire after about 60 seconds, so a slow 1Click quote or proof means quoting again. Private exit refuses a note whose deposit isn't in the ASP snapshot yet, and records the exit before relaying so a reload can't mistake it for an error.
 
+**Payouts can only land shielded.** A unified address can carry a transparent receiver next to its shielded ones, and a sender may pay any of them. So before quoting, Underpass decodes the user's address (ZIP 316, `packages/core/src/zcash-ua.ts`), drops its transparent receivers and pays the result: the same wallet owns the Sapling and Orchard receivers, so it still sees the ZEC. Transparent addresses are refused outright. The codec passes all 60 ZIP 316 test vectors, and its output matches the shielded-only address Zcash's `zcash_keys` library makes for the same account. 1Click quoted a payout to such a stripped address on Dec 18, 2026 (Q3). Bridge-in refunds use the same shielded-only address and fall back to NoirWallet's transparent address only if 1Click refuses it.
+
 **Proofs run in a Web Worker.** Groth16 proving for deposits and withdrawals runs in `public/prover.worker.js`, built from `apps/web/src/lib/prover/prove.worker.ts` by `scripts/build-worker.mjs`, so the page stays responsive. Browsers without workers fall back to proving on the main thread.
 
 Every transfer is a state machine (`packages/core/src/machine.ts`) persisted in an encrypted IndexedDB vault, so a reload resumes where it stopped. Each transfer page has a **privacy receipt** listing every public event it left and what each can be paired with.
@@ -133,7 +135,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 | 5   | 1Click client                             | Done: signed, echo-checked quotes; timeouts, retries, plain errors              |
 | 6   | Privacy Pools deposit and notes           | Done: crash-safe deposits that keep the deposit secret; proving in a Web Worker |
 | 7   | Relayed withdrawal and anonymity-set gate | Done: whole-note sizing, checked fee quotes, crash-safe exit                    |
-| 8   | Zcash payout                              | Direct shielded payout (Q3); t-address path cut                                 |
+| 8   | Zcash payout                              | Done: shielded receivers only; transparent addresses refused                    |
 | 9   | Bridge out, end to end                    | Code-complete; needs a funded run                                               |
 | 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run                                 |
 | 11  | Bridge in                                 | Code-complete; needs a funded run                                               |
@@ -144,7 +146,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 ## What still needs funds
 
 - **Q4/Q5:** a 0.02 BNB deposit, to confirm the ASP approves a deposit and to measure how long it takes.
-- **Bridge out:** one small run to confirm the shielded payout actually arrives (Q3 only proved the quote).
+- **Bridge out:** one small run to confirm the shielded payout actually arrives at the stripped address (Q3 only proved the quote).
 - **Bridge in:** one small run from NoirWallet, which also confirms the one-time pool account flow.
 - **Hold:** one bridge out with `NEXT_PUBLIC_ENABLE_HOLD=true`, to confirm a funded private account pays out. The ZEC payout fee is a flat 0.00064 ZEC, so use at least 0.05 ZEC worth.
 

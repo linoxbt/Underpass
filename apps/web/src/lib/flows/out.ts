@@ -16,6 +16,7 @@ import {
   pickPayoutAt,
   resumeSignedSend,
   resumeWithdrawing,
+  shieldedPayoutAddress,
   swapOutcome,
   type OutTransfer,
 } from "@underpass/core";
@@ -113,9 +114,11 @@ export async function startBridgeOut(
   input: { amountWei: bigint; zcashRecipient: string; hold?: boolean },
   sendTx: SendTx,
 ): Promise<OutTransfer> {
+  // Payouts go to shielded receivers only, whatever the caller passed.
+  const zcashRecipient = shieldedPayoutAddress(input.zcashRecipient, network.network);
   let t = createTransfer("out", network.network, newTransferId(), Date.now(), {
     amountIn: input.amountWei.toString(),
-    zcashRecipient: input.zcashRecipient,
+    zcashRecipient,
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
   });
   await saveTransfer(ctx.vault, t);
