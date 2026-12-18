@@ -1,31 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Directions } from "@/components/landing/directions";
-import { LiveCount, LiveStrip } from "@/components/landing/live-strip";
-import { Mosaic } from "@/components/landing/mosaic";
-import { FocusText, Reveal } from "@/components/landing/motion";
+import { Beam } from "@/components/landing/beam";
+import { How } from "@/components/landing/how";
+import { Reveal } from "@/components/landing/motion";
+import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
 
-const STACK = [
-  "Privacy Pools v2",
-  "0xbow relayer",
-  "NEAR Intents 1Click",
-  "Zcash shielded pool",
-  "NoirWallet",
-  "BNB Chain",
-];
-const HIDDEN = [
-  "Which BSC wallet funds which Zcash wallet",
-  "Your Zcash balance and history",
-  "The swap on NEAR",
-  "Who owns a bridged-in note",
-];
-const PUBLIC = [
-  "That your wallet deposited into the pool",
-  "The relayer's withdrawal and the swap payout",
-  "Amounts on BNB Chain",
-  "Your IP, to the services your browser calls",
-];
+const BUILT_ON = [
+  ["Privacy Pools v2", "0xbow", "The shielded pool on BNB Chain your deposit joins."],
+  ["Relayer", "0xbow", "Withdraws for you, so your wallet never signs the exit."],
+  ["1Click", "NEAR Intents", "Swaps BNB and ZEC confidentially, across chains."],
+  ["Shielded pool", "Zcash", "Hides the amount and the recipient on arrival."],
+  ["NoirWallet", "Zcash wallet", "Holds and sends shielded ZEC from your browser."],
+  ["Association Set", "0xbow ASP", "Keeps illicit funds out, so the pool stays usable."],
+] as const;
+
 const FAQ = [
   [
     "Is this a mixer?",
@@ -33,7 +22,7 @@ const FAQ = [
   ],
   [
     "What exactly is private?",
-    "Which BSC wallet funds which Zcash wallet. That one link is broken. Deposits on BNB Chain are public, and so are the relayer's withdrawal and the swap's payout.",
+    "Which BNB Chain wallet funds which Zcash wallet. Deposits on BNB Chain are public, and so are the relayer's withdrawal and the swap's deposit. The Zcash payout is shielded.",
   ],
   [
     "Why do I have to wait?",
@@ -45,315 +34,652 @@ const FAQ = [
   ],
   [
     "What does it cost?",
-    "The relayer's fee (about 0.1%), NEAR Intents' swap spread, and a few cents of BSC gas for one-time addresses.",
+    "The relayer's fee of 0.10%, the NEAR Intents swap spread, and a little BNB Chain gas for one-time addresses.",
   ],
   [
     "Which wallets do I need?",
-    "Any BNB Chain wallet (MetaMask, Rabby, Trust, WalletConnect) and NoirWallet for Zcash.",
+    "Any BNB Chain wallet (MetaMask, Rabby, Trust or WalletConnect) and NoirWallet for Zcash.",
   ],
-];
+] as const;
 
 export default function Landing() {
   return (
-    <div className="relative overflow-x-clip bg-void">
-      <Hero />
+    <div className="lp relative overflow-x-clip">
+      <div className="lp-grain" aria-hidden />
+      <Nav />
 
-      {/* the one promise, coming into focus as you read it */}
-      <section className="mx-auto max-w-6xl px-5 py-32 sm:px-8 sm:py-44">
-        <p className="eyebrow mb-10">What the chain sees</p>
-        <FocusText
-          className="font-display text-[2.1rem] leading-[1.12] font-medium tracking-[-0.035em] sm:text-6xl"
-          text="Your deposit is public. The withdrawal is public. The swap payout is public. Which wallet funded which is not."
-          accent={["not."]}
-        />
-      </section>
-
-      <Reveal className="mx-auto max-w-7xl px-5 sm:px-8">
-        <LiveStrip />
-      </Reveal>
-
-      {/* directions */}
-      <section id="how" className="mx-auto max-w-7xl scroll-mt-10 px-5 py-32 sm:px-8">
-        <Reveal>
-          <p className="eyebrow">How it works</p>
-          <h2 className="mt-5 font-display text-5xl leading-[0.95] font-semibold tracking-[-0.045em] uppercase sm:text-7xl">
-            Two directions.
-            <span className="block text-dim">One promise.</span>
-          </h2>
-        </Reveal>
-        <Reveal className="mt-14" delay={120}>
-          <Directions />
-        </Reveal>
-      </section>
-
-      {/* the stack, as a slow ticker */}
-      <div className="relative overflow-hidden border-y border-line py-7">
-        <div className="flex w-max animate-marquee gap-14 pr-14">
-          {[...STACK, ...STACK].map((s, i) => (
-            <span
-              key={i}
-              className="flex items-center gap-14 font-display text-3xl tracking-tight whitespace-nowrap text-dim uppercase sm:text-4xl"
-            >
-              {s}
-              <LogoMark size={26} />
-            </span>
-          ))}
-        </div>
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-void" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-void" />
-      </div>
-
-      {/* hidden vs public */}
-      <section id="privacy" className="mx-auto max-w-7xl scroll-mt-10 px-5 py-32 sm:px-8">
-        <Reveal>
-          <p className="eyebrow">Honest by design</p>
-          <h2 className="mt-5 max-w-4xl font-display text-5xl leading-[0.95] font-semibold tracking-[-0.045em] uppercase sm:text-7xl">
-            One link broken.
-            <span className="block text-dim">The rest, disclosed.</span>
-          </h2>
-        </Reveal>
-        <div className="mt-14 grid gap-5 md:grid-cols-2">
-          <Reveal>
-            <div className="group relative h-full overflow-hidden rounded-[1.75rem] border border-line bg-base p-8 sm:p-10">
-              <div aria-hidden className="glow-shield absolute inset-0 opacity-70" />
-              <p className="eyebrow relative text-shield-light">Hidden</p>
-              <ul className="relative mt-8 space-y-4 font-display text-xl tracking-tight sm:text-2xl">
-                {HIDDEN.map((h, i) => (
-                  <li
-                    key={h}
-                    className="focus-pull"
-                    style={{ animationDelay: `0ms, ${String(i * 1.4)}s` }}
-                  >
-                    {h}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Reveal>
-          <Reveal delay={120}>
-            <div className="relative h-full overflow-hidden rounded-[1.75rem] border border-line bg-base p-8 sm:p-10">
-              <div aria-hidden className="glow-public absolute inset-0 opacity-70" />
-              <p className="eyebrow relative text-public-light">Public</p>
-              <ul className="relative mt-8 space-y-4 font-display text-xl tracking-tight text-dim sm:text-2xl">
-                {PUBLIC.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ul>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* faq */}
-      <section id="faq" className="mx-auto max-w-4xl scroll-mt-10 px-5 pb-32 sm:px-8">
-        <Reveal>
-          <h2 className="font-display text-5xl font-semibold tracking-[-0.045em] uppercase">
-            Questions
-          </h2>
-        </Reveal>
-        <div className="mt-10 border-b border-line">
-          {FAQ.map(([q, a]) => (
-            <details key={q} className="group border-t border-line py-6">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 font-display text-xl tracking-tight">
-                {q}
-                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-line text-dim transition-transform group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="mt-4 max-w-3xl leading-relaxed text-dim">{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <Footer />
-
-      {/* the floating action, as on the template */}
-      <Link
-        href="/app/bridge"
-        aria-label="Launch app"
-        className="fixed right-5 bottom-20 z-40 grid size-14 place-items-center rounded-full bg-ember text-fg shadow-lg shadow-ember/30 transition-transform hover:scale-105 sm:right-7"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="M5 19L19 5M9 5h10v10" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </Link>
-    </div>
-  );
-}
-
-function Hero() {
-  return (
-    <section className="relative h-[100svh] min-h-[40rem] p-2.5 sm:p-4">
-      {/* the corona that bleeds past the frame */}
-      <div
-        aria-hidden
-        className="eclipse pointer-events-none absolute top-[44%] left-1/2 size-[min(72vw,62rem)] -translate-x-1/2 -translate-y-1/2 opacity-70 blur-[60px]"
-      />
-      <div className="relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-ember/30 bg-void sm:rounded-[2.25rem]">
-        <div
-          aria-hidden
-          className="eclipse pointer-events-none absolute top-[44%] left-1/2 size-[min(72vw,62rem)] -translate-x-1/2 -translate-y-1/2 opacity-25 blur-[40px]"
-        />
-        <Mosaic className="absolute inset-0 size-full" cy={0.44} />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-void via-void/70 to-transparent"
-        />
-
-        <nav className="relative z-10 flex items-center justify-between gap-4 p-4 sm:p-6">
-          <Link href="/" className="focus-in">
-            <Logo />
-          </Link>
-          <div className="focus-in flex items-center gap-1 rounded-full border border-line bg-raised/60 p-1 backdrop-blur-xl [animation-delay:120ms]">
-            <span className="hidden items-center gap-1 px-2 text-sm text-dim lg:flex">
-              <NavLink href="#how" icon>
-                How it works
-              </NavLink>
-              <NavLink href="#privacy">Privacy</NavLink>
-              <NavLink href="#faq">FAQ</NavLink>
-              <NavLink href="/app/pool">Pool</NavLink>
-            </span>
-            <a
-              href="https://zknoir.com"
-              target="_blank"
-              rel="noreferrer"
-              className="hidden rounded-full border border-ember/70 px-4 py-2 text-sm transition-colors hover:bg-ember/15 sm:inline-flex"
-            >
-              Get NoirWallet
-            </a>
-            <Link href="/app/bridge" className="btn btn-primary py-2">
-              Launch app
-            </Link>
-          </div>
-        </nav>
-
-        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-16 text-center">
-          <h1 className="font-display text-[clamp(2.3rem,8.4vw,7.6rem)] leading-[0.92] font-semibold tracking-[-0.045em] uppercase">
-            <span className="block sm:-translate-x-[6%]">
-              <Word pull delay={0}>
-                Cross
-              </Word>{" "}
-              <Word delay={120}>from BNB</Word>
-            </span>
-            <span className="block sm:translate-x-[4%]">
-              <Word delay={240}>to</Word>{" "}
-              <Word pull delay={360} phase={3.5}>
-                shielded
-              </Word>{" "}
-              <Word delay={420}>zcash</Word>
-            </span>
-            <span className="block sm:translate-x-[10%]">
-              <Word delay={540}>without a</Word>{" "}
-              <Word pull delay={660} phase={1.8}>
-                trail.
-              </Word>
-            </span>
+      {/* hero */}
+      <section className="relative flex min-h-[100svh] flex-col items-center justify-end px-5 pb-[12vh]">
+        <Beam className="absolute inset-0" />
+        <div className="relative max-w-3xl text-center">
+          <h1 className="lp-h lp-rise text-[clamp(2.5rem,6.2vw,4.6rem)] [animation-delay:200ms]">
+            Cross to Zcash.
+            <br />
+            Leave no trail behind.
           </h1>
-          <div className="focus-in mt-12 flex flex-wrap justify-center gap-3 [animation-delay:800ms]">
-            <Link href="/app/bridge" className="btn btn-primary px-7 py-3.5">
+          <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
+            Underpass is the privacy bridge between BNB Chain and shielded Zcash. Nobody can tell
+            which wallet funded which.
+          </p>
+          <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
+            <Link href="/app/bridge" className="lp-pill">
               Launch app
             </Link>
-            <a
-              href="#how"
-              className="btn border border-line bg-raised/70 px-6 py-3.5 backdrop-blur hover:bg-raised"
-            >
-              <LogoMark size={18} />
+            <a href="#how" className="px-3 text-[0.82rem] text-white/60 hover:text-white">
               How it works
             </a>
           </div>
         </div>
+      </section>
 
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 pb-5 font-mono text-[0.68rem] tracking-[0.14em] text-faint uppercase sm:px-7 sm:pb-6">
-          <span>Privacy Pools × NEAR Intents × Zcash</span>
-          <LiveCount />
+      {/* echo and stats */}
+      <section className="mx-auto max-w-4xl px-5 pt-16 pb-36">
+        <Reveal>
+          <p className="lp-sub text-center text-sm leading-relaxed">
+            Cross to Zcash.
+            <br />
+            Leave no trail behind.
+          </p>
+        </Reveal>
+        <Reveal className="mt-14" delay={120}>
+          <Stats />
+        </Reveal>
+      </section>
+
+      {/* what it does */}
+      <Section
+        id="what"
+        label="What Underpass does"
+        title="One bridge. Three guarantees."
+        sub="Break the link between your BNB Chain wallet and your Zcash wallet, without trusting a server."
+        align="left"
+      >
+        <div className="grid gap-4 md:grid-cols-3">
+          <Feature
+            icon={<IconLink />}
+            label="Break the link"
+            body="Your BNB goes into Privacy Pools. What comes out can't be traced to your wallet."
+            delay={0}
+          >
+            <BrokenLink />
+          </Feature>
+          <Feature
+            icon={<IconCrowd />}
+            label="Blend into the crowd"
+            body="Your note waits for 5 more deposits and 24 hours. You see the live count."
+            delay={120}
+          >
+            <Gate />
+          </Feature>
+          <Feature
+            icon={<IconShield />}
+            label="Arrive shielded"
+            body="ZEC lands in your shielded address. Amount and recipient stay hidden on Zcash."
+            delay={240}
+          >
+            <Payout />
+          </Feature>
         </div>
-      </div>
+      </Section>
+
+      {/* how it works */}
+      <Section
+        id="how"
+        label="How it works"
+        title="Under, across, and out."
+        sub="Four steps each way. You sign once; the rest runs in your browser."
+      >
+        <How />
+      </Section>
+
+      {/* the app */}
+      <Section
+        id="app"
+        label="The app"
+        title="Everything happens in your browser."
+        sub="No server and no account. Underpass is a static site."
+      >
+        <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
+          <Reveal>
+            <BridgeCard />
+          </Reveal>
+          <Reveal delay={120}>
+            <ul className="space-y-8">
+              <Point icon={<IconKey />} title="Your keys stay with you">
+                One-time keys and records are encrypted with a key only your wallet&apos;s signature
+                unlocks.
+              </Point>
+              <Point icon={<IconLayers />} title="Nothing new to trust">
+                Contracts and public protocols do the work. There is no Underpass server to log you.
+              </Point>
+              <Point icon={<IconReturn />} title="Always recoverable">
+                If a deposit is declined, ragequit returns it. Refunds can be swept to any address.
+              </Point>
+            </ul>
+          </Reveal>
+        </div>
+      </Section>
+
+      {/* what each chain sees */}
+      <Section
+        id="ledgers"
+        label="What each chain sees"
+        title="Three ledgers. No single story."
+        sub="Each chain sees one piece of the transfer. None of them sees who sent what to whom."
+      >
+        <Reveal>
+          <Fan />
+        </Reveal>
+        <div className="mt-16 grid gap-8 sm:grid-cols-3">
+          <Point icon={<IconChain />} title="BNB Chain">
+            A deposit into a shared pool, then a relayer&apos;s withdrawal to a fresh address.
+          </Point>
+          <Point icon={<IconSwap />} title="NEAR Intents">
+            A swap from a one-time address. The quote is confidential.
+          </Point>
+          <Point icon={<IconShield />} title="Zcash">
+            A shielded note. No sender, no recipient and no amount in public.
+          </Point>
+        </div>
+      </Section>
+
+      {/* built on */}
+      <Section
+        id="stack"
+        label="Built on"
+        title="Proven protocols. Nothing new to trust."
+        sub="Underpass connects them in your browser. It adds no custody and no new contract."
+      >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {BUILT_ON.map(([name, by, role], i) => (
+            <Reveal key={name} delay={i * 60}>
+              <div className="lp-card flex h-full min-h-48 flex-col justify-between p-5">
+                <p className="text-[1.05rem] leading-snug tracking-tight">{role}</p>
+                <div className="mt-8 border-t border-white/[0.07] pt-4">
+                  <p className="text-sm">{name}</p>
+                  <p className="lp-sub text-xs">{by}</p>
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </Section>
+
+      {/* privacy model */}
+      <section id="privacy" className="relative scroll-mt-20 overflow-hidden px-5 py-36">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-1/3 left-1/2 h-24 w-[140vw] -translate-x-1/2 -rotate-[14deg] bg-[linear-gradient(90deg,transparent,rgb(255_122_46/0.35),rgb(255_220_190/0.25),transparent)] blur-3xl"
+        />
+        <div className="relative mx-auto max-w-5xl">
+          <Reveal className="text-center">
+            <p className="lp-label">Privacy model</p>
+            <h2 className="lp-h mt-5 text-4xl sm:text-5xl">
+              One link broken. The rest, disclosed.
+            </h2>
+            <p className="lp-sub mx-auto mt-4 max-w-md text-[0.95rem]">
+              Privacy you can check, not a promise to take on faith.
+            </p>
+            <div className="mx-auto mt-12 w-fit">
+              <ArchIcon />
+            </div>
+          </Reveal>
+          <div className="mt-14 grid gap-8 sm:grid-cols-3">
+            <Disclosure
+              title="Hidden"
+              items={["Which BNB wallet funds which Zcash wallet", "Your Zcash amount and address"]}
+            />
+            <Disclosure
+              title="Public"
+              items={[
+                "Your deposit and its amount on BNB Chain",
+                "The relayer's withdrawal to a one-time address",
+              ]}
+            />
+            <Disclosure
+              title="Seen by services"
+              items={[
+                "1Click: the one-time address and your shielded address",
+                "RPC, ASP and host: your IP address",
+              ]}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* faq */}
+      <section id="faq" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-28">
+        <div className="grid gap-10 md:grid-cols-[1fr_1.6fr]">
+          <Reveal>
+            <p className="lp-label">FAQ</p>
+            <h2 className="lp-h mt-5 text-4xl">Everything you need to know.</h2>
+            <p className="lp-sub mt-3 text-sm">Still curious? The code is open.</p>
+          </Reveal>
+          <Reveal delay={120} className="space-y-2.5">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="group lp-card rounded-lg px-4 py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-sm">
+                  {q}
+                  <span className="text-white/50 transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="lp-sub mt-3 text-sm leading-relaxed">{a}</p>
+              </details>
+            ))}
+          </Reveal>
+        </div>
+      </section>
+
+      {/* closing call */}
+      <section className="relative px-5 pt-20 pb-32 text-center">
+        <Reveal>
+          <div className="relative mx-auto grid size-24 place-items-center rounded-[1.6rem] border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] shadow-[0_0_80px_-10px_rgb(255_122_46/0.55)]">
+            <LogoMark size={52} />
+          </div>
+          <h2 className="lp-h mx-auto mt-10 max-w-xl text-4xl sm:text-5xl">
+            Cross to Zcash. Leave no trail behind.
+          </h2>
+          <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
+            Live on BNB Chain mainnet. Open source, no accounts.
+          </p>
+          <Link href="/app/bridge" className="lp-pill mt-8">
+            Launch app
+          </Link>
+        </Reveal>
+      </section>
+
+      <Footer />
+    </div>
+  );
+}
+
+function Nav() {
+  return (
+    <header className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-black/80 to-transparent backdrop-blur-[2px]">
+      <nav className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
+        <Link href="/" aria-label="Underpass home">
+          <Logo />
+        </Link>
+        <div className="hidden items-center gap-6 text-[0.82rem] text-white/60 md:flex">
+          <a href="#how" className="hover:text-white">
+            How it works
+          </a>
+          <a href="#privacy" className="hover:text-white">
+            Privacy
+          </a>
+          <Link href="/app/pool" className="hover:text-white">
+            Pool
+          </Link>
+          <a href="#faq" className="hover:text-white">
+            FAQ
+          </a>
+        </div>
+        <Link href="/app/bridge" className="text-[0.82rem] font-medium hover:text-white/70">
+          Launch app
+        </Link>
+      </nav>
+    </header>
+  );
+}
+
+function Section({
+  id,
+  label,
+  title,
+  sub,
+  align = "center",
+  children,
+}: {
+  id: string;
+  label: string;
+  title: string;
+  sub: string;
+  align?: "center" | "left";
+  children: ReactNode;
+}) {
+  const c = align === "center";
+  return (
+    <section id={id} className="mx-auto max-w-5xl scroll-mt-20 px-5 py-28">
+      <Reveal className={c ? "text-center" : ""}>
+        <p className="lp-label">{label}</p>
+        <h2 className="lp-h mt-5 text-4xl sm:text-5xl">{title}</h2>
+        <p className={`lp-sub mt-4 max-w-md text-[0.95rem] ${c ? "mx-auto" : ""}`}>{sub}</p>
+      </Reveal>
+      <div className="mt-14">{children}</div>
     </section>
   );
 }
 
-function Word({
-  children,
+function Feature({
+  icon,
+  label,
+  body,
   delay,
-  pull = false,
-  phase = 0,
+  children,
 }: {
-  children: ReactNode;
+  icon: ReactNode;
+  label: string;
+  body: string;
   delay: number;
-  pull?: boolean;
-  phase?: number;
+  children: ReactNode;
 }) {
   return (
-    <span
-      className={`inline-block ${pull ? "focus-pull" : "focus-in"}`}
-      style={{
-        animationDelay: pull ? `${String(delay)}ms, ${String(1.6 + phase)}s` : `${String(delay)}ms`,
-      }}
-    >
+    <Reveal delay={delay}>
+      <div className="lp-card flex h-full flex-col overflow-hidden">
+        <div className="relative grid h-48 place-items-center overflow-hidden border-b border-white/[0.06]">
+          {children}
+        </div>
+        <div className="p-5">
+          <p className="lp-mono flex items-center gap-2 text-[0.68rem] tracking-[0.08em] uppercase">
+            {icon}
+            {label}
+          </p>
+          <p className="lp-sub mt-2.5 text-sm leading-relaxed">{body}</p>
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
+function Point({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <li className="list-none">
+      <p className="flex items-center gap-2 text-[0.95rem] tracking-tight">
+        <span className="text-white/70">{icon}</span>
+        {title}
+      </p>
+      <p className="lp-sub mt-1.5 pl-6 text-sm leading-relaxed">{children}</p>
+    </li>
+  );
+}
+
+function Disclosure({ title, items }: { title: string; items: string[] }) {
+  return (
+    <Reveal>
+      <p className="lp-mono text-[0.68rem] tracking-[0.08em] text-white/70 uppercase">{title}</p>
+      <ul className="mt-3 space-y-2">
+        {items.map((i) => (
+          <li key={i} className="lp-sub text-sm leading-relaxed">
+            {i}
+          </li>
+        ))}
+      </ul>
+    </Reveal>
+  );
+}
+
+/* ---- card illustrations ---- */
+
+function Chip({ children, tone }: { children: ReactNode; tone: "public" | "shield" }) {
+  return (
+    <span className="lp-mono inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-black/60 px-2.5 py-1 text-[0.7rem]">
+      <span
+        className={`size-1.5 rounded-full ${tone === "public" ? "bg-public-light" : "bg-shield-light"}`}
+      />
       {children}
     </span>
   );
 }
 
-function NavLink({ href, children, icon }: { href: string; children: ReactNode; icon?: boolean }) {
+function BrokenLink() {
   return (
-    <a
-      href={href}
-      className="flex items-center gap-1.5 rounded-full px-3 py-2 transition-colors hover:text-fg"
-    >
-      {icon && <span className="size-2.5 rounded-full border-l-2 border-fg/80" />}
-      {children}
-    </a>
+    <div className="flex w-full items-center justify-center gap-2 px-5">
+      <Chip tone="public">0x3f…a91c</Chip>
+      <svg viewBox="0 0 90 10" className="w-20 shrink" aria-hidden>
+        <path d="M0 5 H34" stroke="rgb(255 255 255 / 0.3)" strokeDasharray="3 3" />
+        <path d="M56 5 H90" stroke="rgb(255 255 255 / 0.3)" strokeDasharray="3 3" />
+        <circle cx="45" cy="5" r="3.5" fill="#ff7a2e" />
+        <circle cx="45" cy="5" r="8" fill="#ff7a2e" opacity="0.25" />
+      </svg>
+      <Chip tone="shield">u1qz…7m4e</Chip>
+    </div>
+  );
+}
+
+function Gate() {
+  return (
+    <div className="w-56">
+      <div className="flex justify-between gap-2">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <span
+            key={i}
+            className={`h-1.5 flex-1 rounded-full ${i < 3 ? "bg-[#ff7a2e]" : "bg-white/10"}`}
+          />
+        ))}
+      </div>
+      <div className="lp-mono mt-4 flex justify-between text-[0.7rem] text-white/60">
+        <span>3 / 5 deposits</span>
+        <span>14 h left</span>
+      </div>
+    </div>
+  );
+}
+
+function Payout() {
+  return (
+    <div className="lp-card w-60 rounded-xl p-4">
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-white/60">Received</span>
+        <Chip tone="shield">shielded</Chip>
+      </div>
+      <p className="lp-h mt-3 text-2xl">
+        <span className="redacted">+0.066</span> ZEC
+      </p>
+    </div>
+  );
+}
+
+function BridgeCard() {
+  return (
+    <div className="relative">
+      <div
+        aria-hidden
+        className="absolute -inset-10 rounded-full bg-[radial-gradient(closest-side,rgb(255_122_46/0.18),transparent)] blur-2xl"
+      />
+      <div className="lp-card relative space-y-2 rounded-2xl p-3">
+        <Leg label="From" chain="BNB Chain" amount="0.1" unit="BNB" />
+        <Leg label="To" chain="Zcash, shielded" amount="≈ 0.066" unit="ZEC" />
+        <div className="lp-mono space-y-1.5 px-2 pt-2 text-[0.7rem] text-white/55">
+          <p className="flex justify-between">
+            <span>Route</span>
+            <span>Privacy Pools → NEAR Intents</span>
+          </p>
+          <p className="flex justify-between">
+            <span>Relayer fee</span>
+            <span>0.10%</span>
+          </p>
+        </div>
+        <div className="rounded-xl bg-white py-3 text-center text-sm font-medium text-black">
+          Bridge to Zcash
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Leg({
+  label,
+  chain,
+  amount,
+  unit,
+}: {
+  label: string;
+  chain: string;
+  amount: string;
+  unit: string;
+}) {
+  return (
+    <div className="rounded-xl border border-white/[0.06] bg-black/50 p-4">
+      <div className="flex justify-between text-xs text-white/50">
+        <span>{label}</span>
+        <span>{chain}</span>
+      </div>
+      <p className="lp-h mt-2 flex items-baseline justify-between text-3xl">
+        {amount}
+        <span className="text-sm text-white/60">{unit}</span>
+      </p>
+    </div>
+  );
+}
+
+/** Three fanned receipts, one per ledger: the Minta card fan, as what each chain records. */
+function Fan() {
+  const cards = [
+    {
+      chain: "BNB Chain",
+      rows: [
+        ["Deposit", "0.1 BNB"],
+        ["From", "0x3f…a91c"],
+      ],
+      rot: "-rotate-[9deg] -translate-x-[58%] translate-y-6",
+    },
+    {
+      chain: "NEAR Intents",
+      rows: [
+        ["Swap", "BNB → ZEC"],
+        ["From", "one-time address"],
+      ],
+      rot: "-translate-x-1/2 -translate-y-2",
+    },
+    {
+      chain: "Zcash",
+      rows: [
+        ["Note", "shielded"],
+        ["To", "hidden"],
+      ],
+      rot: "rotate-[9deg] -translate-x-[42%] translate-y-6",
+    },
+  ];
+  return (
+    <div className="relative mx-auto h-72 max-w-3xl sm:h-80">
+      {cards.map((c, i) => (
+        <div
+          key={c.chain}
+          className={`absolute top-0 left-1/2 w-[11.5rem] rounded-2xl border border-white/10 bg-gradient-to-br from-[#1b1410] via-[#0b0908] to-black p-5 shadow-2xl shadow-black transition-transform duration-500 hover:-translate-y-4 sm:w-[18rem] ${c.rot}`}
+          style={{ zIndex: i === 1 ? 3 : 1, left: `${String(28 + i * 22)}%` }}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-sm">{c.chain}</span>
+            <LogoMark size={20} />
+          </div>
+          <div className="lp-mono mt-10 space-y-2 text-[0.72rem]">
+            {c.rows.map(([k, v]) => (
+              <p key={k} className="flex justify-between border-t border-white/[0.07] pt-2">
+                <span className="text-white/50">{k}</span>
+                <span>{v}</span>
+              </p>
+            ))}
+          </div>
+          <div className="mt-6 h-8 rounded bg-[repeating-linear-gradient(90deg,rgb(255_255_255/0.5)_0_1px,transparent_1px_4px)] opacity-30" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ArchIcon() {
+  return (
+    <svg width="120" height="110" viewBox="0 0 120 110" fill="none" aria-hidden>
+      <defs>
+        <linearGradient id="lp-shield" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0.05" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M14 108 V56 A46 46 0 0 1 106 56 V108"
+        stroke="url(#lp-shield)"
+        strokeWidth="7"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
 function Footer() {
+  const cols = [
+    [
+      "App",
+      [
+        ["Bridge", "/app/bridge"],
+        ["Activity", "/app/activity"],
+        ["Pool", "/app/pool"],
+        ["Private exit", "/app/exit"],
+      ],
+    ],
+    [
+      "Learn",
+      [
+        ["How it works", "#how"],
+        ["Privacy model", "/app/privacy"],
+        ["FAQ", "#faq"],
+      ],
+    ],
+    [
+      "Links",
+      [
+        ["GitHub", "https://github.com/linoxbt/underpass"],
+        ["NoirWallet", "https://zknoir.com"],
+      ],
+    ],
+  ] as const;
   return (
-    <footer className="relative overflow-hidden border-t border-line">
-      <div
-        aria-hidden
-        className="eclipse pointer-events-none absolute -bottom-[38vw] left-1/2 size-[80vw] -translate-x-1/2 opacity-60 blur-[50px]"
-      />
-      <div className="relative mx-auto max-w-7xl px-5 pt-24 sm:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-8">
-          <div>
-            <LogoMark size={56} />
-            <p className="mt-6 max-w-sm text-dim">The quiet way between BNB Chain and Zcash.</p>
+    <footer className="border-t border-white/[0.07]">
+      <div className="mx-auto grid max-w-5xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+        <div>
+          <Logo />
+          <p className="lp-sub mt-3 max-w-xs text-sm">
+            The privacy bridge between BNB Chain and shielded Zcash.
+          </p>
+        </div>
+        {cols.map(([title, links]) => (
+          <div key={title}>
+            <p className="text-xs text-white/80">{title}</p>
+            <ul className="mt-3 space-y-2">
+              {links.map(([name, href]) => (
+                <li key={name}>
+                  <a href={href} className="lp-sub text-sm hover:text-white">
+                    {name}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
-          <Link href="/app/bridge" className="btn btn-primary px-7 py-3.5">
-            Launch app
-          </Link>
-        </div>
+        ))}
       </div>
-      <p
-        aria-hidden
-        className="relative mt-16 -mb-[0.2em] text-center font-display text-[15.6vw] leading-none font-semibold tracking-[-0.06em] whitespace-nowrap text-fg/90 uppercase select-none"
-      >
-        underpass
-      </p>
-      <div className="relative border-t border-line bg-void/60 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 px-5 py-5 text-xs text-faint sm:px-8">
-          <span>BNB Chain privacy hackathon · MIT · no server, no accounts, no tracking</span>
-          <span className="flex gap-5">
-            <a href="https://github.com/linoxbt/underpass" className="hover:text-fg">
-              GitHub
-            </a>
-            <Link href="/app/privacy" className="hover:text-fg">
-              Privacy
-            </Link>
-            <Link href="/app/settings" className="hover:text-fg">
-              Build
-            </Link>
-          </span>
-        </div>
+      <div className="mx-auto max-w-5xl px-5 pb-10 text-xs text-white/40">
+        Built for the BNB Chain privacy hackathon · MIT · no server, no accounts, no tracking
       </div>
     </footer>
   );
 }
+
+/* ---- small line icons ---- */
+
+function I({ d }: { d: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+const IconLink = () => (
+  <I d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1M4 4l16 16" />
+);
+const IconCrowd = () => (
+  <I d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M21 20a6 6 0 0 0-4-5.6" />
+);
+const IconShield = () => <I d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />;
+const IconKey = () => <I d="M15 7a4 4 0 1 1-3.9 4.9L4 19v-3h3v-3h3l1.1-1.1A4 4 0 0 1 15 7z" />;
+const IconLayers = () => <I d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />;
+const IconReturn = () => <I d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4" />;
+const IconChain = () => <I d="M4 7h16M4 12h16M4 17h16" />;
+const IconSwap = () => <I d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />;
