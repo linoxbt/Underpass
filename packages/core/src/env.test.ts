@@ -3,7 +3,10 @@ import { parsePublicEnv } from "./env";
 
 describe("parsePublicEnv", () => {
   it("defaults to testnet with nothing else set", () => {
-    expect(parsePublicEnv({})).toEqual({ NEXT_PUBLIC_NETWORK: "testnet" });
+    expect(parsePublicEnv({})).toEqual({
+      NEXT_PUBLIC_NETWORK: "testnet",
+      NEXT_PUBLIC_ENABLE_HOLD: false,
+    });
   });
 
   it("treats blank values as unset", () => {
@@ -12,8 +15,19 @@ describe("parsePublicEnv", () => {
         NEXT_PUBLIC_NETWORK: "",
         NEXT_PUBLIC_BSC_RPC_URL: "  ",
         NEXT_PUBLIC_ONE_CLICK_API_KEY: "",
+        NEXT_PUBLIC_ENABLE_HOLD: "",
       }),
-    ).toEqual({ NEXT_PUBLIC_NETWORK: "testnet" });
+    ).toEqual({ NEXT_PUBLIC_NETWORK: "testnet", NEXT_PUBLIC_ENABLE_HOLD: false });
+  });
+
+  it("turns the hold on only for the exact value true", () => {
+    expect(parsePublicEnv({ NEXT_PUBLIC_ENABLE_HOLD: "true" }).NEXT_PUBLIC_ENABLE_HOLD).toBe(true);
+    expect(parsePublicEnv({ NEXT_PUBLIC_ENABLE_HOLD: "false" }).NEXT_PUBLIC_ENABLE_HOLD).toBe(
+      false,
+    );
+    expect(() => parsePublicEnv({ NEXT_PUBLIC_ENABLE_HOLD: "yes" })).toThrow(
+      /NEXT_PUBLIC_ENABLE_HOLD/,
+    );
   });
 
   it("accepts mainnet", () => {

@@ -85,6 +85,34 @@ export function bridgeInQuote(
   };
 }
 
+/**
+ * The hold's payout (leg B): spend ZEC already in the user's Confidential Intents account to
+ * their Zcash address. Funded by a signed intent, not an on-chain deposit, and a refund
+ * lands back in the same account so the payout can simply be tried again.
+ */
+export function holdPayoutQuote(
+  p: Common & { amountZec: bigint; account: string; zcashRecipient: string },
+): QuoteBody {
+  return {
+    dry: p.dry,
+    swapType: "EXACT_INPUT",
+    slippageTolerance: p.slippageBps ?? DEFAULT_SLIPPAGE_BPS,
+    originAsset: ONE_CLICK_ASSETS.zec,
+    depositType: "CONFIDENTIAL_INTENTS",
+    destinationAsset: ONE_CLICK_ASSETS.zec,
+    amount: p.amountZec.toString(),
+    refundTo: p.account,
+    refundType: "CONFIDENTIAL_INTENTS",
+    recipient: p.zcashRecipient,
+    recipientType: "DESTINATION_CHAIN",
+    deadline: new Date(p.now + QUOTE_DEADLINE_MS).toISOString(),
+    confidentiality: DEFAULT_CONFIDENTIALITY,
+  };
+}
+
+/** 1Click's flat fee for paying ZEC out to Zcash, in zatoshis (0.00064 ZEC), seen on live quotes. */
+export const ZEC_PAYOUT_FEE_ZAT = 64_000n;
+
 /** 1Click execution statuses, as `GET /v0/status` reports them. */
 export const ONE_CLICK_STATUSES = [
   "KNOWN_DEPOSIT_TX",

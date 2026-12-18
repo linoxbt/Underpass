@@ -202,11 +202,27 @@ function Receipt({ t }: { t: Transfer }) {
           seen: "The fresh address paid 1Click.",
           pairs: "The withdrawal above. Neither names you.",
         },
-        {
-          label: "ZEC payout",
-          seen: "1Click paid a shielded Zcash address.",
-          pairs: "The swap deposit, by timing. The recipient stays shielded.",
-        },
+        ...(t.facts.holdAccount
+          ? [
+              {
+                label: "Private hold",
+                seen: "Nothing public: the ZEC waited on NEAR's private shard.",
+                pairs: "Nothing visible to pair.",
+              },
+              {
+                label: "ZEC payout",
+                seen: "1Click paid a shielded Zcash address, hours after the swap.",
+                pairs:
+                  "Every swap in the hold window, not just this one. The recipient stays shielded.",
+              },
+            ]
+          : [
+              {
+                label: "ZEC payout",
+                seen: "1Click paid a shielded Zcash address.",
+                pairs: "The swap deposit, by timing. The recipient stays shielded.",
+              },
+            ]),
       ]
     : [
         {
@@ -278,6 +294,12 @@ function Facts({ t }: { t: Transfer }) {
           v={t.direction === "out" ? fmtZec(f.amountOut) : fmtBnb(f.amountOut)}
         />
       )}
+      {f.holdAccount && <Row k="Private account" v={short(f.holdAccount)} />}
+      {f.holdAmount && <Row k="Held" v={fmtZec(f.holdAmount)} />}
+      {f.payoutAt !== undefined && !f.zcashTx && (
+        <Row k="Payout from" v={new Date(f.payoutAt).toLocaleString()} />
+      )}
+      {f.payoutIntentHash && <Row k="Payout intent" v={short(f.payoutIntentHash)} />}
       {f.zcashRecipient && <Row k="Zcash recipient" v={short(f.zcashRecipient, 8, 6)} />}
       {f.zcashTx && <Row k="Zcash transaction" v={link(zecTx(f.zcashTx), f.zcashTx)} />}
       {f.exitTx && <Row k="Private exit" v={link(bscTx(f.exitTx), f.exitTx)} />}

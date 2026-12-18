@@ -1,11 +1,21 @@
-import { getNetworkConfig } from "@underpass/core";
-import { parseEther } from "viem";
-import { ASSETS, QuoteRequest, configureOneClick, dryQuote, summarizeQuote } from "../lib/oneclick";
 import {
-  throwawayEvmAddress,
-  throwawayNearImplicitAccount,
-  throwawayZcashAddress,
-} from "../lib/throwaway";
+  ApiError,
+  GenerateSwapTransferIntentRequest,
+  IntentStandardEnum,
+  OneClickService,
+  SubmitSwapTransferIntentRequest,
+} from "@defuse-protocol/one-click-sdk-typescript";
+import {
+  checkPayoutIntent,
+  confidentialAccountId,
+  encodeErc191Signature,
+  getNetworkConfig,
+  holdPayoutQuote,
+} from "@underpass/core";
+import { parseEther } from "viem";
+import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
+import { ASSETS, QuoteRequest, configureOneClick, dryQuote, summarizeQuote } from "../lib/oneclick";
+import { throwawayEvmAddress, throwawayZcashAddress } from "../lib/throwaway";
 import type { Probe, ProbeContext, ProbeResult } from "../types";
 
 /**
@@ -180,10 +190,12 @@ export const q3ShieldedPayout: Probe = {
 export const q6ConfidentialHold: Probe = {
   id: "q6",
   question:
-    "Can a BSC deposit settle into a Confidential Intents account, and can that balance later pay ZEC to a t-address?",
+    "Can a BSC deposit settle into a Confidential Intents account, and can the browser's one-time EVM key later spend it to Zcash?",
   async run(ctx) {
     setup(ctx);
-    const account = throwawayNearImplicitAccount();
+    // The app's hold account is the one-time key's own EVM address, so the probe uses one too.
+    const key = privateKeyToAccount(generatePrivateKey());
+    const account = confidentialAccountId(key.address);
     const legA = await dryQuote({
       swapType: QuoteRequest.swapType.EXACT_INPUT,
       originAsset: ASSETS.bnb,
@@ -196,44 +208,96 @@ export const q6ConfidentialHold: Probe = {
       recipientType: QuoteRequest.recipientType.CONFIDENTIAL_INTENTS,
       confidentiality: QuoteRequest.confidentiality.ADVANCED,
     });
-    const legB = await dryQuote({
-      swapType: QuoteRequest.swapType.EXACT_INPUT,
-      originAsset: ASSETS.zec,
-      depositType: QuoteRequest.depositType.CONFIDENTIAL_INTENTS,
-      destinationAsset: ASSETS.zec,
-      amount: "1000000", // 0.01 ZEC
-      refundTo: account,
-      refundType: QuoteRequest.refundType.CONFIDENTIAL_INTENTS,
-      recipient: throwawayZcashAddress("mainnet"),
-      recipientType: QuoteRequest.recipientType.DESTINATION_CHAIN,
-      confidentiality: QuoteRequest.confidentiality.ADVANCED,
-    });
-    const evidence = {
+    const evidence: Record<string, unknown> = {
+      account,
       legA_bscToConfidentialAccount: legA.ok ? summarizeQuote(legA.response) : legA,
-      legB_confidentialAccountToZec: legB.ok ? summarizeQuote(legB.response) : legB,
     };
-    const blocked = needsKey(ctx, evidence, [legA, legB]);
+    const blocked = needsKey(ctx, evidence, [legA]);
     if (blocked) return blocked;
-    if (legA.ok && legB.ok) {
+    if (!legA.ok) {
       return {
-        status: "partial",
-        detail:
-          "Both legs quote. Spending from the account still needs a signed intent (Signed Intent " +
-          "Execution); that is checked with a real account in phase 10.",
+        status: "fail",
+        detail: `A BSC deposit can't be quoted into a confidential account: ${legA.message}`,
         evidence,
       };
     }
-    if (legA.ok) {
+
+    // Leg B for real, from an account that holds nothing: 1Click issues a deposit address and
+    // builds the intent, the key signs it and 1Click accepts it. Execution then fails for want
+    // of funds, so nothing moves; whether a funded intent pays out needs a real run.
+    const amount = 6_000_000n; // 0.06 ZEC
+    const legB = await signedPayoutCheck(key, account, amount);
+    evidence.legB_signedIntentFromEmptyAccount = legB;
+    if (!legB.ok) {
       return {
         status: "partial",
-        detail: `Leg A (BSC into a confidential account) quotes; leg B does not: ${legB.ok ? "" : legB.message}`,
+        detail: `Leg A quotes; leg B's signed intent did not go through: ${legB.error}`,
         evidence,
       };
     }
     return {
-      status: "fail",
-      detail: `A BSC deposit can't be quoted into a confidential account: ${legA.message}`,
+      status: "partial",
+      detail:
+        "Leg A quotes into the key's EVM-address account. For leg B, 1Click built an ERC-191 " +
+        "intent for intents.far, the browser's check accepted it, and 1Click accepted the " +
+        "signature. The account was empty, so execution failed as expected; a funded payout " +
+        "is still unproven.",
       evidence,
     };
   },
 };
+
+type SignedPayoutCheck =
+  | { ok: true; depositAddress: string; intentHash: string; checkedPayload: true }
+  | { ok: false; error: string };
+
+async function signedPayoutCheck(
+  key: PrivateKeyAccount,
+  account: string,
+  amount: bigint,
+): Promise<SignedPayoutCheck> {
+  try {
+    const quote = await OneClickService.getQuote({
+      ...(holdPayoutQuote({
+        dry: false,
+        now: Date.now(),
+        amountZec: amount,
+        account,
+        zcashRecipient: throwawayZcashAddress("mainnet"),
+      }) as unknown as QuoteRequest),
+    });
+    const depositAddress = quote.quote.depositAddress;
+    if (!depositAddress) return { ok: false, error: "no deposit address issued" };
+    const { intent } = await OneClickService.generateIntent({
+      type: GenerateSwapTransferIntentRequest.type.SWAP_TRANSFER,
+      standard: IntentStandardEnum.ERC191,
+      signerId: account,
+      depositAddress,
+    });
+    if (typeof intent.payload !== "string") return { ok: false, error: "payload is not a string" };
+    checkPayoutIntent(intent.payload, {
+      signerId: account,
+      depositAddress,
+      maxAmount: amount,
+      now: Date.now(),
+    });
+    const signature = encodeErc191Signature(await key.signMessage({ message: intent.payload }));
+    const submitted = await OneClickService.submitIntent({
+      type: SubmitSwapTransferIntentRequest.type.SWAP_TRANSFER,
+      signedData: {
+        standard: "erc191",
+        payload: intent.payload,
+        signature,
+      } as unknown as SubmitSwapTransferIntentRequest["signedData"],
+    });
+    return { ok: true, depositAddress, intentHash: submitted.intentHash, checkedPayload: true };
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? `${String(error.status)} ${JSON.stringify(error.body)}`
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    return { ok: false, error: message };
+  }
+}
