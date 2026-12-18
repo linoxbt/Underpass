@@ -19,6 +19,7 @@ import {
   shieldedPayoutAddress,
   swapOutcome,
   type OutTransfer,
+  type Transfer,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
 import { type Address, type Hex } from "viem";
@@ -203,6 +204,36 @@ export async function resumeDraftDeposit(
   return (await pooled(ctx, () => settleOutDeposit(ctx, next, sent))).transfer;
 }
 
+/** How long the runner keeps looking for a prepared deposit that may have been sent. */
+export const DRAFT_LOOKUP_MS = 30 * 60_000;
+
+/**
+ * A draft with a prepared deposit may have gone out even though the page never heard back
+ * from the wallet. Adopts it when the ASP's snapshot shows the note's commitment on-chain;
+ * returns null when it isn't there (yet).
+ */
+async function adoptSentDraft(ctx: OutContext, t: OutTransfer): Promise<OutTransfer | null> {
+  if (!t.facts.noteCommitment) return null;
+  const record = await loadDepositRecord(ctx.vault, t.id);
+  if (!record) return null;
+  let sent = record;
+  if (!record.txHash) {
+    const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
+    if (!onChain) return null;
+    sent = await recordDepositSent(ctx.vault, t.id, record, onChain.txHash);
+  }
+  const next = applyEvent(t, "deposit_sent", Date.now(), {
+    facts: { depositTx: sent.txHash as Hex },
+  });
+  await saveTransfer(ctx.vault, next);
+  return (await pooled(ctx, () => settleOutDeposit(ctx, next, sent))).transfer;
+}
+
+/** Whether a bridge-out draft holds a deposit that may already be on-chain. */
+export function draftMayHaveDeposited(t: Transfer): t is OutTransfer {
+  return t.direction === "out" && t.step === "draft" && Boolean(t.facts.noteCommitment);
+}
+
 /** Deletes a draft whose deposit never reached the chain. */
 export async function discardDraftOut(ctx: { vault: Vault }, t: OutTransfer): Promise<void> {
   if (t.step !== "draft") throw new Error("Only a deposit that was never sent can be discarded.");
@@ -284,6 +315,13 @@ export async function advanceBridgeOut(
   };
   try {
     switch (t.step) {
+      case "draft": {
+        // A prepared deposit the wallet may have sent: adopt it once it shows on-chain.
+        if (!draftMayHaveDeposited(t)) return { transfer: t };
+        const adopted = await adoptSentDraft(ctx, t);
+        if (adopted) return { transfer: adopted };
+        return { transfer: t, waitMs: 60_000, detail: "Looking for the deposit on-chain" };
+      }
       case "depositing": {
         const record = await loadDepositRecord(ctx.vault, t.id);
         if (!record) throw new Error("This transfer has no deposit record.");

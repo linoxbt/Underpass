@@ -247,7 +247,7 @@ vi.mock("./common", async (orig) => {
   };
 });
 
-const { advanceBridgeOut, startBridgeOut } = await import("./out");
+const { advanceBridgeOut, draftMayHaveDeposited, startBridgeOut } = await import("./out");
 const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
 
@@ -632,6 +632,37 @@ describe("bridge out, end to end", () => {
     ).rejects.toThrow(/declined/);
     expect(await vault.list("transfer/")).toEqual([]);
     expect(await vault.list("deposit/")).toEqual([]);
+  });
+
+  it("adopts a deposit the wallet sent although the page never heard back", async () => {
+    // The wallet broadcasts, then its answer is lost (an RPC error, a closed popup).
+    const send = vi.fn(() => Promise.reject(new Error("HTTP request failed.")));
+    await expect(
+      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full }, send),
+    ).rejects.toThrow(/HTTP request failed/);
+    const [id] = (await vault.list("transfer/")).map((k) => k.replace("transfer/", ""));
+    const draft = (await loadTransfer(vault, id!)) as OutTransfer;
+    expect(draft.step).toBe("draft");
+    expect(draftMayHaveDeposited(draft)).toBe(true);
+
+    // Not on-chain yet: the runner keeps looking instead of giving up.
+    let r = await tick(draft.id);
+    expect(r.transfer.step).toBe("draft");
+    expect(r.waitMs).toBeGreaterThan(0);
+
+    // It lands: the transfer adopts it, with no second deposit.
+    const txHash = hex(424_242);
+    world.receipts.set(txHash, "success");
+    world.deposits.push({
+      commitment: draft.facts.noteCommitment as Hex,
+      asset: NATIVE,
+      timestamp: Math.floor(Date.now() / 1000),
+      txHash,
+    });
+    r = await tick(draft.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(r.transfer.facts.depositTx).toBe(txHash);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a transparent Zcash address before anything is signed", async () => {

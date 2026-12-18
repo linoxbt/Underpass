@@ -18,7 +18,7 @@ import { useAccount, useBalance, useGasPrice, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
-import { holdAvailable, startBridgeOut } from "@/lib/flows/out";
+import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { duration, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { relayerFeeBps } from "@/lib/relayer";
@@ -137,6 +137,10 @@ function Bridge() {
       .finally(() => setBusy(false));
   };
 
+  const openDeposit = s.transfers.find(
+    (t) => (t.direction === "out" && t.step === "depositing") || draftMayHaveDeposited(t),
+  );
+
   // One button walks the user through whatever is missing, like any bridge.
   let action: { label: string; run?: (() => void) | undefined } = { label: "Bridge" };
   if (!canBridge(network)) action = { label: "Mainnet only" };
@@ -165,6 +169,13 @@ function Bridge() {
   else if (busy)
     action = {
       label: dir === "out" ? (proving ? "Proving…" : "Confirm in wallet…") : "Locking quote…",
+    };
+  else if (dir === "out" && openDeposit)
+    // A deposit the wallet may already have sent: settle it before offering another, so a
+    // retry can't deposit twice.
+    action = {
+      label: "Finish your open deposit",
+      run: () => router.push(`/app/transfer?id=${openDeposit.id}`),
     };
   else if (dir === "out")
     action = {
