@@ -7,6 +7,7 @@ import {
   type InTransfer,
   type OutTransfer,
   type Transfer,
+  privacyReceipt,
 } from "@underpass/core";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -287,28 +288,7 @@ function Actions({ t }: { t: Transfer }) {
 /** What an outside observer sees for this transfer, and what each event pairs with. */
 function Receipt({ t }: { t: Transfer }) {
   const out = t.direction === "out";
-  const set = t.facts.laterDepositsAtSpend;
-  const rows: [string, string][] = out
-    ? [
-        ["Your deposit", "ends at the pool"],
-        [
-          "Withdrawal",
-          set === undefined ? "any earlier deposit" : `any of ${String(set)}+ deposits`,
-        ],
-        ["Swap deposit", "the withdrawal"],
-        ...(t.facts.holdAccount
-          ? ([
-              ["Private hold", "nothing public"],
-              ["ZEC payout", "any swap in the window"],
-            ] as [string, string][])
-          : ([["ZEC payout", "the swap, by timing"]] as [string, string][])),
-      ]
-    : [
-        ["ZEC payment", "nothing (shielded)"],
-        ["BNB payout", "the payment, by timing"],
-        ["Pool deposit", "the payout"],
-        ["Private exit", "any earlier deposit"],
-      ];
+  const r = privacyReceipt(t);
   return (
     <Card className="relative overflow-hidden">
       <div
@@ -320,14 +300,17 @@ function Receipt({ t }: { t: Transfer }) {
         <p className="eyebrow text-faint">pairs with</p>
       </div>
       <div className="mt-2">
-        {rows.map(([k, v]) => (
-          <Row key={k} k={k} v={v} mono={false} />
+        {r.rows.map((row) => (
+          <Row
+            key={row.event}
+            k={row.event}
+            v={row.weak ? <span className="text-ember-light">{row.pairsWith}</span> : row.pairsWith}
+            mono={false}
+          />
         ))}
       </div>
-      <p className="mt-4 text-sm text-shield-light">
-        {out
-          ? "Nothing links your BSC and Zcash wallets."
-          : "Nothing links your Zcash wallet to the note."}
+      <p className={`mt-4 text-sm ${r.weak ? "text-ember-light" : "text-shield-light"}`}>
+        {r.summary}
       </p>
     </Card>
   );

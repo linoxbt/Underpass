@@ -15,3 +15,4 @@ export * from "./oneclick-response";
 export * from "./relayer-quote";
 export * from "./zcash-ua";
 export * from "./exit-recipient";
+export * from "./receipt";
