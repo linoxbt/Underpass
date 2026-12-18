@@ -1,6 +1,5 @@
 import {
   DEFAULT_CIRCUIT_MANIFEST,
-  DEFAULT_IPFS_GATEWAY_URLS,
   PoolSessionBuilder,
   type ProtocolKeys,
 } from "@0xbow/privacy-pools-v2-sdk";
@@ -20,6 +19,18 @@ type AccountExport = Awaited<ReturnType<PoolSession["exportAccount"]>>;
  * manifest as is fails with "Invalid builder config: circuitManifest.deposit.wasmSha256". The
  * download check strips the prefix before comparing, so the pinned digests are unchanged.
  */
+/**
+ * Where the browser downloads the circuits. The SDK fetches `${gateway}/${cid}` and checks each
+ * file against the manifest's SHA-256, so a gateway can only serve the right bytes or fail.
+ * Its default, ipfs.io, now answers path requests with 429 or a redirect, so the files the
+ * three flows use (deposit, ragequit, transact_1x1) are served from this site's /circuits;
+ * two public gateways stay as fallbacks.
+ */
+export function circuitGatewayUrls(origin = globalThis.location?.origin): string[] {
+  const fallbacks = ["https://gateway.pinata.cloud/ipfs", "https://ipfs.filebase.io/ipfs"];
+  return origin ? [`${origin}/circuits`, ...fallbacks] : fallbacks;
+}
+
 export const CIRCUIT_MANIFEST: typeof DEFAULT_CIRCUIT_MANIFEST = Object.fromEntries(
   Object.entries(DEFAULT_CIRCUIT_MANIFEST).map(([name, entry]) => [
     name,
@@ -69,7 +80,7 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
     protocolKeys: opts.keys,
     relayers: [info],
     aspUrl: pools.aspUrl,
-    circuitGatewayUrls: [...DEFAULT_IPFS_GATEWAY_URLS],
+    circuitGatewayUrls: circuitGatewayUrls(),
     circuitManifest: CIRCUIT_MANIFEST,
   } as Parameters<typeof PoolSessionBuilder.create>[0];
   // Proofs run in a Web Worker so the page stays responsive while they compute.

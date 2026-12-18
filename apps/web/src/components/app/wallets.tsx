@@ -1,7 +1,7 @@
 "use client";
 
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { short } from "@/lib/format";
 import { NOIR_WALLET, useZcashWallet } from "@/lib/zcash";
 
@@ -70,8 +70,9 @@ export function ZecButton() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (z.isConnected) {
-    const addr = z.shieldedAddress ?? z.address ?? "";
-    return <Pill tone="shield" label={short(addr, 5, 4)} onClick={() => void z.disconnect()} />;
+    return (
+      <ZecAccount address={z.shieldedAddress ?? z.address ?? ""} onDisconnect={z.disconnect} />
+    );
   }
   return (
     <span className="relative">
@@ -106,6 +107,73 @@ export function ZecButton() {
             zknoir.com
           </a>
           .
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Connected NoirWallet: the pill opens a menu (copy, disconnect) instead of disconnecting on click. */
+function ZecAccount({
+  address,
+  onDisconnect,
+}: {
+  address: string;
+  onDisconnect: () => Promise<void> | void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <span ref={ref} className="relative">
+      <Pill tone="shield" label={short(address, 5, 4)} onClick={() => setOpen((o) => !o)} />
+      {open && (
+        <span
+          role="menu"
+          className="absolute top-11 right-0 z-50 flex w-64 flex-col gap-1 rounded-xl border border-line bg-raised p-2 shadow-xl"
+        >
+          <span className="px-2 pt-1 pb-2 font-mono text-[11px] break-all text-dim">{address}</span>
+          <button
+            type="button"
+            role="menuitem"
+            className="rounded-lg px-2 py-2 text-left text-sm hover:bg-white/5"
+            onClick={() => {
+              void navigator.clipboard?.writeText(address).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              });
+            }}
+          >
+            {copied ? "Copied" : "Copy address"}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="rounded-lg px-2 py-2 text-left text-sm text-dim hover:bg-white/5 hover:text-fg"
+            onClick={() => {
+              setOpen(false);
+              void onDisconnect();
+            }}
+          >
+            Disconnect
+          </button>
         </span>
       )}
     </span>
