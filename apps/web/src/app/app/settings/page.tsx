@@ -6,7 +6,6 @@ import { NotifyToggle } from "@/components/app/notify-toggle";
 import { VaultBackup } from "@/components/app/vault-backup";
 import { network } from "@/lib/network";
 import { notifyNetwork } from "@/lib/notify";
-import { hasPartnerKey } from "@/lib/oneclick";
 import { useSession } from "@/lib/session";
 
 export default function SettingsPage() {
@@ -44,8 +43,11 @@ export default function SettingsPage() {
           />
           <Row k="ASP" v={pools?.aspUrl.replace("https://", "") ?? "—"} />
           <Row k="Relayer" v={pools ? "0xbow relayer" : "—"} mono={false} />
-          <Row k="1Click" v={network.oneClickUrl?.replace("https://", "") ?? "unavailable"} />
-          <Row k="1Click partner key" v={hasPartnerKey() ? "set" : "missing"} />
+          <Row
+            k="1Click"
+            v={network.oneClickUrl ? "via this site (partner key server-side)" : "unavailable"}
+            mono={false}
+          />
         </Card>
         {notifyNetwork && (
           <Card className="lg:col-span-2">

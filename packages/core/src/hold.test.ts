@@ -227,7 +227,8 @@ describe("heldZec", () => {
         balances: [
           { tokenId: `imt:a:imt:b:${zec}`, available: "999" },
           { tokenId: `nep141:evil.near:${zec}x`, available: "999" },
-          { tokenId: `imt:minter:${zec}`, available: "7" },
+          { tokenId: `imt:minter:${zec}`, available: "999" },
+          { tokenId: ZEC_IMT, available: "7" },
         ],
       }),
     ).toBe(7n);

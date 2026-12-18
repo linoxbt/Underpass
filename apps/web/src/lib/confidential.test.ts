@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONFIDENTIAL_ZEC_MINTER } from "@underpass/core";
 import { readHeldZec } from "./confidential";
 import { newOneTimeKey } from "./keys";
 
 vi.mock("./network", async () => {
   const { getNetworkConfig } = await import("@underpass/core");
-  return { network: getNetworkConfig("mainnet") };
+  return { network: getNetworkConfig("mainnet"), oneClickBase: () => "/api/1click" };
 });
 
 const ZEC = "nep141:zec.omft.near";
@@ -29,7 +30,11 @@ function stubFetch(balanceStatuses: number[]) {
     if (status !== 200) return json(status, { message: "Authorization token required" });
     return json(200, {
       balances: [
-        { tokenId: `imt:intents.far:${ZEC}`, available: "4200000", source: "private" },
+        {
+          tokenId: `imt:${CONFIDENTIAL_ZEC_MINTER}:${ZEC}`,
+          available: "4200000",
+          source: "private",
+        },
         { tokenId: "nep141:wrap.near", available: "7", source: "private" },
       ],
     });

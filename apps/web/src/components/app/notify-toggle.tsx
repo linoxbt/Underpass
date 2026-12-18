@@ -58,7 +58,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
     setErr(null);
     try {
       if (on) await disableNotify();
-      else if (s.vault) await enableNotify(s.vault.owner, s.transfers);
+      else if (s.vault) await enableNotify(s.vault, s.transfers);
       else throw new Error("Unlock first.");
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));

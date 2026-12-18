@@ -20,8 +20,7 @@ import {
   type CheckedStatus,
   type QuoteBody,
 } from "@underpass/core";
-import { env } from "./env";
-import { network } from "./network";
+import { network, oneClickBase } from "./network";
 
 /**
  * The one door to 1Click. Every response is validated in core (`checkQuote`, `checkStatus`)
@@ -47,22 +46,13 @@ export class OneClickError extends Error {
 
 let configured = false;
 
-/**
- * The 1Click partner key unlocks confidential quotes. In a static site it ships in the
- * bundle; anyone can read it, which costs at most the partner fee rate (see README).
- */
+/** Calls go through this site's proxy, which adds the partner key server-side. */
 function configure(): void {
   if (configured) return;
-  if (!network.oneClickUrl) throw new Error(network.unavailable.oneClick ?? "1Click unavailable");
-  OpenAPI.BASE = network.oneClickUrl;
-  if (env.NEXT_PUBLIC_ONE_CLICK_API_KEY) {
-    OpenAPI.HEADERS = { "X-API-Key": env.NEXT_PUBLIC_ONE_CLICK_API_KEY };
-  }
+  const base = oneClickBase();
+  if (!base) throw new Error(network.unavailable.oneClick ?? "1Click unavailable");
+  OpenAPI.BASE = base;
   configured = true;
-}
-
-export function hasPartnerKey(): boolean {
-  return Boolean(env.NEXT_PUBLIC_ONE_CLICK_API_KEY);
 }
 
 function toOneClickError(e: unknown): OneClickError {

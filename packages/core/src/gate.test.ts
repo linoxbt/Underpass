@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { countLaterDeposits, depositRatePerDay, estimateGateWait, evaluateGate } from "./gate";
+import {
+  countLaterDeposits,
+  depositRatePerDay,
+  estimateGateWait,
+  evaluateGate,
+  ownCommitments,
+} from "./gate";
 
 const BNB = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const DAY = 86_400;
@@ -13,6 +19,22 @@ describe("anonymity gate", () => {
       { asset: BNB, timestamp: 50 },
     ];
     expect(countLaterDeposits(deposits, BNB, 100)).toBe(1);
+  });
+
+  it("leaves the user's own later deposits out of the crowd", () => {
+    const deposits = [
+      { asset: BNB, timestamp: 200, commitment: 11n },
+      { asset: BNB, timestamp: 300, commitment: 12n },
+      { asset: BNB, timestamp: 400 },
+    ];
+    const own = ownCommitments([
+      { facts: { noteCommitment: "0x0b" } },
+      { facts: { noteCommitment: "not-a-number" } },
+      { facts: {} },
+    ]);
+    expect([...own]).toEqual([11n]);
+    expect(countLaterDeposits(deposits, BNB, 100)).toBe(3);
+    expect(countLaterDeposits(deposits, BNB, 100, own)).toBe(2);
   });
 
   it("opens only when both the deposit count and the age are met", () => {

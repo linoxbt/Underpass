@@ -31,7 +31,11 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   }
 }
 
-/** Watches per vault owner, so unlocking with a second wallet doesn't drop the first one's. */
+/**
+ * Watches per wallet, so unlocking with a second wallet doesn't drop the first one's. Each
+ * wallet's slot is a random id kept in its vault, so this unencrypted store never names a
+ * wallet next to its deposit times. Older builds keyed it by the wallet address.
+ */
 type WatchMap = Record<string, Watch[]>;
 
 async function getWatchMap(): Promise<WatchMap> {
@@ -44,10 +48,15 @@ export async function getWatches(): Promise<Watch[]> {
   return Object.values(await getWatchMap()).flat();
 }
 
-export async function setWatchesFor(owner: string, watches: readonly Watch[]): Promise<void> {
+export async function setWatchesFor(
+  slot: string,
+  watches: readonly Watch[],
+  legacyOwner?: string,
+): Promise<void> {
   const map = await getWatchMap();
-  if (watches.length) map[owner.toLowerCase()] = [...watches];
-  else delete map[owner.toLowerCase()];
+  if (legacyOwner) delete map[legacyOwner.toLowerCase()];
+  if (watches.length) map[slot] = [...watches];
+  else delete map[slot];
   await run("readwrite", (s) => s.put(map, "watches"));
 }
 

@@ -72,10 +72,11 @@ function ExitCard({ t }: { t: InTransfer }) {
   useEffect(() => {
     const commitment = t.facts.noteCommitment;
     if (!commitment) return;
-    const load = () => gateFor(commitment).then(setGate, () => setGate(null));
+    const load = () => gateFor(commitment, s.transfers).then(setGate, () => setGate(null));
     void load();
     const timer = window.setInterval(() => void load(), 2 * 60_000);
     return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on the timer, not on every transfer save
   }, [t.facts.noteCommitment]);
 
   const exit = (recipient: Address, opts: { force: boolean }) => {

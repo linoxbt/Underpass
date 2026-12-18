@@ -1,12 +1,14 @@
-# Underpass is a static export: no server, no functions. Netlify builds apps/web and the
-# docs, puts the docs under /docs in apps/web/out, and serves that folder. Secrets don't belong here (this file is public); the 1Click key is set in
-# the Netlify UI as NEXT_PUBLIC_ONE_CLICK_API_KEY and ends up in the browser bundle anyway.
+# Netlify builds apps/web (a static export) and the docs, puts the docs under /docs in
+# apps/web/out, and serves that folder. apps/push holds the only server code: the ready
+# notifications and the 1Click proxy. No server holds keys or funds. Secrets don't belong here
+# (this file is public): ONE_CLICK_API_KEY is set in the Netlify UI, scoped to Functions.
 
 [build]
   command = "pnpm build:site"
   publish = "apps/web/out"
 
-# Ready notifications: apps/push holds the functions (subscribe, key, scheduled tick).
+# apps/push holds the functions: ready notifications (key, subscribe, scheduled tick) and the
+# 1Click proxy that adds the partner key server-side.
 [functions]
   directory = "apps/push/functions"
 
@@ -24,9 +26,10 @@
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     # Scripts only from this site. Next's static export inlines its bootstrap, hence
     # 'unsafe-inline'; the prover needs WebAssembly ('wasm-unsafe-eval') but never eval.
-    # connect-src allows any HTTPS host because the BSC RPC is configurable; plain http and
-    # every other kind of resource from elsewhere stay blocked.
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https: wss:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://verify.walletconnect.com https://verify.walletconnect.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    # connect-src lists every host the app talks to: the BSC RPCs, the ASP and relayer, the
+    # circuit fallbacks, NEAR's RPC and the wallet SDKs. 1Click goes through /api/1click on
+    # this site. A build with a custom NEXT_PUBLIC_BSC_*_RPC_URL must add that host here.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://bsc.drpc.org https://bsc-testnet-rpc.publicnode.com https://data-seed-prebsc-1-s1.bnbchain.org:8545 https://api-v2.0xbow.io https://relayer-v2-prod-149184580131.us-east1.run.app https://gateway.pinata.cloud https://ipfs.filebase.io https://rpc.mainnet.near.org https://*.walletconnect.org https://*.walletconnect.com wss://relay.walletconnect.org wss://relay.walletconnect.com https://api.web3modal.org https://metamask-sdk.api.cx.metamask.io wss://metamask-sdk.api.cx.metamask.io https://mm-sdk-analytics.api.cx.metamask.io; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"

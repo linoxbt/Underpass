@@ -6,6 +6,7 @@ import {
   checkPayoutIntent,
   confidentialAccountId,
   countLaterDeposits,
+  ownCommitments,
   createTransfer,
   MIN_QUOTE_LIFE_TO_PREPARE_MS,
   RelayerQuoteError,
@@ -59,6 +60,7 @@ import {
   restoreDiscarded,
   loadOneTimeKey,
   loadTransfer,
+  loadTransfers,
   saveOneTimeKey,
   saveTransfer,
 } from "../transfers";
@@ -450,7 +452,8 @@ async function advanceBridgeOutStep(
         const dep = findDeposit(activity, commitment as Hex);
         if (!dep) return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP snapshot" };
         const nowSec = Math.floor(Date.now() / 1000);
-        const later = countLaterDeposits(activity.deposits, dep.asset, dep.timestamp);
+        const own = ownCommitments(await loadTransfers(ctx.vault));
+        const later = countLaterDeposits(activity.deposits, dep.asset, dep.timestamp, own);
         const gate = evaluateGate(dep.timestamp, later, nowSec, ANONYMITY_GATE_DEFAULTS);
         if (gate.ready) {
           // The ASP can withdraw an approval during the wait; check before spending.

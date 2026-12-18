@@ -11,6 +11,7 @@ import {
   confidentialAccountId,
   type OutTransfer,
   type QuoteBody,
+  CONFIDENTIAL_ZEC_MINTER,
 } from "@underpass/core";
 import {
   bytesToHex,
@@ -190,7 +191,7 @@ vi.mock("../oneclick", () => {
             {
               intent: "transfer",
               receiver_id: depositAddress,
-              tokens: { [`imt:minter.near:${ONE_CLICK_ASSETS.zec}`]: amount },
+              tokens: { [`imt:${CONFIDENTIAL_ZEC_MINTER}:${ONE_CLICK_ASSETS.zec}`]: amount },
             },
           ],
         }),

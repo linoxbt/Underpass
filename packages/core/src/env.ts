@@ -42,8 +42,6 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_BSC_WALLET_RPC_URL: optionalHttpsUrl,
   /** Reown (WalletConnect) project id, needed for WalletConnect in RainbowKit and NoirWallet. */
   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: optionalText,
-  /** NEAR Intents 1Click API key, sent as X-API-Key. */
-  NEXT_PUBLIC_ONE_CLICK_API_KEY: optionalText,
   /**
    * Offer the private-shard hold on bridge out (Phase 10). Off by default: spending from a
    * Confidential Intents account has passed 1Click's API checks but has not paid out with real

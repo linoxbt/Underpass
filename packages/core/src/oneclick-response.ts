@@ -222,7 +222,7 @@ export function describeOneClickFailure(
   }
   if (httpStatus === 401 || httpStatus === 403) {
     return {
-      message: "1Click refused the partner key. Check NEXT_PUBLIC_ONE_CLICK_API_KEY.",
+      message: "1Click refused the partner key. Check ONE_CLICK_API_KEY on the server.",
       retryable: false,
       detail,
     };

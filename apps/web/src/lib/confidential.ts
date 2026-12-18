@@ -1,7 +1,6 @@
 import { authPayload, encodeErc191Signature, encodeVersionedNonce, heldZec } from "@underpass/core";
-import { env } from "./env";
 import { oneTimeAccount, type OneTimeKey } from "./keys";
-import { network } from "./network";
+import { network, oneClickBase } from "./network";
 
 /**
  * Reads the ZEC a hold account really has on NEAR's private shard. 1Click shows a
@@ -70,12 +69,6 @@ async function currentSalt(fresh = false): Promise<string> {
   return salt;
 }
 
-function partnerHeaders(): Record<string, string> {
-  return env.NEXT_PUBLIC_ONE_CLICK_API_KEY
-    ? { "X-API-Key": env.NEXT_PUBLIC_ONE_CLICK_API_KEY }
-    : {};
-}
-
 async function signIn(key: OneTimeKey, account: string, freshSalt: boolean): Promise<string> {
   const now = Date.now();
   const nonce = encodeVersionedNonce({
@@ -92,9 +85,9 @@ async function signIn(key: OneTimeKey, account: string, freshSalt: boolean): Pro
   const signature = encodeErc191Signature(
     await oneTimeAccount(key).signMessage({ message: payload }),
   );
-  const { status, body } = await fetchJson(`${network.oneClickUrl}/v0/auth/authenticate`, {
+  const { status, body } = await fetchJson(`${oneClickBase() ?? ""}/v0/auth/authenticate`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...partnerHeaders() },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({ signedData: { standard: "erc191", payload, signature } }),
   });
   const { accessToken, expiresIn } = (body ?? {}) as { accessToken?: unknown; expiresIn?: unknown };
@@ -109,13 +102,13 @@ async function signIn(key: OneTimeKey, account: string, freshSalt: boolean): Pro
 
 /** The ZEC (base units) the hold account holds on the private shard right now. */
 export async function readHeldZec(key: OneTimeKey, account: string): Promise<bigint> {
-  if (!network.oneClickUrl) throw new Error(network.unavailable.oneClick ?? "1Click unavailable");
+  if (!oneClickBase()) throw new Error(network.unavailable.oneClick ?? "1Click unavailable");
   const cached = sessions.get(account);
   let token =
     cached && cached.expiresAt > Date.now() ? cached.token : await signIn(key, account, false);
   for (let attempt = 0; ; attempt++) {
-    const { status, body } = await fetchJson(`${network.oneClickUrl}/v0/account/balances`, {
-      headers: { ...partnerHeaders(), Authorization: `Bearer ${token}` },
+    const { status, body } = await fetchJson(`${oneClickBase() ?? ""}/v0/account/balances`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
     if (status === 200) return heldZec(body);
     if (status !== 401 || attempt > 0) {

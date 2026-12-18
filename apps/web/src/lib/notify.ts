@@ -4,6 +4,7 @@ import { isTerminal, type Transfer, type Watch } from "@underpass/core";
 import { findDeposit, loadPoolActivity } from "./asp";
 import { network } from "./network";
 import { clearWatches, getWatches, setWatchesFor } from "./notify-store";
+import type { Vault } from "./vault";
 
 /**
  * "Notify me when it's ready". The push service broadcasts public pool data to every
@@ -113,13 +114,13 @@ async function unsubscribe(): Promise<void> {
 }
 
 /** Turns notifications on and watches `transfers` straight away. */
-export async function enableNotify(owner: string, transfers: readonly Transfer[]): Promise<void> {
+export async function enableNotify(vault: Vault, transfers: readonly Transfer[]): Promise<void> {
   if (!notifySupported()) throw new Error("This browser can't show notifications.");
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("Notifications are blocked for this site.");
   await subscribe();
   setPref(true);
-  await syncWatches(owner, transfers);
+  await syncWatches(vault, transfers);
 }
 
 export async function disableNotify(): Promise<void> {
@@ -154,7 +155,18 @@ export function watchKey(transfers: readonly Transfer[]): string {
  * device's deposits and withdrawals happen. While nothing is watched, the worker lets it
  * lapse only after a random few days (see sw/sw.ts).
  */
-export async function syncWatches(owner: string, transfers: readonly Transfer[]): Promise<void> {
+const SLOT_NAME = "notify/slot";
+
+/** This wallet's watch slot: a random id kept in the vault (see notify-store). */
+async function watchSlot(vault: Vault): Promise<string> {
+  const have = await vault.get<string>(SLOT_NAME);
+  if (typeof have === "string" && have) return have;
+  const slot = crypto.randomUUID();
+  await vault.put(SLOT_NAME, slot);
+  return slot;
+}
+
+export async function syncWatches(vault: Vault, transfers: readonly Transfer[]): Promise<void> {
   if (!notifyEnabled() || !notifyNetwork) return;
   const waiting = transfers.filter((t) => watchable(t) && t.facts.noteCommitment);
   const watches: Watch[] = [];
@@ -173,7 +185,7 @@ export async function syncWatches(owner: string, transfers: readonly Transfer[])
       });
     }
   }
-  await setWatchesFor(owner, watches);
+  await setWatchesFor(await watchSlot(vault), watches, vault.owner);
   // A lapsed subscription comes back while something is watched (it sends only when new).
   if ((await getWatches()).length) await subscribe();
 }

@@ -5,6 +5,7 @@ import {
   WITHDRAW_GRACE_MS,
   type Transfer,
   countLaterDeposits,
+  ownCommitments,
   depositRatePerDay,
   estimateGateWait,
   evaluateGate,
@@ -25,13 +26,24 @@ import { openOneTimePool, poolName } from "./in";
 
 export type GateView = GateStatus & { etaSeconds: number | null; ratePerDay: number };
 
-/** How close a note is to the anonymity gate, for the exit page and the receipt. */
-export async function gateFor(commitment: string): Promise<GateView | null> {
+/**
+ * How close a note is to the anonymity gate, for the exit page and the receipt. `own` holds
+ * the user's other transfers, whose deposits don't count toward the crowd.
+ */
+export async function gateFor(
+  commitment: string,
+  own: readonly Transfer[] = [],
+): Promise<GateView | null> {
   const activity = await loadPoolActivity();
   const dep = findDeposit(activity, commitment as Hex);
   if (!dep) return null;
   const now = Math.floor(Date.now() / 1000);
-  const later = countLaterDeposits(activity.deposits, dep.asset, dep.timestamp);
+  const later = countLaterDeposits(
+    activity.deposits,
+    dep.asset,
+    dep.timestamp,
+    ownCommitments(own),
+  );
   const status = evaluateGate(dep.timestamp, later, now, ANONYMITY_GATE_DEFAULTS);
   const ratePerDay = depositRatePerDay(activity.deposits, dep.asset, now);
   return { ...status, ratePerDay, etaSeconds: estimateGateWait(status, ratePerDay) };
@@ -98,7 +110,7 @@ export async function exitNote(
     throw new Error("That address is a contract. Exit to a plain wallet address.");
   }
 
-  const gate = await gateFor(t.facts.noteCommitment);
+  const gate = await gateFor(t.facts.noteCommitment, await loadTransfers(vault));
   if (!opts.force) {
     if (!gate)
       throw new Error("This note's deposit isn't in the ASP snapshot yet; try again shortly.");

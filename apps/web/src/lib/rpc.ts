@@ -49,8 +49,22 @@ function transportFor(urls: readonly string[]): Transport {
 /** One-time addresses and public reads: only the read RPC, so they never reach the wallet's. */
 export const readTransport = transportFor([bscRpcUrl]);
 
-/** The user's wallet: its own RPC first, the read RPC if that one refuses. */
-export const walletTransport = transportFor([walletRpcUrl, bscRpcUrl]);
+/**
+ * A second wallet-side provider for when the first refuses. Never the read RPC: a fallback
+ * there would hand the wallet to the provider that also sees the one-time addresses.
+ */
+const walletFallbackUrl = mainnet ? "https://bsc.drpc.org" : undefined;
 
-/** The user's own pool account: see `poolAccountRpcUrl`; the wallet RPC as a fallback for reads. */
+/** The user's wallet: its own RPC, then another wallet-side provider. */
+export const walletTransport = transportFor(
+  walletFallbackUrl && !env.NEXT_PUBLIC_BSC_WALLET_RPC_URL
+    ? [walletRpcUrl, walletFallbackUrl]
+    : [walletRpcUrl],
+);
+
+/**
+ * The user's own pool account: see `poolAccountRpcUrl`. Its reads carry only the wallet, so
+ * the wallet RPC is a safe fallback. Without a configured wallet RPC that can serve event
+ * queries, the read provider sees this account too; Settings says so and the docs explain it.
+ */
 export const poolAccountTransport = transportFor([poolAccountRpcUrl, walletRpcUrl]);

@@ -14,7 +14,6 @@ describe("parsePublicEnv", () => {
       parsePublicEnv({
         NEXT_PUBLIC_NETWORK: "",
         NEXT_PUBLIC_BSC_RPC_URL: "  ",
-        NEXT_PUBLIC_ONE_CLICK_API_KEY: "",
         NEXT_PUBLIC_ENABLE_HOLD: "",
       }),
     ).toEqual({ NEXT_PUBLIC_NETWORK: "testnet", NEXT_PUBLIC_ENABLE_HOLD: false });

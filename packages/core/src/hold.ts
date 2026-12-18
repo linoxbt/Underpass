@@ -104,7 +104,7 @@ export function checkPayoutIntent(payload: string, expect: PayoutIntentExpectati
   const entries = Object.entries(tokens as Record<string, unknown>);
   if (entries.length !== 1) fail("it moves more than one token");
   const [token, amount] = entries[0] as [string, unknown];
-  // Confidential balances are wrapped as `imt:<minter>:<token>`; the token underneath is ZEC.
+  // Confidential balances are wrapped as `imt:<minter>:<token>`; only the pinned minter's is ZEC.
   if (!isZecToken(token)) fail("it moves a token other than ZEC");
   if (typeof amount !== "string" || !/^\d+$/.test(amount)) fail("its amount is not a number");
   const value = BigInt(amount as string);
@@ -176,8 +176,8 @@ export function authPayload(opts: { signerId: string; deadline: Date; nonce: str
 }
 
 /**
- * Sums the ZEC in a 1Click balances response. ZEC may be listed bare or wrapped as
- * `imt:<minter>:<zec>`; anything malformed is refused rather than read as zero.
+ * The ZEC a 1Click balances response holds. ZEC may be listed bare or wrapped by the pinned
+ * minter; anything malformed is refused rather than read as zero.
  */
 export function heldZec(response: unknown): bigint {
   const list = (response as { balances?: unknown } | null)?.balances;
@@ -198,11 +198,19 @@ export function heldZec(response: unknown): bigint {
 }
 
 /**
- * ZEC as 1Click holds it: the bare token, or wrapped once as `imt:<minter>:<token>` on the
- * private shard. Anything else, including a deeper wrapping, is not counted or signed.
+ * The minter that wraps ZEC on the private shard, from 1Click's live generate-intent reply
+ * (Dec 18). Anyone can mint an `imt:` token naming ZEC underneath; only this minter's is ZEC.
+ */
+export const CONFIDENTIAL_ZEC_MINTER =
+  "51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe";
+
+/**
+ * ZEC as 1Click holds it: the bare token, or wrapped once by the pinned minter on the private
+ * shard. Anything else, another minter or a deeper wrapping included, is not counted or signed.
  */
 export function isZecToken(tokenId: string): boolean {
-  if (tokenId === ONE_CLICK_ASSETS.zec) return true;
-  const m = /^imt:([^:]+):(.+)$/.exec(tokenId);
-  return m !== null && m[2] === ONE_CLICK_ASSETS.zec;
+  return (
+    tokenId === ONE_CLICK_ASSETS.zec ||
+    tokenId === `imt:${CONFIDENTIAL_ZEC_MINTER}:${ONE_CLICK_ASSETS.zec}`
+  );
 }

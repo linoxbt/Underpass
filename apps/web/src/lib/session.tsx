@@ -259,6 +259,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // again every 10 minutes for deposits the ASP hadn't listed yet. Locked means unknown, so a
   // lock leaves the watches alone.
   const vaultOwner = vault?.owner;
+  const vault$ = useRef(vault);
+  useEffect(() => {
+    vault$.current = vault;
+  }, [vault]);
   const transfers$ = useRef(transfers);
   useEffect(() => {
     transfers$.current = transfers;
@@ -266,7 +270,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const watching = watchKey(transfers);
   useEffect(() => {
     if (!vaultOwner || vaultOwner.toLowerCase() !== address?.toLowerCase()) return;
-    const run = () => void syncWatches(vaultOwner, transfers$.current).catch(() => undefined);
+    const run = () => {
+      const v = vault$.current;
+      if (v) void syncWatches(v, transfers$.current).catch(() => undefined);
+    };
     run();
     const id = window.setInterval(run, 10 * 60_000);
     window.addEventListener(NOTIFY_CHANGED, run);

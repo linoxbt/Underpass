@@ -13,19 +13,44 @@ export type GateStatus = {
 };
 
 /** A pool deposit as the ASP event snapshot reports it. Timestamps are unix seconds. */
-export type PoolDepositEvent = { asset: string; timestamp: number };
+export type PoolDepositEvent = { asset: string; timestamp: number; commitment?: bigint };
 
 /**
  * Counts deposits of the same asset made after a note. Privacy Pools v2 has no fixed
  * denominations, so every later deposit of the asset counts toward the anonymity set.
+ * Deposits whose commitment is in `own` are the user's own and are left out: they hide the
+ * user from no one, so counting them would open the gate on a crowd of one.
  */
 export function countLaterDeposits(
   deposits: readonly PoolDepositEvent[],
   asset: string,
   after: number,
+  own: ReadonlySet<bigint> = new Set(),
 ): number {
   const a = asset.toLowerCase();
-  return deposits.filter((d) => d.asset.toLowerCase() === a && d.timestamp > after).length;
+  return deposits.filter(
+    (d) =>
+      d.asset.toLowerCase() === a &&
+      d.timestamp > after &&
+      !(d.commitment !== undefined && own.has(d.commitment)),
+  ).length;
+}
+
+/** The note commitments of the user's own transfers, for `countLaterDeposits`. */
+export function ownCommitments(
+  transfers: readonly { facts: { noteCommitment?: string } }[],
+): Set<bigint> {
+  const out = new Set<bigint>();
+  for (const t of transfers) {
+    const c = t.facts.noteCommitment;
+    if (!c) continue;
+    try {
+      out.add(BigInt(c));
+    } catch {
+      // Not a number: not a commitment this check can match.
+    }
+  }
+  return out;
 }
 
 export function evaluateGate(
