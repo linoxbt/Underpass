@@ -33,6 +33,8 @@ type Status = { status: string; amountOut?: bigint; payoutTxHash?: string };
 
 /** Everything outside the browser, in one place the test can poke. */
 const world = {
+  /** The wallet RPC fails every receipt read. */
+  rpcDown: false,
   receipts: new Map<Hex, "success" | "reverted">(),
   notes: new Map<string, { commitment: Hex; value: Hex; status: string }>(),
   deposits: [] as { commitment: Hex; asset: string; timestamp: number; txHash: Hex }[],
@@ -108,8 +110,11 @@ vi.mock("../deposit", () => {
       await v.put(`deposit/${id}`, next);
       return next;
     },
-    settleDeposit: (_: unknown, rec: Rec) => {
-      const r = rec.txHash && world.receipts.get(rec.txHash);
+    settleDeposit: (_: unknown, rec: Rec, opts: { mined?: boolean } = {}) => {
+      if (!opts.mined && world.rpcDown) {
+        return Promise.resolve({ state: "pending", unreachable: true });
+      }
+      const r = opts.mined ? "success" : rec.txHash && world.receipts.get(rec.txHash);
       if (!r) return Promise.resolve({ state: "pending" });
       if (r === "reverted") return Promise.resolve({ state: "reverted" });
       const n = rec.pendingNote;
@@ -202,15 +207,17 @@ vi.mock("../confidential", async (orig) => {
 });
 vi.mock("./common", async (orig) => {
   const actual = await orig<typeof import("./common")>();
+  const client = {
+    getBalance: ({ address }: { address: Address }) =>
+      Promise.resolve(world.balances.get(address.toLowerCase()) ?? 0n),
+    waitForTransactionReceipt: () => Promise.resolve(null),
+    // The reserve is two plain transfers at today's price (see transferGasReserve).
+    getGasPrice: () => Promise.resolve(GAS_RESERVE / 2n / 21_000n),
+  };
   return {
     ...actual,
-    publicClient: {
-      getBalance: ({ address }: { address: Address }) =>
-        Promise.resolve(world.balances.get(address.toLowerCase()) ?? 0n),
-      waitForTransactionReceipt: () => Promise.resolve(null),
-      // The reserve is two plain transfers at today's price (see transferGasReserve).
-      getGasPrice: () => Promise.resolve(GAS_RESERVE / 2n / 21_000n),
-    },
+    publicClient: client,
+    walletPublicClient: client,
     transferGasReserve: () => Promise.resolve(GAS_RESERVE),
     signTransfer: (key: { address: Address }, to: Address, value: bigint) => {
       const raw = `0x${JSON.stringify({ from: key.address, to, value: value.toString() })
@@ -328,6 +335,7 @@ beforeEach(() => {
   vault = memoryVault();
   pool = fakePool();
   world.receipts.clear();
+  world.rpcDown = false;
   world.notes.clear();
   world.deposits = [];
   world.balances.clear();
@@ -662,6 +670,29 @@ describe("bridge out, end to end", () => {
     r = await tick(draft.id);
     expect(r.transfer.step).toBe("awaiting_asp");
     expect(r.transfer.facts.depositTx).toBe(txHash);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves on from a deposit the ASP lists while the RPC can't read its receipt", async () => {
+    world.rpcDown = true;
+    const send = vi.fn(() => Promise.resolve(hex(515_151)));
+    const t = await startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full }, send);
+    expect(t.step).toBe("depositing");
+
+    // Not in the snapshot yet: it waits, and says the RPC is the problem.
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("depositing");
+    expect(r.detail).toMatch(/Can't reach BNB Chain/);
+
+    // The ASP lists it: it is mined, so the transfer moves on without a receipt.
+    world.deposits.push({
+      commitment: t.facts.noteCommitment as Hex,
+      asset: NATIVE,
+      timestamp: Math.floor(Date.now() / 1000),
+      txHash: hex(515_151),
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
     expect(send).toHaveBeenCalledTimes(1);
   });
 

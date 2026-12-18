@@ -1,4 +1,5 @@
 import type { PendingNote } from "@0xbow/privacy-pools-v2-sdk";
+import { TransactionReceiptNotFoundError } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const receipts = new Map<string, { status: "success" | "reverted" }>();
@@ -6,7 +7,10 @@ vi.mock("./flows/common", () => ({
   publicClient: {
     getTransactionReceipt: ({ hash }: { hash: string }) => {
       const r = receipts.get(hash);
-      return r ? Promise.resolve(r) : Promise.reject(new Error("not found"));
+      if (hash === "0xdead") return Promise.reject(new Error("HTTP request failed."));
+      return r
+        ? Promise.resolve(r)
+        : Promise.reject(new TransactionReceiptNotFoundError({ hash: hash as `0x${string}` }));
     },
   },
 }));
@@ -137,6 +141,20 @@ describe("settleDeposit", () => {
     });
     expect(await settleDeposit(pool as never, record)).toEqual({ state: "pending" });
     expect(pool.addNotes).not.toHaveBeenCalled();
+  });
+
+  it("tells an RPC failure apart from a deposit that isn't mined yet", async () => {
+    const pool = fakePool([]);
+    const r = await settleDeposit(pool as never, { ...record, txHash: "0xdead" });
+    expect(r).toEqual({ state: "pending", unreachable: true });
+    expect(pool.addNotes).not.toHaveBeenCalled();
+  });
+
+  it("registers a deposit known to be mined without reading its receipt", async () => {
+    const pool = fakePool([{ commitment: "0xc0ffee", depositSecret: "0xd5" }]);
+    const r = await settleDeposit(pool as never, { ...record, txHash: "0xdead" }, { mined: true });
+    expect(r.state).toBe("confirmed");
+    expect(pool.added).toEqual([{ pendingNote: record.pendingNote, txHash: "0xdead" }]);
   });
 
   it("reports a reverted deposit without registering a note", async () => {

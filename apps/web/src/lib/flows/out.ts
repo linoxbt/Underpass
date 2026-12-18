@@ -71,6 +71,7 @@ import {
   checkSignedSend,
   errorMessage,
   publicClient,
+  walletPublicClient,
   signTransfer,
   transferGasReserve,
   type Advance,
@@ -172,7 +173,7 @@ export async function startBridgeOut(
   t = applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: hash } });
   await saveTransfer(ctx.vault, t);
 
-  await publicClient.waitForTransactionReceipt({ hash, timeout: 180_000 }).catch(() => null);
+  await walletPublicClient.waitForTransactionReceipt({ hash, timeout: 180_000 }).catch(() => null);
   const settled = await settleOutDeposit(ctx, t, sent);
   return settled.transfer;
 }
@@ -257,21 +258,29 @@ async function settleOutDeposit(
   t: OutTransfer,
   record: DepositRecord,
 ): Promise<Advance<OutTransfer>> {
-  let r = await settleDeposit(ctx.pool, record);
+  // The deposit comes from the user's wallet, so its receipt is read on the wallet's RPC
+  // (with the other RPC as fallback).
+  let r = await settleDeposit(ctx.pool, record, { client: walletPublicClient });
   if (r.state === "pending") {
     const sentAt = [...t.history].reverse().find((h) => h.event === "deposit_sent")?.at;
     const age = Date.now() - (sentAt ?? t.updatedAt);
-    if (age > DEPOSIT_LOOKUP_AFTER_MS) {
-      // A wallet "speed up" mines the same deposit under a new hash; the ASP's snapshot finds
-      // it by the note's commitment, which no other transaction can carry.
-      const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
-      if (onChain && onChain.txHash.toLowerCase() !== record.txHash?.toLowerCase()) {
-        const adopted = await recordDepositSent(ctx.vault, t.id, record, onChain.txHash);
-        t = { ...t, facts: { ...t.facts, depositTx: onChain.txHash }, updatedAt: Date.now() };
-        await saveTransfer(ctx.vault, t);
-        r = await settleDeposit(ctx.pool, adopted);
-      } else if (!onChain && age > DEPOSIT_GIVE_UP_MS && record.txHash) {
-        const known = await publicClient
+    // Look in the ASP's snapshot once the deposit is overdue, or straight away when the RPC
+    // can't answer: a deposit the ASP lists is mined, whatever an RPC says.
+    if (age > DEPOSIT_LOOKUP_AFTER_MS || r.unreachable) {
+      const activity = await loadPoolActivity().catch(() => null);
+      // A wallet "speed up" mines the same deposit under a new hash; the snapshot finds it by
+      // the note's commitment, which no other transaction can carry.
+      const onChain = activity && findDeposit(activity, record.pendingNote.commitment as Hex);
+      if (onChain) {
+        let mined = record;
+        if (onChain.txHash.toLowerCase() !== record.txHash?.toLowerCase()) {
+          mined = await recordDepositSent(ctx.vault, t.id, record, onChain.txHash);
+          t = { ...t, facts: { ...t.facts, depositTx: onChain.txHash }, updatedAt: Date.now() };
+          await saveTransfer(ctx.vault, t);
+        }
+        r = await settleDeposit(ctx.pool, mined, { mined: true });
+      } else if (activity && age > DEPOSIT_GIVE_UP_MS && record.txHash && !r.unreachable) {
+        const known = await walletPublicClient
           .getTransaction({ hash: record.txHash as Hex })
           .then(() => true)
           .catch(() => false);
@@ -285,7 +294,13 @@ async function settleOutDeposit(
     }
   }
   if (r.state === "pending") {
-    return { transfer: t, waitMs: 15 * SECOND, detail: "Deposit pending on BNB Chain" };
+    return {
+      transfer: t,
+      waitMs: 15 * SECOND,
+      detail: r.unreachable
+        ? "Can't reach BNB Chain right now. Retrying"
+        : "Deposit pending on BNB Chain",
+    };
   }
   const next =
     r.state === "reverted"

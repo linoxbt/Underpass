@@ -1,5 +1,12 @@
 import type { PendingNote, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
-import { getAddress, hexToBigInt, numberToHex, type Hex } from "viem";
+import {
+  getAddress,
+  hexToBigInt,
+  numberToHex,
+  TransactionReceiptNotFoundError,
+  type Hex,
+  type PublicClient,
+} from "viem";
 import { publicClient } from "./flows/common";
 import { network } from "./network";
 import { ensureKeystore, type PoolSession } from "./pools";
@@ -103,21 +110,41 @@ export async function recordDepositSent(
 }
 
 export type SettleResult =
-  | { state: "pending" }
+  /** `unreachable`: the RPC failed, so whether the deposit is mined is unknown. */
+  | { state: "pending"; unreachable?: true }
   | { state: "reverted" }
   | { state: "confirmed"; commitment: string; label: string; value: bigint };
+
+export type SettleOptions = {
+  /** Reads the receipt; the bridge-out deposit comes from the user's wallet, so its RPC. */
+  client?: Pick<PublicClient, "getTransactionReceipt">;
+  /**
+   * The deposit is known to be mined (the ASP lists its commitment, and the ASP only sees
+   * deposits that succeeded), so no receipt is needed.
+   */
+  mined?: boolean;
+};
 
 /** Step 3. Once the deposit is mined, registers the note with its deposit secret. */
 export async function settleDeposit(
   pool: PoolSession,
   record: DepositRecord,
+  opts: SettleOptions = {},
 ): Promise<SettleResult> {
   if (!record.txHash) return { state: "pending" };
-  const receipt = await publicClient
-    .getTransactionReceipt({ hash: record.txHash })
-    .catch(() => null);
-  if (!receipt) return { state: "pending" };
-  if (receipt.status !== "success") return { state: "reverted" };
+  if (!opts.mined) {
+    const client = opts.client ?? publicClient;
+    let status: "success" | "reverted";
+    try {
+      ({ status } = await client.getTransactionReceipt({ hash: record.txHash }));
+    } catch (e) {
+      // Not mined yet, or the RPC failed: only the second is worth telling the user about.
+      return e instanceof TransactionReceiptNotFoundError
+        ? { state: "pending" }
+        : { state: "pending", unreachable: true };
+    }
+    if (status !== "success") return { state: "reverted" };
+  }
 
   // Registers the note as PENDING with its secrets; returns quietly if discovery already
   // added the same note, which is why the secret is checked afterwards.

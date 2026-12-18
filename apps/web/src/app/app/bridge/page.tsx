@@ -9,6 +9,7 @@ import {
   isTerminal,
   parseAmount,
   shieldedPayoutAddress,
+  type Transfer,
 } from "@underpass/core";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
@@ -16,10 +17,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useBalance, useGasPrice, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
+import { StepBadge, Timeline } from "@/components/app/timeline";
+import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { duration, fmtZec } from "@/lib/format";
+import { duration, fmtBnb, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
@@ -50,6 +53,9 @@ function Bridge() {
   const router = useRouter();
   const dir: Dir = params.get("dir") === "in" ? "in" : "out";
   const flip = () => router.replace(`/app/bridge?dir=${dir === "out" ? "in" : "out"}`);
+  // Once started, a transfer's progress stays on this page (`t=`), like any bridge.
+  const flipTo = (d: Dir) => () => router.replace(`/app/bridge?dir=${d}`);
+  const watch = (id: string, d: Dir = dir) => router.replace(`/app/bridge?dir=${d}&t=${id}`);
 
   const s = useSession();
   const z = useZcashWallet();
@@ -132,7 +138,7 @@ function Bridge() {
     setBusy(true);
     setErr(null);
     f()
-      .then((t) => router.push(`/app/transfer?id=${t.id}`))
+      .then((t) => watch(t.id))
       .catch((e: unknown) => setErr(firstLine(e)))
       .finally(() => setBusy(false));
   };
@@ -175,7 +181,7 @@ function Bridge() {
     // retry can't deposit twice.
     action = {
       label: "Finish your open deposit",
-      run: () => router.push(`/app/transfer?id=${openDeposit.id}`),
+      run: () => watch(openDeposit.id, "out"),
     };
   else if (dir === "out")
     action = {
@@ -265,6 +271,11 @@ function Bridge() {
       <Unit>ZEC</Unit>
     </Panel>
   );
+
+  const watching = s.transfers.find((t) => t.id === params.get("t"));
+  if (watching) {
+    return <Progress t={watching} detail={s.live[watching.id]?.detail} onNew={flipTo(dir)} />;
+  }
 
   return (
     <div className="mx-auto max-w-[30rem] pt-2 sm:pt-8">
@@ -373,6 +384,54 @@ function Bridge() {
           <span className="size-1.5 animate-pulse rounded-full bg-ember-light" />
           {open} in progress →
         </Link>
+      )}
+    </div>
+  );
+}
+
+/** A started transfer's steps, in the same card as the form, until the user starts another. */
+function Progress({
+  t,
+  detail,
+  onNew,
+}: {
+  t: Transfer;
+  detail: string | undefined;
+  onNew: () => void;
+}) {
+  const out = t.direction === "out";
+  return (
+    <div className="mx-auto max-w-[30rem] pt-2 sm:pt-8">
+      <div className="relative">
+        <div
+          aria-hidden
+          className="eclipse pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40 blur-3xl"
+        />
+        <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
+          <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-3">
+            <h1 className="font-display text-lg tracking-tight">
+              {out ? `${fmtBnb(t.facts.amountIn)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+            </h1>
+            <StepBadge t={t} />
+          </div>
+          <div className="rounded-2xl border border-line bg-fg/[0.02] p-5">
+            <Timeline t={t} detail={detail} />
+            <TransferActions t={t} />
+          </div>
+          <div className="flex items-center justify-between px-3 pt-4 pb-2 text-sm">
+            <Link href={`/app/transfer?id=${t.id}`} className="text-dim hover:text-fg">
+              Details →
+            </Link>
+            <button type="button" onClick={onNew} className="text-dim hover:text-fg">
+              New transfer
+            </button>
+          </div>
+        </div>
+      </div>
+      {!isTerminal(t) && (
+        <p className="mt-5 text-center text-xs text-faint">
+          Progress is saved. Keep a tab open so it keeps moving.
+        </p>
       )}
     </div>
   );
