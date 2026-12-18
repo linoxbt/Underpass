@@ -2,7 +2,6 @@ import { isDroppedSendError, type SignedSendCheck, type Transfer } from "@underp
 import {
   createPublicClient,
   createWalletClient,
-  http,
   keccak256,
   parseTransaction,
   type Address,
@@ -12,7 +11,7 @@ import {
 } from "viem";
 import { oneTimeAccount, type OneTimeKey } from "../keys";
 import { network } from "../network";
-import { bscRpcUrl, walletRpcUrl } from "../rpc";
+import { readTransport, walletTransport } from "../rpc";
 
 /** What one call to a flow's `advance` produced. */
 export type Advance<T extends Transfer> = {
@@ -25,20 +24,20 @@ export type Advance<T extends Transfer> = {
 
 export const publicClient: PublicClient = createPublicClient({
   chain: network.bsc,
-  transport: http(bscRpcUrl),
+  transport: readTransport,
 });
 
 /** Reads about the user's own wallet, on a different RPC provider from one-time traffic. */
 export const walletPublicClient: PublicClient = createPublicClient({
   chain: network.bsc,
-  transport: http(walletRpcUrl),
+  transport: walletTransport,
 });
 
 export function oneTimeWallet(key: OneTimeKey): WalletClient {
   return createWalletClient({
     account: oneTimeAccount(key),
     chain: network.bsc,
-    transport: http(bscRpcUrl),
+    transport: readTransport,
   });
 }
 

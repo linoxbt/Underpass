@@ -1,3 +1,4 @@
+import { fallback, http, type Transport } from "viem";
 import { env } from "./env";
 import { network } from "./network";
 
@@ -30,3 +31,26 @@ export const walletRpcUrl =
  * account uses a wallet RPC only when one is configured, and the read RPC otherwise.
  */
 export const poolAccountRpcUrl = env.NEXT_PUBLIC_BSC_WALLET_RPC_URL ?? bscRpcUrl;
+
+/**
+ * Public RPCs refuse requests now and then: rate limits, and BNB's dataseed answers 403 to
+ * some requests at random. A single refused contract read fails a whole step (the keystore
+ * check, a deposit), so every request is retried with backoff (about 12 s in all), and then
+ * tried on the next endpoint in the list.
+ */
+const RETRY = { retryCount: 5, retryDelay: 400 } as const;
+
+function transportFor(urls: readonly string[]): Transport {
+  const list = [...new Set(urls)].map((u) => http(u, RETRY));
+  const [only] = list;
+  return list.length === 1 && only ? only : fallback(list, { rank: false });
+}
+
+/** One-time addresses and public reads: only the read RPC, so they never reach the wallet's. */
+export const readTransport = transportFor([bscRpcUrl]);
+
+/** The user's wallet: its own RPC first, the read RPC if that one refuses. */
+export const walletTransport = transportFor([walletRpcUrl, bscRpcUrl]);
+
+/** The user's own pool account: see `poolAccountRpcUrl`; the wallet RPC as a fallback for reads. */
+export const poolAccountTransport = transportFor([poolAccountRpcUrl, walletRpcUrl]);

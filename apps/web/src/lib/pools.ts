@@ -1,13 +1,14 @@
 import {
   DEFAULT_CIRCUIT_MANIFEST,
   PoolSessionBuilder,
+  ViemRPCInteractor,
   type ProtocolKeys,
 } from "@0xbow/privacy-pools-v2-sdk";
-import { numberToHex, type Address, type Hex, type WalletClient } from "viem";
+import { createPublicClient, numberToHex, type Address, type Hex, type WalletClient } from "viem";
 import { network } from "./network";
 import { sharedProver } from "./prover";
 import { loadRelayer } from "./relayer";
-import { bscRpcUrl, poolAccountRpcUrl } from "./rpc";
+import { bscRpcUrl, poolAccountRpcUrl, poolAccountTransport, readTransport } from "./rpc";
 import type { Vault } from "./vault";
 
 export type PoolSession = Awaited<ReturnType<typeof PoolSessionBuilder.create>>;
@@ -86,7 +87,15 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
     circuitManifest: CIRCUIT_MANIFEST,
   } as Parameters<typeof PoolSessionBuilder.create>[0];
   // Proofs run in a Web Worker so the page stays responsive while they compute.
+  // The SDK's own RPC client is a bare URL with no fallback; this one retries and falls back.
+  // The SDK pins its own viem copy, so its client type differs nominally from ours.
+  const publicClient = createPublicClient({
+    chain: network.bsc,
+    transport: opts.ownAccount ? poolAccountTransport : readTransport,
+  }) as unknown as ConstructorParameters<typeof ViemRPCInteractor>[0]["publicClient"];
+  const rpc = new ViemRPCInteractor({ publicClient });
   const session = await PoolSessionBuilder.fromConfig(config)
+    .withRpcInteractor(rpc)
     .withGroth16Prover(sharedProver())
     .create();
   if (opts.vault) {
