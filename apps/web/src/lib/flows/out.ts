@@ -44,7 +44,13 @@ import {
   type DepositRecord,
 } from "../deposit";
 import { findNote, savePool, type PoolSession } from "../pools";
-import { discardTransfer, loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
+import {
+  discardTransfer,
+  loadOneTimeKey,
+  loadTransfer,
+  saveOneTimeKey,
+  saveTransfer,
+} from "../transfers";
 import type { Vault } from "../vault";
 import {
   failedBeforeRelay,
@@ -356,11 +362,15 @@ export async function advanceBridgeOut(
         return { transfer: t };
     }
   } catch (e) {
+    // A step may have saved progress (a signed forward, a quote, a payout address) before it
+    // threw; fail from that copy, or the saved facts are overwritten and the retry can't find
+    // them.
+    const latest = ((await loadTransfer(ctx.vault, t.id)) as OutTransfer | undefined) ?? t;
     // A 1Click outage that outlasted the client's own retries: wait and try this step again.
     if ((e instanceof OneClickError || e instanceof RelayerQuoteError) && e.retryable) {
-      return { transfer: t, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
+      return { transfer: latest, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
     }
-    return save(applyEvent(t, "fail", Date.now(), { error: errorMessage(e) }));
+    return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
   }
 }
 

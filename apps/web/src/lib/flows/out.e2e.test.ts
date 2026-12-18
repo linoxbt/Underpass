@@ -1,0 +1,597 @@
+/**
+ * Bridge out end to end, against simulated services: the user's wallet, BNB Chain, the
+ * Privacy Pools account, the ASP's snapshot, the relayer and 1Click. Every step reloads the
+ * transfer from the vault first, as the background runner does after a page reload, so a fact
+ * that a later step needs but nobody saved shows up here as a failure.
+ */
+import {
+  CONFIDENTIAL_VERIFIER,
+  ONE_CLICK_ASSETS,
+  confidentialAccountId,
+  type OutTransfer,
+  type QuoteBody,
+} from "@underpass/core";
+import {
+  bytesToHex,
+  hexToBytes,
+  numberToHex,
+  recoverMessageAddress,
+  type Address,
+  type Hex,
+} from "viem";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ua from "../../../../../packages/core/src/fixtures/zcash-keys-ua-pair.json";
+
+const NATIVE = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
+const OWNER = "0x00000000000000000000000000000000000000AA" as Address;
+const NOTE = 50_000_000_000_000_000n; // 0.05 BNB
+const RELAYER_FEE = 100_000_000_000_000n;
+const GAS_RESERVE = 2_000_000_000_000n;
+const HOUR = 3_600_000;
+
+type Status = { status: string; amountOut?: bigint; payoutTxHash?: string };
+
+/** Everything outside the browser, in one place the test can poke. */
+const world = {
+  receipts: new Map<Hex, "success" | "reverted">(),
+  notes: new Map<string, { commitment: Hex; value: Hex; status: string }>(),
+  deposits: [] as { commitment: Hex; asset: string; timestamp: number; txHash: Hex }[],
+  balances: new Map<string, bigint>(),
+  forwarded: new Map<string, bigint>(),
+  oneClick: new Map<string, Status>(),
+  quotes: [] as QuoteBody[],
+  relayed: [] as Address[],
+  intents: [] as { payload: string; signature: string }[],
+  relayError: undefined as Error | undefined,
+  crashAfterSign: false,
+  nonce: 0,
+};
+let seq = 0;
+const hex = (n: number, bytes = 32) => numberToHex(n, { size: bytes });
+
+class NotSent extends Error {}
+
+/** `secp256k1:<base58 r‖s‖v>` back to a 65-byte hex signature with v in 27/28. */
+function erc191ToHex(sig: string): Hex {
+  const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let n = 0n;
+  for (const c of sig.replace(/^secp256k1:/, "")) n = n * 58n + BigInt(ALPHABET.indexOf(c));
+  const bytes = hexToBytes(numberToHex(n, { size: 65 }));
+  bytes[64] = (bytes[64] ?? 0) + 27;
+  return bytesToHex(bytes);
+}
+
+vi.mock("../env", () => ({ env: { NEXT_PUBLIC_ENABLE_HOLD: true } }));
+vi.mock("../network", async () => ({
+  network: { network: "mainnet", bsc: (await import("viem/chains")).bsc },
+}));
+vi.mock("../asp", () => ({
+  loadPoolActivity: () => Promise.resolve({ deposits: world.deposits }),
+  findDeposit: (a: { deposits: typeof world.deposits }, c: string) =>
+    a.deposits.find((d) => d.commitment.toLowerCase() === c.toLowerCase()),
+}));
+vi.mock("../pools", () => ({
+  findNote: (_: unknown, c: string) => Promise.resolve(world.notes.get(c.toLowerCase())),
+  savePool: () => Promise.resolve(),
+}));
+vi.mock("../deposit", () => {
+  type Rec = {
+    pendingNote: { commitment: Hex; label: bigint; value: Hex };
+    tx: { to: Address; value: Hex; data: Hex };
+    txHash?: Hex;
+  };
+  type Store = {
+    get: (n: string) => Promise<unknown>;
+    put: (n: string, v: unknown) => Promise<void>;
+  };
+  const load = (v: Store, id: string) => v.get(`deposit/${id}`) as Promise<Rec | undefined>;
+  return {
+    loadDepositRecord: load,
+    prepareDeposit: async (v: Store, id: string, _p: unknown, value: bigint) => {
+      const existing = await load(v, id);
+      if (existing) return existing;
+      const rec: Rec = {
+        pendingNote: { commitment: hex(++seq), label: 7n, value: numberToHex(value) },
+        tx: {
+          to: "0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3",
+          value: numberToHex(value),
+          data: "0x",
+        },
+      };
+      await v.put(`deposit/${id}`, rec);
+      return rec;
+    },
+    recordDepositSent: async (v: Store, id: string, rec: Rec, txHash: Hex) => {
+      const next = { ...rec, txHash };
+      await v.put(`deposit/${id}`, next);
+      return next;
+    },
+    settleDeposit: (_: unknown, rec: Rec) => {
+      const r = rec.txHash && world.receipts.get(rec.txHash);
+      if (!r) return Promise.resolve({ state: "pending" });
+      if (r === "reverted") return Promise.resolve({ state: "reverted" });
+      const n = rec.pendingNote;
+      world.notes.set(n.commitment.toLowerCase(), {
+        commitment: n.commitment,
+        value: n.value,
+        status: "PENDING",
+      });
+      return Promise.resolve({
+        state: "confirmed",
+        commitment: n.commitment,
+        label: n.label.toString(),
+        value: BigInt(n.value),
+      });
+    },
+    restoreDepositSecret: () => Promise.resolve(false),
+  };
+});
+vi.mock("../withdraw", () => ({
+  prepareRelayedWithdraw: (_: unknown, note: { value: Hex }, recipient: Address) =>
+    Promise.resolve({
+      option: { recipient },
+      amount: BigInt(note.value) - RELAYER_FEE,
+      fee: RELAYER_FEE,
+      expiresAt: Date.now() + 60_000,
+    }),
+  stillRelayable: (p: { expiresAt: number }) => Date.now() < p.expiresAt,
+  failedBeforeRelay: (e: unknown) => e instanceof NotSent,
+}));
+vi.mock("../oneclick", () => {
+  class OneClickError extends Error {
+    constructor(
+      message: string,
+      readonly retryable: boolean,
+    ) {
+      super(message);
+    }
+  }
+  return {
+    OneClickError,
+    getQuote: (body: QuoteBody) => {
+      world.quotes.push(body);
+      const depositAddress = `0x${String(world.quotes.length).padStart(40, "d")}`;
+      const amountOut = body.originAsset === ONE_CLICK_ASSETS.zec ? 600_000n : 650_000n;
+      world.oneClick.set(depositAddress.toLowerCase(), { status: "PENDING_DEPOSIT" });
+      return Promise.resolve({
+        depositAddress,
+        amountOut,
+        deadline: new Date(Date.now() + HOUR).toISOString(),
+      });
+    },
+    getStatus: (addr: string) =>
+      Promise.resolve(world.oneClick.get(addr.toLowerCase()) ?? { status: "PENDING_DEPOSIT" }),
+    submitDepositTx: () => Promise.resolve(),
+    generatePayoutIntent: (depositAddress: string, signerId: string) => {
+      const amount = world.quotes.at(-1)?.amount ?? "0";
+      return Promise.resolve(
+        JSON.stringify({
+          verifying_contract: CONFIDENTIAL_VERIFIER,
+          signer_id: signerId,
+          deadline: new Date(Date.now() + HOUR).toISOString(),
+          intents: [
+            {
+              intent: "transfer",
+              receiver_id: depositAddress,
+              tokens: { [`imt:minter.near:${ONE_CLICK_ASSETS.zec}`]: amount },
+            },
+          ],
+        }),
+      );
+    },
+    submitPayoutIntent: (payload: string, signature: string) => {
+      world.intents.push({ payload, signature });
+      const receiver = (JSON.parse(payload) as { intents: { receiver_id: string }[] }).intents[0]!
+        .receiver_id;
+      world.oneClick.set(receiver.toLowerCase(), { status: "PROCESSING" });
+      return Promise.resolve(hex(9000 + world.intents.length));
+    },
+  };
+});
+vi.mock("./common", async (orig) => {
+  const actual = await orig<typeof import("./common")>();
+  return {
+    ...actual,
+    publicClient: {
+      getBalance: ({ address }: { address: Address }) =>
+        Promise.resolve(world.balances.get(address.toLowerCase()) ?? 0n),
+      waitForTransactionReceipt: () => Promise.resolve(null),
+    },
+    transferGasReserve: () => Promise.resolve(GAS_RESERVE),
+    signTransfer: (key: { address: Address }, to: Address, value: bigint) => {
+      const raw = `0x${JSON.stringify({ from: key.address, to, value: value.toString() })
+        .split("")
+        .map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
+        .join("")}` as Hex;
+      return Promise.resolve({ hash: hex(5000 + world.nonce++), raw });
+    },
+    broadcast: (raw: Hex) => {
+      if (world.crashAfterSign) throw new Error("tab closed");
+      const tx = JSON.parse(Buffer.from(raw.slice(2), "hex").toString()) as {
+        from: string;
+        to: string;
+        value: string;
+      };
+      const from = tx.from.toLowerCase();
+      const v = BigInt(tx.value);
+      world.balances.set(from, (world.balances.get(from) ?? 0n) - v - GAS_RESERVE / 2n);
+      world.forwarded.set(
+        tx.to.toLowerCase(),
+        (world.forwarded.get(tx.to.toLowerCase()) ?? 0n) + v,
+      );
+      return Promise.resolve();
+    },
+    rebroadcast: () => Promise.resolve("sent"),
+    checkSignedSend: (_from: Address, hash: Hex) =>
+      Promise.resolve({
+        recorded: true,
+        receipt: world.receipts.get(hash) ?? "none",
+        txNonce: 0,
+        pendingNonce: 0,
+        latestNonce: 0,
+      }),
+  };
+});
+
+const { advanceBridgeOut, startBridgeOut } = await import("./out");
+const { loadOneTimeKey, loadTransfer } = await import("../transfers");
+type Vault = import("../vault").Vault;
+
+/** The vault's interface over a plain map, with values copied in and out like IndexedDB. */
+function memoryVault(): Vault {
+  const m = new Map<string, unknown>();
+  return {
+    owner: OWNER,
+    put: (n: string, v: unknown) => Promise.resolve(void m.set(n, structuredClone(v))),
+    get: (n: string) => Promise.resolve(structuredClone(m.get(n))),
+    list: (p: string) => Promise.resolve([...m.keys()].filter((k) => k.startsWith(p))),
+    delete: (n: string) => Promise.resolve(void m.delete(n)),
+  } as unknown as Vault;
+}
+
+function fakePool() {
+  return {
+    discoverNotes: vi.fn(() => Promise.resolve()),
+    relayWithdraw: vi.fn((option: { recipient: Address }) => {
+      const active = [...world.notes.values()].find((n) => n.status === "ACTIVE");
+      if (!active) return Promise.reject(new Error("no active note"));
+      // The relayer may land the withdrawal and still fail to answer.
+      active.status = "SPENT";
+      const to = option.recipient.toLowerCase();
+      world.balances.set(to, (world.balances.get(to) ?? 0n) + BigInt(active.value) - RELAYER_FEE);
+      world.relayed.push(option.recipient);
+      if (world.relayError) return Promise.reject(world.relayError);
+      return Promise.resolve({ status: true, txHash: hex(7000 + world.relayed.length) });
+    }),
+    rageQuit: vi.fn(),
+  };
+}
+
+let vault: Vault;
+let pool: ReturnType<typeof fakePool>;
+const ctx = () => ({ vault, pool: pool as never, owner: OWNER });
+
+/** One background-runner tick, starting from what the vault holds, as after a reload. */
+async function tick(id: string) {
+  const t = (await loadTransfer(vault, id)) as OutTransfer;
+  return advanceBridgeOut(ctx(), t);
+}
+
+/** Lets the deposit land on-chain and the ASP approve it, with a gate that is already open. */
+async function depositedAndApproved(hold = false) {
+  const send = vi.fn((tx: { value: Hex }) => {
+    const h = hex(1000 + seq);
+    world.receipts.set(h, "success");
+    expect(BigInt(tx.value)).toBe(NOTE);
+    return Promise.resolve(h);
+  });
+  const t = await startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full, hold }, send);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(t.step).toBe("awaiting_asp");
+  const commitment = t.facts.noteCommitment as Hex;
+  const nowSec = Math.floor(Date.now() / 1000);
+  world.deposits.push({
+    commitment,
+    asset: NATIVE,
+    timestamp: nowSec - 25 * 3600,
+    txHash: t.facts.depositTx as Hex,
+  });
+  return { t, commitment, nowSec };
+}
+
+function addLaterDeposits(n: number, at: number) {
+  for (let i = 0; i < n; i++) {
+    world.deposits.push({
+      commitment: hex(100_000 + i),
+      asset: NATIVE,
+      timestamp: at + i + 1,
+      txHash: hex(200_000 + i),
+    });
+  }
+}
+
+beforeEach(() => {
+  vault = memoryVault();
+  pool = fakePool();
+  world.receipts.clear();
+  world.notes.clear();
+  world.deposits = [];
+  world.balances.clear();
+  world.forwarded.clear();
+  world.oneClick.clear();
+  world.quotes = [];
+  world.relayed = [];
+  world.intents = [];
+  world.relayError = undefined;
+  world.crashAfterSign = false;
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("bridge out, end to end", () => {
+  it("goes from a wallet deposit to shielded ZEC, with only the user's first signature", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    expect(t.facts.zcashRecipient).toBe(ua.shieldedOnly);
+
+    // The ASP hasn't reviewed it yet.
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(r.waitMs).toBeGreaterThan(0);
+
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+
+    // Only 2 of the 5 later deposits: the gate stays shut and says why.
+    addLaterDeposits(2, nowSec - 25 * 3600);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.detail).toContain("2 of 5 later deposits");
+
+    addLaterDeposits(3, nowSec - 20 * 3600);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    expect(r.transfer.facts.laterDepositsAtSpend).toBeGreaterThanOrEqual(5);
+
+    // Quote and relayed withdrawal, in one go.
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    const key = await loadOneTimeKey(vault, t.id);
+    expect(key).toBeDefined();
+    expect(world.relayed).toEqual([key!.address]);
+    expect(world.relayed[0]!.toLowerCase()).not.toBe(OWNER.toLowerCase());
+    const q = world.quotes[0]!;
+    expect(q.recipient).toBe(ua.shieldedOnly);
+    expect(q.recipientType).toBe("DESTINATION_CHAIN");
+    expect(q.refundTo).toBe(key!.address);
+    expect(BigInt(q.amount)).toBe(NOTE - RELAYER_FEE - GAS_RESERVE);
+    expect(r.transfer.facts.oneTimeBscAddress).toBe(key!.address);
+
+    // Forward from the one-time address to 1Click's deposit address.
+    r = await tick(t.id);
+    const deposit = r.transfer.facts.oneClickDepositAddress!.toLowerCase();
+    expect(r.transfer.facts.forwardTx).toBeDefined();
+    expect(world.forwarded.get(deposit)).toBe(NOTE - RELAYER_FEE - GAS_RESERVE);
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+
+    world.oneClick.set(deposit, { status: "PROCESSING" });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    expect(r.detail).toBe("1Click: processing");
+
+    world.oneClick.set(deposit, { status: "SUCCESS", payoutTxHash: "zec-tx-1" });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("delivered");
+    expect(r.transfer.facts.zcashTx).toBe("zec-tx-1");
+    expect(r.waitMs).toBeUndefined();
+    // Only ever forwarded once.
+    expect([...world.forwarded.values()]).toHaveLength(1);
+  });
+
+  it("holds on the private shard, then pays out with an intent only the one-time key signs", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved(true);
+    expect(t.facts.holdRequested).toBe(true);
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id); // gated
+    await tick(t.id); // quoting
+    let r = await tick(t.id); // withdraw
+    expect(r.transfer.step).toBe("swapping");
+    const key = (await loadOneTimeKey(vault, t.id))!;
+    const account = confidentialAccountId(key.address);
+    expect(world.quotes[0]!.recipient).toBe(account);
+    expect(world.quotes[0]!.recipientType).toBe("CONFIDENTIAL_INTENTS");
+
+    r = await tick(t.id); // forward
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+    world.oneClick.set(r.transfer.facts.oneClickDepositAddress!.toLowerCase(), {
+      status: "SUCCESS",
+      amountOut: 650_000n,
+    });
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("holding");
+    const wait = r.transfer.facts.payoutAt! - Date.now();
+    expect(wait).toBeGreaterThanOrEqual(2 * HOUR - 1000);
+    expect(wait).toBeLessThanOrEqual(12 * HOUR);
+
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("holding");
+    expect(r.detail).toContain("Held on NEAR's private shard");
+    expect(world.intents).toHaveLength(0);
+
+    vi.setSystemTime(r.transfer.facts.payoutAt! + 1000);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("paying_out");
+    expect(world.intents).toHaveLength(1);
+    const payout = world.quotes[1]!;
+    expect(payout.recipient).toBe(ua.shieldedOnly);
+    expect(payout.amount).toBe("650000");
+    const signer = await recoverMessageAddress({
+      message: world.intents[0]!.payload,
+      signature: erc191ToHex(world.intents[0]!.signature),
+    });
+    expect(signer).toBe(key.address);
+
+    // A reload while the payout is in flight tracks it; it never signs a second intent.
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("paying_out");
+    expect(world.intents).toHaveLength(1);
+
+    world.oneClick.set(r.transfer.facts.payoutDepositAddress!.toLowerCase(), {
+      status: "SUCCESS",
+      payoutTxHash: "zec-tx-2",
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("delivered");
+    expect(r.transfer.facts.zcashTx).toBe("zec-tx-2");
+  });
+
+  it("tracks a payout whose submit errored after 1Click took it, instead of signing again", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved(true);
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    let r = await tick(t.id);
+    r = await tick(t.id);
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+    world.oneClick.set(r.transfer.facts.oneClickDepositAddress!.toLowerCase(), {
+      status: "SUCCESS",
+      amountOut: 650_000n,
+    });
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    r = await tick(t.id);
+    vi.setSystemTime(r.transfer.facts.payoutAt! + 1000);
+
+    // 1Click accepts the intent, then the response is lost.
+    const oneclick = await import("../oneclick");
+    const submit = vi.spyOn(oneclick, "submitPayoutIntent");
+    submit.mockImplementationOnce(async (payload, signature) => {
+      world.intents.push({ payload, signature });
+      const receiver = (JSON.parse(payload) as { intents: { receiver_id: string }[] }).intents[0]!
+        .receiver_id;
+      world.oneClick.set(receiver.toLowerCase(), { status: "PROCESSING" });
+      throw new Error("network error");
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("failed");
+    expect(r.transfer.facts.payoutDepositAddress).toBeDefined();
+
+    const { applyEvent } = await import("@underpass/core");
+    r = await advanceBridgeOut(ctx(), applyEvent(r.transfer, "retry", Date.now()));
+    expect(r.transfer.step).toBe("paying_out");
+    expect(world.intents).toHaveLength(1);
+    submit.mockRestore();
+  });
+
+  it("finds a withdrawal that landed although the relayer call failed, and doesn't pay twice", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    world.relayError = new Error("socket hang up");
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("withdrawing");
+
+    world.relayError = undefined;
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    expect(world.relayed).toHaveLength(1);
+    expect(world.quotes).toHaveLength(1);
+  });
+
+  it("goes back through the gate when the withdrawal never reached the relayer", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    const note = world.notes.get(commitment.toLowerCase())!;
+    note.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    pool.relayWithdraw.mockImplementationOnce(() => Promise.reject(new NotSent("quote expired")));
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(note.status).toBe("ACTIVE");
+
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    // The retry reuses the same one-time address.
+    expect(new Set(world.relayed.map((a) => a.toLowerCase())).size).toBe(1);
+  });
+
+  it("re-sends the saved forward after a crash between signing and sending", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    await tick(t.id);
+    world.crashAfterSign = true;
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("failed");
+    const saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(saved.facts.forwardTx).toBeDefined();
+    expect(saved.facts.forwardRawTx).toBeDefined();
+    expect(world.forwarded.size).toBe(0);
+
+    // The user taps Retry; the runner finds the signed bytes and rebroadcasts them.
+    world.crashAfterSign = false;
+    const { applyEvent } = await import("@underpass/core");
+    r = await advanceBridgeOut(ctx(), applyEvent(r.transfer, "retry", Date.now()));
+    expect(r.transfer.step).toBe("swapping");
+    expect(r.detail).toBe("Sent the forward again");
+    expect(r.transfer.facts.forwardTx).toBe(saved.facts.forwardTx);
+  });
+
+  it("ends in refunded when 1Click refunds the one-time address", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    await tick(t.id);
+    let r = await tick(t.id);
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+    world.oneClick.set(r.transfer.facts.oneClickDepositAddress!.toLowerCase(), {
+      status: "REFUNDED",
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("refunded");
+  });
+
+  it("stops at rejected when the ASP declines the deposit", async () => {
+    const { t, commitment } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "REJECTED";
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("rejected");
+    expect(world.quotes).toHaveLength(0);
+  });
+
+  it("discards the transfer when the user declines the deposit in their wallet", async () => {
+    const send = vi.fn(() =>
+      Promise.reject(Object.assign(new Error("User rejected the request."), { code: 4001 })),
+    );
+    await expect(
+      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full }, send),
+    ).rejects.toThrow(/declined/);
+    expect(await vault.list("transfer/")).toEqual([]);
+    expect(await vault.list("deposit/")).toEqual([]);
+  });
+
+  it("refuses a transparent Zcash address before anything is signed", async () => {
+    const send = vi.fn();
+    await expect(
+      startBridgeOut(
+        ctx(),
+        { amountWei: NOTE, zcashRecipient: "t1Rv4exT7bqhZqi2j7xz8bUHDMxwosrjADU" },
+        send,
+      ),
+    ).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+    expect(await vault.list("transfer/")).toEqual([]);
+  });
+});

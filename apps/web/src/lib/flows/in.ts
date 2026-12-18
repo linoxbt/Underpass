@@ -23,7 +23,7 @@ import { deriveOneTimeProtocolKeys, newOneTimeKey, type OneTimeKey } from "../ke
 import { network } from "../network";
 import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
 import { findNote, openPool, poolNotes, savePool, type PoolSession } from "../pools";
-import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
+import { loadOneTimeKey, loadTransfer, saveOneTimeKey, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
 import {
   MINUTE,
@@ -211,11 +211,14 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
         return { transfer: t };
     }
   } catch (e) {
+    // A step may have saved progress (a signed send, say) before it threw; fail from that copy,
+    // or the saved facts are overwritten and the retry can't find them.
+    const latest = ((await loadTransfer(ctx.vault, t.id)) as InTransfer | undefined) ?? t;
     // A 1Click outage that outlasted the client's own retries: wait and try this step again.
     if (e instanceof OneClickError && e.retryable) {
-      return { transfer: t, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
+      return { transfer: latest, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
     }
-    return save(applyEvent(t, "fail", Date.now(), { error: errorMessage(e) }));
+    return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
   }
 }
 
