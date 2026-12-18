@@ -24,6 +24,18 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: optionalText,
   /** NEAR Intents 1Click API key, sent as X-API-Key. */
   NEXT_PUBLIC_ONE_CLICK_API_KEY: optionalText,
+  /**
+   * Offer the private-shard hold on bridge out (Phase 10). Off by default: spending from a
+   * Confidential Intents account has passed 1Click's API checks but has not paid out with real
+   * funds yet. Set `true` to show it as an option.
+   */
+  NEXT_PUBLIC_ENABLE_HOLD: z.preprocess(
+    blankToUndefined,
+    z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+  ),
   /** lightwalletd gRPC-web endpoint for the selected Zcash network (Phase 8). */
   NEXT_PUBLIC_ZCASH_LIGHTWALLETD_URL: optionalHttpUrl,
 });

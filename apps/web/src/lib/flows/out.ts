@@ -1,19 +1,35 @@
 import {
   ANONYMITY_GATE_DEFAULTS,
+  ZEC_PAYOUT_FEE_ZAT,
   applyEvent,
-  newTransferId,
   bridgeOutQuote,
+  checkPayoutIntent,
+  confidentialAccountId,
   countLaterDeposits,
   createTransfer,
+  encodeErc191Signature,
   evaluateGate,
+  holdPayoutQuote,
+  newTransferId,
+  pickPayoutAt,
   swapOutcome,
   type OutTransfer,
 } from "@underpass/core";
 import { hexToBigInt, numberToHex, type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
+import { env } from "../env";
+import { duration } from "../format";
 import { newOneTimeKey, oneTimeAccount } from "../keys";
 import { network } from "../network";
-import { getQuote, getStatus, payoutTxHash, submitDepositTx } from "../oneclick";
+import {
+  generatePayoutIntent,
+  getQuote,
+  getStatus,
+  payoutTxHash,
+  submitDepositTx,
+  submitPayoutIntent,
+  swapAmountOut,
+} from "../oneclick";
 import { ensureKeystore, findNote, poolNotes, savePool, type PoolSession } from "../pools";
 import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
@@ -37,6 +53,25 @@ export type OutContext = {
 
 const poolVaultName = (owner: Address) => `pool/${owner.toLowerCase()}`;
 
+/** Whether this build offers the private-shard hold (NEXT_PUBLIC_ENABLE_HOLD). */
+export const holdAvailable = env.NEXT_PUBLIC_ENABLE_HOLD;
+
+/** A payout that fails this many times stops and asks the user, rather than looping. */
+const MAX_PAYOUT_ATTEMPTS = 3;
+
+/** 1Click statuses that mean a payout's funding intent has landed and is being worked on. */
+const IN_FLIGHT: ReadonlySet<string> = new Set([
+  "KNOWN_DEPOSIT_TX",
+  "INCOMPLETE_DEPOSIT",
+  "PROCESSING",
+]);
+
+/** A uniform draw in [0, 1) from the browser's CSPRNG, so the hold time can't be guessed. */
+function secureRandom01(): number {
+  const [n] = crypto.getRandomValues(new Uint32Array(1));
+  return (n ?? 0) / 2 ** 32;
+}
+
 function nativeAsset(): Address {
   const pools = network.privacyPools;
   if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
@@ -49,12 +84,13 @@ function nativeAsset(): Address {
  */
 export async function startBridgeOut(
   ctx: OutContext,
-  input: { amountWei: bigint; zcashRecipient: string },
+  input: { amountWei: bigint; zcashRecipient: string; hold?: boolean },
 ): Promise<OutTransfer> {
   const now = Date.now();
   let t = createTransfer("out", network.network, newTransferId(), now, {
     amountIn: input.amountWei.toString(),
     zcashRecipient: input.zcashRecipient,
+    ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
   });
   await saveTransfer(ctx.vault, t);
 
@@ -155,6 +191,34 @@ export async function advanceBridgeOut(
       case "swapping":
         return await forwardAndTrack(ctx, t, save);
 
+      case "holding": {
+        const wait = (t.facts.payoutAt ?? 0) - Date.now();
+        if (wait > 0) {
+          return {
+            transfer: t,
+            waitMs: Math.min(wait, 5 * MINUTE),
+            detail: `Held on NEAR's private shard; payout in about ${duration(wait / 1000)}`,
+          };
+        }
+        // A payout whose intent was submitted before a reload is tracked, not sent twice.
+        const prior = t.facts.payoutDepositAddress;
+        if (prior && !t.facts.payoutIntentHash) {
+          const { status } = await getStatus(prior);
+          if (swapOutcome(status) === "success" || IN_FLIGHT.has(status)) {
+            return save(
+              applyEvent(t, "payout_sent", Date.now(), {
+                note: "Found the payout already under way after a reload.",
+              }),
+              { waitMs: 15 * SECOND },
+            );
+          }
+        }
+        return save(await payOutHold(ctx, t), { waitMs: 15 * SECOND, detail: "Payout sent" });
+      }
+
+      case "paying_out":
+        return await trackPayout(t, save);
+
       default:
         return { transfer: t };
     }
@@ -192,6 +256,9 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   const swapIn = received - (await transferGasReserve());
   if (swapIn <= 0n) throw new Error("The note is too small to cover the relayer fee and gas.");
 
+  // With the hold, ZEC lands in the one-time key's own Confidential Intents account.
+  const holdAccount =
+    t.facts.holdRequested && holdAvailable ? confidentialAccountId(key.address) : undefined;
   const quote = await getQuote(
     bridgeOutQuote({
       dry: false,
@@ -199,6 +266,7 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       amountWei: swapIn,
       zcashRecipient: recipient,
       refundTo: key.address,
+      ...(holdAccount ? { hold: { nearAccount: holdAccount } } : {}),
     }),
   );
   const q = quote.quote as { depositAddress?: string; amountOut: string; deadline?: string };
@@ -211,6 +279,7 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       ...(q.deadline ? { oneClickDeadline: q.deadline } : {}),
       amountOut: q.amountOut,
       amountIn: swapIn.toString(),
+      ...(holdAccount ? { holdAccount } : {}),
     },
   });
   await saveTransfer(ctx.vault, next);
@@ -269,6 +338,15 @@ async function forwardAndTrack(
   const { status, raw } = await getStatus(deposit);
   switch (swapOutcome(status)) {
     case "success": {
+      if (t.facts.holdAccount) {
+        const held = swapAmountOut(raw) ?? BigInt(t.facts.amountOut ?? "0");
+        const now = Date.now();
+        return save(
+          applyEvent(t, "swap_to_hold", now, {
+            facts: { holdAmount: held.toString(), payoutAt: pickPayoutAt(now, secureRandom01()) },
+          }),
+        );
+      }
       const zcashTx = payoutTxHash(raw);
       return save(
         applyEvent(t, "swap_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
@@ -287,6 +365,103 @@ async function forwardAndTrack(
         transfer: t,
         waitMs: 15 * SECOND,
         detail: `1Click: ${status.toLowerCase().replaceAll("_", " ")}`,
+      };
+  }
+}
+
+/**
+ * Leg B of the hold: quote a payout from the Confidential Intents account to the user's Zcash
+ * address, have 1Click build the intent that funds it, check that intent does only that,
+ * then sign it with the one-time key and submit it.
+ */
+async function payOutHold(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
+  const { holdAccount: account, holdAmount, zcashRecipient } = t.facts;
+  if (!account || !holdAmount || !zcashRecipient) {
+    throw new Error("This transfer is missing its hold account, amount or recipient.");
+  }
+  const attempts = t.facts.payoutAttempts ?? 0;
+  if (attempts >= MAX_PAYOUT_ATTEMPTS) {
+    throw new Error(
+      `The payout failed ${String(attempts)} times. The ZEC is still in the private account ` +
+        `${account}; retry later.`,
+    );
+  }
+  const amount = BigInt(holdAmount);
+  if (amount <= ZEC_PAYOUT_FEE_ZAT) {
+    throw new Error("The held ZEC does not cover 1Click's payout fee.");
+  }
+  const key = await loadOneTimeKey(ctx.vault, t.id);
+  if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
+  if (confidentialAccountId(key.address) !== account) {
+    throw new Error("The vault's one-time key does not match the hold account.");
+  }
+
+  const quote = await getQuote(
+    holdPayoutQuote({ dry: false, now: Date.now(), amountZec: amount, account, zcashRecipient }),
+  );
+  const q = quote.quote as { depositAddress?: string; amountOut: string };
+  if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payout.");
+
+  // Record the payout before submitting, so a reload finds it instead of paying twice.
+  const pending: OutTransfer = {
+    ...t,
+    facts: { ...t.facts, payoutDepositAddress: q.depositAddress },
+    updatedAt: Date.now(),
+  };
+  delete pending.facts.payoutIntentHash;
+  await saveTransfer(ctx.vault, pending);
+
+  const payload = await generatePayoutIntent(q.depositAddress, account);
+  checkPayoutIntent(payload, {
+    signerId: account,
+    depositAddress: q.depositAddress,
+    maxAmount: amount,
+    now: Date.now(),
+  });
+  const signature = await oneTimeAccount(key).signMessage({ message: payload });
+  const intentHash = await submitPayoutIntent(payload, encodeErc191Signature(signature));
+
+  return applyEvent(pending, "payout_sent", Date.now(), {
+    facts: {
+      payoutDepositAddress: q.depositAddress,
+      payoutIntentHash: intentHash,
+      payoutAttempts: attempts + 1,
+      amountOut: q.amountOut,
+    },
+  });
+}
+
+async function trackPayout(
+  t: OutTransfer,
+  save: (
+    n: OutTransfer,
+    extra?: Omit<Advance<OutTransfer>, "transfer">,
+  ) => Promise<Advance<OutTransfer>>,
+): Promise<Advance<OutTransfer>> {
+  const deposit = t.facts.payoutDepositAddress;
+  if (!deposit) throw new Error("This transfer has no payout deposit address.");
+  const { status, raw } = await getStatus(deposit);
+  switch (swapOutcome(status)) {
+    case "success": {
+      const zcashTx = payoutTxHash(raw);
+      return save(
+        applyEvent(t, "payout_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
+      );
+    }
+    case "refunded":
+    case "failed":
+      // Refunds go back to the private account, so the payout can be tried again shortly.
+      return save(
+        applyEvent(t, "payout_refunded", Date.now(), {
+          facts: { payoutAt: Date.now() + 2 * MINUTE },
+          note: `1Click reported ${status} for the payout; the ZEC stays in the private account.`,
+        }),
+      );
+    default:
+      return {
+        transfer: t,
+        waitMs: 15 * SECOND,
+        detail: `Payout: ${status.toLowerCase().replaceAll("_", " ")}`,
       };
   }
 }

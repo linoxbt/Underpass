@@ -2,6 +2,7 @@
 
 import {
   BNB_DECIMALS,
+  HOLD_DEFAULTS,
   formatAmount,
   isShieldedZcashAddress,
   parseAmount,
@@ -14,7 +15,7 @@ import { RequireUnlock } from "@/components/app/unlock";
 import { Card, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge } from "@/components/app/timeline";
 import { estimateBridgeOut } from "@/lib/estimate";
-import { startBridgeOut } from "@/lib/flows/out";
+import { holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { duration, fmtBnb, fmtZec, ago } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
@@ -50,6 +51,8 @@ function BridgeOutForm() {
   const [estErr, setEstErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [hold, setHold] = useState(false);
+  const holdHours = `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h`;
 
   const to = recipient || z.shieldedAddress || "";
   const wei = parseAmount(amount, BNB_DECIMALS);
@@ -120,6 +123,25 @@ function BridgeOutForm() {
                 : "Transparent address. It works, but the payout is public on Zcash."}
         </p>
 
+        {holdAvailable && (
+          <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-fg/[0.02] p-4">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 accent-shield-light"
+              checked={hold}
+              onChange={(e) => setHold(e.target.checked)}
+            />
+            <span>
+              <span className="block text-sm text-fg">Hold on NEAR&apos;s private shard</span>
+              <span className="mt-1 block text-sm text-dim">
+                The swapped ZEC waits {holdHours} in a private account before paying out, so the
+                payout lands hours after the swap, not minutes. Experimental: not yet run with real
+                funds.
+              </span>
+            </span>
+          </label>
+        )}
+
         <div className="mt-7 rounded-xl border border-line bg-fg/[0.02] px-4">
           <Row k="You deposit" v={wei !== null ? fmtBnb(wei) : "—"} />
           <Row k="Relayer fee (est.)" v="0.10%" />
@@ -129,6 +151,7 @@ function BridgeOutForm() {
           />
           <Row k="Swap time once released" v={est?.seconds ? duration(est.seconds) : "—"} />
           <Row k="Release" v="after 5 later deposits and 24 h" mono={false} />
+          {hold && <Row k="Payout" v={`${holdHours} after the swap`} mono={false} />}
         </div>
         {estErr && <p className="mt-3 text-sm text-ember-light">{estErr}</p>}
 
@@ -142,7 +165,7 @@ function BridgeOutForm() {
             setErr(null);
             startBridgeOut(
               { vault: s.vault, pool: s.pool, owner: s.owner },
-              { amountWei: wei, zcashRecipient: to },
+              { amountWei: wei, zcashRecipient: to, hold },
             )
               .then((t) => {
                 s.upsert(t);

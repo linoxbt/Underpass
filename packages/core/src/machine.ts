@@ -133,6 +133,18 @@ export type TransferFacts = {
   exitRecipient?: string;
   /** Note value in wei, so the UI can show it without opening the pool. */
   noteValue?: string;
+  /** Bridge out with the hold: the user asked for it when starting the transfer. */
+  holdRequested?: boolean;
+  /** The Confidential Intents account the swap pays into (the one-time key's address). */
+  holdAccount?: string;
+  /** ZEC in zatoshis that reached the account; what the payout spends. */
+  holdAmount?: string;
+  /** Epoch ms after which the payout may start. */
+  payoutAt?: number;
+  /** The payout quote's deposit address, the signed intent's hash, and attempts so far. */
+  payoutDepositAddress?: string;
+  payoutIntentHash?: string;
+  payoutAttempts?: number;
 };
 
 export type HistoryEntry<S extends string> = { step: S; at: number; event: string; note?: string };

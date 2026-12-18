@@ -23,6 +23,11 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 5. 1Click quotes BNB → ZEC for what arrived (refunds go back to the one-time address) and the one-time key forwards the BNB to the quote's deposit address.
 6. 1Click pays ZEC straight to your shielded address.
 
+**Optional: hold on NEAR's private shard** (`NEXT_PUBLIC_ENABLE_HOLD=true`, off by default)
+
+- Instead of paying Zcash at once, the swap pays ZEC into a Confidential Intents account owned by the one-time key's EVM address.
+- After a random 2–12 h wait, 1Click quotes a payout from that account to your shielded address and builds the intent that funds it. The browser checks the intent moves at most the held ZEC, only to that quote, on `intents.far`, then the one-time key signs it (ERC-191) and 1Click executes it. A refunded payout stays in the account and is retried.
+
 **Bridge in (shielded ZEC → a private BNB pool note)**
 
 1. 1Click quotes ZEC → exactly the BNB to deposit plus a little gas, paid to a fresh one-time BSC address (`EXACT_OUTPUT`).
@@ -47,7 +52,7 @@ Residual risks:
 - **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
 - **The 1Click partner key ships in the bundle.** Anyone can read it; the worst case is someone using its fee rate.
 - **Browser storage.** One-time keys live only in this browser's vault. Clearing site data before exiting a bridge-in note loses it.
-- **Private-shard hold is not shipped.** Both legs quote (open question 6), but spending from a Confidential Intents account is untested, so the hold stays off.
+- **The private-shard hold is unproven with funds.** 1Click accepts the one-time key's signed payout intent (open question 6, checked from an empty account), but no funded payout has run, so the hold is off unless a build sets `NEXT_PUBLIC_ENABLE_HOLD=true`. Without it, the relayer withdrawal pairs with the 1Click payout by timing, as above.
 
 ## Pages
 
@@ -121,7 +126,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 | 7   | Relayed withdrawal and anonymity-set gate | Done                                            |
 | 8   | Zcash payout                              | Direct shielded payout (Q3); t-address path cut |
 | 9   | Bridge out, end to end                    | Code-complete; needs a funded run               |
-| 10  | Private-shard hold                        | Not shipped (Q6 spend untested)                 |
+| 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run |
 | 11  | Bridge in                                 | Code-complete; needs a funded run               |
 | 12  | Private exit                              | Code-complete; needs a funded run               |
 | 13  | Receipt, UI, threat model                 | Done; deploy waits for your go-ahead            |
@@ -132,6 +137,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 - **Q4/Q5:** a 0.02 BNB deposit, to confirm the ASP approves a deposit and to measure how long it takes.
 - **Bridge out:** one small run to confirm the shielded payout actually arrives (Q3 only proved the quote).
 - **Bridge in:** one small run from NoirWallet, which also confirms the one-time pool account flow.
+- **Hold:** one bridge out with `NEXT_PUBLIC_ENABLE_HOLD=true`, to confirm a funded private account pays out. The ZEC payout fee is a flat 0.00064 ZEC, so use at least 0.05 ZEC worth.
 
 ## License
 

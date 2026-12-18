@@ -87,6 +87,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@scure/base':
+        specifier: 2.5.1
+        version: 2.5.1
       viem:
         specifier: 2.58.14
         version: 2.58.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7)
