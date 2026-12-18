@@ -75,6 +75,39 @@ Residual risks:
 - **One tab at a time per transfer.** Each transfer runs under a browser lock, so a second tab waits instead of making its own one-time key. Transfers from a one-time key are signed and saved before they're sent, so a reload or crash re-sends the same bytes rather than signing a second transfer.
 - **The private-shard hold is unproven with funds.** 1Click accepts the one-time key's signed payout intent (open question 6, checked from an empty account), but no funded payout has run, so the hold is off unless a build sets `NEXT_PUBLIC_ENABLE_HOLD=true`. Without it, the relayer withdrawal pairs with the 1Click payout by timing, as above.
 
+## Contracts and services
+
+All on mainnet. Everything network-specific lives in `packages/core/src/network.ts`.
+
+| What                       | Address or endpoint                                              |
+| -------------------------- | ---------------------------------------------------------------- |
+| Privacy Pools Entrypoint   | `0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3` (BNB Chain)         |
+| Privacy Pools PoolVault    | `0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed`                     |
+| Privacy Pools Keystore     | `0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71`                     |
+| Privacy Pools Relay        | `0x01a8Fa4dbb60187aD8d3c3d08E7Fb8C14198A461`                     |
+| Privacy Pools RelaySwaps   | `0xd0395c08DD8eA7671a7A65bDca8E473e8E8260a8`                     |
+| Privacy Pools router       | `0x9929Ad2Edc2E0B5D59C3f5b2910812D0c8b84E16`                     |
+| ASP registry               | `0x259C0BEa1d783c202509BD3b2688d23b8AEf58B0`                     |
+| Access router              | `0x40a6bC296D87f71Ab31Ca3Bfb50513441fBD5160`                     |
+| ASP (0xbow)                | `https://api-v2.0xbow.io`                                        |
+| Relayer (0xbow)            | `https://relayer-v2-prod-149184580131.us-east1.run.app`          |
+| NEAR Intents 1Click        | `https://1click.chaindefuser.com`, `confidentiality: "advanced"` |
+| Confidential Intents shard | verifier `intents.far` (optional hold)                           |
+| Zcash                      | Shielded unified addresses (Sapling and Orchard receivers only)  |
+
+The Privacy Pools v2 SDK features used: account keys derived from a wallet signature, keystore registration, native BNB deposits with the deposit secret kept locally, ASP status and note discovery, relayer fee quotes, relayed withdrawals with Groth16 proofs, and ragequit.
+
+## NoirWallet integration
+
+Underpass talks to NoirWallet through `@rhea-finance/zcash-wallet-adapter` (pinned at 0.2.12).
+
+1. **Provider.** `apps/web/src/lib/zcash.tsx` creates a `NoirZcashWalletAdapter` for the build's Zcash network and wraps the app in the adapter's `WalletProvider` (`apps/web/src/app/providers.tsx`). It is created only in the browser, since the wallet injects `window.noirwallet`.
+2. **Connect.** `useZcashWallet().connect("noir-zcash-wallet")` asks the wallet for its accounts. The header shows the shielded address with a menu to copy it or disconnect (`apps/web/src/components/app/wallets.tsx`).
+3. **Bridge out.** The connected wallet's `shieldedAddress` is the default recipient. Before quoting, `shieldedPayoutAddress` (`packages/core/src/zcash-ua.ts`) drops any transparent receiver, so the payout can only land shielded.
+4. **Bridge in.** `signAndSendTransaction({ to, amount, fundingSource: "shielded" })` pays the 1Click quote from the shielded balance (`apps/web/src/lib/flows/in.ts`). The request is saved first, so a reload while the wallet is open can't lead to paying twice.
+
+To try it: install NoirWallet, open the app, and choose **Connect NoirWallet** in the header or on the Bridge page.
+
 ## Pages
 
 The landing page (`/`) stands alone. The app (`/app/*`) has a hamburger menu with: Bridge, Activity, Private exit, Pool, Privacy and Settings. A transfer's progress and receipt live at `/app/transfer?id=…`.
@@ -135,23 +168,23 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 
 ## Build phases
 
-| #   | Phase                                     | Status                                                                          |
-| --- | ----------------------------------------- | ------------------------------------------------------------------------------- |
-| 0   | Foundation                                | Done                                                                            |
-| 1   | Day 1 probes                              | Done; Q4, Q5 and Q7 need funds                                                  |
-| 2   | Wallets (BSC and NoirWallet)              | Done                                                                            |
-| 3   | Encrypted local vault                     | Done: key check, encrypted backup and restore                                   |
-| 4   | Bridge state machine                      | Done: every transition tested, crash-safe resumes, cross-tab lock, refund sweep |
-| 5   | 1Click client                             | Done: signed, echo-checked quotes; timeouts, retries, plain errors              |
-| 6   | Privacy Pools deposit and notes           | Done: crash-safe deposits that keep the deposit secret; proving in a Web Worker |
-| 7   | Relayed withdrawal and anonymity-set gate | Done: whole-note sizing, checked fee quotes, crash-safe exit                    |
-| 8   | Zcash payout                              | Done: shielded receivers only; transparent addresses refused                    |
-| 9   | Bridge out, end to end                    | Code-complete; needs a funded run                                               |
-| 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run                                 |
-| 11  | Bridge in                                 | Code-complete; needs a funded run                                               |
-| 12  | Private exit                              | Code-complete; needs a funded run                                               |
-| 13  | Receipt, UI, threat model                 | Done: live on Netlify; receipt built from what each transfer did                |
-| 14  | Demo and submission                       | Drafts in `docs/`                                                               |
+| #   | Phase                                     | Status                                                                                   |
+| --- | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 0   | Foundation                                | Done                                                                                     |
+| 1   | Day 1 probes                              | Done; Q4, Q5 and Q7 need funds                                                           |
+| 2   | Wallets (BSC and NoirWallet)              | Done                                                                                     |
+| 3   | Encrypted local vault                     | Done: key check, encrypted backup and restore                                            |
+| 4   | Bridge state machine                      | Done: every transition tested, crash-safe resumes, cross-tab lock, refund sweep          |
+| 5   | 1Click client                             | Done: signed, echo-checked quotes; timeouts, retries, plain errors                       |
+| 6   | Privacy Pools deposit and notes           | Done: crash-safe deposits that keep the deposit secret; proving in a Web Worker          |
+| 7   | Relayed withdrawal and anonymity-set gate | Done: whole-note sizing, checked fee quotes, crash-safe exit                             |
+| 8   | Zcash payout                              | Done: shielded receivers only; transparent addresses refused                             |
+| 9   | Bridge out, end to end                    | Code-complete; needs a funded run                                                        |
+| 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run                                          |
+| 11  | Bridge in                                 | Code-complete; needs a funded run                                                        |
+| 12  | Private exit                              | Code-complete; needs a funded run                                                        |
+| 13  | Receipt, UI, threat model                 | Done: live on Netlify; receipt built from what each transfer did                         |
+| 14  | Demo and submission                       | Write-ups, checklist and video script in `docs/`; video, X post and funded runs need you |
 
 ## What still needs funds
 
