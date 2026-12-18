@@ -27,10 +27,9 @@ import {
   generatePayoutIntent,
   getQuote,
   getStatus,
-  payoutTxHash,
+  OneClickError,
   submitDepositTx,
   submitPayoutIntent,
-  swapAmountOut,
 } from "../oneclick";
 import { ensureKeystore, findNote, poolNotes, savePool, type PoolSession } from "../pools";
 import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
@@ -250,6 +249,10 @@ export async function advanceBridgeOut(
         return { transfer: t };
     }
   } catch (e) {
+    // A 1Click outage that outlasted the client's own retries: wait and try this step again.
+    if (e instanceof OneClickError && e.retryable) {
+      return { transfer: t, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
+    }
     return save(applyEvent(t, "fail", Date.now(), { error: errorMessage(e) }));
   }
 }
@@ -292,7 +295,7 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   // With the hold, ZEC lands in the one-time key's own Confidential Intents account.
   const holdAccount =
     t.facts.holdRequested && holdAvailable ? confidentialAccountId(key.address) : undefined;
-  const quote = await getQuote(
+  const q = await getQuote(
     bridgeOutQuote({
       dry: false,
       now: Date.now(),
@@ -302,7 +305,6 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       ...(holdAccount ? { hold: { nearAccount: holdAccount } } : {}),
     }),
   );
-  const q = quote.quote as { depositAddress?: string; amountOut: string; deadline?: string };
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
 
   let next = applyEvent(t, "quote_accepted", Date.now(), {
@@ -310,7 +312,7 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       oneTimeBscAddress: key.address,
       oneClickDepositAddress: q.depositAddress,
       ...(q.deadline ? { oneClickDeadline: q.deadline } : {}),
-      amountOut: q.amountOut,
+      amountOut: q.amountOut.toString(),
       amountIn: swapIn.toString(),
       ...(holdAccount ? { holdAccount } : {}),
     },
@@ -397,11 +399,11 @@ async function forwardAndTrack(
       break;
   }
 
-  const { status, raw } = await getStatus(deposit);
+  const { status, amountOut, payoutTxHash } = await getStatus(deposit);
   switch (swapOutcome(status)) {
     case "success": {
       if (t.facts.holdAccount) {
-        const held = swapAmountOut(raw) ?? BigInt(t.facts.amountOut ?? "0");
+        const held = amountOut ?? BigInt(t.facts.amountOut ?? "0");
         const now = Date.now();
         return save(
           applyEvent(t, "swap_to_hold", now, {
@@ -409,7 +411,7 @@ async function forwardAndTrack(
           }),
         );
       }
-      const zcashTx = payoutTxHash(raw);
+      const zcashTx = payoutTxHash;
       return save(
         applyEvent(t, "swap_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
       );
@@ -458,10 +460,9 @@ async function payOutHold(ctx: OutContext, t: OutTransfer): Promise<OutTransfer>
     throw new Error("The vault's one-time key does not match the hold account.");
   }
 
-  const quote = await getQuote(
+  const q = await getQuote(
     holdPayoutQuote({ dry: false, now: Date.now(), amountZec: amount, account, zcashRecipient }),
   );
-  const q = quote.quote as { depositAddress?: string; amountOut: string };
   if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payout.");
 
   // Record the payout before submitting, so a reload finds it instead of paying twice.
@@ -488,7 +489,7 @@ async function payOutHold(ctx: OutContext, t: OutTransfer): Promise<OutTransfer>
       payoutDepositAddress: q.depositAddress,
       payoutIntentHash: intentHash,
       payoutAttempts: attempts + 1,
-      amountOut: q.amountOut,
+      amountOut: q.amountOut.toString(),
     },
   });
 }
@@ -502,10 +503,9 @@ async function trackPayout(
 ): Promise<Advance<OutTransfer>> {
   const deposit = t.facts.payoutDepositAddress;
   if (!deposit) throw new Error("This transfer has no payout deposit address.");
-  const { status, raw } = await getStatus(deposit);
+  const { status, payoutTxHash: zcashTx } = await getStatus(deposit);
   switch (swapOutcome(status)) {
     case "success": {
-      const zcashTx = payoutTxHash(raw);
       return save(
         applyEvent(t, "payout_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
       );
