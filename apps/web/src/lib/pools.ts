@@ -14,6 +14,24 @@ import type { Vault } from "./vault";
 export type PoolSession = Awaited<ReturnType<typeof PoolSessionBuilder.create>>;
 type AccountExport = Awaited<ReturnType<PoolSession["exportAccount"]>>;
 
+/**
+ * The SDK's shipped manifest with each SHA-256 pin written as 0x-hex. SDK 1.1.0 ships the
+ * digests bare, but its own config schema only accepts 0x-prefixed hex, so passing the
+ * manifest as is fails with "Invalid builder config: circuitManifest.deposit.wasmSha256". The
+ * download check strips the prefix before comparing, so the pinned digests are unchanged.
+ */
+export const CIRCUIT_MANIFEST: typeof DEFAULT_CIRCUIT_MANIFEST = Object.fromEntries(
+  Object.entries(DEFAULT_CIRCUIT_MANIFEST).map(([name, entry]) => [
+    name,
+    Object.fromEntries(
+      Object.entries(entry).map(([k, v]) => [
+        k,
+        k.endsWith("Sha256") && typeof v === "string" && !v.startsWith("0x") ? `0x${v}` : v,
+      ]),
+    ),
+  ]),
+) as typeof DEFAULT_CIRCUIT_MANIFEST;
+
 /** First block with a pool deposit on BSC was 119,614,738; start scans just before it. */
 const BSC_DEPLOYMENT_BLOCK = 119_500_000;
 
@@ -52,7 +70,7 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
     relayers: [info],
     aspUrl: pools.aspUrl,
     circuitGatewayUrls: [...DEFAULT_IPFS_GATEWAY_URLS],
-    circuitManifest: DEFAULT_CIRCUIT_MANIFEST,
+    circuitManifest: CIRCUIT_MANIFEST,
   } as Parameters<typeof PoolSessionBuilder.create>[0];
   // Proofs run in a Web Worker so the page stays responsive while they compute.
   const session = await PoolSessionBuilder.fromConfig(config)
