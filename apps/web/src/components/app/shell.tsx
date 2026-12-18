@@ -16,7 +16,8 @@ export const APP_PAGES = [
   { href: "/app/settings", label: "Settings" },
 ] as const;
 
-export const DOCS_URL = "https://underpass.linoxbt.tech";
+/** The docs are served from the same site, under /docs. */
+export const DOCS_URL = "/docs/";
 
 /** The inner app: a slim bar and a hamburger drawer with the pages, labels only. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -160,8 +161,8 @@ function Drawer({
           <Link href="/" onClick={onClose} className="hover:text-fg">
             ← Home
           </Link>
-          <a href={DOCS_URL} target="_blank" rel="noopener" className="hover:text-fg">
-            Docs ↗
+          <a href={DOCS_URL} className="hover:text-fg">
+            Docs
           </a>
         </div>
       </nav>

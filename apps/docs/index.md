@@ -19,7 +19,7 @@ hero:
       link: /how-it-works
     - theme: alt
       text: Launch app
-      link: https://underpass-ujjw.netlify.app/app/bridge
+      link: https://underpass.linoxbt.tech/app/bridge
 
 features:
   - title: Bridge BNB → shielded ZEC
@@ -39,22 +39,22 @@ features:
 ## Use cases
 
 <div class="cards">
-  <a class="card" href="/guides/bridge-out">
+  <a class="card" href="/docs/guides/bridge-out">
     <span class="card-kicker violet">BNB Chain → Zcash</span>
     <strong>Move savings into shielded ZEC</strong>
     <span class="card-body">Fund a private Zcash wallet from a public BNB wallet without tying the two together.</span>
   </a>
-  <a class="card" href="/guides/bridge-in">
+  <a class="card" href="/docs/guides/bridge-in">
     <span class="card-kicker">Zcash → BNB Chain</span>
     <strong>Spend shielded ZEC on BNB Chain</strong>
     <span class="card-body">Turn shielded ZEC into BNB that lands at a fresh address, not one linked to your Zcash wallet.</span>
   </a>
-  <a class="card" href="/guides/private-exit">
+  <a class="card" href="/docs/guides/private-exit">
     <span class="card-kicker ember">Pool → any address</span>
     <strong>Exit the pool privately</strong>
     <span class="card-body">Withdraw a pool note through a relayer to an address that has never touched your wallet.</span>
   </a>
-  <a class="card" href="/privacy/model">
+  <a class="card" href="/docs/privacy/model">
     <span class="card-kicker violet">Privacy model</span>
     <strong>Know what is public</strong>
     <span class="card-body">A plain table of what stays hidden, what is public, and what each service can see.</span>
@@ -73,19 +73,19 @@ features:
 ## Common questions
 
 <div class="cards">
-  <a class="card" href="/privacy/asp-review">
+  <a class="card" href="/docs/privacy/asp-review">
     <strong>Does ASP review really take 7 days?</strong>
     <span class="card-body">Usually under an hour. Seven days is the upper limit.</span>
   </a>
-  <a class="card" href="/privacy/anonymity-gate">
+  <a class="card" href="/docs/privacy/anonymity-gate">
     <strong>When will my bridge finish?</strong>
     <span class="card-body">At least 24 hours, and after 5 more deposits by other people.</span>
   </a>
-  <a class="card" href="/guides/fees">
+  <a class="card" href="/docs/guides/fees">
     <strong>Why is the minimum 0.02 BNB?</strong>
     <span class="card-body">The pool contract enforces it on-chain. Underpass can't lower it.</span>
   </a>
-  <a class="card" href="/guides/troubleshooting">
+  <a class="card" href="/docs/guides/troubleshooting">
     <strong>My transfer looks stuck</strong>
     <span class="card-body">What each status means and what to do about it.</span>
   </a>

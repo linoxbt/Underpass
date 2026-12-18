@@ -1,6 +1,6 @@
 # Demo video script (under 3 minutes)
 
-Record on https://underpass-ujjw.netlify.app. Before recording you need:
+Record on https://underpass.linoxbt.tech. Before recording you need:
 
 - a bridge-out transfer whose note has passed the ASP and the anonymity gate (deposit by Dec 26), so the withdrawal and swap can run on camera;
 - NoirWallet installed with a shielded address;

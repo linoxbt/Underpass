@@ -52,6 +52,6 @@ Underpass runs on BNB Chain mainnet and Zcash mainnet. It is new software. The f
 ## Next steps
 
 <div class="cards">
-  <a class="card" href="/how-it-works"><strong>How Underpass works</strong><span class="card-body">The path your funds take, step by step.</span></a>
-  <a class="card" href="/quickstart"><strong>Quickstart</strong><span class="card-body">Your first bridge in a few minutes of clicks.</span></a>
+  <a class="card" href="/docs/how-it-works"><strong>How Underpass works</strong><span class="card-body">The path your funds take, step by step.</span></a>
+  <a class="card" href="/docs/quickstart"><strong>Quickstart</strong><span class="card-body">Your first bridge in a few minutes of clicks.</span></a>
 </div>

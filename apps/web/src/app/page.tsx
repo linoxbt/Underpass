@@ -316,7 +316,7 @@ function Nav() {
           <a href="#faq" className="hover:text-white">
             FAQ
           </a>
-          <a href="https://underpass.linoxbt.tech" className="hover:text-white">
+          <a href="/docs/" className="hover:text-white">
             Docs
           </a>
         </div>
@@ -619,7 +619,7 @@ function Footer() {
         ["How it works", "#how"],
         ["Privacy model", "/app/privacy"],
         ["FAQ", "#faq"],
-        ["Docs", "https://underpass.linoxbt.tech"],
+        ["Docs", "/docs/"],
       ],
     ],
     [

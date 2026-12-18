@@ -2,8 +2,10 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { defineConfig, type DefaultTheme } from "vitepress";
 
+/** The app is served at the site root and these docs under /docs, from one Netlify site. */
 const SITE = "https://underpass.linoxbt.tech";
-const APP = "https://underpass-ujjw.netlify.app";
+const BASE = "/docs/";
+const DOCS = `${SITE}/docs`;
 
 const gettingStarted: DefaultTheme.SidebarItem[] = [
   {
@@ -76,17 +78,18 @@ export default defineConfig({
   description:
     "Documentation for Underpass, the private bridge between BNB Chain and shielded Zcash.",
   lang: "en-US",
+  base: BASE,
   cleanUrls: true,
   appearance: "force-dark",
   lastUpdated: false,
-  sitemap: { hostname: SITE },
+  sitemap: { hostname: `${DOCS}/` },
   head: [
-    ["link", { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }],
+    ["link", { rel: "icon", href: `${BASE}favicon.svg`, type: "image/svg+xml" }],
     ["meta", { name: "theme-color", content: "#0a0a0b" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: "Underpass Docs" }],
-    ["meta", { property: "og:url", content: SITE }],
-    ["link", { rel: "canonical", href: SITE }],
+    ["meta", { property: "og:url", content: DOCS }],
+    ["link", { rel: "canonical", href: DOCS }],
   ],
   themeConfig: {
     logo: { src: "/logo.svg", alt: "Underpass" },
@@ -100,7 +103,7 @@ export default defineConfig({
       { text: "Guides", link: "/guides/bridge-out", activeMatch: "^/guides/" },
       { text: "Privacy", link: "/privacy/model", activeMatch: "^/privacy/" },
       { text: "Reference", link: "/reference/timings", activeMatch: "^/reference/" },
-      { text: "Launch app", link: `${APP}/app/bridge` },
+      { text: "Launch app", link: `${SITE}/app/bridge`, target: "_self" },
     ],
     sidebar: {
       "/guides/": guides,
@@ -113,7 +116,7 @@ export default defineConfig({
     socialLinks: [{ icon: "github", link: "https://github.com/linoxbt/underpass" }],
     docFooter: { prev: "Previous", next: "Next" },
     footer: {
-      message: `<a href="${APP}">Underpass app</a> · <a href="/llms.txt">llms.txt</a> · <a href="/reference/security">Security</a>`,
+      message: `<a href="/">Underpass app</a> · <a href="${BASE}llms.txt">llms.txt</a> · <a href="${BASE}reference/security">Security</a>`,
       copyright: "Underpass is open source under the MIT license.",
     },
   },
@@ -134,8 +137,8 @@ export default defineConfig({
       const route = rel === "index" ? "/" : `/${rel.replace(/\/index$/, "")}`;
       const text = readFileSync(file, "utf8").replace(/^---[\s\S]*?---\n/, "");
       const title = /^#\s+(.+)$/m.exec(text)?.[1] ?? rel;
-      index.push(`- [${title}](${SITE}${route})`);
-      full.push(`<!-- ${SITE}${route} -->\n${text.trim()}\n`);
+      index.push(`- [${title}](${DOCS}${route})`);
+      full.push(`<!-- ${DOCS}${route} -->\n${text.trim()}\n`);
     }
     writeFileSync(join(outDir, "llms.txt"), `${index.join("\n")}\n`);
     writeFileSync(join(outDir, "llms-full.txt"), full.join("\n"));

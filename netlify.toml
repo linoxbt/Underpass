@@ -1,9 +1,9 @@
-# Underpass is a static export: no server, no functions. Netlify builds apps/web and serves
-# its `out` folder. Secrets don't belong here (this file is public); the 1Click key is set in
+# Underpass is a static export: no server, no functions. Netlify builds apps/web and the
+# docs, puts the docs under /docs in apps/web/out, and serves that folder. Secrets don't belong here (this file is public); the 1Click key is set in
 # the Netlify UI as NEXT_PUBLIC_ONE_CLICK_API_KEY and ends up in the browser bundle anyway.
 
 [build]
-  command = "pnpm --filter @underpass/web build"
+  command = "pnpm build:site"
   publish = "apps/web/out"
 
 [build.environment]
@@ -30,6 +30,11 @@
 # Hashed build assets never change; cache them for a year.
 [[headers]]
   for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/docs/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 

@@ -1,6 +1,6 @@
 # Submission
 
-Due on HackQuest by **Jan 15, 2027, 23:59**. Live app: https://underpass-ujjw.netlify.app (mainnet build).
+Due on HackQuest by **Jan 15, 2027, 23:59**. Live app: https://underpass.linoxbt.tech (mainnet build). Docs: https://underpass.linoxbt.tech/docs/
 
 ## Checklist
 
@@ -66,5 +66,5 @@ Required by the Zcash track. Fill in after the funded runs.
 >
 > Nobody can tell which BNB Chain wallet funds which Zcash wallet. Everything else is disclosed in a per-transfer privacy receipt.
 >
-> https://underpass-ujjw.netlify.app
+> https://underpass.linoxbt.tech
 > [repo link] [video link]

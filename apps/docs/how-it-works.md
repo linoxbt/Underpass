@@ -14,8 +14,8 @@
 
 <ol class="steps">
 <li><strong>Deposit.</strong> Your BNB wallet deposits into the Privacy Pools pool. This transaction is public: anyone can see your wallet deposited.</li>
-<li><strong>ASP review.</strong> 0xbow's ASP reviews the deposit. Approval is usually within an hour and can take up to 7 days. See <a href="/privacy/asp-review">ASP review</a>.</li>
-<li><strong>Anonymity gate.</strong> Underpass holds your note in the pool until at least 24 hours have passed <em>and</em> 5 other BNB deposits have arrived after yours, so your deposit has company. See <a href="/privacy/anonymity-gate">the anonymity gate</a>.</li>
+<li><strong>ASP review.</strong> 0xbow's ASP reviews the deposit. Approval is usually within an hour and can take up to 7 days. See <a href="/docs/privacy/asp-review">ASP review</a>.</li>
+<li><strong>Anonymity gate.</strong> Underpass holds your note in the pool until at least 24 hours have passed <em>and</em> 5 other BNB deposits have arrived after yours, so your deposit has company. See <a href="/docs/privacy/anonymity-gate">the anonymity gate</a>.</li>
 <li><strong>Relayed withdrawal.</strong> Your browser makes a fresh one-time BNB address. 0xbow's relayer withdraws your note to it, paying the gas. Your wallet signs nothing here, so nothing on-chain ties the withdrawal to you.</li>
 <li><strong>Swap.</strong> 1Click quotes BNB → ZEC for the amount that arrived, and the one-time key sends the BNB to 1Click's deposit address.</li>
 <li><strong>Payout.</strong> 1Click pays ZEC straight to your shielded Zcash address. Underpass removes any transparent receiver from your address first, so the ZEC can only land shielded.</li>
@@ -29,7 +29,7 @@
 <li><strong>Swap.</strong> 1Click swaps the ZEC and sends BNB to the one-time address. This usually takes 5 to 10 minutes.</li>
 <li><strong>Deposit.</strong> The one-time address deposits the BNB into the pool from a one-time pool account. Your own BNB wallet never appears.</li>
 <li><strong>ASP review.</strong> The ASP reviews the deposit, as above.</li>
-<li><strong>Private exit, when you want.</strong> Once the note is approved and the anonymity gate is open, <a href="/guides/private-exit">Private exit</a> has the relayer withdraw it to any address you choose.</li>
+<li><strong>Private exit, when you want.</strong> Once the note is approved and the anonymity gate is open, <a href="/docs/guides/private-exit">Private exit</a> has the relayer withdraw it to any address you choose.</li>
 </ol>
 
 ## Where your funds are at each moment

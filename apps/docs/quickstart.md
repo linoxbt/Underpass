@@ -16,7 +16,7 @@ Distinctive amounts like 0.0731 BNB are easy to pair with their withdrawal. Unde
 ## Bridge out in five steps
 
 <ol class="steps">
-<li>Open <a href="https://underpass-ujjw.netlify.app/app/bridge">the app</a> and choose <strong>Connect BNB wallet</strong>. Switch to BNB Chain if asked.</li>
+<li>Open <a href="/app/bridge">the app</a> and choose <strong>Connect BNB wallet</strong>. Switch to BNB Chain if asked.</li>
 <li>Choose <strong>Unlock</strong> and sign the two messages your wallet shows. The first opens your encrypted vault; the second derives your Privacy Pools keys. Neither costs anything or sends a transaction.</li>
 <li>Enter an amount of at least 0.02 BNB. Connect NoirWallet in the header, or paste a <code>u1…</code> address into the recipient field.</li>
 <li>Check the quote: the ZEC you'll receive, the relayer fee, and the release rule (5 deposits · 24 h).</li>

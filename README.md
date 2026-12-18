@@ -10,7 +10,7 @@ That a bridge happened is still public. Underpass hides who is on each side by j
 
 No Underpass server holds keys or funds. The app is a static site; everything signs in your browser.
 
-**Live:** [underpass-ujjw.netlify.app](https://underpass-ujjw.netlify.app) (mainnet build).
+**Live:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) (mainnet build) · **Docs:** [underpass.linoxbt.tech/docs](https://underpass.linoxbt.tech/docs/).
 
 > Status: phases 0 to 13 are built. The full flows are code-complete but have not yet run end to end with real funds; see [What still needs funds](#what-still-needs-funds).
 
