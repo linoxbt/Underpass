@@ -1,31 +1,38 @@
 import {
   applyEvent,
-  resumeInDeposit,
   bridgeInQuote,
+  resumeSignedSend,
   createTransfer,
   newTransferId,
   swapOutcome,
   zatsToZecString,
   type InTransfer,
 } from "@underpass/core";
-import { hexToBigInt, numberToHex, type Address } from "viem";
+import { hexToBigInt, type Hex } from "viem";
+import { findDeposit, loadPoolActivity } from "../asp";
+import {
+  loadDepositRecord,
+  prepareDeposit,
+  recordDepositSent,
+  restoreDepositSecret,
+  settleDeposit,
+  type DepositRecord,
+} from "../deposit";
 import { deriveOneTimeProtocolKeys, newOneTimeKey, type OneTimeKey } from "../keys";
 import { network } from "../network";
 import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
-import {
-  ensureKeystore,
-  findNote,
-  openPool,
-  poolNotes,
-  savePool,
-  type PoolSession,
-} from "../pools";
+import { findNote, openPool, poolNotes, savePool, type PoolSession } from "../pools";
 import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
 import {
   MINUTE,
+  NOT_SIGNED,
   SECOND,
+  broadcast,
+  checkSignedSend,
   errorMessage,
+  rebroadcast,
+  signTransfer,
   oneTimeWallet,
   poolGasReserve,
   publicClient,
@@ -46,12 +53,6 @@ export type ZcashSender = {
 export type InContext = { vault: Vault };
 
 const poolName = (id: string) => `pool/in/${id}`;
-
-function nativeAsset(): Address {
-  const pools = network.privacyPools;
-  if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
-  return pools.nativeAsset;
-}
 
 /**
  * The one-time pool account that receives this transfer's BNB. Its keys come from the
@@ -179,76 +180,16 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
         }
       }
 
-      case "received": {
-        const key = await loadOneTimeKey(ctx.vault, t.id);
-        if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
-        const value = BigInt(t.facts.noteValue ?? "0");
-        const pool = await openOneTimePool(ctx.vault, t.id);
-        await pool.discoverNotes();
-        const existing = (await poolNotes(pool))[0];
-        const [balance, latest, pending] = await Promise.all([
-          publicClient.getBalance({ address: key.address }),
-          publicClient.getTransactionCount({ address: key.address }),
-          publicClient.getTransactionCount({ address: key.address, blockTag: "pending" }),
-        ]);
-        const noteFacts = (n: NonNullable<typeof existing>) => ({
-          noteCommitment: n.commitment,
-          poolLabel: n.label.toString(),
-          noteValue: hexToBigInt(n.value).toString(),
-        });
-        switch (
-          resumeInDeposit({
-            hasNote: Boolean(existing),
-            pendingTx: pending > latest,
-            balance,
-            depositWei: value,
-          })
-        ) {
-          case "wait":
-            return {
-              transfer: t,
-              waitMs: 15 * SECOND,
-              detail:
-                pending > latest
-                  ? "Pool deposit pending on BNB Chain"
-                  : "Waiting for the BNB to arrive",
-            };
-          case "record": {
-            // The deposit went through before a reload: record it instead of waiting for BNB
-            // that is already in the pool.
-            const note = existing as NonNullable<typeof existing>;
-            let next = applyEvent(t, "deposit_sent", Date.now(), {
-              note: "Found the deposit already made before a reload.",
-            });
-            next = applyEvent(next, "deposit_confirmed", Date.now(), { facts: noteFacts(note) });
-            await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
-            return save(next);
-          }
-          case "deposit":
-            break;
-        }
-        await ensureKeystore(pool);
-        const receipt = await pool.deposit({ tokenId: nativeAsset(), value: numberToHex(value) });
-        let next = applyEvent(t, "deposit_sent", Date.now(), {
-          facts: { depositTx: receipt.txHash },
-        });
-        if (!receipt.status) {
-          return save(
-            applyEvent(next, "fail", Date.now(), { error: "The pool deposit reverted." }),
-          );
-        }
-        await pool.discoverNotes();
-        const note = (await poolNotes(pool))[0];
-        next = applyEvent(next, "deposit_confirmed", Date.now(), {
-          facts: note ? noteFacts(note) : {},
-        });
-        await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
-        return save(next);
-      }
+      case "received":
+      case "depositing":
+        return await depositIn(ctx, t, save);
 
       case "awaiting_asp": {
         const pool = await openOneTimePool(ctx.vault, t.id);
         await pool.discoverNotes();
+        // Discovery rebuilds notes without their deposit secret; put it back from the record.
+        const record = await loadDepositRecord(ctx.vault, t.id);
+        if (record) await restoreDepositSecret(pool, record.pendingNote);
         await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
         const note = t.facts.noteCommitment
           ? await findNote(pool, t.facts.noteCommitment)
@@ -277,10 +218,115 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
 export async function ragequitIn(ctx: InContext, t: InTransfer): Promise<InTransfer> {
   if (!t.facts.noteCommitment) throw new Error("This transfer has no note.");
   const pool = await openOneTimePool(ctx.vault, t.id);
+  await pool.discoverNotes();
+  const record = await loadDepositRecord(ctx.vault, t.id);
+  if (record) await restoreDepositSecret(pool, record.pendingNote);
   const receipt = await pool.rageQuit({ commitment: t.facts.noteCommitment as `0x${string}` });
   let next = applyEvent(t, "ragequit_sent", Date.now(), { facts: { ragequitTx: receipt.txHash } });
   if (receipt.status) next = applyEvent(next, "ragequit_confirmed", Date.now());
   await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
   await saveTransfer(ctx.vault, next);
   return next;
+}
+
+type Save = (
+  n: InTransfer,
+  extra?: Omit<Advance<InTransfer>, "transfer">,
+) => Promise<Advance<InTransfer>>;
+
+/**
+ * Bridge in's pool deposit, made by the one-time key. Prepared and saved first (see
+ * `lib/deposit.ts`), then signed and saved, then broadcast, so a reload at any point resumes
+ * the same deposit instead of starting a second one or losing the note's deposit secret.
+ */
+async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Advance<InTransfer>> {
+  const key = await loadOneTimeKey(ctx.vault, t.id);
+  if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
+  const value = BigInt(t.facts.noteValue ?? "0");
+  const pool = await openOneTimePool(ctx.vault, t.id);
+  let record = await loadDepositRecord(ctx.vault, t.id);
+
+  if (!record) {
+    const [balance, latest, pending] = await Promise.all([
+      publicClient.getBalance({ address: key.address }),
+      publicClient.getTransactionCount({ address: key.address }),
+      publicClient.getTransactionCount({ address: key.address, blockTag: "pending" }),
+    ]);
+    if (pending > latest) {
+      return { transfer: t, waitMs: 15 * SECOND, detail: "Registering the pool keystore" };
+    }
+    if (balance <= value) {
+      return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the BNB to arrive" };
+    }
+    // Registers the one-time keystore if needed, proves the deposit and saves the note.
+    record = await prepareDeposit(ctx.vault, t.id, pool, value);
+  }
+
+  if (t.step === "received") {
+    const check =
+      record.txHash && record.rawTx
+        ? await checkSignedSend(key.address, record.txHash, record.rawTx)
+        : NOT_SIGNED;
+    switch (resumeSignedSend(check)) {
+      case "send": {
+        const signed = await signTransfer(
+          key,
+          record.tx.to,
+          hexToBigInt(record.tx.value),
+          record.tx.data,
+        );
+        record = await recordDepositSent(ctx.vault, t.id, record, signed.hash, signed.raw);
+        await broadcast(signed.raw);
+        return save(
+          applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: signed.hash } }),
+          { waitMs: 15 * SECOND, detail: "Pool deposit sent" },
+        );
+      }
+      case "rebroadcast":
+        if ((await rebroadcast(record.rawTx as Hex)) === "dropped") {
+          // The nonce is unused, so signing again with it is safe; only one can land.
+          const cleared: DepositRecord = { pendingNote: record.pendingNote, tx: record.tx };
+          await ctx.vault.put(`deposit/${t.id}`, cleared);
+          return { transfer: t, waitMs: SECOND, detail: "Signing the pool deposit again" };
+        }
+        return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit sent again" };
+      case "wait":
+        return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit pending on BNB Chain" };
+      case "replaced": {
+        // An earlier signing of this deposit landed under another hash; the snapshot has it.
+        const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
+        if (!onChain) {
+          return { transfer: t, waitMs: MINUTE, detail: "Looking for the pool deposit" };
+        }
+        record = await recordDepositSent(ctx.vault, t.id, record, onChain.txHash);
+        break;
+      }
+      case "track":
+      case "reverted":
+        break;
+    }
+    t = applyEvent(t, "deposit_sent", Date.now(), {
+      facts: { depositTx: record.txHash as Hex },
+    });
+    await saveTransfer(ctx.vault, t);
+  }
+
+  const r = await settleDeposit(pool, record);
+  switch (r.state) {
+    case "pending":
+      return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit pending on BNB Chain" };
+    case "reverted":
+      return save(applyEvent(t, "fail", Date.now(), { error: "The pool deposit reverted." }));
+    case "confirmed":
+      await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
+      return save(
+        applyEvent(t, "deposit_confirmed", Date.now(), {
+          facts: {
+            noteCommitment: r.commitment,
+            poolLabel: r.label,
+            noteValue: r.value.toString(),
+          },
+        }),
+      );
+  }
 }

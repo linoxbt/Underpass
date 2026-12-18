@@ -19,6 +19,8 @@ import { holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { duration, fmtBnb, fmtZec, ago } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
+import { useProving } from "@/lib/use-proving";
+import { useSendTx } from "@/lib/use-send-tx";
 import { useZcashWallet } from "@/lib/zcash";
 
 export default function BridgeOutPage() {
@@ -52,6 +54,8 @@ function BridgeOutForm() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [hold, setHold] = useState(false);
+  const sendTx = useSendTx();
+  const proving = useProving();
   const holdHours = `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h`;
 
   const to = recipient || z.shieldedAddress || "";
@@ -160,12 +164,13 @@ function BridgeOutForm() {
           className="btn btn-primary mt-7 w-full py-3.5"
           disabled={!ready || busy}
           onClick={() => {
-            if (!s.vault || !s.pool || !s.owner || wei === null) return;
+            if (!s.vault || !s.pool || !s.owner || !sendTx || wei === null) return;
             setBusy(true);
             setErr(null);
             startBridgeOut(
               { vault: s.vault, pool: s.pool, owner: s.owner },
               { amountWei: wei, zcashRecipient: to, hold },
+              sendTx,
             )
               .then((t) => {
                 s.upsert(t);
@@ -177,7 +182,11 @@ function BridgeOutForm() {
               .finally(() => setBusy(false));
           }}
         >
-          {busy ? "Confirm in your wallet…" : "Deposit into the pool"}
+          {busy
+            ? proving
+              ? "Building the deposit proof…"
+              : "Confirm in your wallet…"
+            : "Deposit into the pool"}
         </button>
         {!s.pool && <p className="mt-3 text-sm text-dim">Opening your pool account…</p>}
         {err && <p className="mt-3 text-sm text-bad">{err}</p>}

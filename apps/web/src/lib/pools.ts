@@ -6,6 +6,7 @@ import {
 } from "@0xbow/privacy-pools-v2-sdk";
 import { numberToHex, type Address, type Hex, type WalletClient } from "viem";
 import { network } from "./network";
+import { sharedProver } from "./prover";
 import { loadRelayer } from "./relayer";
 import { bscRpcUrl } from "./rpc";
 import type { Vault } from "./vault";
@@ -33,7 +34,7 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
   const pools = network.privacyPools;
   if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
   const { info } = await loadRelayer();
-  const session = await PoolSessionBuilder.create({
+  const config = {
     chainId: network.bsc.id,
     rpcUrl: bscRpcUrl,
     ownerAddress: opts.owner,
@@ -52,7 +53,11 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
     aspUrl: pools.aspUrl,
     circuitGatewayUrls: [...DEFAULT_IPFS_GATEWAY_URLS],
     circuitManifest: DEFAULT_CIRCUIT_MANIFEST,
-  } as Parameters<typeof PoolSessionBuilder.create>[0]);
+  } as Parameters<typeof PoolSessionBuilder.create>[0];
+  // Proofs run in a Web Worker so the page stays responsive while they compute.
+  const session = await PoolSessionBuilder.fromConfig(config)
+    .withGroth16Prover(sharedProver())
+    .create();
   if (opts.vault) {
     const saved = await opts.vault.store.get<AccountExport>(opts.vault.name);
     if (saved) await session.importAccount(saved);

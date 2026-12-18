@@ -24,3 +24,9 @@ export async function saveOneTimeKey(vault: Vault, id: string, key: OneTimeKey):
 export async function loadOneTimeKey(vault: Vault, id: string): Promise<OneTimeKey | undefined> {
   return vault.get<OneTimeKey>(`otk/${id}`);
 }
+
+/** Removes a transfer that never sent anything (a declined deposit), with its records. */
+export async function discardTransfer(vault: Vault, id: string): Promise<void> {
+  await vault.delete(`transfer/${id}`);
+  await vault.delete(`deposit/${id}`);
+}

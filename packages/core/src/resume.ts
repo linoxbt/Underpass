@@ -65,24 +65,3 @@ export function isDroppedSendError(message: string): boolean {
     message,
   );
 }
-
-export type InDepositCheck = {
-  /** The one-time pool account already holds a note. */
-  hasNote: boolean;
-  /** The one-time address has a transaction in the mempool (keystore or deposit). */
-  pendingTx: boolean;
-  /** Wei on the one-time address. */
-  balance: bigint;
-  /** Wei the deposit needs, gas excluded. */
-  depositWei: bigint;
-};
-
-/**
- * Bridge in at `received`. A note already in the one-time pool account means the deposit
- * went through before a reload; record it rather than wait for BNB that was already spent.
- */
-export function resumeInDeposit(c: InDepositCheck): "record" | "deposit" | "wait" {
-  if (c.hasNote) return "record";
-  if (c.pendingTx) return "wait";
-  return c.balance > c.depositWei ? "deposit" : "wait";
-}
