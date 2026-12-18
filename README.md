@@ -10,6 +10,8 @@ That a bridge happened is still public. Underpass hides who is on each side by j
 
 No Underpass server holds keys or funds. The app is a static site; everything signs in your browser.
 
+**Live:** [underpass-ujjw.netlify.app](https://underpass-ujjw.netlify.app) (mainnet build).
+
 > Status: phases 0 to 13 are built. The full flows are code-complete but have not yet run end to end with real funds; see [What still needs funds](#what-still-needs-funds).
 
 ## How it works
@@ -44,16 +46,23 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 
 **Proofs run in a Web Worker.** Groth16 proving for deposits and withdrawals runs in `public/prover.worker.js`, built from `apps/web/src/lib/prover/prove.worker.ts` by `scripts/build-worker.mjs`, so the page stays responsive. Browsers without workers fall back to proving on the main thread.
 
-Every transfer is a state machine (`packages/core/src/machine.ts`) persisted in an encrypted IndexedDB vault, so a reload resumes where it stopped. Each transfer page has a **privacy receipt** listing every public event it left and what each can be paired with.
+Every transfer is a state machine (`packages/core/src/machine.ts`) persisted in an encrypted IndexedDB vault, so a reload resumes where it stopped. Each transfer page has a **privacy receipt** listing each public event the transfer has left so far and what an observer could pair it with. Events that haven't happened aren't listed, and the receipt says so in plain words when a step weakened the result: a ragequit, which is public, or an exit forced before the gate's 5 later deposits.
 
 ## Threat model
 
-| Hidden                                                | Public                                                                  |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| Which BSC wallet funds which Zcash wallet             | That your wallet deposited into Privacy Pools                           |
-| Your Zcash balance and history                        | The relayer's withdrawal and the 1Click deposit and payout              |
-| The swap's details on NEAR (confidential intents)     | Amounts on BNB Chain                                                    |
-| Which wallet owns a bridge-in note (one-time account) | Your IP address, to the RPC, ASP, relayer and 1Click your browser calls |
+| Hidden                                                | Public                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------- |
+| Which BSC wallet funds which Zcash wallet             | That your wallet deposited into Privacy Pools                       |
+| Your Zcash balance and history                        | The relayer's withdrawal and the 1Click deposit and payout          |
+| The swap's details on NEAR (confidential intents)     | Amounts on BNB Chain                                                |
+| Which wallet owns a bridge-in note (one-time account) | Your IP address, to the RPC, ASP, relayer, 1Click and the site host |
+
+What each service sees, beyond what is public:
+
+- **1Click** sees which one-time BSC address paid which Zcash address (bridge out), or which Zcash payment funded which one-time address (bridge in).
+- **The 0xbow relayer** sees the withdrawal's recipient and your IP address, not who deposited.
+- **The ASP** sees deposits, which are public anyway, and reviews them.
+- **The BSC RPC and the site host** (Netlify) see your IP address and which pages and addresses your browser asks about.
 
 Residual risks:
 
@@ -70,7 +79,7 @@ Residual risks:
 
 The landing page (`/`) stands alone. The app (`/app/*`) has a hamburger menu with: Bridge, Activity, Private exit, Pool, Privacy and Settings. A transfer's progress and receipt live at `/app/transfer?id=…`.
 
-The visual direction takes its cues from Penumbra's site (Awwwards Honorable Mention): near-black surfaces, a frosted glass card, uppercase display type with a lowercase phrase, `+` expanders and radial glows. Its theme tokens are MIT-licensed; no Penumbra brand assets are used. The logo is original: an arch crossing from violet (public BNB Chain) to teal (shielded Zcash) over its own faint reflection, which together read as the U of Underpass.
+The landing page takes its direction from the Minta template on the Framer marketplace: a near-black page, a single beam of light through an underpass arch, large display type, mono labels in small pills, grain, and sections that rise into view as you scroll. Everything is rebuilt from scratch; no Minta or Framer assets are used. The app pages are terse on purpose: a bridge card, a timeline, a receipt and the transfer's links. The logo is original: an arch crossing from violet (public BNB Chain) to teal (shielded Zcash) over its own faint reflection, which together read as the U of Underpass.
 
 ## Repository layout
 
@@ -141,7 +150,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 | 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run                                 |
 | 11  | Bridge in                                 | Code-complete; needs a funded run                                               |
 | 12  | Private exit                              | Code-complete; needs a funded run                                               |
-| 13  | Receipt, UI, threat model                 | Done; deploy waits for your go-ahead                                            |
+| 13  | Receipt, UI, threat model                 | Done: live on Netlify; receipt built from what each transfer did                |
 | 14  | Demo and submission                       | Drafts in `docs/`                                                               |
 
 ## What still needs funds
