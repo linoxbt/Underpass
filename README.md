@@ -51,7 +51,7 @@ Residual risks:
 - **Timing and amount on a quiet pool.** The BNB pool saw about 0.77 deposits a day in Phase 1, so the gate typically waits about a week. A forced early exit is allowed but warned against.
 - **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
 - **The 1Click partner key ships in the bundle.** Anyone can read it; the worst case is someone using its fee rate.
-- **Browser storage.** One-time keys live only in this browser's vault. Clearing site data before exiting a bridge-in note loses it.
+- **Browser storage.** One-time keys live only in this browser's vault, encrypted with a key derived from the BSC wallet's signature. Clearing site data loses them, and with them any funds they hold, unless you downloaded an encrypted backup from Settings; the backup opens only with the same wallet. Smart-contract and MPC wallets that sign the same message differently each time can't reopen the vault, and the app says so instead of showing an empty history.
 - **The private-shard hold is unproven with funds.** 1Click accepts the one-time key's signed payout intent (open question 6, checked from an empty account), but no funded payout has run, so the hold is off unless a build sets `NEXT_PUBLIC_ENABLE_HOLD=true`. Without it, the relayer withdrawal pairs with the 1Click payout by timing, as above.
 
 ## Pages
@@ -119,7 +119,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 | 0   | Foundation                                | Done                                            |
 | 1   | Day 1 probes                              | Done; Q4, Q5 and Q7 need funds                  |
 | 2   | Wallets (BSC and NoirWallet)              | Done                                            |
-| 3   | Encrypted local vault                     | Done                                            |
+| 3   | Encrypted local vault                     | Done: key check, encrypted backup and restore   |
 | 4   | Bridge state machine                      | Done, unit-tested                               |
 | 5   | 1Click client                             | Done                                            |
 | 6   | Privacy Pools deposit and notes           | Done                                            |

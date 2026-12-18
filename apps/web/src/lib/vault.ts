@@ -1,17 +1,64 @@
-import { hexToBytes, type Address, type Hex } from "viem";
+import { bytesToHex, hexToBytes, isHex, type Address, type Hex } from "viem";
 import { fromJson, toJson } from "./serialize";
 
 const DB_NAME = "underpass";
 const STORE = "vault";
+/** Bumped from v1 when key derivation started normalising the signature (Dec 18). */
+const KDF_SALT = "underpass/vault/v2";
+/** A fixed record whose only job is to prove the key is the one that wrote this vault. */
+const CHECK_NAME = "meta/check";
+const CHECK_VALUE = "underpass-vault-check";
+export const BACKUP_FORMAT = "underpass-vault-backup";
+
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+/** secp256k1 group order, for folding a high-s signature onto its low-s twin. */
+const SECP256K1_N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+
+/**
+ * The secret the vault key is derived from. A 65-byte ECDSA signature is reduced to r and
+ * low-s, so the same wallet key gives the same vault key whether a wallet encodes v as 27/28
+ * or 0/1 and whether it returns high-s or low-s. EIP-2098 compact signatures (64 bytes) get
+ * the same treatment. Anything else (a smart-contract wallet's EIP-1271 blob) is used as is;
+ * the check record then catches a wallet whose signature changes between visits.
+ */
+export function vaultSecret(signature: Hex): Uint8Array<ArrayBuffer> {
+  const raw = hexToBytes(signature);
+  if (raw.length !== 65 && raw.length !== 64) return new Uint8Array(raw);
+  const r = raw.slice(0, 32);
+  let s = BigInt(bytesToHex(raw.slice(32, 64)));
+  if (raw.length === 64) s &= (1n << 255n) - 1n; // drop the yParity bit
+  if (s > SECP256K1_N / 2n) s = SECP256K1_N - s;
+  const out = new Uint8Array(64);
+  out.set(r, 0);
+  out.set(hexToBytes(`0x${s.toString(16).padStart(64, "0")}`), 32);
+  return out;
+}
+
+/** Thrown when this wallet's signature does not open the vault it created on this device. */
+export class VaultKeyMismatchError extends Error {
+  constructor() {
+    super(
+      "This wallet's signature doesn't open the vault it created in this browser. " +
+        "Some smart-contract and MPC wallets sign differently each time; Underpass needs a " +
+        "wallet that gives the same signature for the same message.",
+    );
+    this.name = "VaultKeyMismatchError";
+  }
+}
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Another tab upgrading the schema must not be blocked by this one.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => reject(req.error ?? new Error("IndexedDB open failed"));
+    req.onblocked = () => reject(new Error("IndexedDB is blocked by another Underpass tab"));
   });
 }
 
@@ -29,10 +76,22 @@ function tx<T>(
 
 type Sealed = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
 
+/** An export of one owner's records. They stay sealed: reading them needs the same wallet. */
+export type VaultBackup = {
+  format: typeof BACKUP_FORMAT;
+  version: 1;
+  owner: Address;
+  createdAt: number;
+  records: { name: string; iv: Hex; data: Hex }[];
+};
+
+export type RestoreResult = { added: number; kept: number };
+
 /**
  * Encrypted key-value store in IndexedDB. The AES-GCM key comes from a wallet signature
  * through HKDF and never leaves memory, so stored one-time keys, pool account exports and
- * transfer records can't be read without the wallet signing again.
+ * transfer records can't be read without the wallet signing again. Each record's name and
+ * owner are bound in as associated data, so a sealed record can't be moved to another name.
  */
 export class Vault {
   private constructor(
@@ -42,18 +101,14 @@ export class Vault {
   ) {}
 
   static async open(owner: Address, signature: Hex): Promise<Vault> {
-    const ikm = await crypto.subtle.importKey(
-      "raw",
-      new Uint8Array(hexToBytes(signature)),
-      "HKDF",
-      false,
-      ["deriveKey"],
-    );
+    const ikm = await crypto.subtle.importKey("raw", vaultSecret(signature), "HKDF", false, [
+      "deriveKey",
+    ]);
     const key = await crypto.subtle.deriveKey(
       {
         name: "HKDF",
         hash: "SHA-256",
-        salt: enc.encode("underpass/vault/v1"),
+        salt: enc.encode(KDF_SALT),
         info: enc.encode(owner.toLowerCase()),
       },
       ikm,
@@ -61,33 +116,78 @@ export class Vault {
       false,
       ["encrypt", "decrypt"],
     );
-    return new Vault(await openDb(), key, owner);
+    const vault = new Vault(await openDb(), key, owner);
+    await vault.verifyKey();
+    return vault;
+  }
+
+  /**
+   * Proves the key matches what is stored before anything reads or writes. A first open
+   * writes the check record; a later open with a different key fails here, loudly, instead of
+   * showing an empty activity list or overwriting records it can't read.
+   */
+  private async verifyKey(): Promise<void> {
+    const check = await this.getSealed(CHECK_NAME);
+    if (check) {
+      if ((await this.tryOpen(CHECK_NAME, check)) !== CHECK_VALUE)
+        throw new VaultKeyMismatchError();
+      return;
+    }
+    // No check record: a new vault, or one written before the check existed.
+    const existing = await this.list("");
+    const first = existing[0];
+    if (first !== undefined) {
+      const sealed = await this.getSealed(first);
+      if (sealed && (await this.tryOpen(first, sealed)) === undefined) {
+        throw new VaultKeyMismatchError();
+      }
+    }
+    await this.put(CHECK_NAME, CHECK_VALUE);
   }
 
   private id(name: string): string {
     return `${this.owner.toLowerCase()}:${name}`;
   }
 
-  async put(name: string, value: unknown): Promise<void> {
+  private async seal(name: string, value: unknown): Promise<Sealed> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv, additionalData: enc.encode(this.id(name)) },
       this.key,
       enc.encode(toJson(value)),
     );
-    const sealed: Sealed = { iv, data };
+    return { iv, data };
+  }
+
+  /** Decrypts a sealed record, or undefined if this key (or this name) doesn't fit it. */
+  private async tryOpen<T>(name: string, sealed: Sealed): Promise<T | undefined> {
+    try {
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: sealed.iv, additionalData: enc.encode(this.id(name)) },
+        this.key,
+        sealed.data,
+      );
+      return fromJson<T>(dec.decode(plain));
+    } catch {
+      return undefined;
+    }
+  }
+
+  private getSealed(name: string): Promise<Sealed | undefined> {
+    return tx<Sealed | undefined>(this.db, "readonly", (s) => s.get(this.id(name)));
+  }
+
+  async put(name: string, value: unknown): Promise<void> {
+    const sealed = await this.seal(name, value);
     await tx(this.db, "readwrite", (s) => s.put(sealed, this.id(name)));
   }
 
   async get<T>(name: string): Promise<T | undefined> {
-    const sealed = await tx<Sealed | undefined>(this.db, "readonly", (s) => s.get(this.id(name)));
+    const sealed = await this.getSealed(name);
     if (!sealed) return undefined;
-    const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: sealed.iv, additionalData: enc.encode(this.id(name)) },
-      this.key,
-      sealed.data,
-    );
-    return fromJson<T>(dec.decode(plain));
+    const value = await this.tryOpen<T>(name, sealed);
+    if (value === undefined) throw new Error(`Vault record ${name} failed to decrypt`);
+    return value;
   }
 
   async delete(name: string): Promise<void> {
@@ -100,8 +200,93 @@ export class Vault {
     const own = this.id(prefix);
     return keys
       .filter((k): k is string => typeof k === "string" && k.startsWith(own))
-      .map((k) => k.slice(this.owner.length + 1));
+      .map((k) => k.slice(this.owner.length + 1))
+      .filter((n) => n !== CHECK_NAME);
   }
+
+  /** Every record of this owner, still encrypted, plus the check record a restore verifies. */
+  async exportBackup(now = Date.now()): Promise<VaultBackup> {
+    const names = [CHECK_NAME, ...(await this.list(""))];
+    const records: VaultBackup["records"] = [];
+    for (const name of names) {
+      const sealed = await this.getSealed(name);
+      if (!sealed) continue;
+      records.push({
+        name,
+        iv: bytesToHex(sealed.iv),
+        data: bytesToHex(new Uint8Array(sealed.data)),
+      });
+    }
+    return { format: BACKUP_FORMAT, version: 1, owner: this.owner, createdAt: now, records };
+  }
+
+  /**
+   * Adds the records of a backup that this browser lacks. Every record must decrypt under
+   * this wallet's key and its own name before anything is written; records already here are
+   * kept, since the local copy of a transfer is never older than a backup of it.
+   */
+  async restoreBackup(input: unknown): Promise<RestoreResult> {
+    const backup = parseBackup(input);
+    if (backup.owner.toLowerCase() !== this.owner.toLowerCase()) {
+      throw new Error(`This backup belongs to ${backup.owner}, not the connected wallet.`);
+    }
+    const checked: { name: string; sealed: Sealed }[] = [];
+    let hasCheck = false;
+    for (const r of backup.records) {
+      const sealed: Sealed = {
+        iv: new Uint8Array(hexToBytes(r.iv)),
+        data: new Uint8Array(hexToBytes(r.data)).buffer,
+      };
+      const value = await this.tryOpen(r.name, sealed);
+      if (value === undefined) {
+        throw r.name === CHECK_NAME
+          ? new VaultKeyMismatchError()
+          : new Error(
+              `Backup record ${r.name} doesn't decrypt with this wallet. Nothing restored.`,
+            );
+      }
+      if (r.name === CHECK_NAME) hasCheck = true;
+      else checked.push({ name: r.name, sealed });
+    }
+    if (!hasCheck) throw new Error("This backup has no check record. Nothing restored.");
+    let added = 0;
+    let kept = 0;
+    for (const { name, sealed } of checked) {
+      if (await this.getSealed(name)) {
+        kept++;
+        continue;
+      }
+      await tx(this.db, "readwrite", (s) => s.put(sealed, this.id(name)));
+      added++;
+    }
+    return { added, kept };
+  }
+}
+
+function parseBackup(input: unknown): VaultBackup {
+  const fail = (why: string): never => {
+    throw new Error(`Not an Underpass vault backup: ${why}.`);
+  };
+  if (!input || typeof input !== "object") return fail("not a JSON object");
+  const b = input as Partial<VaultBackup>;
+  if (b.format !== BACKUP_FORMAT) fail("wrong format");
+  if (b.version !== 1) fail(`unsupported version ${String(b.version)}`);
+  if (typeof b.owner !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.owner)) fail("bad owner");
+  if (!Array.isArray(b.records)) return fail("no records");
+  for (const r of b.records as unknown[]) {
+    const rec = r as Partial<VaultBackup["records"][number]> | null;
+    if (
+      !rec ||
+      typeof rec.name !== "string" ||
+      rec.name.length === 0 ||
+      !isHex(rec.iv, { strict: true }) ||
+      hexToBytes(rec.iv).length !== 12 ||
+      !isHex(rec.data, { strict: true })
+    ) {
+      fail("a record is malformed");
+    }
+  }
+  return b as VaultBackup;
 }
 
 /** The message the BSC wallet signs to unlock the vault. Fixed, so it reproduces the key. */

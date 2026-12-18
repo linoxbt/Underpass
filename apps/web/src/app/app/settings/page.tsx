@@ -2,6 +2,7 @@
 
 import { canBridge } from "@underpass/core";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
+import { VaultBackup } from "@/components/app/vault-backup";
 import { network } from "@/lib/network";
 import { hasPartnerKey } from "@/lib/oneclick";
 import { useSession } from "@/lib/session";
@@ -52,8 +53,9 @@ export default function SettingsPage() {
           <p className="max-w-3xl text-sm leading-relaxed text-dim">
             One-time keys, one-time pool accounts and transfer records are encrypted in this
             browser&apos;s IndexedDB with a key derived from your wallet&apos;s signature. Clearing
-            site data deletes them; a bridge-in note whose one-time key is gone cannot be exited.
-            Exit notes before you clear this browser.
+            site data deletes them, and a one-time key that is gone takes its funds with it.
+            Download a backup after you start a transfer: the file stays encrypted and only this
+            wallet can open it, here or in another browser.
           </p>
           <div className="mt-5 flex items-center gap-3">
             <span className="font-mono text-sm">{s.vault ? "unlocked" : "locked"}</span>
@@ -62,6 +64,9 @@ export default function SettingsPage() {
                 Lock now
               </button>
             )}
+          </div>
+          <div className="mt-6 border-t border-line pt-6">
+            <VaultBackup />
           </div>
         </Card>
       </div>
