@@ -22,12 +22,15 @@ import {
   type Transfer,
   canAutoRetry,
   READ_ONLY_STEPS,
+  acceptedFloor,
+  minOutAt,
+  rateFloor,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
 import { type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { env } from "../env";
-import { duration } from "../format";
+import { duration, fmtZec } from "../format";
 import { readHeldZec } from "../confidential";
 import { newOneTimeKey, oneTimeAccount, type OneTimeKey } from "../keys";
 import { network } from "../network";
@@ -49,7 +52,10 @@ import {
 } from "../deposit";
 import { findNote, savePool, type PoolSession } from "../pools";
 import {
+  archiveDraft,
   discardTransfer,
+  loadDiscarded,
+  restoreDiscarded,
   loadOneTimeKey,
   loadTransfer,
   saveOneTimeKey,
@@ -72,6 +78,7 @@ import {
   rebroadcast,
   checkSignedSend,
   errorMessage,
+  hasPendingTx,
   publicClient,
   walletPublicClient,
   signTransfer,
@@ -129,14 +136,25 @@ export type SendTx = (tx: PreparedTransaction) => Promise<Hex>;
  */
 export async function startBridgeOut(
   ctx: OutContext,
-  input: { amountWei: bigint; zcashRecipient: string; hold?: boolean },
+  input: {
+    amountWei: bigint;
+    zcashRecipient: string;
+    hold?: boolean;
+    /** The estimate the user saw: its ZEC out for its BNB in sets the rate floor. */
+    estimate?: { zecOut: bigint; swapIn: bigint };
+  },
   sendTx: SendTx,
 ): Promise<OutTransfer> {
   // Payouts go to shielded receivers only, whatever the caller passed.
   const zcashRecipient = shieldedPayoutAddress(input.zcashRecipient, network.network);
+  const floor = input.estimate && rateFloor(input.estimate.zecOut, input.estimate.swapIn);
+  if (!floor) {
+    throw new Error("No rate to hold the swap to yet. Wait for the estimate, then try again.");
+  }
   let t = createTransfer("out", network.network, newTransferId(), Date.now(), {
     amountIn: input.amountWei.toString(),
     zcashRecipient,
+    minZecPerBnb: floor.toString(),
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
   });
   await saveTransfer(ctx.vault, t);
@@ -195,7 +213,10 @@ export async function resumeDraftDeposit(
   if (!record) throw new Error("This transfer has no prepared deposit.");
   let sent = record;
   if (!record.txHash) {
-    const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
+    const activity = await loadPoolActivity({ fresh: true });
+    const onChain = findDeposit(activity, record.pendingNote.commitment as Hex);
+    // Sent again only when nothing suggests the first one is still on its way.
+    if (!onChain) await assertNoDepositInFlight(ctx.owner, t, "send it again");
     const hash = onChain ? onChain.txHash : await sendTx(record.tx);
     sent = await recordDepositSent(ctx.vault, t.id, record, hash);
   }
@@ -237,17 +258,59 @@ export function draftMayHaveDeposited(t: Transfer): t is OutTransfer {
   return t.direction === "out" && t.step === "draft" && Boolean(t.facts.noteCommitment);
 }
 
-/** Deletes a draft whose deposit never reached the chain. */
+/**
+ * Sets aside a draft whose deposit isn't on-chain. Its prepared deposit is kept, so the draft
+ * comes back if the deposit lands later ({@link reviveDiscardedDeposits}).
+ */
 export async function discardDraftOut(ctx: { vault: Vault }, t: OutTransfer): Promise<void> {
   if (t.step !== "draft") throw new Error("Only a deposit that was never sent can be discarded.");
   const record = await loadDepositRecord(ctx.vault, t.id);
-  if (record) {
-    const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
-    if (onChain) {
-      throw new Error("This deposit is on-chain. Use “Check deposit” to pick it up instead.");
+  if (!record) {
+    await discardTransfer(ctx.vault, t.id);
+    return;
+  }
+  const activity = await loadPoolActivity({ fresh: true });
+  if (findDeposit(activity, record.pendingNote.commitment as Hex)) {
+    throw new Error("This deposit is on-chain. Use “Check deposit” to pick it up instead.");
+  }
+  await assertNoDepositInFlight(ctx.vault.owner, t, "discard it");
+  await archiveDraft(ctx.vault, t);
+}
+
+/** Brings back discarded drafts whose deposit has since shown up in the pool. */
+export async function reviveDiscardedDeposits(vault: Vault): Promise<Transfer[]> {
+  const discarded = await loadDiscarded(vault);
+  if (discarded.length === 0) return [];
+  const activity = await loadPoolActivity();
+  const revived: Transfer[] = [];
+  for (const t of discarded) {
+    const record = await loadDepositRecord(vault, t.id);
+    if (record && findDeposit(activity, record.pendingNote.commitment as Hex)) {
+      revived.push(await restoreDiscarded(vault, t));
     }
   }
-  await discardTransfer(ctx.vault, t.id);
+  return revived;
+}
+
+/** How long after a deposit is prepared before it may be sent again or discarded. */
+const DRAFT_SETTLE_MS = 10 * MINUTE;
+
+/**
+ * Refuses while the first send may still be on its way: the deposit was prepared only
+ * minutes ago, or the wallet has a transaction the chain hasn't mined.
+ */
+async function assertNoDepositInFlight(owner: Address, t: Transfer, action: string) {
+  const age = Date.now() - t.updatedAt;
+  if (age < DRAFT_SETTLE_MS) {
+    throw new Error(
+      `Your wallet may still be sending this deposit. Wait ${duration((DRAFT_SETTLE_MS - age) / 1000)}, then ${action}.`,
+    );
+  }
+  if (await hasPendingTx(owner, walletPublicClient).catch(() => true)) {
+    throw new Error(
+      "Your wallet has a transaction BNB Chain hasn't mined yet. Let it confirm, or cancel it in your wallet, first.",
+    );
+  }
 }
 
 /** How long a deposit hash may stay unknown before the app looks for it under another hash. */
@@ -399,7 +462,25 @@ export async function advanceBridgeOut(
       }
 
       case "quoting":
-        return save(await pooled(ctx, () => quoteAndWithdraw(ctx, t)));
+        try {
+          return save(await pooled(ctx, () => quoteAndWithdraw(ctx, t)));
+        } catch (e) {
+          if (!(e instanceof RateBelowFloor)) throw e;
+          // Nothing was withdrawn. Show the user the rate on offer and keep checking.
+          const low = {
+            ...t,
+            facts: {
+              ...t.facts,
+              lowQuoteOut: e.amountOut.toString(),
+              lowQuoteIn: e.swapIn.toString(),
+            },
+            updatedAt: Date.now(),
+          };
+          return save(low, {
+            waitMs: 15 * MINUTE,
+            detail: `1Click offers ${fmtZec(e.amountOut.toString(), 4)} ZEC, below your floor of ${fmtZec(e.minOut.toString(), 4)}. Waiting for a better rate or your OK.`,
+          });
+        }
 
       case "withdrawing": {
         // Reached after a reload, or a relay call that errored without saying whether the
@@ -525,6 +606,35 @@ export async function advanceBridgeOut(
   }
 }
 
+/** A live quote under the user's rate floor; nothing was withdrawn. */
+export class RateBelowFloor extends Error {
+  constructor(
+    readonly amountOut: bigint,
+    readonly swapIn: bigint,
+    readonly minOut: bigint,
+  ) {
+    super("1Click's rate is below the floor this transfer was started with.");
+  }
+}
+
+/**
+ * The user accepts the rate 1Click offered below their floor: the floor moves to just under
+ * it, and the next quote goes ahead if the rate hasn't fallen further.
+ */
+export async function acceptLowQuote(vault: Vault, t: OutTransfer): Promise<OutTransfer> {
+  if (t.step !== "quoting" || !t.facts.lowQuoteOut || !t.facts.lowQuoteIn) {
+    throw new Error("There is no quote waiting for your OK.");
+  }
+  const floor = acceptedFloor(BigInt(t.facts.lowQuoteOut), BigInt(t.facts.lowQuoteIn));
+  if (!floor) throw new Error("That quote can't set a rate.");
+  const facts = { ...t.facts, minZecPerBnb: floor.toString() };
+  delete facts.lowQuoteOut;
+  delete facts.lowQuoteIn;
+  const next = { ...t, facts, updatedAt: Date.now() };
+  await saveTransfer(vault, next);
+  return next;
+}
+
 /**
  * Prepare the relayed withdrawal to a fresh one-time address, quote 1Click for what will
  * arrive there, then relay. Done in one go so the quote is fresh when the funds land.
@@ -585,8 +695,17 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
     throw new RelayerQuoteError("The relayer's quote expired while quoting 1Click.", true);
   }
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
+  // Nothing is withdrawn at a rate below the one the user agreed to. The quote waits for a
+  // better rate or for the user to accept this one.
+  const floor = t.facts.minZecPerBnb ? BigInt(t.facts.minZecPerBnb) : 0n;
+  if (floor > 0n && q.amountOut < minOutAt(swapIn, floor)) {
+    throw new RateBelowFloor(q.amountOut, swapIn, minOutAt(swapIn, floor));
+  }
 
-  let next = applyEvent(t, "quote_accepted", Date.now(), {
+  const passed = { ...t, facts: { ...t.facts } };
+  delete passed.facts.lowQuoteOut;
+  delete passed.facts.lowQuoteIn;
+  let next = applyEvent(passed, "quote_accepted", Date.now(), {
     facts: {
       oneTimeBscAddress: key.address,
       oneClickDepositAddress: q.depositAddress,

@@ -28,6 +28,9 @@ const OWNER = "0x00000000000000000000000000000000000000AA" as Address;
 const NOTE = 50_000_000_000_000_000n; // 0.05 BNB
 const RELAYER_FEE = 100_000_000_000_000n;
 const GAS_RESERVE = 2_000_000_000_000n;
+const SWAP_IN = NOTE - RELAYER_FEE - GAS_RESERVE;
+/** The estimate the user saw: the fake 1Click's rate. */
+const EST = { zecOut: 650_000n, swapIn: SWAP_IN };
 const HOUR = 3_600_000;
 
 type Status = { status: string; amountOut?: bigint; payoutTxHash?: string };
@@ -47,6 +50,8 @@ const world = {
   intents: [] as { payload: string; signature: string }[],
   relayError: undefined as Error | undefined,
   crashAfterSign: false,
+  /** The user's wallet has a transaction the chain hasn't mined. */
+  walletPending: false,
   nonce: 0,
   /** ZEC in the one-time key's Confidential Intents account; null when the read fails. */
   held: 650_000n as bigint | null,
@@ -214,6 +219,8 @@ vi.mock("./common", async (orig) => {
     waitForTransactionReceipt: () => Promise.resolve(null),
     // The reserve is two plain transfers at today's price (see transferGasReserve).
     getGasPrice: () => Promise.resolve(GAS_RESERVE / 2n / 21_000n),
+    getTransactionCount: ({ blockTag }: { blockTag: string }) =>
+      Promise.resolve(blockTag === "pending" && world.walletPending ? 8 : 7),
   };
   return {
     ...actual,
@@ -255,7 +262,15 @@ vi.mock("./common", async (orig) => {
   };
 });
 
-const { advanceBridgeOut, draftMayHaveDeposited, startBridgeOut } = await import("./out");
+const {
+  acceptLowQuote,
+  advanceBridgeOut,
+  discardDraftOut,
+  draftMayHaveDeposited,
+  resumeDraftDeposit,
+  reviveDiscardedDeposits,
+  startBridgeOut,
+} = await import("./out");
 const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
 
@@ -300,14 +315,18 @@ async function tick(id: string) {
 }
 
 /** Lets the deposit land on-chain and the ASP approve it, with a gate that is already open. */
-async function depositedAndApproved(hold = false) {
+async function depositedAndApproved(hold = false, estimate = EST) {
   const send = vi.fn((tx: { value: Hex }) => {
     const h = hex(1000 + seq);
     world.receipts.set(h, "success");
     expect(BigInt(tx.value)).toBe(NOTE);
     return Promise.resolve(h);
   });
-  const t = await startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full, hold }, send);
+  const t = await startBridgeOut(
+    ctx(),
+    { amountWei: NOTE, zcashRecipient: ua.full, hold, estimate },
+    send,
+  );
   expect(send).toHaveBeenCalledTimes(1);
   expect(t.step).toBe("awaiting_asp");
   const commitment = t.facts.noteCommitment as Hex;
@@ -347,6 +366,7 @@ beforeEach(() => {
   world.intents = [];
   world.relayError = undefined;
   world.crashAfterSign = false;
+  world.walletPending = false;
   world.held = 650_000n;
 });
 afterEach(() => {
@@ -672,7 +692,7 @@ describe("bridge out, end to end", () => {
       Promise.reject(Object.assign(new Error("User rejected the request."), { code: 4001 })),
     );
     await expect(
-      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full }, send),
+      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full, estimate: EST }, send),
     ).rejects.toThrow(/declined/);
     expect(await vault.list("transfer/")).toEqual([]);
     expect(await vault.list("deposit/")).toEqual([]);
@@ -682,7 +702,7 @@ describe("bridge out, end to end", () => {
     // The wallet broadcasts, then its answer is lost (an RPC error, a closed popup).
     const send = vi.fn(() => Promise.reject(new Error("HTTP request failed.")));
     await expect(
-      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full }, send),
+      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full, estimate: EST }, send),
     ).rejects.toThrow(/HTTP request failed/);
     const [id] = (await vault.list("transfer/")).map((k) => k.replace("transfer/", ""));
     const draft = (await loadTransfer(vault, id!)) as OutTransfer;
@@ -709,10 +729,86 @@ describe("bridge out, end to end", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("guards a draft's re-send and discard, and brings a discarded draft back if it lands", async () => {
+    const send = vi.fn(() => Promise.reject(new Error("HTTP request failed.")));
+    await expect(
+      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full, estimate: EST }, send),
+    ).rejects.toThrow(/HTTP request failed/);
+    const [id] = (await vault.list("transfer/")).map((k) => k.replace("transfer/", ""));
+    let draft = (await loadTransfer(vault, id!)) as OutTransfer;
+
+    // Minutes after the wallet was asked: its first send may still be on the way.
+    const resend = vi.fn(() => Promise.resolve(hex(77)));
+    await expect(resumeDraftDeposit(ctx(), draft, resend)).rejects.toThrow(/may still be sending/);
+    await expect(discardDraftOut(ctx(), draft)).rejects.toThrow(/may still be sending/);
+
+    // Later, but the wallet still has a transaction pending.
+    draft = { ...draft, updatedAt: Date.now() - 11 * 60_000 };
+    await saveTransfer(vault, draft);
+    world.walletPending = true;
+    await expect(resumeDraftDeposit(ctx(), draft, resend)).rejects.toThrow(/hasn't mined/);
+    await expect(discardDraftOut(ctx(), draft)).rejects.toThrow(/hasn't mined/);
+    expect(resend).not.toHaveBeenCalled();
+
+    // Nothing pending: the draft is set aside, its prepared deposit kept.
+    world.walletPending = false;
+    await discardDraftOut(ctx(), draft);
+    expect(await vault.list("transfer/")).toEqual([]);
+    expect(await vault.list("deposit/")).toEqual([`deposit/${id!}`]);
+    expect(await reviveDiscardedDeposits(vault)).toEqual([]);
+
+    // The wallet's send lands after all: the draft comes back and is adopted.
+    world.deposits.push({
+      commitment: draft.facts.noteCommitment as Hex,
+      asset: NATIVE,
+      timestamp: Math.floor(Date.now() / 1000),
+      txHash: hex(616_161),
+    });
+    const back = await reviveDiscardedDeposits(vault);
+    expect(back.map((t) => t.id)).toEqual([id]);
+    expect(await vault.list("discarded/")).toEqual([]);
+    world.receipts.set(hex(616_161), "success");
+    const r = await tick(id!);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(r.transfer.facts.depositTx).toBe(hex(616_161));
+  });
+
+  it("sends a prepared deposit again only once nothing suggests the first is on its way", async () => {
+    const send = vi.fn(() => Promise.reject(new Error("HTTP request failed.")));
+    await expect(
+      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full, estimate: EST }, send),
+    ).rejects.toThrow();
+    const [id] = (await vault.list("transfer/")).map((k) => k.replace("transfer/", ""));
+    const draft = {
+      ...((await loadTransfer(vault, id!)) as OutTransfer),
+      updatedAt: Date.now() - 11 * 60_000,
+    };
+    await saveTransfer(vault, draft);
+    const resend = vi.fn((tx: { value: Hex }) => {
+      expect(BigInt(tx.value)).toBe(NOTE);
+      const h = hex(88_888);
+      world.receipts.set(h, "success");
+      world.deposits.push({
+        commitment: draft.facts.noteCommitment as Hex,
+        asset: NATIVE,
+        timestamp: Math.floor(Date.now() / 1000),
+        txHash: h,
+      });
+      return Promise.resolve(h);
+    });
+    const t = await resumeDraftDeposit(ctx(), draft, resend);
+    expect(resend).toHaveBeenCalledTimes(1);
+    expect(t.step).toBe("awaiting_asp");
+  });
+
   it("moves on from a deposit the ASP lists while the RPC can't read its receipt", async () => {
     world.rpcDown = true;
     const send = vi.fn(() => Promise.resolve(hex(515_151)));
-    const t = await startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full }, send);
+    const t = await startBridgeOut(
+      ctx(),
+      { amountWei: NOTE, zcashRecipient: ua.full, estimate: EST },
+      send,
+    );
     expect(t.step).toBe("depositing");
 
     // Not in the snapshot yet: it waits, and says the RPC is the problem.
@@ -732,12 +828,56 @@ describe("bridge out, end to end", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("doesn't withdraw at a rate below the floor until the user accepts it", async () => {
+    // The user saw 1,000,000 zats for this amount; 1Click now offers 650,000.
+    const { t, commitment, nowSec } = await depositedAndApproved(false, {
+      zecOut: 1_000_000n,
+      swapIn: SWAP_IN,
+    });
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    let r = await tick(t.id);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    expect(r.detail).toMatch(/below your floor/);
+    expect(r.waitMs).toBeGreaterThan(0);
+    expect(world.relayed).toEqual([]);
+    expect(r.transfer.facts.lowQuoteOut).toBe("650000");
+
+    // Still low on the next check: still nothing withdrawn.
+    r = await tick(t.id);
+    expect(world.relayed).toEqual([]);
+
+    // The user accepts the rate on offer: the next quote goes ahead.
+    await acceptLowQuote(vault, (await loadTransfer(vault, t.id)) as OutTransfer);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    expect(world.relayed).toHaveLength(1);
+    expect(r.transfer.facts.lowQuoteOut).toBeUndefined();
+  });
+
+  it("refuses to start without an estimate to set the rate floor", async () => {
+    const send = vi.fn();
+    await expect(
+      startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full }, send),
+    ).rejects.toThrow(/estimate/);
+    expect(send).not.toHaveBeenCalled();
+    expect(await vault.list("transfer/")).toEqual([]);
+  });
+
   it("refuses a transparent Zcash address before anything is signed", async () => {
     const send = vi.fn();
     await expect(
       startBridgeOut(
         ctx(),
-        { amountWei: NOTE, zcashRecipient: "t1Rv4exT7bqhZqi2j7xz8bUHDMxwosrjADU" },
+        {
+          amountWei: NOTE,
+          zcashRecipient: "t1Rv4exT7bqhZqi2j7xz8bUHDMxwosrjADU",
+          estimate: EST,
+        },
         send,
       ),
     ).rejects.toThrow();

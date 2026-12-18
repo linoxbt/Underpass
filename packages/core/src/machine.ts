@@ -170,7 +170,15 @@ export function canAutoRetry(t: Transfer): boolean {
  * checks the balance.
  */
 export function needsSweep(t: Transfer): boolean {
-  if (t.step === "failed") return Boolean(t.facts.oneTimeBscAddress);
+  // A failure while ZEC is held on NEAR's private shard leaves only gas on the one-time
+  // address; recovering that would end the transfer and lose track of the held ZEC.
+  if (t.step === "failed") {
+    return (
+      Boolean(t.facts.oneTimeBscAddress) &&
+      t.resumeStep !== "holding" &&
+      t.resumeStep !== "paying_out"
+    );
+  }
   return t.direction === "out" ? t.step === "refunded" : t.step === "exited";
 }
 
@@ -224,6 +232,11 @@ export type TransferFacts = {
   payoutDepositAddress?: string;
   payoutIntentHash?: string;
   payoutAttempts?: number;
+  /** Bridge out: the least ZEC the user accepts, in zatoshi per 1 BNB (see rate.ts). */
+  minZecPerBnb?: string;
+  /** A live quote below that floor, waiting for the user's OK: zatoshi out and wei in. */
+  lowQuoteOut?: string;
+  lowQuoteIn?: string;
 };
 
 export type HistoryEntry<S extends string> = { step: S; at: number; event: string; note?: string };

@@ -63,6 +63,7 @@ export function leafSeed(rows: SnapshotLeaf[] | undefined, toBlock: bigint): Lea
 }
 
 const TTL_MS = 60_000;
+const SNAPSHOT_TIMEOUT_MS = 60_000;
 let cache: { at: number; value: Promise<PoolActivity> } | undefined;
 
 /**
@@ -70,13 +71,15 @@ let cache: { at: number; value: Promise<PoolActivity> } | undefined;
  * privacy receipt count from this, so no archive RPC is needed (Phase 1 finding). Its tree
  * leaves also seed each pool session, so the SDK reads only recent blocks from the chain.
  */
-export function loadPoolActivity(): Promise<PoolActivity> {
-  if (cache && Date.now() - cache.at < TTL_MS) return cache.value;
+export function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolActivity> {
+  if (!opts.fresh && cache && Date.now() - cache.at < TTL_MS) return cache.value;
   const value = (async () => {
     const pools = network.privacyPools;
     if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
     const url = `${pools.aspUrl}/${String(network.bsc.id)}/public/event-snapshot/payload?entrypoint=${pools.contracts.entrypoint}`;
-    const res = await fetch(url);
+    // The snapshot is built live and runs to about a megabyte; a hung request must not stall
+    // the runner, which waits on it.
+    const res = await fetch(url, { signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`ASP snapshot: HTTP ${String(res.status)}`);
     const snap = (await res.json()) as Snapshot;
     const snapshotBlock = BigInt(snap.snapshotBlockNumber);

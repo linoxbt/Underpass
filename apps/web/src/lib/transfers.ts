@@ -41,6 +41,29 @@ export async function loadOneTimeKey(vault: Vault, id: string): Promise<OneTimeK
   return vault.get<OneTimeKey>(`otk/${id}`);
 }
 
+/**
+ * Sets aside a draft the user discarded. Its prepared deposit stays: if that deposit reaches
+ * the chain after all (a wallet that sent it late), the draft comes back and is picked up.
+ */
+export async function archiveDraft(vault: Vault, t: Transfer): Promise<void> {
+  await vault.put(`discarded/${t.id}`, t);
+  await vault.delete(`transfer/${t.id}`);
+}
+
+export async function loadDiscarded(vault: Vault): Promise<Transfer[]> {
+  const names = await vault.list("discarded/");
+  const all = await Promise.all(names.map((n) => vault.get<Transfer>(n)));
+  return all.filter((t): t is Transfer => Boolean(t));
+}
+
+/** Brings a discarded draft back, written before the archived copy is removed. */
+export async function restoreDiscarded(vault: Vault, t: Transfer): Promise<Transfer> {
+  const back = { ...t, updatedAt: Date.now() };
+  await vault.put(`transfer/${t.id}`, back);
+  await vault.delete(`discarded/${t.id}`);
+  return back;
+}
+
 /** Removes a transfer that never sent anything (a declined deposit), with its records. */
 export async function discardTransfer(vault: Vault, id: string): Promise<void> {
   await vault.delete(`transfer/${id}`);

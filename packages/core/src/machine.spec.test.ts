@@ -294,6 +294,17 @@ describe("refund paths", () => {
     expect(applyEvent(inFailed, "swept", 60).step).toBe("swept");
   });
 
+  it("a failure while ZEC is held privately is not swept, so the held ZEC isn't lost track of", () => {
+    for (const step of ["holding", "paying_out"] as const) {
+      const failed = applyEvent(outAt(step), "fail", 50, {
+        facts: { oneTimeBscAddress: "0x1" },
+        error: "x",
+      });
+      expect(failed.resumeStep).toBe(step);
+      expect(needsSweep(failed)).toBe(false);
+    }
+  });
+
   it("a bridge-in note exits through exiting to withdrawn, or back to in_pool", () => {
     const t = inAt("in_pool");
     expect(isTerminal(t)).toBe(false);

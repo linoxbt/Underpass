@@ -77,6 +77,8 @@ function Bridge() {
   const [quoted, setQuoted] = useState<{
     key: string;
     zec?: bigint;
+    /** Bridge out: the BNB the estimate swapped, for the rate floor. */
+    swapIn?: bigint;
     seconds?: number | null;
     err?: string;
   } | null>(null);
@@ -124,7 +126,11 @@ function Bridge() {
     const h = window.setTimeout(() => {
       const q =
         dir === "out"
-          ? estimateBridgeOut(wei).then((r) => ({ zec: r.zecOut, seconds: r.seconds }))
+          ? estimateBridgeOut(wei).then((r) => ({
+              zec: r.zecOut,
+              swapIn: r.swapIn,
+              seconds: r.seconds,
+            }))
           : estimateBridgeIn(wei).then((r) => ({ zec: r.zecIn, seconds: r.seconds }));
       q.then((r) => live && setQuoted({ key: quoteKey, ...r })).catch(
         (e: unknown) => live && setQuoted({ key: quoteKey, err: firstLine(e) }),
@@ -185,6 +191,9 @@ function Bridge() {
       label: "Finish your open deposit",
       run: () => watch(openDeposit.id, "out"),
     };
+  else if (dir === "out" && (current?.zec === undefined || current.swapIn === undefined))
+    // The estimate sets the rate floor: no bridge out until there is one.
+    action = { label: current?.err ? "No rate right now" : "Getting a rate…" };
   else if (dir === "out")
     action = {
       label: "Bridge to Zcash",
@@ -194,7 +203,15 @@ function Bridge() {
             throw new Error("Not ready");
           const t = await startBridgeOut(
             { vault: s.vault, pool: s.pool, owner: s.owner },
-            { amountWei: wei, zcashRecipient: payout.address, hold },
+            {
+              amountWei: wei,
+              zcashRecipient: payout.address,
+              hold,
+              // The rate the user saw sets the least ZEC the swap may give days later.
+              ...(current?.zec !== undefined && current.swapIn !== undefined
+                ? { estimate: { zecOut: current.zec, swapIn: current.swapIn } }
+                : {}),
+            },
             sendTx,
           );
           s.upsert(t);

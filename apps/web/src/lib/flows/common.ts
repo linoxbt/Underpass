@@ -121,10 +121,13 @@ export function zcashCertainlyNotSent(e: unknown): boolean {
 }
 
 /** Whether `address` has a transaction in the mempool that hasn't been mined yet. */
-export async function hasPendingTx(address: Address): Promise<boolean> {
+export async function hasPendingTx(
+  address: Address,
+  client: PublicClient = publicClient,
+): Promise<boolean> {
   const [pending, latest] = await Promise.all([
-    publicClient.getTransactionCount({ address, blockTag: "pending" }),
-    publicClient.getTransactionCount({ address, blockTag: "latest" }),
+    client.getTransactionCount({ address, blockTag: "pending" }),
+    client.getTransactionCount({ address, blockTag: "latest" }),
   ]);
   return pending > latest;
 }

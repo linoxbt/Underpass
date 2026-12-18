@@ -23,7 +23,7 @@ import { watchAccount } from "wagmi/actions";
 import type { Advance } from "./flows/common";
 import { walletPublicClient } from "./flows/common";
 import { advanceBridgeIn, closeOneTimePools } from "./flows/in";
-import { advanceBridgeOut, draftMayHaveDeposited } from "./flows/out";
+import { advanceBridgeOut, draftMayHaveDeposited, reviveDiscardedDeposits } from "./flows/out";
 import { deriveProtocolKeys, poolKeysTypedData } from "./keys";
 import { network } from "./network";
 import { NOTIFY_CHANGED, syncWatches } from "./notify";
@@ -241,6 +241,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [transfers, vault, pool, live, paused, upsert, address]);
+
+  // A discarded draft whose deposit reached the chain after all comes back, so its funds
+  // aren't left in the pool unseen. Checked on unlock and every 10 minutes.
+  useEffect(() => {
+    if (!vault) return;
+    const run = () =>
+      void reviveDiscardedDeposits(vault)
+        .then((back) => back.forEach(upsert))
+        .catch(() => undefined);
+    run();
+    const id = window.setInterval(run, 10 * 60_000);
+    return () => window.clearInterval(id);
+  }, [vault, upsert]);
 
   // Keep this device's ready-notification watches in step with the unlocked transfers, and
   // again every 10 minutes for deposits the ASP hadn't listed yet. Locked means unknown, so a

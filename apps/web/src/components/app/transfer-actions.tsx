@@ -15,18 +15,25 @@ import { ExtLink, Notice } from "@/components/app/ui";
 import { exitKnown, hasExited } from "@/lib/flows/exit";
 import { bscTx, fmtZec, short } from "@/lib/format";
 import { fundBridgeIn, fundingInFlight, ragequitIn } from "@/lib/flows/in";
-import { discardDraftOut, ragequitOut, resumeDraftDeposit, retryOut } from "@/lib/flows/out";
+import {
+  acceptLowQuote,
+  discardDraftOut,
+  ragequitOut,
+  resumeDraftDeposit,
+  retryOut,
+} from "@/lib/flows/out";
 import { withTransferLock } from "@/lib/locks";
 import { sweepOneTime } from "@/lib/flows/sweep";
 import { loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
-import { useZcashWallet } from "@/lib/zcash";
+import { useConnectZcash, useZcashWallet } from "@/lib/zcash";
 
 /** The buttons a transfer needs from its user at its current step, if any. */
 export function TransferActions({ t }: { t: Transfer }) {
   const s = useSession();
   const z = useZcashWallet();
+  const connectZcash = useConnectZcash();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sweepTo, setSweepTo] = useState("");
@@ -61,140 +68,12 @@ export function TransferActions({ t }: { t: Transfer }) {
   const vault = s.vault;
   if (!vault) return null;
 
-  let body: ReactNode = null;
-  if (s.paused.has(t.id)) {
-    body = (
-      <>
-        <Notice tone="warn">
-          Restored from a backup and paused. Resume only if no other browser is still working on
-          this transfer.
-        </Notice>
-        <button
-          type="button"
-          className="btn btn-primary mt-4"
-          disabled={busy}
-          onClick={() => void s.resume(t.id)}
-        >
-          Resume in this browser
-        </button>
-      </>
-    );
-  } else if (t.step === "failed") {
-    body = (
-      <>
-        <Notice tone="bad">{t.error}</Notice>
-        <button
-          type="button"
-          className="btn btn-ghost mt-4"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              // Bridge out clears its payout attempt count when it resumes a held payout.
-              const n = t.direction === "out" ? retryOut(t) : applyEvent(t, "retry", Date.now());
-              await saveTransfer(vault, n);
-              return n;
-            })
-          }
-        >
-          Try again from “{t.resumeStep}”
-        </button>
-      </>
-    );
-  } else if (t.direction === "out" && t.step === "draft") {
-    body = (
-      <>
-        <Notice tone="warn">Deposit not seen yet.</Notice>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy || !s.pool || !sendTx || !s.owner}
-            onClick={() =>
-              run(async () => {
-                if (!s.pool || !sendTx || !s.owner) throw new Error("Unlock and connect first.");
-                return resumeDraftDeposit(
-                  { vault, pool: s.pool, owner: s.owner },
-                  t as OutTransfer,
-                  sendTx,
-                );
-              })
-            }
-          >
-            Check deposit
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              setErr(null);
-              withTransferLock(t.id, () => discardDraftOut({ vault }, t as OutTransfer))
-                .then(async () => {
-                  await s.refresh();
-                  router.push("/app/activity");
-                })
-                .catch((e: unknown) =>
-                  setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
-                )
-                .finally(() => setBusy(false));
-            }}
-          >
-            Discard
-          </button>
-        </div>
-      </>
-    );
-  } else if (t.direction === "in" && t.step === "funding") {
-    body = (
-      <>
-        <p className="text-sm text-dim">
-          <span className="font-mono text-fg">{fmtZec(t.facts.amountIn, 8)}</span>
-          {t.facts.oneClickDeadline
-            ? ` · by ${new Date(t.facts.oneClickDeadline).toLocaleTimeString()}`
-            : ""}
-        </p>
-        {fundingInFlight(t as InTransfer) && !busy ? (
-          <p className="mt-4 text-sm text-dim">Looking for your ZEC at 1Click…</p>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-primary mt-4 w-full"
-            disabled={busy || !z.isConnected}
-            onClick={() => run(() => fundBridgeIn({ vault }, t as InTransfer, z))}
-          >
-            {busy ? "Confirm in NoirWallet…" : z.isConnected ? "Send ZEC" : "Connect NoirWallet"}
-          </button>
-        )}
-      </>
-    );
-  } else if (t.step === "rejected") {
-    body = (
-      <>
-        <Notice tone="warn">Declined by the ASP. Ragequit returns it publicly.</Notice>
-        <button
-          type="button"
-          className="btn btn-ghost mt-4"
-          disabled={busy || (t.direction === "out" && !s.pool)}
-          onClick={() =>
-            run(() =>
-              t.direction === "out" && s.pool && s.owner
-                ? ragequitOut({ vault, pool: s.pool, owner: s.owner }, t as OutTransfer)
-                : ragequitIn({ vault }, t as InTransfer),
-            )
-          }
-        >
-          Ragequit
-        </button>
-      </>
-    );
-  } else if (needsSweep(t)) {
+  /** Moving BNB left on a one-time address to an address the user picks. */
+  const sweepPanel = (lead: ReactNode) => {
     const pending = Boolean(t.facts.sweepTx);
-    body = (
+    return (
       <>
-        <Notice tone="warn">
-          {t.direction === "out" ? "Swap refunded." : "Ragequit done."} Send it to a fresh address.
-        </Notice>
+        <Notice tone="warn">{lead}</Notice>
         {pending ? (
           <p className="mt-4 text-sm text-dim">
             Recovery sent to{" "}
@@ -260,6 +139,175 @@ export function TransferActions({ t }: { t: Transfer }) {
           )}
         </details>
       </>
+    );
+  };
+
+  let body: ReactNode = null;
+  if (s.paused.has(t.id)) {
+    body = (
+      <>
+        <Notice tone="warn">
+          Restored from a backup and paused. Resume only if no other browser is still working on
+          this transfer.
+        </Notice>
+        <button
+          type="button"
+          className="btn btn-primary mt-4"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setErr(null);
+            s.resume(t.id)
+              .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Resume in this browser
+        </button>
+      </>
+    );
+  } else if (t.step === "failed") {
+    body = (
+      <>
+        <Notice tone="bad">{t.error}</Notice>
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              // Bridge out clears its payout attempt count when it resumes a held payout.
+              const n = t.direction === "out" ? retryOut(t) : applyEvent(t, "retry", Date.now());
+              await saveTransfer(vault, n);
+              return n;
+            })
+          }
+        >
+          Try again from “{t.resumeStep}”
+        </button>
+        {needsSweep(t) && (
+          <div className="mt-6">
+            {sweepPanel("BNB is still on this transfer's one-time address. You can move it out.")}
+          </div>
+        )}
+      </>
+    );
+  } else if (t.direction === "out" && t.step === "draft") {
+    body = (
+      <>
+        <Notice tone="warn">Deposit not seen yet.</Notice>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy || !s.pool || !sendTx || !s.owner}
+            onClick={() =>
+              run(async () => {
+                if (!s.pool || !sendTx || !s.owner) throw new Error("Unlock and connect first.");
+                return resumeDraftDeposit(
+                  { vault, pool: s.pool, owner: s.owner },
+                  t as OutTransfer,
+                  sendTx,
+                );
+              })
+            }
+          >
+            Check deposit
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setErr(null);
+              withTransferLock(t.id, () => discardDraftOut({ vault }, t as OutTransfer))
+                .then(async () => {
+                  await s.refresh();
+                  router.push("/app/activity");
+                })
+                .catch((e: unknown) =>
+                  setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
+                )
+                .finally(() => setBusy(false));
+            }}
+          >
+            Discard
+          </button>
+        </div>
+      </>
+    );
+  } else if (t.direction === "in" && t.step === "funding") {
+    body = (
+      <>
+        <p className="text-sm text-dim">
+          <span className="font-mono text-fg">{fmtZec(t.facts.amountIn, 8)}</span>
+          {t.facts.oneClickDeadline
+            ? ` · by ${new Date(t.facts.oneClickDeadline).toLocaleTimeString()}`
+            : ""}
+        </p>
+        {fundingInFlight(t as InTransfer) && !busy ? (
+          <p className="mt-4 text-sm text-dim">Looking for your ZEC at 1Click…</p>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary mt-4 w-full"
+            disabled={busy}
+            onClick={() =>
+              z.isConnected
+                ? run(() => fundBridgeIn({ vault }, t as InTransfer, z))
+                : void connectZcash().catch((e: unknown) =>
+                    setErr(e instanceof Error ? e.message : String(e)),
+                  )
+            }
+          >
+            {busy ? "Confirm in NoirWallet…" : z.isConnected ? "Send ZEC" : "Connect NoirWallet"}
+          </button>
+        )}
+      </>
+    );
+  } else if (t.direction === "out" && t.step === "quoting" && t.facts.lowQuoteOut) {
+    body = (
+      <>
+        <Notice tone="warn">
+          1Click offers {fmtZec(t.facts.lowQuoteOut, 4)} ZEC, below the rate you started with.
+          Underpass keeps checking for a better one.
+        </Notice>
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy}
+          onClick={() => run(() => acceptLowQuote(vault, t as OutTransfer))}
+        >
+          Accept {fmtZec(t.facts.lowQuoteOut, 4)} ZEC
+        </button>
+      </>
+    );
+  } else if (t.step === "rejected") {
+    body = (
+      <>
+        <Notice tone="warn">Declined by the ASP. Ragequit returns it publicly.</Notice>
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy || (t.direction === "out" && !s.pool)}
+          onClick={() =>
+            run(() =>
+              t.direction === "out" && s.pool && s.owner
+                ? ragequitOut({ vault, pool: s.pool, owner: s.owner }, t as OutTransfer)
+                : ragequitIn({ vault }, t as InTransfer),
+            )
+          }
+        >
+          Ragequit
+        </button>
+      </>
+    );
+  } else if (needsSweep(t)) {
+    body = sweepPanel(
+      <>
+        {t.direction === "out" ? "Swap refunded." : "Ragequit done."} Send it to a fresh address.
+      </>,
     );
   } else if (t.direction === "in" && t.step === "in_pool" && !hasExited(t)) {
     body = (
