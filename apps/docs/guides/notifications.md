@@ -1,0 +1,48 @@
+# Ready notifications
+
+<p class="lead">A bridge spends most of its time waiting for the pool. Turn on notifications and you can close Underpass: your phone or computer tells you when the bridge is ready to finish.</p>
+
+## Turn them on
+
+1. Start a bridge. While it waits for ASP review or the anonymity gate, the Bridge page shows **Notify me when it's ready**.
+2. Press it and allow notifications when your browser asks.
+
+You can also switch them on or off in **Settings → Notifications**. Each device is set up on its own.
+
+::: tip iPhone and iPad
+Safari only delivers notifications to a site on the Home Screen. Tap **Share → Add to Home Screen**, open Underpass from the new icon, and turn notifications on there.
+:::
+
+## What you'll get
+
+| Notification                   | When                                                                  |
+| ------------------------------ | --------------------------------------------------------------------- |
+| Bridge waiting for the pool    | Quietly, when the pool changes or every few hours. It shows progress. |
+| Your bridge is ready to finish | When the 24 hours have passed and 5 later deposits have arrived.      |
+| Ready for a private exit       | When a bridge-in note has passed the same gate.                       |
+
+The ready notification rings again every 6 hours while the bridge is still waiting for you.
+
+## Finishing the bridge
+
+Tap the notification. Underpass opens on that transfer.
+
+1. Unlock with your wallet.
+2. Keep the tab open for a few minutes. Underpass gets a quote, the relayer withdraws, and 1Click swaps to ZEC.
+
+Finishing needs your vault, so it can't happen without you. That's deliberate: Privacy Pools only accepts a withdrawal proof built against the latest ASP list, so the proof can't be made in advance, and handing the keys to a server would let that server take the funds and see which deposit became which payout.
+
+## What the notification service sees
+
+Underpass runs one small service for this, on Netlify.
+
+- **It knows:** that a device asked for notifications, the push address its browser gave (from Google, Mozilla, Apple or Microsoft), and the time and IP address of that request.
+- **It doesn't know:** which deposit, transfer, wallet or Zcash address is yours. Every device receives the same message: the times of recent public BNB deposits into the pool. Your device checks them against its own list and decides what to show.
+
+Your device's list holds only each transfer's id, its kind and when its deposit was made. It stays on the device, outside the vault, because the browser needs it while the vault is locked.
+
+When nothing is waiting any more, the device unsubscribes on its own. Turning notifications off removes the subscription and the list.
+
+::: warning Timing
+Subscribing just after your deposit, from the same IP address, hints that you made one of the deposits around then. If that matters, turn notifications on later in the wait, or use a VPN.
+:::

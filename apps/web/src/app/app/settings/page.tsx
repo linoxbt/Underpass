@@ -2,8 +2,10 @@
 
 import { canBridge } from "@underpass/core";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
+import { NotifyToggle } from "@/components/app/notify-toggle";
 import { VaultBackup } from "@/components/app/vault-backup";
 import { network } from "@/lib/network";
+import { notifyNetwork } from "@/lib/notify";
 import { hasPartnerKey } from "@/lib/oneclick";
 import { useSession } from "@/lib/session";
 
@@ -45,6 +47,12 @@ export default function SettingsPage() {
           <Row k="1Click" v={network.oneClickUrl?.replace("https://", "") ?? "unavailable"} />
           <Row k="1Click partner key" v={hasPartnerKey() ? "set" : "missing"} />
         </Card>
+        {notifyNetwork && (
+          <Card className="lg:col-span-2">
+            <p className="eyebrow mb-3">Notifications</p>
+            <NotifyToggle variant="setting" />
+          </Card>
+        )}
         <Card className="lg:col-span-2">
           <p className="eyebrow mb-2">Vault</p>
           <div className="flex items-center gap-3">

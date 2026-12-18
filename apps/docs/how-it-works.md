@@ -49,4 +49,4 @@ Underpass can hold the swapped ZEC in a confidential account on NEAR for a rando
 
 ## Everything resumes
 
-Each transfer is a small state machine saved in an encrypted store in your browser. If you close the tab or your computer sleeps, the transfer picks up where it stopped the next time you open Underpass. It only moves forward while a tab is open, so open the app now and then during a long wait.
+Each transfer is a small state machine saved in an encrypted store in your browser. If you close the tab or your computer sleeps, the transfer picks up where it stopped the next time you open Underpass. It only moves forward while a tab is open. During a long wait, [ready notifications](/guides/notifications) tell you when to come back.

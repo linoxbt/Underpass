@@ -34,13 +34,14 @@ The site is served with:
 
 ## What you trust
 
-| Party               | Trusted to                | If it misbehaves                                                      |
-| ------------------- | ------------------------- | --------------------------------------------------------------------- |
-| 0xbow ASP           | Review deposits fairly    | It can delay or decline; ragequit returns your BNB                    |
-| 0xbow relayer       | Submit your withdrawal    | It can refuse; it can't redirect funds, the proof fixes the recipient |
-| NEAR Intents 1Click | Complete the swap         | It can refund; it can't change a signed quote                         |
-| BNB Chain RPCs      | Answer reads honestly     | They see your IP and what you query                                   |
-| Netlify             | Serve the site unmodified | A changed site could steal keys; check the source on GitHub           |
+| Party                | Trusted to                | If it misbehaves                                                                            |
+| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------- |
+| 0xbow ASP            | Review deposits fairly    | It can delay or decline; ragequit returns your BNB                                          |
+| 0xbow relayer        | Submit your withdrawal    | It can refuse; it can't redirect funds, the proof fixes the recipient                       |
+| NEAR Intents 1Click  | Complete the swap         | It can refund; it can't change a signed quote                                               |
+| BNB Chain RPCs       | Answer reads honestly     | They see your IP and what you query                                                         |
+| Netlify              | Serve the site unmodified | A changed site could steal keys; check the source on GitHub                                 |
+| Notification service | Send the public pool tick | It can stay silent or send a wrong tick; the app still checks the pool itself before acting |
 
 ## Known limits
 

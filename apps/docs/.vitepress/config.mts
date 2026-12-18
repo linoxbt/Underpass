@@ -38,6 +38,7 @@ const guides: DefaultTheme.SidebarItem[] = [
     text: "After you bridge",
     items: [
       { text: "Track a transfer", link: "/guides/tracking" },
+      { text: "Ready notifications", link: "/guides/notifications" },
       { text: "Backups and recovery", link: "/guides/recovery" },
       { text: "Troubleshooting", link: "/guides/troubleshooting" },
       { text: "FAQ", link: "/guides/faq" },

@@ -2,6 +2,7 @@
 
 ## December 18, 2026
 
+- **Ready notifications.** Close the tab while a bridge waits; your phone or computer tells you when it's ready to finish. The service sends every device the same public pool data and never learns which deposit is yours.
 - **Activity beside the bridge.** The Bridge page shows your transfers and their stages in a panel next to the card.
 - **The Zcash wallet stays connected** after a reload.
 - **Progress on the Bridge page.** After you press Bridge, the same card shows the stages and any action the transfer needs.

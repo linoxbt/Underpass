@@ -23,7 +23,7 @@ Distinctive amounts like 0.0731 BNB are easy to pair with their withdrawal. Unde
 <li>Choose <strong>Bridge to Zcash</strong> and confirm in your wallet. The first time, your wallet may ask for two transactions: a one-time pool registration and the deposit.</li>
 </ol>
 
-The card then shows your transfer's stages. You can close the tab; your progress is saved.
+The card then shows your transfer's stages. You can close the tab; your progress is saved. Press **Notify me when it's ready** to hear when the wait is over.
 
 ## What happens next
 
@@ -37,8 +37,8 @@ The card then shows your transfer's stages. You can close the tab; your progress
 
 The anonymity set wait depends on how busy the pool is. See [The anonymity gate](/privacy/anonymity-gate) for how to estimate it.
 
-::: warning Keep a tab open now and then
-Underpass has no server. Your transfer only moves forward while an Underpass tab is open. Leaving it closed for a day is fine; the next stage starts when you come back.
+::: warning Come back to finish
+Your keys never leave your browser, so the last step runs only while an Underpass tab is open. Turn on [ready notifications](/guides/notifications) and you'll be told when to come back.
 :::
 
 ## Next steps

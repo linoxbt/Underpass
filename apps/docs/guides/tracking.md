@@ -44,4 +44,4 @@ The transfer page has everything about one transfer:
 
 ## It only moves while a tab is open
 
-Underpass has no server, so nothing advances while every Underpass tab is closed. When you open the app again and unlock, each transfer picks up from where it stopped. During a multi-day wait, opening the app once or twice a day is enough.
+Your keys stay in your browser, so nothing advances while every Underpass tab is closed. When you open the app again and unlock, each transfer picks up from where it stopped. Turn on [ready notifications](/guides/notifications) to be told when a waiting bridge can finish.

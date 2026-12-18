@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { isPushHost, parseSubscription, subscriptionKey } from "./subscription";
+
+const keys = { p256dh: "B".repeat(87), auth: "a".repeat(22) };
+
+describe("parseSubscription", () => {
+  it("accepts the push services browsers use", () => {
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://web.push.apple.com/QH0x",
+      "https://wns2-par02p.notify.windows.com/w/?token=abc",
+    ]) {
+      expect(parseSubscription({ endpoint, keys })).toEqual({ endpoint, keys });
+    }
+  });
+
+  it("refuses other hosts, plain http, ports and credentials", () => {
+    for (const endpoint of [
+      "https://evil.example/fcm.googleapis.com",
+      "https://fcm.googleapis.com.evil.example/x",
+      "http://fcm.googleapis.com/x",
+      "https://fcm.googleapis.com:8443/x",
+      "https://user:pw@fcm.googleapis.com/x",
+      "not a url",
+    ]) {
+      expect(parseSubscription({ endpoint, keys })).toBeNull();
+    }
+  });
+
+  it("refuses missing or malformed keys", () => {
+    const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
+    expect(parseSubscription({ endpoint })).toBeNull();
+    expect(parseSubscription({ endpoint, keys: { ...keys, auth: "short" } })).toBeNull();
+    expect(parseSubscription({ endpoint, keys: { ...keys, p256dh: "!".repeat(87) } })).toBeNull();
+    expect(parseSubscription(null)).toBeNull();
+  });
+
+  it("drops fields it doesn't need", () => {
+    const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
+    expect(parseSubscription({ endpoint, keys, expirationTime: null, wallet: "0x1" })).toEqual({
+      endpoint,
+      keys,
+    });
+  });
+});
+
+describe("isPushHost", () => {
+  it("matches exact hosts and their subdomains only", () => {
+    expect(isPushHost("FCM.googleapis.com")).toBe(true);
+    expect(isPushHost("a.notify.windows.com")).toBe(true);
+    expect(isPushHost("notify.windows.com.evil.example")).toBe(false);
+  });
+});
+
+describe("subscriptionKey", () => {
+  it("is a stable hash under subs/", async () => {
+    const a = await subscriptionKey("https://fcm.googleapis.com/fcm/send/abc");
+    expect(a).toMatch(/^subs\/[0-9a-f]{64}$/);
+    expect(await subscriptionKey("https://fcm.googleapis.com/fcm/send/abc")).toBe(a);
+  });
+});

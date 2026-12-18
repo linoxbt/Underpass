@@ -18,11 +18,13 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useBalance, useGasPrice, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
+import { NotifyToggle } from "@/components/app/notify-toggle";
 import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { ago, duration, fmtBnb, fmtZec } from "@/lib/format";
+import { watchable } from "@/lib/notify";
 import { network } from "@/lib/network";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
@@ -492,9 +494,14 @@ function Progress({
         </div>
       </div>
       {!isTerminal(t) && (
-        <p className="mt-5 text-center text-xs text-faint">
-          Progress is saved. Keep a tab open so it keeps moving.
-        </p>
+        <div className="mt-5 space-y-3 text-center">
+          <p className="text-xs text-faint">
+            {watchable(t)
+              ? "Progress is saved. You can close this tab while it waits."
+              : "Progress is saved. Keep a tab open so it keeps moving."}
+          </p>
+          {watchable(t) && <NotifyToggle variant="inline" />}
+        </div>
       )}
     </>
   );

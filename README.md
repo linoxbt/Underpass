@@ -8,7 +8,7 @@ That a bridge happened is still public. Underpass hides who is on each side by j
 2. **NEAR Intents 1Click** swaps BNB and ZEC with `confidentiality: "advanced"`, so the swap is not public on NEAR.
 3. **Zcash's shielded pool** receives bridge-out payouts directly (a dry 1Click quote to a shielded unified address passes) and funds bridge-in payments from NoirWallet's shielded balance.
 
-No Underpass server holds keys or funds. The app is a static site; everything signs in your browser.
+No Underpass server holds keys or funds. The app is a static site; everything signs in your browser. One small optional service sends **ready notifications**, so a user can close the tab while a bridge waits and come back when it can finish.
 
 **Live:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) (mainnet build) · **Docs:** [underpass.linoxbt.tech/docs](https://underpass.linoxbt.tech/docs/).
 
@@ -63,6 +63,7 @@ What each service sees, beyond what is public:
 - **The 0xbow relayer** sees the withdrawal's recipient and your IP address, not who deposited.
 - **The ASP** sees deposits, which are public anyway, and reviews them.
 - **The BSC RPC and the site host** (Netlify) see your IP address and which pages and addresses your browser asks about.
+- **The notification service** (only if you turn notifications on) sees that a device subscribed, when, from which IP address, and its push address. It sends every device the same public pool tick, so it never learns which deposit is yours.
 
 Residual risks:
 
@@ -73,6 +74,7 @@ Residual risks:
 - **Browser storage.** One-time keys live only in this browser's vault, encrypted with a key derived from the BSC wallet's signature. Clearing site data loses them, and with them any funds they hold, unless you downloaded an encrypted backup from Settings; the backup opens only with the same wallet. Smart-contract and MPC wallets that sign the same message differently each time can't reopen the vault, and the app says so instead of showing an empty history.
 - **Recovering refunds.** If 1Click refunds a bridge out, or a bridge-in note is ragequit, the BNB lands on the transfer's one-time address. The transfer page asks for an address and sweeps it there. Sending it to the wallet you bridged from links the two publicly, so pick a fresh one.
 - **One tab at a time per transfer.** Each transfer runs under a browser lock, so a second tab waits instead of making its own one-time key. Transfers from a one-time key are signed and saved before they're sent, so a reload or crash re-sends the same bytes rather than signing a second transfer.
+- **Finishing needs the user.** Privacy Pools only accepts a withdrawal proof against the ASP's latest root, so the proof can't be made ahead of time, and any server that finished a bridge unattended would hold the keys. Underpass keeps keys in the browser and sends a push notification when the bridge is ready instead; the user taps it, unlocks, and the last step takes a few minutes.
 - **The private-shard hold is unproven with funds.** 1Click accepts the one-time key's signed payout intent (open question 6, checked from an empty account), but no funded payout has run, so the hold is off unless a build sets `NEXT_PUBLIC_ENABLE_HOLD=true`. Without it, the relayer withdrawal pairs with the 1Click payout by timing, as above.
 
 ## Contracts and services
@@ -94,6 +96,7 @@ All on mainnet. Everything network-specific lives in `packages/core/src/network.
 | NEAR Intents 1Click        | `https://1click.chaindefuser.com`, `confidentiality: "advanced"` |
 | Confidential Intents shard | verifier `intents.far` (optional hold)                           |
 | Zcash                      | Shielded unified addresses (Sapling and Orchard receivers only)  |
+| Ready notifications        | `/api/push/*` Netlify Functions in `apps/push`, Web Push (VAPID) |
 
 The Privacy Pools v2 SDK features used: account keys derived from a wallet signature, keystore registration, native BNB deposits with the deposit secret kept locally, ASP status and note discovery, relayer fee quotes, relayed withdrawals with Groth16 proofs, and ragequit.
 
@@ -120,6 +123,7 @@ The landing page takes its direction from the Minta template on the Framer marke
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`        | Next.js app, exported as static files. wagmi, viem and RainbowKit for BNB Chain; the Privacy Pools v2 SDK, the 1Click SDK and the NoirWallet adapter. |
 | `packages/core`   | Network config, env schema, the transfer state machine, the anonymity gate and 1Click quote bodies. No UI.                                            |
+| `apps/push`       | Netlify Functions for ready notifications: the VAPID public key, subscribe and unsubscribe, and a scheduled pool tick every 15 minutes.               |
 | `packages/probes` | The Phase 1 probes that answer the spec's open questions against live services.                                                                       |
 
 ## Setup

@@ -6,6 +6,10 @@
   command = "pnpm build:site"
   publish = "apps/web/out"
 
+# Ready notifications: apps/push holds the functions (subscribe, key, scheduled tick).
+[functions]
+  directory = "apps/push/functions"
+
 [build.environment]
   NODE_VERSION = "22"
   NEXT_PUBLIC_NETWORK = "mainnet"
@@ -37,6 +41,13 @@
   for = "/docs/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# The notification service worker must update as soon as a new one is deployed.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
 
 # Circuit files are named by their IPFS CID, so their content never changes.
 [[headers]]

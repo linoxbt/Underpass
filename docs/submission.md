@@ -38,7 +38,7 @@ Required by the Zcash track. Fill in after the funded runs.
 
 **The ZEC use case.** Underpass moves value between BNB Chain and Zcash's shielded pool without that link. Bridge-out payouts land directly in a shielded unified address: Underpass decodes the address (ZIP 316), drops any transparent receiver and refuses transparent addresses, so the payout can't land in public. Bridge-in payments leave NoirWallet's shielded balance through the NoirWallet adapter. The user's Zcash activity is never transparent.
 
-**Value to BNB Chain.** It gives BNB Chain users a private route into and out of the largest shielded pool, and brings Zcash holders onto BNB Chain as private pool notes they can exit to any fresh address. Every step runs in the browser on existing mainnet infrastructure: no new contracts and no Underpass server.
+**Value to BNB Chain.** It gives BNB Chain users a private route into and out of the largest shielded pool, and brings Zcash holders onto BNB Chain as private pool notes they can exit to any fresh address. Every step runs in the browser on existing mainnet infrastructure: no new contracts, and no Underpass server holds keys or funds. An optional notification service tells users when a waiting bridge can finish.
 
 ## NEAR Intents track
 

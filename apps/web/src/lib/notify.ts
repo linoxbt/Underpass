@@ -1,0 +1,155 @@
+"use client";
+
+import { isTerminal, type Transfer, type Watch } from "@underpass/core";
+import { findDeposit, loadPoolActivity } from "./asp";
+import { network } from "./network";
+import { clearWatches, getWatches, setWatchesFor } from "./notify-store";
+
+/**
+ * "Notify me when it's ready". The push service broadcasts public pool data to every
+ * subscriber; this device keeps its own watches and decides when to ring (see sw/sw.ts).
+ * Finishing a bridge still needs the vault, so the notification brings the user back to
+ * unlock: nothing here can spend.
+ */
+
+const PREF_KEY = "underpass.notify";
+export const NOTIFY_CHANGED = "underpass:notify-changed";
+
+/** The push service watches the mainnet pool only. */
+export const notifyNetwork = network.network === "mainnet";
+
+export function notifySupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
+  );
+}
+
+/** iPhone and iPad only deliver web push to a site added to the Home Screen. */
+export function needsHomeScreen(): boolean {
+  if (typeof window === "undefined") return false;
+  const ios =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return ios && !standalone && !("PushManager" in window);
+}
+
+export function notifyEnabled(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    localStorage.getItem(PREF_KEY) === "on" &&
+    notifySupported() &&
+    Notification.permission === "granted"
+  );
+}
+
+function setPref(on: boolean) {
+  if (on) localStorage.setItem(PREF_KEY, "on");
+  else localStorage.removeItem(PREF_KEY);
+  window.dispatchEvent(new Event(NOTIFY_CHANGED));
+}
+
+async function registration(): Promise<ServiceWorkerRegistration> {
+  const existing = await navigator.serviceWorker.getRegistration("/");
+  if (existing) return existing;
+  await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  return navigator.serviceWorker.ready;
+}
+
+function b64urlToBytes(s: string): Uint8Array<ArrayBuffer> {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function sendSubscription(method: "POST" | "DELETE", sub: PushSubscription) {
+  const res = await fetch("/api/push/subscription", {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(sub.toJSON()),
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`Notification service: HTTP ${res.status}`);
+}
+
+/** Subscribes this device. Needs permission, so the first call must come from a tap. */
+async function subscribe(): Promise<void> {
+  const reg = await registration();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const res = await fetch("/api/push/key");
+    if (!res.ok) throw new Error(`Notification service: HTTP ${res.status}`);
+    const { publicKey } = (await res.json()) as { publicKey?: string };
+    if (!publicKey) throw new Error("Notification service sent no key");
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64urlToBytes(publicKey),
+    });
+  }
+  await sendSubscription("POST", sub);
+}
+
+async function unsubscribe(): Promise<void> {
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  await sendSubscription("DELETE", sub).catch(() => undefined);
+  await sub.unsubscribe().catch(() => undefined);
+}
+
+/** Turns notifications on and watches `transfers` straight away. */
+export async function enableNotify(owner: string, transfers: readonly Transfer[]): Promise<void> {
+  if (!notifySupported()) throw new Error("This browser can't show notifications.");
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Notifications are blocked for this site.");
+  await subscribe();
+  setPref(true);
+  await syncWatches(owner, transfers);
+}
+
+export async function disableNotify(): Promise<void> {
+  setPref(false);
+  await clearWatches().catch(() => undefined);
+  await unsubscribe();
+}
+
+/** The transfers a notification can help: waiting on the pool, with nothing to do in the tab. */
+export function watchable(t: Transfer): boolean {
+  if (isTerminal(t)) return false;
+  return t.direction === "out"
+    ? t.step === "awaiting_asp" || t.step === "gated"
+    : t.step === "in_pool";
+}
+
+/**
+ * Brings this device's watches for `owner` in line with its transfers, then subscribes or
+ * unsubscribes so the device only gets ticks while something is waiting.
+ */
+export async function syncWatches(owner: string, transfers: readonly Transfer[]): Promise<void> {
+  if (!notifyEnabled() || !notifyNetwork) return;
+  const waiting = transfers.filter((t) => watchable(t) && t.facts.noteCommitment);
+  const watches: Watch[] = [];
+  if (waiting.length) {
+    const activity = await loadPoolActivity();
+    for (const t of waiting) {
+      const dep = findDeposit(activity, t.facts.noteCommitment as `0x${string}`);
+      // Not in the ASP's list yet: the next sync adds it.
+      if (!dep) continue;
+      watches.push({
+        id: t.id,
+        kind: t.direction === "out" ? "bridge-out" : "exit",
+        asset: dep.asset,
+        depositedAt: dep.timestamp,
+      });
+    }
+  }
+  await setWatchesFor(owner, watches);
+  if ((await getWatches()).length) await subscribe();
+  else await unsubscribe();
+}

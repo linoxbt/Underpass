@@ -1,15 +1,16 @@
 # Architecture
 
-<p class="lead">Underpass has no server of its own. It is a static site that runs every step in your browser and talks to public services directly.</p>
+<p class="lead">Underpass is a static site that runs every step in your browser and talks to public services directly. Its only server part sends optional ready notifications and never holds keys.</p>
 
 ## Components
 
-| Part    | Where             | What it does                                                                                            |
-| ------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| Web app | `apps/web`        | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                       |
-| Core    | `packages/core`   | Network settings, the transfer state machine, the anonymity gate, 1Click quote bodies. No browser code. |
-| Probes  | `packages/probes` | Scripts that checked the spec's open questions against the live services.                               |
-| Docs    | `apps/docs`       | This site.                                                                                              |
+| Part    | Where             | What it does                                                                                                       |
+| ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Web app | `apps/web`        | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                                  |
+| Core    | `packages/core`   | Network settings, the transfer state machine, the anonymity gate, 1Click quote bodies. No browser code.            |
+| Push    | `apps/push`       | Netlify Functions for ready notifications: the public key, subscribe and unsubscribe, and a tick every 15 minutes. |
+| Probes  | `packages/probes` | Scripts that checked the spec's open questions against the live services.                                          |
+| Docs    | `apps/docs`       | This site.                                                                                                         |
 
 ## How a transfer runs
 
@@ -23,15 +24,21 @@ Only one tab works on a transfer at a time. Underpass takes a Web Lock named aft
 
 ## Where things live
 
-| Data                          | Stored          | Protected by                                    |
-| ----------------------------- | --------------- | ----------------------------------------------- |
-| Transfers and their history   | IndexedDB vault | AES-GCM-256                                     |
-| One-time BNB keys             | IndexedDB vault | AES-GCM-256                                     |
-| Pool account (notes, secrets) | IndexedDB vault | AES-GCM-256                                     |
-| Vault key                     | Memory only     | Derived from your wallet signature through HKDF |
-| Last Zcash wallet used        | localStorage    | Not secret: a wallet name                       |
+| Data                          | Stored                       | Protected by                                      |
+| ----------------------------- | ---------------------------- | ------------------------------------------------- |
+| Transfers and their history   | IndexedDB vault              | AES-GCM-256                                       |
+| One-time BNB keys             | IndexedDB vault              | AES-GCM-256                                       |
+| Pool account (notes, secrets) | IndexedDB vault              | AES-GCM-256                                       |
+| Vault key                     | Memory only                  | Derived from your wallet signature through HKDF   |
+| Last Zcash wallet used        | localStorage                 | Not secret: a wallet name                         |
+| Notification watches          | IndexedDB, outside the vault | Not secret: transfer ids, kinds and deposit times |
+| Push subscriptions            | Netlify Blobs                | The push address only; no wallet or transfer      |
 
-Nothing is sent to an Underpass server, because there isn't one. Clearing site data removes the vault, so keep an encrypted backup from the **Settings** menu.
+## Ready notifications
+
+Every 15 minutes a scheduled function reads the ASP's public deposit list. When there is a new BNB deposit, or every 3 hours, it sends every subscribed device the same encrypted Web Push message: the times of recent BNB deposits. The service worker on each device checks them against its own watches with the same anonymity-gate rule the app uses and shows "waiting" or "ready". The service never learns which watch belongs to which device. See [Ready notifications](/guides/notifications).
+
+Nothing about your transfers is sent to an Underpass server. Clearing site data removes the vault, so keep an encrypted backup from the **Settings** menu.
 
 ## Proving
 

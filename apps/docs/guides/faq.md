@@ -34,7 +34,11 @@ For a bridge-in note, Private exit lets you leave early, with a warning. A bridg
 
 ### Do I need to keep the tab open?
 
-Not all the time. Progress is saved. But the next stage only starts while an Underpass tab is open, so open the app now and then.
+No. Progress is saved, and with [ready notifications](/guides/notifications) on, Underpass tells you when the bridge is ready. Then open it, unlock and keep the tab open for a few minutes while it finishes.
+
+### Why can't it finish on its own?
+
+The withdrawal needs your note's keys and a proof built against the ASP's latest list, so it can't be prepared in advance. A server that finished it for you would hold your keys and see which deposit became which payout. Underpass keeps the keys in your browser instead.
 
 ## Amounts
 

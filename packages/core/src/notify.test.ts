@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildPoolTick,
+  evaluateWatch,
+  notificationFor,
+  parsePoolTick,
+  TICK_MAX_DEPOSITS,
+  type Watch,
+} from "./notify";
+
+const BNB = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
+const USDT = "0x55d398326f99059ff775485246999027b3197955";
+const DAY = 86_400;
+const NOW = 1_800_000_000;
+
+const watch = (depositedAt: number, kind: Watch["kind"] = "bridge-out"): Watch => ({
+  id: "t1",
+  kind,
+  asset: BNB,
+  depositedAt,
+});
+
+describe("buildPoolTick", () => {
+  it("keeps only the asset's deposits in the window, oldest first", () => {
+    const tick = buildPoolTick(
+      [
+        { asset: BNB, timestamp: NOW - 2 * DAY },
+        { asset: USDT, timestamp: NOW - DAY },
+        { asset: BNB.toLowerCase(), timestamp: NOW - 3 * DAY },
+        { asset: BNB, timestamp: NOW - 90 * DAY },
+      ],
+      BNB,
+      NOW,
+    );
+    expect(tick.deposits).toEqual([NOW - 3 * DAY, NOW - 2 * DAY]);
+    expect(tick.asset).toBe(BNB.toLowerCase());
+    expect(tick.since).toBe(NOW - 60 * DAY);
+  });
+
+  it("caps the list and moves `since` to the oldest kept deposit", () => {
+    const many = Array.from({ length: TICK_MAX_DEPOSITS + 10 }, (_, i) => ({
+      asset: BNB,
+      timestamp: NOW - 1000 + i,
+    }));
+    const tick = buildPoolTick(many, BNB, NOW);
+    expect(tick.deposits).toHaveLength(TICK_MAX_DEPOSITS);
+    expect(tick.since).toBe(NOW - 1000 + 10);
+  });
+
+  it("stays under the 4 KB push payload limit at the cap", () => {
+    const many = Array.from({ length: 400 }, (_, i) => ({ asset: BNB, timestamp: NOW - i }));
+    expect(JSON.stringify(buildPoolTick(many, BNB, NOW)).length).toBeLessThan(3500);
+  });
+});
+
+describe("parsePoolTick", () => {
+  it("accepts a built tick and rejects malformed ones", () => {
+    const tick = buildPoolTick([{ asset: BNB, timestamp: NOW }], BNB, NOW);
+    expect(parsePoolTick(JSON.parse(JSON.stringify(tick)))).toEqual(tick);
+    expect(parsePoolTick(null)).toBeNull();
+    expect(parsePoolTick({ ...tick, v: 2 })).toBeNull();
+    expect(parsePoolTick({ ...tick, deposits: ["1"] })).toBeNull();
+    expect(parsePoolTick({ ...tick, at: -1 })).toBeNull();
+  });
+});
+
+describe("evaluateWatch", () => {
+  const tickWith = (times: number[]) =>
+    buildPoolTick(
+      times.map((timestamp) => ({ asset: BNB, timestamp })),
+      BNB,
+      NOW,
+    );
+
+  it("waits for both the 24 hours and 5 later deposits", () => {
+    const dep = NOW - 2 * DAY;
+    const four = tickWith([dep, dep + 1, dep + 2, dep + 3, dep + 4]);
+    expect(evaluateWatch(watch(dep), four, NOW)).toMatchObject({
+      ready: false,
+      laterDeposits: 4,
+      depositsNeeded: 1,
+      secondsNeeded: 0,
+    });
+    const five = tickWith([dep, dep + 1, dep + 2, dep + 3, dep + 4, dep + 5]);
+    expect(evaluateWatch(watch(dep), five, NOW).ready).toBe(true);
+    const young = NOW - 3600;
+    const busy = tickWith([young + 1, young + 2, young + 3, young + 4, young + 5]);
+    expect(evaluateWatch(watch(young), busy, NOW)).toMatchObject({
+      ready: false,
+      depositsNeeded: 0,
+      secondsNeeded: DAY - 3600,
+    });
+  });
+
+  it("does not count the watch's own deposit", () => {
+    const dep = NOW - 2 * DAY;
+    expect(evaluateWatch(watch(dep), tickWith([dep]), NOW).laterDeposits).toBe(0);
+  });
+
+  it("takes the deposit part as met for a deposit older than the tick's window", () => {
+    expect(evaluateWatch(watch(NOW - 90 * DAY), tickWith([]), NOW).ready).toBe(true);
+  });
+
+  it("never marks a watch on another asset ready", () => {
+    const tick = buildPoolTick([], USDT, NOW);
+    expect(evaluateWatch(watch(NOW - 90 * DAY), tick, NOW).ready).toBe(false);
+  });
+});
+
+describe("notificationFor", () => {
+  const dep = NOW - 2 * DAY;
+  const tick = buildPoolTick(
+    [1, 2, 3, 4, 5].map((i) => ({ asset: BNB, timestamp: dep + i })),
+    BNB,
+    NOW,
+  );
+
+  it("says nothing with no watches", () => {
+    expect(notificationFor([])).toBeNull();
+  });
+
+  it("points a ready bridge at its transfer", () => {
+    const n = notificationFor([evaluateWatch(watch(dep), tick, NOW)]);
+    expect(n).toMatchObject({
+      tag: "underpass-ready",
+      urgent: true,
+      url: "/app/bridge?dir=out&t=t1",
+    });
+  });
+
+  it("points a ready exit at the exit page", () => {
+    const n = notificationFor([evaluateWatch(watch(dep, "exit"), tick, NOW)]);
+    expect(n).toMatchObject({ title: "Ready for a private exit", url: "/app/exit" });
+  });
+
+  it("reports progress of the closest watch while waiting", () => {
+    const young = { ...watch(NOW - 3600), id: "t2" };
+    const n = notificationFor([evaluateWatch(young, tick, NOW)]);
+    expect(n).toMatchObject({ tag: "underpass-waiting", urgent: false });
+    expect(n?.body).toBe(
+      "0 of 5 later deposits, 23 h of the wait left. We'll tell you when it's ready.",
+    );
+  });
+});

@@ -20,6 +20,7 @@ import { advanceBridgeIn, closeOneTimePools } from "./flows/in";
 import { advanceBridgeOut, draftMayHaveDeposited } from "./flows/out";
 import { deriveProtocolKeys, poolKeysTypedData } from "./keys";
 import { network } from "./network";
+import { NOTIFY_CHANGED, syncWatches } from "./notify";
 import { openPool, type PoolSession } from "./pools";
 import { tryTransferLock } from "./locks";
 import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
@@ -233,6 +234,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [transfers, vault, pool, live, paused, upsert, address]);
+
+  // Keep this device's ready-notification watches in step with the unlocked transfers, and
+  // again every 10 minutes for deposits the ASP hadn't listed yet. Locked means unknown, so a
+  // lock leaves the watches alone.
+  const vaultOwner = vault?.owner;
+  useEffect(() => {
+    if (!vaultOwner || vaultOwner.toLowerCase() !== address?.toLowerCase()) return;
+    const run = () => void syncWatches(vaultOwner, transfers).catch(() => undefined);
+    run();
+    const id = window.setInterval(run, 10 * 60_000);
+    window.addEventListener(NOTIFY_CHANGED, run);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener(NOTIFY_CHANGED, run);
+    };
+  }, [vaultOwner, address, transfers]);
 
   // A different wallet means a different vault and pool account: treat it as locked.
   const sameOwner = Boolean(vault && vault.owner.toLowerCase() === address?.toLowerCase());

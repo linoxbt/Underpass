@@ -1,0 +1,162 @@
+import { countLaterDeposits, evaluateGate, type GateRule, type PoolDepositEvent } from "./gate";
+import { ANONYMITY_GATE_DEFAULTS } from "./pool";
+
+/**
+ * Ready notifications without a server that knows whose deposit is whose.
+ *
+ * The push service broadcasts the same public "pool tick" to every subscriber: the times of
+ * recent deposits of one asset, as the ASP publishes them. Each browser keeps its own watches
+ * (a transfer id and its deposit's time) and decides on the device whether one is ready. The
+ * service never receives a watch, so it can't tell which deposit, if any, a subscriber made.
+ */
+
+/** Push payloads are capped near 4 KB by the push services; this keeps a tick well under. */
+export const TICK_MAX_DEPOSITS = 250;
+export const TICK_WINDOW_DAYS = 60;
+
+export type PoolTick = {
+  v: 1;
+  /** Unix seconds the tick was built. */
+  at: number;
+  asset: string;
+  /** Unix seconds; deposits older than this are not in `deposits`. */
+  since: number;
+  /** Deposit times of `asset` at or after `since`, oldest first. */
+  deposits: number[];
+};
+
+/** What waits on the gate: a bridge out's payout, or a bridge in's private exit. */
+export type WatchKind = "bridge-out" | "exit";
+
+/** Kept only on the device. No amounts, keys or addresses. */
+export type Watch = {
+  id: string;
+  kind: WatchKind;
+  asset: string;
+  /** Unix seconds of the deposit's block. */
+  depositedAt: number;
+};
+
+export function buildPoolTick(
+  deposits: readonly PoolDepositEvent[],
+  asset: string,
+  now: number,
+  windowDays = TICK_WINDOW_DAYS,
+  max = TICK_MAX_DEPOSITS,
+): PoolTick {
+  const a = asset.toLowerCase();
+  let since = now - windowDays * 86_400;
+  let times = deposits
+    .filter((d) => d.asset.toLowerCase() === a && d.timestamp >= since)
+    .map((d) => d.timestamp)
+    .sort((x, y) => x - y);
+  if (times.length > max) {
+    times = times.slice(times.length - max);
+    since = times[0] ?? since;
+  }
+  return { v: 1, at: now, asset: a, since, deposits: times };
+}
+
+/** Rejects anything that isn't a well-formed tick, so a bad payload can't throw later. */
+export function parsePoolTick(value: unknown): PoolTick | null {
+  if (typeof value !== "object" || value === null) return null;
+  const t = value as Record<string, unknown>;
+  const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x >= 0;
+  if (t.v !== 1 || !num(t.at) || !num(t.since) || typeof t.asset !== "string") return null;
+  if (!Array.isArray(t.deposits) || t.deposits.length > TICK_MAX_DEPOSITS * 2) return null;
+  if (!t.deposits.every(num)) return null;
+  return {
+    v: 1,
+    at: t.at as number,
+    since: t.since as number,
+    asset: t.asset.toLowerCase(),
+    deposits: t.deposits as number[],
+  };
+}
+
+export type WatchStatus = {
+  watch: Watch;
+  ready: boolean;
+  laterDeposits: number;
+  depositsNeeded: number;
+  secondsNeeded: number;
+};
+
+/**
+ * The gate for one watch, from a tick. A deposit older than the tick's window can't be
+ * counted exactly; its deposit part is taken as met, since the app checks the real gate
+ * again before it spends anything.
+ */
+export function evaluateWatch(
+  watch: Watch,
+  tick: PoolTick,
+  now: number,
+  rule: GateRule = ANONYMITY_GATE_DEFAULTS,
+): WatchStatus {
+  const sameAsset = watch.asset.toLowerCase() === tick.asset;
+  const events = tick.deposits.map((timestamp) => ({ asset: tick.asset, timestamp }));
+  let later = sameAsset ? countLaterDeposits(events, tick.asset, watch.depositedAt) : 0;
+  if (sameAsset && watch.depositedAt < tick.since) later = Math.max(later, rule.minLaterDeposits);
+  const gate = evaluateGate(watch.depositedAt, later, now, rule);
+  return {
+    watch,
+    ready: sameAsset && gate.ready,
+    laterDeposits: later,
+    depositsNeeded: gate.depositsNeeded,
+    secondsNeeded: gate.secondsNeeded,
+  };
+}
+
+export type NotificationText = {
+  /** Replaces an earlier notification with the same tag instead of stacking. */
+  tag: "underpass-ready" | "underpass-waiting";
+  title: string;
+  body: string;
+  /** Where a tap opens. */
+  url: string;
+  /** A ready notification stays until tapped; a waiting one updates quietly. */
+  urgent: boolean;
+};
+
+function hoursText(seconds: number): string {
+  const h = Math.ceil(seconds / 3600);
+  return h <= 1 ? "under an hour" : `${String(h)} h`;
+}
+
+/** One notification for all of a device's watches: the ready ones first. */
+export function notificationFor(statuses: readonly WatchStatus[]): NotificationText | null {
+  if (statuses.length === 0) return null;
+  const ready = statuses.filter((s) => s.ready);
+  if (ready.length > 0) {
+    const first = ready[0] as WatchStatus;
+    const exit = first.watch.kind === "exit";
+    const more = ready.length > 1 ? ` ${String(ready.length - 1)} more ready too.` : "";
+    return {
+      tag: "underpass-ready",
+      title: exit ? "Ready for a private exit" : "Your bridge is ready to finish",
+      body:
+        (exit
+          ? "Open Underpass to withdraw your BNB privately."
+          : "Open Underpass and unlock to send your ZEC. Keep it open for a few minutes.") + more,
+      url: exit ? "/app/exit" : `/app/bridge?dir=out&t=${encodeURIComponent(first.watch.id)}`,
+      urgent: true,
+    };
+  }
+  // The closest to ready decides what the waiting notice says.
+  const next = [...statuses].sort(
+    (a, b) => a.depositsNeeded - b.depositsNeeded || a.secondsNeeded - b.secondsNeeded,
+  )[0] as WatchStatus;
+  const parts: string[] = [];
+  if (next.depositsNeeded > 0) {
+    const have = next.laterDeposits;
+    parts.push(`${String(have)} of ${String(have + next.depositsNeeded)} later deposits`);
+  }
+  if (next.secondsNeeded > 0) parts.push(`${hoursText(next.secondsNeeded)} of the wait left`);
+  return {
+    tag: "underpass-waiting",
+    title: "Bridge waiting for the pool",
+    body: `${parts.join(", ")}. We'll tell you when it's ready.`,
+    url: "/app/activity",
+    urgent: false,
+  };
+}
