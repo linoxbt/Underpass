@@ -65,6 +65,17 @@ function TransferView() {
           </div>
           <Timeline t={t} detail={s.live[t.id]?.detail} />
           <Actions t={t} />
+          {!isTerminal(t) && (
+            <div className="mt-6">
+              <Notice>
+                This transfer&apos;s one-time key exists only in this browser.{" "}
+                <Link href="/app/settings" className="underline underline-offset-4">
+                  Download an encrypted backup
+                </Link>{" "}
+                before you clear site data or switch browsers.
+              </Notice>
+            </div>
+          )}
         </Card>
         <div className="flex flex-col gap-6">
           <Receipt t={t} />

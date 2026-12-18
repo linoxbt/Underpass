@@ -1,0 +1,248 @@
+import { IDBFactory } from "fake-indexeddb";
+import {
+  parseSignature,
+  serializeCompactSignature,
+  serializeSignature,
+  signatureToCompactSignature,
+  type Hex,
+} from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  BACKUP_FORMAT,
+  Vault,
+  VaultKeyMismatchError,
+  vaultSecret,
+  vaultUnlockMessage,
+  type VaultBackup,
+} from "./vault";
+
+const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+
+/** A fresh, empty IndexedDB per test: the same as a new browser profile. */
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory();
+});
+
+async function wallet() {
+  const account = privateKeyToAccount(generatePrivateKey());
+  const sig = await account.signMessage({ message: vaultUnlockMessage(account.address) });
+  return { owner: account.address, sig };
+}
+
+/** The same signature with v written as 0/1, as some wallets and hardware signers return it. */
+function withParityV(sig: Hex): Hex {
+  const v = parseInt(sig.slice(-2), 16);
+  return `${sig.slice(0, -2)}${(v >= 27 ? v - 27 : v).toString(16).padStart(2, "0")}` as Hex;
+}
+
+/** Raw access to the store, as someone reading the browser profile from disk would have. */
+function rawStore<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>) {
+  return new Promise<T>((resolve, reject) => {
+    const open = indexedDB.open("underpass", 1);
+    open.onsuccess = () => {
+      const req = run(open.result.transaction("vault", mode).objectStore("vault"));
+      req.onsuccess = () => {
+        open.result.close();
+        resolve(req.result);
+      };
+      req.onerror = () => reject(req.error ?? new Error("raw request failed"));
+    };
+    open.onerror = () => reject(open.error ?? new Error("raw open failed"));
+  });
+}
+
+describe("vaultSecret", () => {
+  it("gives the same secret for v = 27/28 and v = 0/1", async () => {
+    const { sig } = await wallet();
+    const parityV = withParityV(sig);
+    expect(sig.slice(-2)).toMatch(/^1[bc]$/); // 27 or 28
+    expect(parityV.slice(-2)).toMatch(/^0[01]$/);
+    expect(vaultSecret(sig)).toEqual(vaultSecret(parityV));
+  });
+
+  it("folds a high-s signature onto its low-s twin", async () => {
+    const { sig } = await wallet();
+    const p = parseSignature(sig);
+    const high = serializeSignature({
+      r: p.r,
+      s: `0x${(N - BigInt(p.s)).toString(16).padStart(64, "0")}`,
+      yParity: 1 - (p.yParity ?? 0),
+    });
+    expect(high).not.toBe(sig);
+    expect(vaultSecret(high)).toEqual(vaultSecret(sig));
+  });
+
+  it("gives an EIP-2098 compact signature the same secret as the full one", async () => {
+    const { sig } = await wallet();
+    const compact = serializeCompactSignature(signatureToCompactSignature(parseSignature(sig)));
+    expect(compact.length).toBe(2 + 128);
+    expect(vaultSecret(compact)).toEqual(vaultSecret(sig));
+  });
+
+  it("uses any other signature (EIP-1271 and the like) as is", () => {
+    const blob: Hex = `0x${"ab".repeat(97)}`;
+    expect(vaultSecret(blob)).toEqual(new Uint8Array(97).fill(0xab));
+  });
+});
+
+describe("Vault", () => {
+  it("round-trips values, bigints included", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/a", { amount: 123n, nested: { ok: true } });
+    expect(await v.get("transfer/a")).toEqual({ amount: 123n, nested: { ok: true } });
+    expect(await v.get("transfer/missing")).toBeUndefined();
+  });
+
+  it("keeps records across a reload (a second open with the same signature)", async () => {
+    const { owner, sig } = await wallet();
+    const first = await Vault.open(owner, sig);
+    await first.put("otk/t1", { address: owner, privateKey: "0x01" });
+    const second = await Vault.open(owner, sig);
+    expect(await second.get("otk/t1")).toEqual({ address: owner, privateKey: "0x01" });
+  });
+
+  it("opens after a reload even if the wallet now encodes v differently", async () => {
+    const { owner, sig } = await wallet();
+    await (await Vault.open(owner, sig)).put("transfer/x", 1);
+    expect(await (await Vault.open(owner, withParityV(sig))).get("transfer/x")).toBe(1);
+  });
+
+  it("refuses to open with a different signature for the same owner", async () => {
+    const { owner, sig } = await wallet();
+    await (await Vault.open(owner, sig)).put("transfer/x", 1);
+    const other = await privateKeyToAccount(generatePrivateKey()).signMessage({ message: "x" });
+    await expect(Vault.open(owner, other)).rejects.toBeInstanceOf(VaultKeyMismatchError);
+  });
+
+  it("checks the key on a vault written before the check record existed", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/old", "legacy");
+    await v.delete("meta/check");
+    const other = await privateKeyToAccount(generatePrivateKey()).signMessage({ message: "x" });
+    await expect(Vault.open(owner, other)).rejects.toBeInstanceOf(VaultKeyMismatchError);
+    // The right key still opens it, and writes the check record for next time.
+    expect(await (await Vault.open(owner, sig)).get("transfer/old")).toBe("legacy");
+    await expect(Vault.open(owner, other)).rejects.toBeInstanceOf(VaultKeyMismatchError);
+  });
+
+  it("stores nothing in plaintext", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("otk/t1", { privateKey: "0xdeadbeefcafe" });
+    const raw = await rawStore<{ iv: Uint8Array; data: ArrayBuffer }>("readonly", (s) =>
+      s.get(`${owner.toLowerCase()}:otk/t1`),
+    );
+    const text = new TextDecoder("latin1").decode(new Uint8Array(raw.data));
+    expect(text).not.toContain("deadbeefcafe");
+    expect(text).not.toContain("privateKey");
+  });
+
+  it("binds each record to its name: a record moved to another name won't decrypt", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/a", "a");
+    const id = (n: string) => `${owner.toLowerCase()}:${n}`;
+    const sealed = await rawStore<unknown>("readonly", (s) => s.get(id("transfer/a")));
+    await rawStore("readwrite", (s) => s.put(sealed, id("transfer/b")));
+    await expect(v.get("transfer/b")).rejects.toThrow(/failed to decrypt/);
+  });
+
+  it("keeps owners apart and hides the check record from listings", async () => {
+    const a = await wallet();
+    const b = await wallet();
+    const va = await Vault.open(a.owner, a.sig);
+    const vb = await Vault.open(b.owner, b.sig);
+    await va.put("transfer/1", 1);
+    await va.put("transfer/2", 2);
+    await vb.put("transfer/3", 3);
+    expect((await va.list("transfer/")).sort()).toEqual(["transfer/1", "transfer/2"]);
+    expect(await vb.list("")).toEqual(["transfer/3"]);
+  });
+});
+
+describe("backup and restore", () => {
+  it("restores every record into a browser whose site data was cleared", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/t1", { step: "holding", amount: 5n });
+    await v.put("otk/t1", { privateKey: "0x02" });
+    const backup = await v.exportBackup(1_700_000_000_000);
+    expect(backup.format).toBe(BACKUP_FORMAT);
+    expect(backup.records.map((r) => r.name).sort()).toEqual([
+      "meta/check",
+      "otk/t1",
+      "transfer/t1",
+    ]);
+    // The backup itself holds only ciphertext.
+    expect(JSON.stringify(backup)).not.toContain("holding");
+
+    globalThis.indexedDB = new IDBFactory(); // site data cleared
+    const fresh = await Vault.open(owner, sig);
+    expect(await fresh.list("")).toEqual([]);
+    const json = JSON.parse(JSON.stringify(backup)) as unknown; // as read back from the file
+    expect(await fresh.restoreBackup(json)).toEqual({ added: 2, kept: 0 });
+    expect(await fresh.get("transfer/t1")).toEqual({ step: "holding", amount: 5n });
+    expect(await fresh.get("otk/t1")).toEqual({ privateKey: "0x02" });
+    // A second restore keeps what is already here.
+    expect(await fresh.restoreBackup(json)).toEqual({ added: 0, kept: 2 });
+  });
+
+  it("keeps the local copy of a record over the backup's", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/t1", "old");
+    const backup = await v.exportBackup();
+    await v.put("transfer/t1", "new");
+    expect(await v.restoreBackup(backup)).toEqual({ added: 0, kept: 1 });
+    expect(await v.get("transfer/t1")).toBe("new");
+  });
+
+  it("refuses another wallet's backup", async () => {
+    const a = await wallet();
+    const b = await wallet();
+    const backup = await (await Vault.open(a.owner, a.sig)).exportBackup();
+    const vb = await Vault.open(b.owner, b.sig);
+    await expect(vb.restoreBackup(backup)).rejects.toThrow(/belongs to/);
+    // Relabelled to the other owner, it still can't be read.
+    await expect(vb.restoreBackup({ ...backup, owner: b.owner })).rejects.toBeInstanceOf(
+      VaultKeyMismatchError,
+    );
+  });
+
+  it("writes nothing when any record is tampered with", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/t1", 1);
+    await v.put("transfer/t2", 2);
+    const backup = await v.exportBackup();
+    globalThis.indexedDB = new IDBFactory();
+    const fresh = await Vault.open(owner, sig);
+    const t2 = backup.records.findIndex((r) => r.name === "transfer/t2");
+    const bad: VaultBackup = {
+      ...backup,
+      records: backup.records.map((r, i) =>
+        i === t2 ? { ...r, data: `0x${r.data.slice(2, -2)}00` as Hex } : r,
+      ),
+    };
+    await expect(fresh.restoreBackup(bad)).rejects.toThrow(/transfer\/t2/);
+    expect(await fresh.list("")).toEqual([]);
+  });
+
+  it("rejects files that are not backups", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await expect(v.restoreBackup(null)).rejects.toThrow(/not a JSON object/);
+    await expect(v.restoreBackup({ format: "other" })).rejects.toThrow(/wrong format/);
+    const good = await v.exportBackup();
+    await expect(v.restoreBackup({ ...good, version: 2 })).rejects.toThrow(/version/);
+    await expect(
+      v.restoreBackup({ ...good, records: [{ name: "x", iv: "0x00", data: "0x00" }] }),
+    ).rejects.toThrow(/malformed/);
+    await expect(
+      v.restoreBackup({ ...good, records: good.records.filter((r) => r.name !== "meta/check") }),
+    ).rejects.toThrow(/no check record/);
+  });
+});
