@@ -17,7 +17,7 @@ import { watchAccount } from "wagmi/actions";
 import type { Advance } from "./flows/common";
 import { walletPublicClient } from "./flows/common";
 import { advanceBridgeIn, closeOneTimePools } from "./flows/in";
-import { advanceBridgeOut, DRAFT_LOOKUP_MS, draftMayHaveDeposited } from "./flows/out";
+import { advanceBridgeOut, draftMayHaveDeposited } from "./flows/out";
 import { deriveProtocolKeys, poolKeysTypedData } from "./keys";
 import { network } from "./network";
 import { openPool, type PoolSession } from "./pools";
@@ -174,10 +174,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     for (const t of transfers) {
       // Terminal steps and steps that wait for the user (a draft, a rejected deposit, a note
       // sitting in the pool, a failure) have nothing for the runner to do.
-      // A fresh draft whose deposit the wallet may have sent is the exception: the runner
-      // looks for it on-chain for a while, so it is adopted without the user asking.
-      const lookingForDeposit =
-        draftMayHaveDeposited(t) && Date.now() - t.updatedAt < DRAFT_LOOKUP_MS;
+      // A draft whose deposit the wallet may have sent is the exception: the runner looks
+      // for it on-chain (reads only), so it is adopted without the user asking.
+      const lookingForDeposit = draftMayHaveDeposited(t);
       if (isTerminal(t) || running.current.has(t.id)) continue;
       if (WAITS_FOR_USER.includes(t.step) && !lookingForDeposit) continue;
       if (paused.has(t.id)) continue;

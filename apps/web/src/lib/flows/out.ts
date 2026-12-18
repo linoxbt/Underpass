@@ -204,7 +204,7 @@ export async function resumeDraftDeposit(
   return (await pooled(ctx, () => settleOutDeposit(ctx, next, sent))).transfer;
 }
 
-/** How long the runner keeps looking for a prepared deposit that may have been sent. */
+/** How long the runner looks every minute for a prepared deposit that may have been sent. */
 export const DRAFT_LOOKUP_MS = 30 * 60_000;
 
 /**
@@ -320,7 +320,13 @@ export async function advanceBridgeOut(
         if (!draftMayHaveDeposited(t)) return { transfer: t };
         const adopted = await adoptSentDraft(ctx, t);
         if (adopted) return { transfer: adopted };
-        return { transfer: t, waitMs: 60_000, detail: "Looking for the deposit on-chain" };
+        // Every minute at first, then every 15 minutes: this only reads, it never sends.
+        const fresh = Date.now() - t.updatedAt < DRAFT_LOOKUP_MS;
+        return {
+          transfer: t,
+          waitMs: fresh ? 60_000 : 15 * 60_000,
+          detail: "Looking for the deposit on-chain",
+        };
       }
       case "depositing": {
         const record = await loadDepositRecord(ctx.vault, t.id);
