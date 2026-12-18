@@ -52,13 +52,18 @@ async function onPush(e: PushEvent) {
     // Nothing to watch on this device any more: stop receiving ticks. A push still has to show
     // a notification, so the last one says so quietly.
     if (watches.length === 0) await unsubscribe();
-    await sw.registration.showNotification("Underpass", {
-      body: "No bridges waiting on this device.",
-      tag: "underpass-waiting",
-      silent: true,
-      icon: "/icon.svg",
-      data: { url: "/app/activity" },
-    });
+    await sw.registration.showNotification(
+      watches.length ? "Bridge waiting for the pool" : "Underpass",
+      {
+        body: watches.length
+          ? "Open Underpass to check its progress."
+          : "No bridges waiting on this device.",
+        tag: "underpass-waiting",
+        silent: true,
+        icon: "/icon.svg",
+        data: { url: "/app/activity" },
+      },
+    );
     return;
   }
 
