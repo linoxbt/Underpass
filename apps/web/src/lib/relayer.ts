@@ -7,6 +7,9 @@ type RelayerDetails = { chains: ({ id: number } & Record<string, unknown>)[] };
 type RelayerInfo = ReturnType<typeof relayerInfoFromDetails>;
 type ChainDetails = Parameters<typeof relayerInfoFromDetails>[1];
 
+/** A relayer call that hangs must not hold the pool account's lock. */
+const RELAYER_TIMEOUT_MS = 30_000;
+
 let cached: Promise<{ info: RelayerInfo; details: ChainDetails }> | undefined;
 
 /**
@@ -17,7 +20,9 @@ export function loadRelayer() {
   cached ??= (async () => {
     const pools = network.privacyPools;
     if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
-    const res = await fetch(`${pools.relayerUrl}/v1/details`);
+    const res = await fetch(`${pools.relayerUrl}/v1/details`, {
+      signal: AbortSignal.timeout(RELAYER_TIMEOUT_MS),
+    });
     if (!res.ok) throw new Error(`Relayer details: HTTP ${String(res.status)}`);
     const body = (await res.json()) as RelayerDetails;
     const chain = body.chains.find((c) => c.id === network.bsc.id);
@@ -49,6 +54,7 @@ export async function estimateRelayerFee(amount: bigint, recipient: Address) {
     `${info.url}/v1/quote/${info.chainType}/${String(info.chainId)}/receive`,
     {
       method: "POST",
+      signal: AbortSignal.timeout(RELAYER_TIMEOUT_MS),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         asset: pools.nativeAsset,

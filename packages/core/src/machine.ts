@@ -212,6 +212,12 @@ export type TransferFacts = {
   forwardTx?: string;
   /** The same transfer, signed and saved before broadcast so a reload can send it again. */
   forwardRawTx?: string;
+  /**
+   * Forwards signed earlier and replaced by a new signature, as "hash|depositAddress". A node
+   * can still mine one after another node dropped it; the one that landed names the address
+   * whose 1Click status counts.
+   */
+  priorForwards?: string[];
   /** Moving BNB left on the one-time address after a refund or a ragequit. */
   sweepTx?: string;
   sweepRawTx?: string;

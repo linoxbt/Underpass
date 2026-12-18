@@ -72,9 +72,10 @@ describe("isDroppedSendError", () => {
     expect(isDroppedSendError("replacement transaction underpriced")).toBe(true);
     expect(isDroppedSendError("transaction underpriced")).toBe(true);
     expect(isDroppedSendError("max fee per gas less than block base fee")).toBe(true);
+    expect(isDroppedSendError("insufficient funds for gas * price + value")).toBe(true);
   });
-  it("leaves network and balance errors alone", () => {
+  it("leaves network errors alone", () => {
     expect(isDroppedSendError("fetch failed")).toBe(false);
-    expect(isDroppedSendError("insufficient funds for gas * price + value")).toBe(false);
+    expect(isDroppedSendError("nonce too low")).toBe(false);
   });
 });

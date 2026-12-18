@@ -28,7 +28,7 @@ import {
   rateFloor,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
-import { type Address, type Hex } from "viem";
+import { TransactionNotFoundError, type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { env } from "../env";
 import { duration, fmtZec } from "../format";
@@ -197,7 +197,8 @@ export async function startBridgeOut(
   await saveTransfer(ctx.vault, t);
 
   await walletPublicClient.waitForTransactionReceipt({ hash, timeout: 180_000 }).catch(() => null);
-  const settled = await settleOutDeposit(ctx, t, sent);
+  // Settling records the note in the pool account, so it takes the account's lock.
+  const settled = await pooled(ctx, () => settleOutDeposit(ctx, t, sent));
   return settled.transfer;
 }
 
@@ -348,10 +349,12 @@ async function settleOutDeposit(
         }
         r = await settleDeposit(ctx.pool, mined, { mined: true });
       } else if (activity && age > DEPOSIT_GIVE_UP_MS && record.txHash && !r.unreachable) {
+        // Only a node that answered "no such transaction" counts; a node that failed to answer
+        // says nothing about it.
         const known = await walletPublicClient
           .getTransaction({ hash: record.txHash as Hex })
           .then(() => true)
-          .catch(() => false);
+          .catch((e: unknown) => !(e instanceof TransactionNotFoundError));
         if (!known) {
           throw new Error(
             "The deposit never reached BNB Chain (cancelled or dropped in the wallet). No BNB " +
@@ -610,7 +613,13 @@ async function advanceBridgeOutStep(
     const latest = ((await loadTransfer(ctx.vault, t.id)) as OutTransfer | undefined) ?? t;
     // A 1Click outage that outlasted the client's own retries: wait and try this step again.
     if ((e instanceof OneClickError || e instanceof RelayerQuoteError) && e.retryable) {
-      return { transfer: latest, waitMs: MINUTE, detail: `${e.message} Retrying in a minute.` };
+      // Backs off like a read error: the step sent nothing.
+      const waitMs = readRetryDelay(latest.id);
+      return {
+        transfer: latest,
+        waitMs,
+        detail: `${e.message} Retrying in ${duration(waitMs / 1000)}.`,
+      };
     }
     // Waiting steps only read; a read that failed is tried again rather than stopping here,
     // less often the longer it keeps failing.
@@ -806,7 +815,8 @@ async function forwardAndTrack(
         });
       }
       // Sign, save, then send: a reload after this point finds the bytes and the hash.
-      const signed = await signTransfer(key, deposit as Address, value);
+      // At the price just checked against the balance, so the forward pays for itself.
+      const signed = await signTransfer(key, deposit as Address, value, undefined, { gasPrice });
       const recorded: OutTransfer = {
         ...t,
         facts: { ...t.facts, forwardTx: signed.hash, forwardRawTx: signed.raw },
@@ -819,8 +829,12 @@ async function forwardAndTrack(
     }
     case "rebroadcast": {
       if ((await rebroadcast(forwardRawTx as Hex)) === "dropped") {
-        // The nonce is unused, so the next pass signs again with it; only one can land.
-        const facts = { ...t.facts };
+        // The nonce is unused, so the next pass signs again with it; only one can land. The
+        // dropped one is remembered in case another node mines it after all.
+        const facts = {
+          ...t.facts,
+          priorForwards: [...(t.facts.priorForwards ?? []), `${forwardTx ?? ""}|${deposit}`],
+        };
         delete facts.forwardTx;
         delete facts.forwardRawTx;
         const cleared: OutTransfer = { ...t, facts, updatedAt: Date.now() };
@@ -835,9 +849,21 @@ async function forwardAndTrack(
     case "reverted":
       throw new Error("The forward to 1Click reverted; the BNB is still on the one-time address.");
     case "track":
-    case "replaced":
-      // Either way the deposit address has the BNB; 1Click's status is what matters now.
       break;
+    case "replaced": {
+      // Another transaction took the nonce: an earlier forward that a node mined after all.
+      // Its deposit address is the one 1Click is paying from.
+      const landed = await landedPriorForward(t.facts.priorForwards ?? []);
+      if (landed && landed.deposit.toLowerCase() !== deposit.toLowerCase()) {
+        const moved: OutTransfer = {
+          ...t,
+          facts: { ...t.facts, forwardTx: landed.hash, oneClickDepositAddress: landed.deposit },
+          updatedAt: Date.now(),
+        };
+        return save(moved, { waitMs: SECOND, detail: "An earlier forward landed; following it" });
+      }
+      break;
+    }
   }
 
   const { status, amountOut, payoutTxHash } = await getStatus(deposit);
@@ -887,6 +913,21 @@ const FORWARD_MIN_QUOTE_LIFE_MS = 5 * MINUTE;
  * A fresh quote for a forward whose deposit address expired (the tab was closed when the
  * withdrawal landed, say). Same amount, recipient, refund address and hold account.
  */
+/** The earlier forward that was mined, if any. */
+async function landedPriorForward(
+  prior: readonly string[],
+): Promise<{ hash: Hex; deposit: string } | null> {
+  for (const entry of prior) {
+    const [hash, deposit] = entry.split("|");
+    if (!hash || !deposit) continue;
+    const receipt = await publicClient
+      .getTransactionReceipt({ hash: hash as Hex })
+      .catch(() => null);
+    if (receipt?.status === "success") return { hash: hash as Hex, deposit };
+  }
+  return null;
+}
+
 async function requoteForward(
   t: OutTransfer,
   key: OneTimeKey,
@@ -1029,6 +1070,17 @@ async function ragequitOutLocked(ctx: OutContext, t: OutTransfer): Promise<OutTr
   nextStep("out", t.step, "ragequit_sent");
   // Ragequit proves the deposit secret; make sure discovery hasn't left the note without it.
   await ctx.pool.discoverNotes();
+  // A ragequit that went through before the page heard back (a reload, a closed tab) shows as
+  // an exited note: record it instead of sending one that would revert.
+  if ((await findNote(ctx.pool, t.facts.noteCommitment))?.status === "EXITED") {
+    const done = applyEvent(
+      applyEvent(t, "ragequit_sent", Date.now()),
+      "ragequit_confirmed",
+      Date.now(),
+    );
+    await saveTransfer(ctx.vault, done);
+    return done;
+  }
   const record = await loadDepositRecord(ctx.vault, t.id);
   if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
   const receipt = await ctx.pool.rageQuit({ commitment: t.facts.noteCommitment as Hex });

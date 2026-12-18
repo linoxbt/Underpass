@@ -6,10 +6,14 @@ import { unifiedReceiverKinds } from "./zcash-ua";
 const UA =
   "u17ffs7tw0zn5d3qqfy8zmg8wkdc7x2m4n6lp8wzf8a0kj0sx3d5yv6c3ghwqr0y5q4n2x9h7ej6cd4xg5h0v3zs6k8f2ul9lmy8zcz7pq9t4e3w2a6s5d4f3g2h7j8k9l0q2w3e4r5t6y7u8i9o0p2a3s4d5f6g7h8j9k0l2u0yjh0f";
 
+/** Real encodings with valid checksums (made for the tests; nobody holds their keys). */
+const T1 = "t1HsshgxHJpLirCr5mL6drLVKXZimwvJBn7";
+const ZS = "zs1qqrsu9guyv4rzwplgex4gkmzd9c8wl593jfe4gdg47mtm3xt6tv7pelw7h7qxzs3rq0jvstrr35";
+
 describe("zcash addresses", () => {
   it("classifies mainnet transparent, sapling and unified addresses", () => {
-    expect(zcashAddressKind("t1Rv4exT7bqhZqi2j7xz8bUHDMxwosrjADU", "mainnet")).toBe("transparent");
-    expect(zcashAddressKind(`zs1${"q".repeat(75)}`, "mainnet")).toBe("sapling");
+    expect(zcashAddressKind(T1, "mainnet")).toBe("transparent");
+    expect(zcashAddressKind(ZS, "mainnet")).toBe("sapling");
     expect(zcashAddressKind(UA.replace(/[bio1]/g, "q").replace(/^uq/, "u1"), "mainnet")).toBe(
       "unified",
     );
@@ -19,6 +23,19 @@ describe("zcash addresses", () => {
     expect(zcashAddressKind("tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU", "mainnet")).toBeNull();
     expect(zcashAddressKind("tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU", "testnet")).toBe("transparent");
     expect(zcashAddressKind("0x1234", "mainnet")).toBeNull();
+  });
+});
+
+describe("address checksums", () => {
+  it("refuses a Sapling or transparent address with one character changed", () => {
+    const zsTypo = ZS.slice(0, 20) + (ZS[20] === "q" ? "p" : "q") + ZS.slice(21);
+    expect(zcashAddressKind(zsTypo, "mainnet")).toBeNull();
+    const tTypo = T1.slice(0, 10) + (T1[10] === "a" ? "b" : "a") + T1.slice(11);
+    expect(zcashAddressKind(tTypo, "mainnet")).toBeNull();
+  });
+
+  it("accepts a Sapling address written in capitals", () => {
+    expect(shieldedPayoutAddress(ZS.toUpperCase(), "mainnet")).toBe(ZS);
   });
 });
 
@@ -32,9 +49,9 @@ describe("shieldedPayoutAddress", () => {
   });
 
   it("passes a Sapling address through and refuses transparent or foreign ones", () => {
-    const zs = `zs1${"q".repeat(75)}`;
+    const zs = ZS;
     expect(shieldedPayoutAddress(` ${zs} `, "mainnet")).toBe(zs);
-    expect(() => shieldedPayoutAddress(`t1${"a".repeat(33)}`, "mainnet")).toThrow(/only shielded/);
+    expect(() => shieldedPayoutAddress(T1, "mainnet")).toThrow(/only shielded/);
     expect(() => shieldedPayoutAddress("0xabc", "mainnet")).toThrow(/not a Zcash address/);
   });
 });

@@ -66,13 +66,20 @@ export async function signTransfer(
   to: Address,
   value: bigint,
   data?: Hex,
+  fees: { gasPrice?: bigint; gas?: bigint } = {},
 ): Promise<{ hash: Hex; raw: Hex }> {
   const wallet = oneTimeWallet(key);
+  // A legacy transaction at a set price costs exactly price × gas used, so a caller that
+  // checked the balance at this price knows the send can pay for itself.
+  const gasPrice = fees.gasPrice ?? (await publicClient.getGasPrice());
   const request = await wallet.prepareTransactionRequest({
     account: oneTimeAccount(key),
     chain: network.bsc,
     to,
     value,
+    type: "legacy",
+    gasPrice,
+    ...(fees.gas ? { gas: fees.gas } : data ? {} : { gas: 21_000n }),
     ...(data ? { data } : {}),
   });
   const raw = await wallet.signTransaction(request);

@@ -94,11 +94,17 @@ async function send(
   if (await hasPendingTx(key.address)) {
     throw new Error("A transaction from the one-time address is still pending. Try again shortly.");
   }
-  const balance = await publicClient.getBalance({ address: key.address });
-  const value = balance - (await transferGasReserve());
+  const [balance, gasPrice, gas] = await Promise.all([
+    publicClient.getBalance({ address: key.address }),
+    publicClient.getGasPrice(),
+    // A contract recipient can need more than a plain transfer's 21,000.
+    publicClient.estimateGas({ account: key.address, to, value: 1n }),
+  ]);
+  // Everything but the gas, at a price set now: a legacy send costs exactly that.
+  const value = balance - gasPrice * gas;
   if (value <= 0n) throw new Error("Nothing left on the one-time address after gas.");
   // Sign, save, then send: a reload after this point finds the bytes and the hash.
-  const signed = await signTransfer(key, to, value);
+  const signed = await signTransfer(key, to, value, undefined, { gasPrice, gas });
   const recorded: Transfer = {
     ...t,
     facts: { ...t.facts, sweepTx: signed.hash, sweepRawTx: signed.raw, sweepRecipient: to },

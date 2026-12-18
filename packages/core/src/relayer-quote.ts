@@ -18,7 +18,10 @@ export const MIN_QUOTE_LIFE_TO_RELAY_MS = 25_000;
 /** ...and this long when a 1Click quote still has to be fetched first. */
 export const MIN_QUOTE_LIFE_TO_PREPARE_MS = 40_000;
 
-const uint = z.union([z.string().regex(/^\d+$/), z.number().int().nonnegative()]).transform(BigInt);
+// A JSON number past 2^53 has already lost digits, so only safe integers are taken as numbers.
+const uint = z
+  .union([z.string().regex(/^\d+$/), z.number().int().nonnegative().refine(Number.isSafeInteger)])
+  .transform(BigInt);
 
 const feeQuoteSchema = z.looseObject({
   feeAmount: uint,

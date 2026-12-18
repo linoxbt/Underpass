@@ -44,6 +44,17 @@ const expect_ = {
   minLifeMs: 25_000,
 };
 
+describe("fee quote numbers", () => {
+  it("refuses a JSON number too large to be exact", () => {
+    expect(() =>
+      parseRelayerFeeQuote({ feeAmount: 2 ** 60, amountSent: 2 ** 61, amountReceived: 2 ** 60 }),
+    ).toThrow(/malformed/);
+    expect(parseRelayerFeeQuote({ feeAmount: 1, amountSent: 3, amountReceived: 2 }).feeAmount).toBe(
+      1n,
+    );
+  });
+});
+
 describe("parseRelayerFeeQuote", () => {
   it("reads the live quote", () => {
     expect(estimate.feeAmount).toBe(81_000_000_000_000n);

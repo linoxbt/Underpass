@@ -50,6 +50,10 @@ const world = {
   intents: [] as { payload: string; signature: string }[],
   relayError: undefined as Error | undefined,
   crashAfterSign: false,
+  /** The forward's nonce: mined under another hash when true. */
+  nonceTaken: false,
+  /** The node refuses saved bytes as underpriced. */
+  rebroadcastDrops: false,
   /** The user's wallet has a transaction the chain hasn't mined. */
   walletPending: false,
   nonce: 0,
@@ -219,6 +223,10 @@ vi.mock("./common", async (orig) => {
     waitForTransactionReceipt: () => Promise.resolve(null),
     // The reserve is two plain transfers at today's price (see transferGasReserve).
     getGasPrice: () => Promise.resolve(GAS_RESERVE / 2n / 21_000n),
+    getTransactionReceipt: ({ hash }: { hash: Hex }) => {
+      const status = world.receipts.get(hash);
+      return status ? Promise.resolve({ status }) : Promise.reject(new Error("not found"));
+    },
     getTransactionCount: ({ blockTag }: { blockTag: string }) =>
       Promise.resolve(blockTag === "pending" && world.walletPending ? 8 : 7),
   };
@@ -250,14 +258,14 @@ vi.mock("./common", async (orig) => {
       );
       return Promise.resolve();
     },
-    rebroadcast: () => Promise.resolve("sent"),
+    rebroadcast: () => Promise.resolve(world.rebroadcastDrops ? "dropped" : "sent"),
     checkSignedSend: (_from: Address, hash: Hex) =>
       Promise.resolve({
         recorded: true,
         receipt: world.receipts.get(hash) ?? "none",
         txNonce: 0,
-        pendingNonce: 0,
-        latestNonce: 0,
+        pendingNonce: world.nonceTaken ? 1 : 0,
+        latestNonce: world.nonceTaken ? 1 : 0,
       }),
   };
 });
@@ -368,6 +376,8 @@ beforeEach(() => {
   world.relayError = undefined;
   world.crashAfterSign = false;
   world.walletPending = false;
+  world.nonceTaken = false;
+  world.rebroadcastDrops = false;
   world.held = 650_000n;
 });
 afterEach(() => {
@@ -629,6 +639,44 @@ describe("bridge out, end to end", () => {
     expect(r.transfer.facts.forwardTx).toBe(saved.facts.forwardTx);
   });
 
+  it("follows an earlier forward that a node mined after it was signed again", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    await tick(t.id);
+    // The first forward is signed and sent, then a node calls it underpriced.
+    world.crashAfterSign = true;
+    let r = await tick(t.id);
+    const first = (await loadTransfer(vault, t.id)) as OutTransfer;
+    const firstHash = first.facts.forwardTx as Hex;
+    const firstDeposit = first.facts.oneClickDepositAddress!;
+    world.crashAfterSign = false;
+    world.rebroadcastDrops = true;
+    r = await advanceBridgeOut(ctx(), applyEvent(r.transfer, "retry", Date.now()));
+    expect(r.transfer.facts.forwardTx).toBeUndefined();
+    expect(r.transfer.facts.priorForwards).toEqual([`${firstHash}|${firstDeposit}`]);
+
+    // Signed again, this time to a fresh deposit address (as after a requote).
+    world.rebroadcastDrops = false;
+    const requoted = {
+      ...r.transfer,
+      facts: { ...r.transfer.facts, oneClickDepositAddress: `0x${"e".repeat(40)}` },
+    };
+    await saveTransfer(vault, requoted);
+    r = await tick(t.id);
+    expect(r.transfer.facts.forwardTx).not.toBe(firstHash);
+
+    // But the first one is what mined.
+    world.receipts.set(firstHash, "success");
+    world.nonceTaken = true;
+    r = await tick(t.id);
+    expect(r.detail).toMatch(/earlier forward landed/);
+    expect(r.transfer.facts.oneClickDepositAddress).toBe(firstDeposit);
+    expect(r.transfer.facts.forwardTx).toBe(firstHash);
+  });
+
   it("ends in refunded when 1Click refunds the one-time address", async () => {
     const { t, commitment, nowSec } = await depositedAndApproved();
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
@@ -693,6 +741,12 @@ describe("bridge out, end to end", () => {
     const back = await ragequitOut(ctx(), (await loadTransfer(vault, t.id)) as OutTransfer);
     expect(back.step).toBe("exited");
     expect(back.facts.ragequitTx).toBe(hex(990_099));
+    expect(pool.rageQuit).toHaveBeenCalledTimes(1);
+
+    // A second tap after a reload finds the note exited and sends nothing.
+    world.notes.get(t.facts.noteCommitment!.toLowerCase())!.status = "EXITED";
+    const again = await ragequitOut(ctx(), { ...(back as OutTransfer), step: "awaiting_asp" });
+    expect(again.step).toBe("exited");
     expect(pool.rageQuit).toHaveBeenCalledTimes(1);
 
     const late = { ...(back as OutTransfer), step: "swapping" as const };

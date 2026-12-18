@@ -61,7 +61,9 @@ export function resumeSignedSend(
  * can ever be mined, and `replaced` covers the case where the older one wins.
  */
 export function isDroppedSendError(message: string): boolean {
-  return /underpriced|fee too low|less than block base fee|gas price too low|max fee per gas/i.test(
+  // "insufficient funds": the node won't take bytes the address can no longer pay for, so
+  // they can never be mined as they are.
+  return /underpriced|fee too low|less than block base fee|gas price too low|max fee per gas|insufficient funds/i.test(
     message,
   );
 }

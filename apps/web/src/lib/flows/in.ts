@@ -171,6 +171,9 @@ export async function startBridgeIn(
   return t;
 }
 
+/** How long a quote must still run when the user is asked to pay it. */
+const FUNDING_MIN_QUOTE_LIFE_MS = 10 * MINUTE;
+
 /** The user approves the ZEC payment in NoirWallet, from their shielded balance. */
 export async function fundBridgeIn(
   ctx: InContext,
@@ -181,9 +184,14 @@ export async function fundBridgeIn(
   const zats = t.facts.amountIn;
   if (t.step !== "funding" || !deposit || !zats)
     throw new Error("This transfer is not waiting for ZEC.");
-  if (t.facts.oneClickDeadline && Date.parse(t.facts.oneClickDeadline) < Date.now()) {
+  // A shielded payment takes minutes to reach 1Click; one sent near the deadline would arrive
+  // after it and be refunded.
+  if (
+    t.facts.oneClickDeadline &&
+    Date.parse(t.facts.oneClickDeadline) - Date.now() < FUNDING_MIN_QUOTE_LIFE_MS
+  ) {
     const expired = applyEvent(t, "quote_expired", Date.now(), {
-      note: "The quote expired before ZEC was sent.",
+      note: "The quote was too close to its deadline to send ZEC.",
     });
     await saveTransfer(ctx.vault, expired);
     return expired;
@@ -350,6 +358,16 @@ export async function ragequitIn(ctx: InContext, t: InTransfer): Promise<InTrans
   nextStep("in", t.step, "ragequit_sent");
   const pool = await openOneTimePool(ctx.vault, t.id);
   await pool.discoverNotes();
+  // Already ragequit before the page heard back: record it instead of sending again.
+  if ((await findNote(pool, t.facts.noteCommitment))?.status === "EXITED") {
+    const done = applyEvent(
+      applyEvent(t, "ragequit_sent", Date.now()),
+      "ragequit_confirmed",
+      Date.now(),
+    );
+    await saveTransfer(ctx.vault, done);
+    return done;
+  }
   const record = await loadDepositRecord(ctx.vault, t.id);
   if (record) await restoreDepositSecret(pool, record.pendingNote);
   const receipt = await pool.rageQuit({ commitment: t.facts.noteCommitment as `0x${string}` });

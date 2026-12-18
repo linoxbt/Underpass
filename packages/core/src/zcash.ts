@@ -1,5 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2.js";
-import { createBase58check } from "@scure/base";
+import { bech32, createBase58check } from "@scure/base";
 import type { Network } from "./network";
 import { shieldedOnlyUnifiedAddress } from "./zcash-ua";
 
@@ -23,11 +23,32 @@ const PREFIXES: Record<Network, Record<ZcashAddressKind, RegExp>> = {
  * addresses before a quote; 1Click and the wallet still validate checksums.
  */
 export function zcashAddressKind(address: string, network: Network): ZcashAddressKind | null {
-  const a = address.trim();
+  const a = normalizeZcashAddress(address);
   for (const kind of ["transparent", "sapling", "unified"] as const) {
-    if (PREFIXES[network][kind].test(a)) return kind;
+    if (!PREFIXES[network][kind].test(a)) continue;
+    return checksumOk(a, kind) ? kind : null;
   }
   return null;
+}
+
+/** Bech32 may be written all in capitals (as in QR codes); base58 is case-sensitive. */
+export function normalizeZcashAddress(address: string): string {
+  const a = address.trim();
+  return /^(ZS|ZTESTSAPLING|U|UTEST)1[0-9A-Z]+$/.test(a) ? a.toLowerCase() : a;
+}
+
+/**
+ * A typo in an address usually breaks its checksum. Transparent and Sapling checksums are
+ * checked here; a unified address is checked when its receivers are decoded.
+ */
+function checksumOk(a: string, kind: ZcashAddressKind): boolean {
+  try {
+    if (kind === "transparent") return createBase58check(sha256).decode(a).length === 22;
+    if (kind === "sapling") return bech32.decode(a as `${string}1${string}`, 90).words.length > 0;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -37,7 +58,7 @@ export function zcashAddressKind(address: string, network: Network): ZcashAddres
  * and would tie the Zcash side to whoever owns that address.
  */
 export function shieldedPayoutAddress(address: string, network: Network): string {
-  const a = address.trim();
+  const a = normalizeZcashAddress(address);
   switch (zcashAddressKind(a, network)) {
     case "sapling":
       return a;
