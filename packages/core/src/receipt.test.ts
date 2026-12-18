@@ -61,4 +61,35 @@ describe("privacyReceipt", () => {
       privacyReceipt(make("in", { oneClickDepositAddress: "d" }, "swapping")).rows[0]?.event,
     ).toBe("ZEC payment");
   });
+
+  it("flags a spend under the gate's age even with enough later deposits", () => {
+    const r = privacyReceipt(
+      make("out", { withdrawTx: "0x2", laterDepositsAtSpend: 9, ageAtSpendSeconds: 3 * 3600 }),
+    );
+    expect(r.weak).toBe(true);
+    expect(r.rows[0]?.weak).toBe(true);
+    expect(r.summary).toMatch(/3 h after the deposit/);
+  });
+
+  it("says a recovery to another address is public", () => {
+    const r = privacyReceipt(make("out", { depositTx: "0x1", sweepTx: "0x5" }));
+    expect(r.weak).toBe(true);
+    expect(r.summary).toMatch(/recovery is public/);
+  });
+
+  it("warns that an unusual amount can pair the deposit with the withdrawal", () => {
+    const odd = { depositTx: "0x1", withdrawTx: "0x2", laterDepositsAtSpend: 9 };
+    const r = privacyReceipt(make("out", { ...odd, noteValue: "23456000000000000" }));
+    expect(r.weak).toBe(true);
+    expect(r.summary).toMatch(/amount is unusual/);
+    const round = privacyReceipt(make("out", { ...odd, noteValue: "50000000000000000" }));
+    expect(round.weak).toBe(false);
+  });
+
+  it("pairs a bridge-in payment with the BNB arrival by amount and time", () => {
+    const r = privacyReceipt(
+      make("in", { oneClickDepositAddress: "d", depositTx: "0x1" }, "awaiting_asp"),
+    );
+    expect(r.rows[0]?.pairsWith).toMatch(/amount and time/);
+  });
 });

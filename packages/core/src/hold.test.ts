@@ -210,7 +210,7 @@ describe("authPayload", () => {
 
 describe("heldZec", () => {
   const zec = ONE_CLICK_ASSETS.zec;
-  it("sums bare and wrapped ZEC and ignores other tokens", () => {
+  it("reads the largest single ZEC balance, since one intent moves one token", () => {
     expect(
       heldZec({
         balances: [
@@ -219,7 +219,18 @@ describe("heldZec", () => {
           { tokenId: "nep141:wrap.near", available: "999", source: "private" },
         ],
       }),
-    ).toBe(123n);
+    ).toBe(100n);
+  });
+  it("ignores tokens that only look like ZEC", () => {
+    expect(
+      heldZec({
+        balances: [
+          { tokenId: `imt:a:imt:b:${zec}`, available: "999" },
+          { tokenId: `nep141:evil.near:${zec}x`, available: "999" },
+          { tokenId: `imt:minter:${zec}`, available: "7" },
+        ],
+      }),
+    ).toBe(7n);
   });
   it("reads an empty account as zero", () => {
     expect(heldZec({ balances: [] })).toBe(0n);

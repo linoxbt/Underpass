@@ -9,7 +9,7 @@ import {
 import { createConfig, http } from "wagmi";
 import { env } from "./env";
 import { network } from "./network";
-import { bscRpcUrl } from "./rpc";
+import { walletRpcUrl } from "./rpc";
 
 const projectId = env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
 
@@ -28,7 +28,7 @@ export const wagmiConfig = createConfig({
   // One build serves one network, so wallets are only offered that network's chain.
   chains: [network.bsc],
   connectors,
-  transports: { [network.bsc.id]: http(bscRpcUrl) },
+  transports: { [network.bsc.id]: http(walletRpcUrl) },
   ssr: true,
 });
 

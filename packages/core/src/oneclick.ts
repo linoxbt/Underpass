@@ -110,7 +110,11 @@ export function holdPayoutQuote(
   };
 }
 
-/** 1Click's flat fee for paying ZEC out to Zcash, in zatoshis (0.00064 ZEC), seen on live quotes. */
+/**
+ * The floor a held payout must clear, in zatoshis: 1Click's ZEC withdrawal fee. The recorded
+ * quote fixture shows 32,000 zat (`withdrawFee`); the larger 64,000 (0.00064 ZEC) is kept as
+ * a margin, since the fee is quoted live and can change.
+ */
 export const ZEC_PAYOUT_FEE_ZAT = 64_000n;
 
 /** 1Click execution statuses, as `GET /v0/status` reports them. */

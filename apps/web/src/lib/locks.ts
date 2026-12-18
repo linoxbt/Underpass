@@ -30,3 +30,23 @@ export async function tryTransferLock<T>(
   });
   return out;
 }
+
+/**
+ * One change at a time to a Privacy Pools account, across tabs. Each tab holds its own copy of
+ * the account in memory; two tabs depositing or withdrawing at once would hand out the same
+ * note index, and one tab's save would drop the other's note. Inside the lock the account is
+ * reloaded from the vault first, so the change starts from the latest saved state.
+ */
+export async function withPoolAccount<T>(
+  owner: string,
+  reload: () => Promise<void>,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const run = async () => {
+    await reload();
+    return fn();
+  };
+  const lm = locks();
+  if (!lm) return run();
+  return lm.request(`underpass:pool:${owner.toLowerCase()}`, run);
+}

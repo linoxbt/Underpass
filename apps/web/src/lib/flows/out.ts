@@ -20,7 +20,7 @@ import {
   swapOutcome,
   type OutTransfer,
 } from "@underpass/core";
-import type { PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
+import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
 import { type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { env } from "../env";
@@ -52,6 +52,7 @@ import {
   saveOneTimeKey,
   saveTransfer,
 } from "../transfers";
+import { withPoolAccount } from "../locks";
 import type { Vault } from "../vault";
 import {
   failedBeforeRelay,
@@ -63,6 +64,7 @@ import {
   MINUTE,
   SECOND,
   broadcast,
+  declined,
   NOT_SIGNED,
   rebroadcast,
   checkSignedSend,
@@ -81,6 +83,18 @@ export type OutContext = {
 };
 
 const poolVaultName = (owner: Address) => `pool/${owner.toLowerCase()}`;
+
+/** Runs `fn` holding the main pool account's lock, after reloading it from the vault. */
+function pooled<T>(ctx: OutContext, fn: () => Promise<T>): Promise<T> {
+  return withPoolAccount(
+    ctx.owner,
+    async () => {
+      const saved = await ctx.vault.get<AccountExport>(poolVaultName(ctx.owner));
+      if (saved) await ctx.pool.importAccount(saved);
+    },
+    fn,
+  );
+}
 
 /** Whether this build offers the private-shard hold (NEXT_PUBLIC_ENABLE_HOLD). */
 export const holdAvailable = env.NEXT_PUBLIC_ENABLE_HOLD;
@@ -104,13 +118,6 @@ function secureRandom01(): number {
 /** Sends a prepared transaction from the user's wallet and returns its hash. */
 export type SendTx = (tx: PreparedTransaction) => Promise<Hex>;
 
-/** True when the wallet says the user declined, so nothing was sent. */
-function declined(e: unknown): boolean {
-  const code = (e as { code?: unknown; cause?: { code?: unknown } } | null)?.code;
-  const causeCode = (e as { cause?: { code?: unknown } } | null)?.cause?.code;
-  return code === 4001 || causeCode === 4001 || /user (rejected|denied)/i.test(errorMessage(e));
-}
-
 /**
  * Step 1 of bridge out: deposit BNB into the pool from the user's wallet. The deposit is
  * public by design; the privacy comes from the withdrawal the pool later makes on its own.
@@ -131,7 +138,12 @@ export async function startBridgeOut(
   await saveTransfer(ctx.vault, t);
 
   // Builds the deposit proof (in the proving worker) and saves the note before sending.
-  const record = await prepareDeposit(ctx.vault, t.id, ctx.pool, input.amountWei);
+  const record = await pooled(ctx, async () => {
+    const r = await prepareDeposit(ctx.vault, t.id, ctx.pool, input.amountWei);
+    // Save the account now, so a deposit from another tab starts after this note's index.
+    await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+    return r;
+  });
   t = {
     ...t,
     facts: {
@@ -204,12 +216,43 @@ export async function discardDraftOut(ctx: { vault: Vault }, t: OutTransfer): Pr
   await discardTransfer(ctx.vault, t.id);
 }
 
+/** How long a deposit hash may stay unknown before the app looks for it under another hash. */
+const DEPOSIT_LOOKUP_AFTER_MS = 3 * MINUTE;
+/** How long before a deposit that never appears is reported as not sent (cancelled). */
+const DEPOSIT_GIVE_UP_MS = 30 * MINUTE;
+
 async function settleOutDeposit(
   ctx: OutContext,
   t: OutTransfer,
   record: DepositRecord,
 ): Promise<Advance<OutTransfer>> {
-  const r = await settleDeposit(ctx.pool, record);
+  let r = await settleDeposit(ctx.pool, record);
+  if (r.state === "pending") {
+    const sentAt = [...t.history].reverse().find((h) => h.event === "deposit_sent")?.at;
+    const age = Date.now() - (sentAt ?? t.updatedAt);
+    if (age > DEPOSIT_LOOKUP_AFTER_MS) {
+      // A wallet "speed up" mines the same deposit under a new hash; the ASP's snapshot finds
+      // it by the note's commitment, which no other transaction can carry.
+      const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
+      if (onChain && onChain.txHash.toLowerCase() !== record.txHash?.toLowerCase()) {
+        const adopted = await recordDepositSent(ctx.vault, t.id, record, onChain.txHash);
+        t = { ...t, facts: { ...t.facts, depositTx: onChain.txHash }, updatedAt: Date.now() };
+        await saveTransfer(ctx.vault, t);
+        r = await settleDeposit(ctx.pool, adopted);
+      } else if (!onChain && age > DEPOSIT_GIVE_UP_MS && record.txHash) {
+        const known = await publicClient
+          .getTransaction({ hash: record.txHash as Hex })
+          .then(() => true)
+          .catch(() => false);
+        if (!known) {
+          throw new Error(
+            "The deposit never reached BNB Chain (cancelled or dropped in the wallet). No BNB " +
+              "left your wallet for it; retry to look again, or start a new transfer.",
+          );
+        }
+      }
+    }
+  }
   if (r.state === "pending") {
     return { transfer: t, waitMs: 15 * SECOND, detail: "Deposit pending on BNB Chain" };
   }
@@ -244,16 +287,18 @@ export async function advanceBridgeOut(
       case "depositing": {
         const record = await loadDepositRecord(ctx.vault, t.id);
         if (!record) throw new Error("This transfer has no deposit record.");
-        return await settleOutDeposit(ctx, t, record);
+        return await pooled(ctx, () => settleOutDeposit(ctx, t, record));
       }
 
       case "awaiting_asp": {
-        await ctx.pool.discoverNotes();
-        // Discovery rebuilds notes without their deposit secret; put it back from the record.
-        const record = await loadDepositRecord(ctx.vault, t.id);
-        if (record && (await restoreDepositSecret(ctx.pool, record.pendingNote))) {
-          await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
-        }
+        await pooled(ctx, async () => {
+          await ctx.pool.discoverNotes();
+          // Discovery rebuilds notes without their deposit secret; put it back from the record.
+          const record = await loadDepositRecord(ctx.vault, t.id);
+          if (record && (await restoreDepositSecret(ctx.pool, record.pendingNote))) {
+            await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+          }
+        });
         if (!t.facts.noteCommitment) {
           return { transfer: t, waitMs: MINUTE, detail: "Looking for the deposit's note" };
         }
@@ -274,7 +319,9 @@ export async function advanceBridgeOut(
         const gate = evaluateGate(dep.timestamp, later, nowSec, ANONYMITY_GATE_DEFAULTS);
         if (gate.ready) {
           return save(
-            applyEvent(t, "gate_passed", Date.now(), { facts: { laterDepositsAtSpend: later } }),
+            applyEvent(t, "gate_passed", Date.now(), {
+              facts: { laterDepositsAtSpend: later, ageAtSpendSeconds: gate.ageSeconds },
+            }),
           );
         }
         const parts = [];
@@ -290,7 +337,7 @@ export async function advanceBridgeOut(
       }
 
       case "quoting":
-        return save(await quoteAndWithdraw(ctx, t));
+        return save(await pooled(ctx, () => quoteAndWithdraw(ctx, t)));
 
       case "withdrawing": {
         // Reached after a reload, or a relay call that errored without saying whether the
@@ -340,17 +387,28 @@ export async function advanceBridgeOut(
             detail: `Held on NEAR's private shard; payout in about ${duration(wait / 1000)}`,
           };
         }
-        const { holdAccount: account, holdAmount } = t.facts;
-        if (!account || !holdAmount) {
-          throw new Error("This transfer is missing its hold account or amount.");
+        const { holdAccount: account } = t.facts;
+        if (!account) {
+          throw new Error("This transfer is missing its hold account.");
         }
         const key = await loadOneTimeKey(ctx.vault, t.id);
         if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
         if (confidentialAccountId(key.address) !== account) {
           throw new Error("The vault's one-time key does not match the hold account.");
         }
-        // What the account really holds; unknown if 1Click can't be read right now.
-        const held = await readHeldZec(key, account).catch(() => undefined);
+        // What the account really holds. The payout is sized from it and never from the
+        // swap's reported amount, which a refunded payout can make wrong: if the balance
+        // can't be read, wait and read it again.
+        let held: bigint;
+        try {
+          held = await readHeldZec(key, account);
+        } catch (e) {
+          return {
+            transfer: t,
+            waitMs: 2 * MINUTE,
+            detail: `Can't read the private account yet (${errorMessage(e)}); retrying`,
+          };
+        }
 
         // A payout whose intent was submitted before a reload is tracked, not sent twice.
         const prior = t.facts.payoutDepositAddress;
@@ -372,7 +430,7 @@ export async function advanceBridgeOut(
             detail: "Waiting for the ZEC to show in the private account",
           };
         }
-        return save(await payOutHold(ctx, t, key, held ?? BigInt(holdAmount)), {
+        return save(await payOutHold(ctx, t, key, held), {
           waitMs: 15 * SECOND,
           detail: "Payout sent",
         });
@@ -512,21 +570,39 @@ async function forwardAndTrack(
       : NOT_SIGNED;
   switch (resumeSignedSend(check)) {
     case "send": {
-      const balance = await publicClient.getBalance({ address: key.address });
-      const value = balance - (await transferGasReserve());
-      if (value <= 0n) {
+      // The quote is EXACT_INPUT for `amountIn`; send exactly that, never a recomputed amount,
+      // or 1Click sees an incomplete deposit and refunds. Gas comes out of what is left over.
+      const value = BigInt(t.facts.amountIn ?? "0");
+      if (value <= 0n) throw new Error("This transfer has no quoted amount to forward.");
+      const [balance, gasPrice] = await Promise.all([
+        publicClient.getBalance({ address: key.address }),
+        publicClient.getGasPrice(),
+      ]);
+      if (balance === 0n) {
         return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the withdrawal to arrive" };
+      }
+      if (balance < value + gasPrice * 21_000n) {
+        // Gas rose so far since the quote that the left-over no longer pays for the forward.
+        return {
+          transfer: t,
+          waitMs: MINUTE,
+          detail: "Gas is above what the quote left for it; waiting for it to fall",
+        };
+      }
+      // A deposit address past (or close to) its deadline would refund; quote again first,
+      // with the same one-time key, for the same amount.
+      const deadline = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
+      if (!Number.isFinite(deadline) || deadline - Date.now() < FORWARD_MIN_QUOTE_LIFE_MS) {
+        return save(await requoteForward(t, key, value), {
+          waitMs: SECOND,
+          detail: "Quote expired before the forward; quoted again",
+        });
       }
       // Sign, save, then send: a reload after this point finds the bytes and the hash.
       const signed = await signTransfer(key, deposit as Address, value);
       const recorded: OutTransfer = {
         ...t,
-        facts: {
-          ...t.facts,
-          forwardTx: signed.hash,
-          forwardRawTx: signed.raw,
-          amountIn: value.toString(),
-        },
+        facts: { ...t.facts, forwardTx: signed.hash, forwardRawTx: signed.raw },
         updatedAt: Date.now(),
       };
       await saveTransfer(ctx.vault, recorded);
@@ -581,7 +657,13 @@ async function forwardAndTrack(
         }),
       );
     case "failed":
-      return save(applyEvent(t, "fail", Date.now(), { error: `1Click reported ${status}.` }));
+      // 1Click refunds a failed swap to the one-time address; the failed transfer offers to
+      // recover it from there (and a retry checks 1Click again).
+      return save(
+        applyEvent(t, "fail", Date.now(), {
+          error: `1Click reported ${status}. Any refund lands on the one-time address; recover it below.`,
+        }),
+      );
     default:
       return {
         transfer: t,
@@ -589,6 +671,47 @@ async function forwardAndTrack(
         detail: `1Click: ${status.toLowerCase().replaceAll("_", " ")}`,
       };
   }
+}
+
+/** A deposit address must have at least this long left when the forward is signed. */
+const FORWARD_MIN_QUOTE_LIFE_MS = 5 * MINUTE;
+
+/**
+ * A fresh quote for a forward whose deposit address expired (the tab was closed when the
+ * withdrawal landed, say). Same amount, recipient, refund address and hold account.
+ */
+async function requoteForward(
+  t: OutTransfer,
+  key: OneTimeKey,
+  amountWei: bigint,
+): Promise<OutTransfer> {
+  const recipient = t.facts.zcashRecipient;
+  if (!recipient) throw new Error("This transfer has no Zcash recipient.");
+  const q = await getQuote(
+    bridgeOutQuote({
+      dry: false,
+      now: Date.now(),
+      amountWei,
+      zcashRecipient: recipient,
+      refundTo: key.address,
+      ...(t.facts.holdAccount ? { hold: { nearAccount: t.facts.holdAccount } } : {}),
+    }),
+  );
+  if (!q.depositAddress || !q.deadline) throw new Error("1Click returned no deposit address.");
+  return {
+    ...t,
+    facts: {
+      ...t.facts,
+      oneClickDepositAddress: q.depositAddress,
+      oneClickDeadline: q.deadline,
+      amountOut: q.amountOut.toString(),
+    },
+    history: [
+      ...t.history,
+      { step: t.step, at: Date.now(), event: "requoted", note: "The first quote expired." },
+    ],
+    updatedAt: Date.now(),
+  };
 }
 
 /**
@@ -686,15 +809,35 @@ async function trackPayout(
 }
 
 /** Exit a rejected deposit back to the depositing wallet (the pool's ragequit). */
-export async function ragequitOut(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
+export function ragequitOut(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
+  return pooled(ctx, () => ragequitOutLocked(ctx, t));
+}
+
+async function ragequitOutLocked(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
   if (!t.facts.noteCommitment) throw new Error("This transfer has no note.");
   // Ragequit proves the deposit secret; make sure discovery hasn't left the note without it.
   await ctx.pool.discoverNotes();
   const record = await loadDepositRecord(ctx.vault, t.id);
   if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
   const receipt = await ctx.pool.rageQuit({ commitment: t.facts.noteCommitment as Hex });
+  if (!receipt.status) {
+    // Nothing left the pool; the note can still be ragequit, so stay where we are.
+    throw new Error(`The ragequit reverted (${receipt.txHash}). The note is untouched; try again.`);
+  }
   let next = applyEvent(t, "ragequit_sent", Date.now(), { facts: { ragequitTx: receipt.txHash } });
-  if (receipt.status) next = applyEvent(next, "ragequit_confirmed", Date.now());
+  next = applyEvent(next, "ragequit_confirmed", Date.now());
   await saveTransfer(ctx.vault, next);
   return next;
+}
+
+/**
+ * Retry a failed transfer. A held payout that hit its attempt limit gets a fresh set of
+ * attempts, since the user asked for it.
+ */
+export function retryOut(t: OutTransfer): OutTransfer {
+  const next = applyEvent(t, "retry", Date.now());
+  if (next.step !== "holding") return next;
+  const facts = { ...next.facts };
+  delete facts.payoutAttempts;
+  return { ...next, facts };
 }

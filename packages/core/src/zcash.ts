@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { createBase58check } from "@scure/base";
 import type { Network } from "./network";
 import { shieldedOnlyUnifiedAddress } from "./zcash-ua";
 
@@ -28,11 +30,6 @@ export function zcashAddressKind(address: string, network: Network): ZcashAddres
   return null;
 }
 
-export function isShieldedZcashAddress(address: string, network: Network): boolean {
-  const kind = zcashAddressKind(address, network);
-  return kind === "sapling" || kind === "unified";
-}
-
 /**
  * The address a ZEC payout or refund is actually sent to. Sapling addresses go as they are;
  * a unified address loses its transparent receivers (see `shieldedOnlyUnifiedAddress`), so the
@@ -53,4 +50,15 @@ export function shieldedPayoutAddress(address: string, network: Network): string
     default:
       throw new Error("That is not a Zcash address for this network.");
   }
+}
+
+/**
+ * A transparent address for random bytes, for dry (price-only) quotes. Nothing can spend
+ * from it and nothing is ever sent there: it stands in for the user's own address, so an
+ * estimate tells 1Click nothing about who is asking.
+ */
+export function throwawayTransparentAddress(network: Network): string {
+  const prefix = network === "mainnet" ? [0x1c, 0xb8] : [0x1d, 0x25];
+  const hash = crypto.getRandomValues(new Uint8Array(20));
+  return createBase58check(sha256).encode(Uint8Array.from([...prefix, ...hash]));
 }

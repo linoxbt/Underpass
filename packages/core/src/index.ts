@@ -1,6 +1,5 @@
 export * from "./amounts";
 export * from "./bridge";
-export * from "./endpoints";
 export * from "./env";
 export * from "./gate";
 export * from "./hold";

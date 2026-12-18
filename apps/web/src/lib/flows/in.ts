@@ -11,6 +11,7 @@ import {
 } from "@underpass/core";
 import { hexToBigInt, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
+import { trackExit } from "./exit";
 import {
   loadDepositRecord,
   prepareDeposit,
@@ -32,6 +33,7 @@ import {
   broadcast,
   checkSignedSend,
   errorMessage,
+  zcashCertainlyNotSent,
   rebroadcast,
   signTransfer,
   oneTimeWallet,
@@ -53,7 +55,7 @@ export type ZcashSender = {
 
 export type InContext = { vault: Vault };
 
-const poolName = (id: string) => `pool/in/${id}`;
+export const poolName = (id: string) => `pool/in/${id}`;
 
 /**
  * The one-time pool account that receives this transfer's BNB. Its keys come from the
@@ -61,14 +63,42 @@ const poolName = (id: string) => `pool/in/${id}`;
  * recoverable from the vault alone and is tied to no wallet the user has ever used.
  */
 export async function openOneTimePool(vault: Vault, id: string): Promise<PoolSession> {
-  const key = await loadOneTimeKey(vault, id);
-  if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
-  return openPool({
-    owner: key.address,
-    keys: await deriveOneTimeProtocolKeys(key, network.bsc.id),
-    walletClient: oneTimeWallet(key),
-    vault: { store: vault, name: poolName(id) },
-  });
+  // Opening derives keys and imports the account; do it once per transfer per unlocked vault.
+  const cacheKey = `${vault.owner.toLowerCase()}:${id}`;
+  let session = oneTimePools.get(cacheKey);
+  if (!session) {
+    session = (async () => {
+      const key = await loadOneTimeKey(vault, id);
+      if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
+      return openPool({
+        owner: key.address,
+        keys: await deriveOneTimeProtocolKeys(key, network.bsc.id),
+        walletClient: oneTimeWallet(key),
+        vault: { store: vault, name: poolName(id) },
+      });
+    })();
+    session.catch(() => oneTimePools.delete(cacheKey));
+    oneTimePools.set(cacheKey, session);
+  }
+  return session;
+}
+
+const oneTimePools = new Map<string, Promise<PoolSession>>();
+
+/** Forgets every open one-time pool session; called when the vault locks. */
+export function closeOneTimePools(): void {
+  oneTimePools.clear();
+}
+
+/** Thrown when only the transparent Zcash address can take a refund; the user must agree. */
+export class TransparentRefundNeeded extends Error {
+  override name = "TransparentRefundNeeded";
+  constructor() {
+    super(
+      "1Click won't refund to your shielded address. A refund would go to your transparent " +
+        "address instead, which is public and links your Zcash transfers.",
+    );
+  }
 }
 
 /**
@@ -78,16 +108,18 @@ export async function openOneTimePool(vault: Vault, id: string): Promise<PoolSes
  */
 export async function startBridgeIn(
   ctx: InContext,
-  input: { depositWei: bigint; zcash: ZcashSender },
+  input: { depositWei: bigint; zcash: ZcashSender; allowTransparentRefund?: boolean },
 ): Promise<InTransfer> {
   const shielded = input.zcash.shieldedAddress
     ? shieldedPayoutAddress(input.zcash.shieldedAddress, network.network)
     : undefined;
-  const refund = shielded ?? input.zcash.transparentAddress;
-  if (!refund) throw new Error("Connect a Zcash wallet first.");
+  const transparent = input.zcash.transparentAddress;
+  if (!shielded && !transparent) throw new Error("Connect a Zcash wallet first.");
+  // The transparent address is public and reused; it is only ever used with consent.
+  if (!shielded && !input.allowTransparentRefund) throw new TransparentRefundNeeded();
   const id = newTransferId();
+  // The key is saved only once a quote exists, so a failed quote leaves nothing behind.
   const key: OneTimeKey = newOneTimeKey();
-  await saveOneTimeKey(ctx.vault, id, key);
   const bnbOutWei = input.depositWei + (await poolGasReserve());
 
   const ask = (zcashRefundTo: string) =>
@@ -101,17 +133,22 @@ export async function startBridgeIn(
       }),
     );
   let q;
-  try {
-    q = await ask(refund);
-  } catch (e) {
-    // Only a refused refund address is worth retrying with the transparent one.
-    const fallback = input.zcash.transparentAddress;
-    const refundRefused = e instanceof OneClickError && /refund/i.test(e.message);
-    if (!refundRefused || !fallback || fallback === refund) throw e;
-    q = await ask(fallback);
+  if (shielded) {
+    try {
+      q = await ask(shielded);
+    } catch (e) {
+      // Only a refused refund address is worth retrying with the transparent one.
+      const refundRefused = e instanceof OneClickError && /refund/i.test(e.message);
+      if (!refundRefused || !transparent) throw e;
+      if (!input.allowTransparentRefund) throw new TransparentRefundNeeded();
+      q = await ask(transparent);
+    }
+  } else {
+    q = await ask(transparent as string);
   }
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
 
+  await saveOneTimeKey(ctx.vault, id, key);
   let t = createTransfer("in", network.network, id, Date.now(), {
     oneTimeBscAddress: key.address,
     noteValue: input.depositWei.toString(),
@@ -161,10 +198,14 @@ export async function fundBridgeIn(
       fundingSource: "shielded",
     });
   } catch (e) {
-    // The wallet refused or failed before sending; the user may try again.
-    const facts = { ...asked.facts };
-    delete facts.fundingRequestedAt;
-    await saveTransfer(ctx.vault, { ...asked, facts, updatedAt: Date.now() });
+    // Only an error that proves nothing went out (the user declined, the wallet refused the
+    // request) lets the user pay again at once. A timeout or provider error may have sent
+    // the ZEC, so the transfer keeps checking 1Click for the payment instead.
+    if (zcashCertainlyNotSent(e)) {
+      const facts = { ...asked.facts };
+      delete facts.fundingRequestedAt;
+      await saveTransfer(ctx.vault, { ...asked, facts, updatedAt: Date.now() });
+    }
     throw e;
   }
   await submitDepositTx(txid, deposit).catch(() => undefined);
@@ -202,7 +243,10 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
         }
         // Long past the quote's deadline with nothing paid: retire it. A payment that still
         // arrives that late is refunded by 1Click to the refund address.
-        const deadline = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
+        // No deadline on record counts as expired an hour after the quote was taken.
+        const quotedAt = t.history.find((h) => h.event === "quote_accepted")?.at ?? t.createdAt;
+        const parsed = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
+        const deadline = Number.isFinite(parsed) ? parsed : quotedAt + 60 * MINUTE;
         if (!fundingInFlight(t) && Date.now() > deadline + 60 * MINUTE) {
           return save(
             applyEvent(t, "quote_expired", Date.now(), {
@@ -261,6 +305,9 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
         return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP to review the deposit" };
       }
 
+      case "exiting":
+        return await trackExit(ctx.vault, t);
+
       default:
         return { transfer: t };
     }
@@ -284,8 +331,11 @@ export async function ragequitIn(ctx: InContext, t: InTransfer): Promise<InTrans
   const record = await loadDepositRecord(ctx.vault, t.id);
   if (record) await restoreDepositSecret(pool, record.pendingNote);
   const receipt = await pool.rageQuit({ commitment: t.facts.noteCommitment as `0x${string}` });
+  if (!receipt.status) {
+    throw new Error(`The ragequit reverted (${receipt.txHash}). The note is untouched; try again.`);
+  }
   let next = applyEvent(t, "ragequit_sent", Date.now(), { facts: { ragequitTx: receipt.txHash } });
-  if (receipt.status) next = applyEvent(next, "ragequit_confirmed", Date.now());
+  next = applyEvent(next, "ragequit_confirmed", Date.now());
   await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
   await saveTransfer(ctx.vault, next);
   return next;
@@ -343,52 +393,53 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
     record = await prepareDeposit(ctx.vault, t.id, pool, amount);
   }
 
-  if (t.step === "received") {
-    const check =
-      record.txHash && record.rawTx
-        ? await checkSignedSend(key.address, record.txHash, record.rawTx)
-        : NOT_SIGNED;
-    switch (resumeSignedSend(check)) {
-      case "send": {
-        const signed = await signTransfer(
-          key,
-          record.tx.to,
-          hexToBigInt(record.tx.value),
-          record.tx.data,
-        );
-        record = await recordDepositSent(ctx.vault, t.id, record, signed.hash, signed.raw);
-        await broadcast(signed.raw);
-        return save(
-          applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: signed.hash } }),
-          { waitMs: 15 * SECOND, detail: "Pool deposit sent" },
-        );
-      }
-      case "rebroadcast":
-        if ((await rebroadcast(record.rawTx as Hex)) === "dropped") {
-          // The nonce is unused, so signing again with it is safe; only one can land.
-          const cleared: DepositRecord = { pendingNote: record.pendingNote, tx: record.tx };
-          await ctx.vault.put(`deposit/${t.id}`, cleared);
-          return { transfer: t, waitMs: SECOND, detail: "Signing the pool deposit again" };
-        }
-        return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit sent again" };
-      case "wait":
-        return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit pending on BNB Chain" };
-      case "replaced": {
-        // An earlier signing of this deposit landed under another hash; the snapshot has it.
-        const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
-        if (!onChain) {
-          return { transfer: t, waitMs: MINUTE, detail: "Looking for the pool deposit" };
-        }
-        record = await recordDepositSent(ctx.vault, t.id, record, onChain.txHash);
-        break;
-      }
-      case "track":
-      case "reverted":
-        break;
+  // Resume a signed deposit in either step: before it is recorded as sent (`received`), and
+  // after (`depositing`), where a dropped transaction must be signed again or it never lands.
+  const check =
+    record.txHash && record.rawTx
+      ? await checkSignedSend(key.address, record.txHash, record.rawTx)
+      : NOT_SIGNED;
+  const sentFacts = (hash: string) =>
+    t.step === "received"
+      ? applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: hash } })
+      : { ...t, facts: { ...t.facts, depositTx: hash }, updatedAt: Date.now() };
+  switch (record.txHash && !record.rawTx ? "track" : resumeSignedSend(check)) {
+    case "send": {
+      const signed = await signTransfer(
+        key,
+        record.tx.to,
+        hexToBigInt(record.tx.value),
+        record.tx.data,
+      );
+      record = await recordDepositSent(ctx.vault, t.id, record, signed.hash, signed.raw);
+      await broadcast(signed.raw);
+      return save(sentFacts(signed.hash), { waitMs: 15 * SECOND, detail: "Pool deposit sent" });
     }
-    t = applyEvent(t, "deposit_sent", Date.now(), {
-      facts: { depositTx: record.txHash as Hex },
-    });
+    case "rebroadcast":
+      if ((await rebroadcast(record.rawTx as Hex)) === "dropped") {
+        // The nonce is unused, so signing again with it is safe; only one can land.
+        const cleared: DepositRecord = { pendingNote: record.pendingNote, tx: record.tx };
+        await ctx.vault.put(`deposit/${t.id}`, cleared);
+        return { transfer: t, waitMs: SECOND, detail: "Signing the pool deposit again" };
+      }
+      return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit sent again" };
+    case "wait":
+      return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit pending on BNB Chain" };
+    case "replaced": {
+      // An earlier signing of this deposit landed under another hash; the snapshot has it.
+      const onChain = findDeposit(await loadPoolActivity(), record.pendingNote.commitment as Hex);
+      if (!onChain) {
+        return { transfer: t, waitMs: MINUTE, detail: "Looking for the pool deposit" };
+      }
+      record = await recordDepositSent(ctx.vault, t.id, record, onChain.txHash);
+      break;
+    }
+    case "track":
+    case "reverted":
+      break;
+  }
+  if (t.step === "received") {
+    t = sentFacts(record.txHash as string);
     await saveTransfer(ctx.vault, t);
   }
 

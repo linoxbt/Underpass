@@ -5,6 +5,7 @@ import { How } from "@/components/landing/how";
 import { Reveal } from "@/components/landing/motion";
 import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
+import { network } from "@/lib/network";
 
 const BUILT_ON = [
   ["Privacy Pools v2", "0xbow", "The shielded pool on BNB Chain your deposit joins."],
@@ -279,7 +280,10 @@ export default function Landing() {
             Cross to Zcash. Leave no trail behind.
           </h2>
           <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
-            Live on BNB Chain mainnet. Open source, no accounts.
+            {network.network === "mainnet"
+              ? "Live on BNB Chain mainnet."
+              : "Running on BNB Chain testnet."}{" "}
+            Open source, no accounts.
           </p>
           <Link href="/app/bridge" className="lp-pill mt-8">
             Launch app

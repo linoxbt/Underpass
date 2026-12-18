@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import vectors from "./fixtures/zip316-unified-address.json";
-import { isShieldedZcashAddress, shieldedPayoutAddress, zcashAddressKind } from "./zcash";
+import { shieldedPayoutAddress, zcashAddressKind } from "./zcash";
 import { unifiedReceiverKinds } from "./zcash-ua";
 
 const UA =
@@ -20,11 +20,6 @@ describe("zcash addresses", () => {
     expect(zcashAddressKind("tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU", "testnet")).toBe("transparent");
     expect(zcashAddressKind("0x1234", "mainnet")).toBeNull();
   });
-
-  it("treats sapling and unified as shielded", () => {
-    expect(isShieldedZcashAddress(`zs1${"q".repeat(75)}`, "mainnet")).toBe(true);
-    expect(isShieldedZcashAddress("t1Rv4exT7bqhZqi2j7xz8bUHDMxwosrjADU", "mainnet")).toBe(false);
-  });
 });
 
 describe("shieldedPayoutAddress", () => {
@@ -41,5 +36,16 @@ describe("shieldedPayoutAddress", () => {
     expect(shieldedPayoutAddress(` ${zs} `, "mainnet")).toBe(zs);
     expect(() => shieldedPayoutAddress(`t1${"a".repeat(33)}`, "mainnet")).toThrow(/only shielded/);
     expect(() => shieldedPayoutAddress("0xabc", "mainnet")).toThrow(/not a Zcash address/);
+  });
+});
+
+describe("throwawayTransparentAddress", () => {
+  it("makes a fresh, well-formed address for each network", async () => {
+    const { throwawayTransparentAddress, zcashAddressKind } = await import("./zcash");
+    const a = throwawayTransparentAddress("mainnet");
+    const b = throwawayTransparentAddress("mainnet");
+    expect(a).not.toBe(b);
+    expect(zcashAddressKind(a, "mainnet")).toBe("transparent");
+    expect(zcashAddressKind(throwawayTransparentAddress("testnet"), "testnet")).toBe("transparent");
   });
 });

@@ -41,7 +41,7 @@ const OUT_SPEC: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
   exited: {},
   refunded: { swept: "swept" },
   swept: {},
-  failed: {},
+  failed: { swept: "swept" },
 };
 
 const IN_SPEC: Record<InStep, Partial<Record<InEvent, InStep>>> = {
@@ -51,13 +51,15 @@ const IN_SPEC: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: { asp_approved: "in_pool", asp_rejected: "rejected" },
-  in_pool: {},
+  in_pool: { exit_sent: "exiting" },
+  exiting: { exit_confirmed: "withdrawn", exit_failed: "in_pool" },
+  withdrawn: {},
   rejected: { ragequit_sent: "ragequitting" },
   ragequitting: { ragequit_confirmed: "exited" },
   exited: { swept: "swept" },
   refunded: {},
   swept: {},
-  failed: {},
+  failed: { swept: "swept" },
 };
 
 const OUT_EVENTS: readonly OutEvent[] = [
@@ -91,6 +93,9 @@ const IN_EVENTS: readonly InEvent[] = [
   "deposit_confirmed",
   "asp_approved",
   "asp_rejected",
+  "exit_sent",
+  "exit_confirmed",
+  "exit_failed",
   "ragequit_sent",
   "ragequit_confirmed",
   "swept",
@@ -270,6 +275,41 @@ describe("refund paths", () => {
   it("a sweep in flight still needs sweeping until it is confirmed", () => {
     const t = outAt("refunded");
     expect(needsSweep({ ...t, facts: { ...t.facts, sweepTx: "0xabc" } })).toBe(true);
+  });
+
+  it("a failure after the one-time address exists can always be swept", () => {
+    const early = applyEvent(outAt("gated"), "fail", 50, { error: "x" });
+    expect(needsSweep(early)).toBe(false); // no one-time address yet
+    const withdrawing = applyEvent(outAt("withdrawing"), "fail", 50, {
+      facts: { oneTimeBscAddress: "0x1" },
+      error: "late withdrawal",
+    });
+    expect(needsSweep(withdrawing)).toBe(true);
+    expect(applyEvent(withdrawing, "swept", 60).step).toBe("swept");
+    const inFailed = applyEvent(inAt("received"), "fail", 50, {
+      facts: { oneTimeBscAddress: "0x1" },
+      error: "deposit reverted",
+    });
+    expect(needsSweep(inFailed)).toBe(true);
+    expect(applyEvent(inFailed, "swept", 60).step).toBe("swept");
+  });
+
+  it("a bridge-in note exits through exiting to withdrawn, or back to in_pool", () => {
+    const t = inAt("in_pool");
+    expect(isTerminal(t)).toBe(false);
+    const exiting = applyEvent(t, "exit_sent", 50);
+    expect(applyEvent(exiting, "exit_failed", 60).step).toBe("in_pool");
+    const done = applyEvent(exiting, "exit_confirmed", 60);
+    expect(done.step).toBe("withdrawn");
+    expect(isTerminal(done)).toBe(true);
+  });
+
+  it("an update can't erase a stored fact by passing undefined", () => {
+    const t = applyEvent(outAt("gated"), "gate_passed", 50, { facts: { amountIn: "5" } });
+    const next = applyEvent(t, "quote_accepted", 60, {
+      facts: { amountIn: undefined } as unknown as { amountIn: string },
+    });
+    expect(next.facts.amountIn).toBe("5");
   });
 
   it("a held payout that 1Click refunds goes back to holding, not to refunded", () => {

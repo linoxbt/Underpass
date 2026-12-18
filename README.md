@@ -101,8 +101,8 @@ The Privacy Pools v2 SDK features used: account keys derived from a wallet signa
 
 Underpass talks to NoirWallet through `@rhea-finance/zcash-wallet-adapter` (pinned at 0.2.12).
 
-1. **Provider.** `apps/web/src/lib/zcash.tsx` creates a `NoirZcashWalletAdapter` for the build's Zcash network and wraps the app in the adapter's `WalletProvider` (`apps/web/src/app/providers.tsx`). It is created only in the browser, since the wallet injects `window.noirwallet`.
-2. **Connect.** `useZcashWallet().connect("noir-zcash-wallet")` asks the wallet for its accounts. The header shows the shielded address with a menu to copy it or disconnect (`apps/web/src/components/app/wallets.tsx`).
+1. **Provider.** `apps/web/src/lib/zcash.tsx` creates a `NoirZcashWalletAdapter` for the build's Zcash network and wraps the app in the adapter's `WalletProvider` (`apps/web/src/app/providers.tsx`). On mainnet with `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` set, it also registers `WalletConnectZcashWalletAdapter`, so the NoirWallet phone app can connect by QR code. Adapters are created only in the browser, since the extension injects `window.noirwallet`.
+2. **Connect.** With one transport, `connect("noir-zcash-wallet")` asks the extension for its accounts. With two, the adapter's `WalletSelectorModal` lets you pick the extension or the QR code. The header shows the shielded address with a menu to copy it or disconnect (`apps/web/src/components/app/wallets.tsx`), and the Bridge card shows the wallet's shielded balance from `getBalance()`.
 3. **Bridge out.** The connected wallet's `shieldedAddress` is the default recipient. Before quoting, `shieldedPayoutAddress` (`packages/core/src/zcash-ua.ts`) drops any transparent receiver, so the payout can only land shielded.
 4. **Bridge in.** `signAndSendTransaction({ to, amount, fundingSource: "shielded" })` pays the 1Click quote from the shielded balance (`apps/web/src/lib/flows/in.ts`). The request is saved first, so a reload while the wallet is open can't lead to paying twice.
 
@@ -143,6 +143,10 @@ pnpm dev
 ```
 
 The app runs with every setting blank, using browser wallets only. Each setting in `.env.example` says what it unlocks. They are all public: they end up in the browser bundle.
+
+Two BNB Chain RPCs keep your wallet and its one-time addresses apart. `NEXT_PUBLIC_BSC_RPC_URL` serves the one-time addresses and the public pool reads; it defaults to publicnode. `NEXT_PUBLIC_BSC_WALLET_RPC_URL` serves your own wallet; it defaults to BNB's dataseed for the wallet connection. Your own pool account also needs event queries over 10,000-block windows, which dataseed and the free tiers of other public RPCs refuse, so without your own wallet RPC it falls back to the first RPC. For the full split, set `NEXT_PUBLIC_BSC_WALLET_RPC_URL` to a provider of your own that allows `eth_getLogs`. Both must be `https`.
+
+`netlify.toml` sets the security headers: a Content Security Policy (scripts only from the site itself, no framing, no plugins), HSTS, `nosniff` and `no-referrer`. The policy keeps `'unsafe-inline'` for scripts because Next's static export inlines its boot scripts; `'wasm-unsafe-eval'` is there for the in-browser prover.
 
 ## Networks
 

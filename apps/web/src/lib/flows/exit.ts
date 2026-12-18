@@ -9,6 +9,7 @@ import {
   estimateGateWait,
   evaluateGate,
   MIN_QUOTE_LIFE_TO_RELAY_MS,
+  applyEvent,
   type GateStatus,
   type InTransfer,
 } from "@underpass/core";
@@ -19,8 +20,8 @@ import { findNote, savePool } from "../pools";
 import { loadTransfers, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
 import { failedBeforeRelay, prepareRelayedWithdraw } from "../withdraw";
-import { publicClient } from "./common";
-import { openOneTimePool } from "./in";
+import { errorMessage, publicClient } from "./common";
+import { openOneTimePool, poolName } from "./in";
 
 export type GateView = GateStatus & { etaSeconds: number | null; ratePerDay: number };
 
@@ -45,15 +46,14 @@ export function exitKnown(transfers: readonly Transfer[], owner?: string) {
   return { oneTimeAddresses, owner, contracts };
 }
 
-/** Whether an exit was handed to the relayer recently enough that it may still land. */
-export function exitInFlight(t: InTransfer, now = Date.now()): boolean {
-  const at = t.facts.exitStartedAt;
-  return at !== undefined && !hasExited(t) && now - at < WITHDRAW_GRACE_MS;
+/** Whether an exit is with the relayer and its result not yet known. */
+export function exitInFlight(t: InTransfer): boolean {
+  return t.step === "exiting";
 }
 
 /** Whether a bridge-in note has been taken out through Private exit. */
 export function hasExited(t: InTransfer): boolean {
-  return Boolean(t.facts.exitTx ?? t.facts.exitedAt);
+  return t.step === "withdrawn";
 }
 
 /**
@@ -62,8 +62,8 @@ export function hasExited(t: InTransfer): boolean {
  * one-time address or to Zcash. Refused until the anonymity gate is open, unless forced;
  * a note whose deposit isn't in the ASP snapshot yet counts as closed.
  *
- * The exit is recorded before it is relayed, so after a reload a spent note is read as
- * this exit having landed rather than as an error.
+ * The transfer moves to `exiting` before the relay, so a reload or an unclear relayer error
+ * leaves it there and the runner settles it: a spent note means the exit landed.
  */
 export async function exitNote(
   vault: Vault,
@@ -73,30 +73,11 @@ export async function exitNote(
 ): Promise<InTransfer> {
   if (t.step !== "in_pool" || !t.facts.noteCommitment)
     throw new Error("This note is not ready to exit.");
-  if (hasExited(t)) throw new Error("This note has already exited.");
 
   const pool = await openOneTimePool(vault, t.id);
   await pool.discoverNotes();
   const note = await findNote(pool, t.facts.noteCommitment);
-
-  // An exit relayed before a reload: the note is spent, so it landed.
-  if (note?.status === "SPENT" && t.facts.exitStartedAt) {
-    return record(
-      vault,
-      t,
-      {
-        exitedAt: Date.now(),
-        exitRecipient: t.facts.exitRecipient ?? recipient,
-      },
-      "Found the exit already done after a reload.",
-    );
-  }
   if (note?.status !== "ACTIVE") throw new Error("The note is not spendable yet.");
-  // A relay that errored without saying whether it went out may still land; don't race it.
-  if (exitInFlight(t)) {
-    const at = new Date((t.facts.exitStartedAt ?? 0) + WITHDRAW_GRACE_MS).toLocaleTimeString();
-    throw new Error(`An exit is still with the relayer. Check again after ${at}.`);
-  }
 
   const check = checkExitRecipient(recipient, exitKnown(await loadTransfers(vault), vault.owner));
   if (!check.ok) throw new Error(check.reason);
@@ -113,66 +94,71 @@ export async function exitNote(
   }
 
   const prepared = await prepareRelayedWithdraw(pool, note, recipient, MIN_QUOTE_LIFE_TO_RELAY_MS);
-  const started = await record(vault, t, { exitStartedAt: Date.now(), exitRecipient: recipient });
+  const sent = applyEvent(t, "exit_sent", Date.now(), {
+    facts: {
+      exitStartedAt: Date.now(),
+      exitRecipient: recipient,
+      relayerFee: prepared.fee.toString(),
+      ...(gate
+        ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
+        : {}),
+    },
+  });
+  await saveTransfer(vault, sent);
   let receipt;
   try {
     receipt = await pool.relayWithdraw(prepared.option);
   } catch (e) {
-    // Certainly not sent: clear the mark so the exit can simply be tried again.
-    if (failedBeforeRelay(e)) {
-      const facts = { ...started.facts };
-      delete facts.exitStartedAt;
-      await saveTransfer(vault, { ...started, facts, updatedAt: Date.now() });
-    }
+    // Certainly not sent: back to in_pool so the exit can simply be tried again. Any other
+    // error leaves the transfer in `exiting` for the runner to settle.
+    if (failedBeforeRelay(e)) await saveTransfer(vault, exitFailed(sent, errorMessage(e)));
     throw e;
   }
   if (!receipt.status) {
-    // A reverted withdrawal spent nothing; clear the mark so the exit can be tried again.
-    const facts = { ...started.facts };
-    delete facts.exitStartedAt;
-    await saveTransfer(vault, { ...started, facts, updatedAt: Date.now() });
+    await saveTransfer(vault, exitFailed(sent, "The relayed withdrawal reverted."));
     throw new Error("The relayed withdrawal reverted. The note is unspent; try again.");
   }
-  await savePool(pool, { store: vault, name: `pool/in/${t.id}` });
-  return record(
-    vault,
-    started,
-    {
-      exitTx: receipt.txHash,
-      exitedAt: Date.now(),
-      relayerFee: prepared.fee.toString(),
-      ...(gate ? { laterDepositsAtSpend: gate.laterDeposits } : {}),
-    },
-    undefined,
-    "exited_privately",
-  );
+  await savePool(pool, { store: vault, name: poolName(t.id) });
+  const done = applyEvent(sent, "exit_confirmed", Date.now(), {
+    facts: { exitTx: receipt.txHash, exitedAt: Date.now() },
+  });
+  await saveTransfer(vault, done);
+  return done;
 }
 
-async function record(
+/** An exit that certainly spent nothing: back to `in_pool`, without the in-flight mark. */
+function exitFailed(t: InTransfer, error: string): InTransfer {
+  const next = applyEvent(t, "exit_failed", Date.now(), { error });
+  const facts = { ...next.facts };
+  delete facts.exitStartedAt;
+  return { ...next, facts };
+}
+
+/**
+ * Settles an exit whose relay result is unknown (a reload, or an unclear relayer error):
+ * a spent note means it landed; an unspent note past the grace window means it never will.
+ */
+export async function trackExit(
   vault: Vault,
   t: InTransfer,
-  facts: InTransfer["facts"],
-  note?: string,
-  event?: string,
-): Promise<InTransfer> {
-  const now = Date.now();
-  const next: InTransfer = {
-    ...t,
-    updatedAt: now,
-    facts: { ...t.facts, ...facts },
-    history:
-      event || note
-        ? [
-            ...t.history,
-            {
-              step: t.step,
-              at: now,
-              event: event ?? "exited_privately",
-              ...(note ? { note } : {}),
-            },
-          ]
-        : t.history,
-  };
-  await saveTransfer(vault, next);
-  return next;
+): Promise<{ transfer: InTransfer; waitMs?: number; detail?: string }> {
+  if (!t.facts.noteCommitment) return { transfer: t };
+  const pool = await openOneTimePool(vault, t.id);
+  await pool.discoverNotes();
+  const note = await findNote(pool, t.facts.noteCommitment);
+  if (note?.status === "SPENT") {
+    await savePool(pool, { store: vault, name: poolName(t.id) });
+    const done = applyEvent(t, "exit_confirmed", Date.now(), {
+      facts: { exitedAt: Date.now() },
+    });
+    await saveTransfer(vault, done);
+    return { transfer: done };
+  }
+  const started = t.facts.exitStartedAt ?? t.updatedAt;
+  if (Date.now() - started > WITHDRAW_GRACE_MS) {
+    const back = exitFailed(t, "The relayer never sent the exit; the note is unspent.");
+    await saveTransfer(vault, back);
+    return { transfer: back };
+  }
+  return { transfer: t, waitMs: 30_000, detail: "Waiting for the relayed exit" };
 }

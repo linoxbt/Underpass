@@ -21,6 +21,12 @@ describe("checkExitRecipient", () => {
     expect(checkExitRecipient("0x1234", known).ok).toBe(false);
     expect(checkExitRecipient("t1abc", known).ok).toBe(false);
   });
+  it("refuses a mixed-case address whose checksum is wrong", () => {
+    const typo = "0xCA1E072236D231130059eeA6Bfceb7F4e9a1F0C3".replace("D231", "d231");
+    expect(checkExitRecipient(typo, known)).toMatchObject({ ok: false, reason: /checksum/ });
+    expect(checkExitRecipient(fresh, known).ok).toBe(true); // all lowercase has no checksum
+  });
+
   it("allows the connected wallet with a warning", () => {
     const r = checkExitRecipient(owner, known);
     expect(r.ok && r.warning).toMatch(/connected wallet/);

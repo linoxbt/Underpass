@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ANONYMITY_GATE_DEFAULTS,
   BNB_DECIMALS,
   HOLD_DEFAULTS,
   canBridge,
@@ -13,17 +14,18 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useAccount, useBalance } from "wagmi";
+import { useAccount, useBalance, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
-import { startBridgeIn } from "@/lib/flows/in";
+import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { duration, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
+import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
 import { useProving } from "@/lib/use-proving";
 import { useSendTx } from "@/lib/use-send-tx";
-import { NOIR_WALLET, useZcashWallet } from "@/lib/zcash";
+import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 
 type Dir = "out" | "in";
 
@@ -46,7 +48,10 @@ function Bridge() {
 
   const s = useSession();
   const z = useZcashWallet();
-  const { address, isConnected } = useAccount();
+  const connectZcash = useConnectZcash();
+  const zecBalance = useShieldedBalance();
+  const { address, isConnected, chainId } = useAccount();
+  const { switchChain, isPending: switching } = useSwitchChain();
   const { openConnectModal } = useConnectModal();
   const balance = useBalance({ address, chainId: network.bsc.id, query: { enabled: isConnected } });
   const sendTx = useSendTx();
@@ -63,10 +68,22 @@ function Bridge() {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [feeBps, setFeeBps] = useState<number | null>(null);
+  useEffect(() => {
+    if (!canBridge(network)) return;
+    relayerFeeBps().then(setFeeBps, () => setFeeBps(null));
+  }, []);
 
   const wei = parseAmount(amount, BNB_DECIMALS);
   const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
   const amountOk = wei !== null && wei >= min;
+  // Leave room for the keystore registration and the deposit's gas.
+  const gasRoom = 3n * 10n ** 15n;
+  const insufficient =
+    dir === "out" && balance.data && wei !== null && wei + gasRoom > balance.data.value;
+  const maxOut = balance.data && balance.data.value > gasRoom ? balance.data.value - gasRoom : 0n;
+  // A distinctive amount pairs a deposit with its withdrawal; round amounts blend in.
+  const distinctive = wei !== null && amountOk && wei % 10n ** 16n !== 0n;
 
   const to = recipient || z.shieldedAddress || "";
   const payout = useMemo(() => {
@@ -77,24 +94,22 @@ function Bridge() {
       return { address: null, bad: true };
     }
   }, [to]);
-  const refund = z.shieldedAddress ?? z.transparentAddress;
-  const quoteTarget = dir === "out" ? payout.address : refund;
-
-  // A quote belongs to the inputs it was asked for; a stale one is simply not shown.
-  const quoteKey = `${dir}|${String(wei)}|${quoteTarget ?? ""}`;
+  // A quote belongs to the inputs it was asked for; a stale one is simply not shown. Estimates
+  // use throwaway addresses, so they need no wallet and reveal none.
+  const quoteKey = `${dir}|${String(wei)}`;
   const current = quoted?.key === quoteKey ? quoted : null;
   const quote =
     current?.zec !== undefined ? { zec: current.zec, seconds: current.seconds ?? null } : null;
   const quoteErr = current?.err ?? null;
 
   useEffect(() => {
-    if (!amountOk || wei === null || !quoteTarget || !canBridge(network)) return;
+    if (!amountOk || wei === null || !canBridge(network)) return;
     let live = true;
     const h = window.setTimeout(() => {
       const q =
         dir === "out"
-          ? estimateBridgeOut(wei, quoteTarget).then((r) => ({ zec: r.zecOut, seconds: r.seconds }))
-          : estimateBridgeIn(wei, quoteTarget).then((r) => ({ zec: r.zecIn, seconds: r.seconds }));
+          ? estimateBridgeOut(wei).then((r) => ({ zec: r.zecOut, seconds: r.seconds }))
+          : estimateBridgeIn(wei).then((r) => ({ zec: r.zecIn, seconds: r.seconds }));
       q.then((r) => live && setQuoted({ key: quoteKey, ...r })).catch(
         (e: unknown) => live && setQuoted({ key: quoteKey, err: firstLine(e) }),
       );
@@ -103,7 +118,7 @@ function Bridge() {
       live = false;
       window.clearTimeout(h);
     };
-  }, [dir, wei, amountOk, quoteTarget, quoteKey]);
+  }, [dir, wei, amountOk, quoteKey]);
 
   const go = (f: () => Promise<{ id: string }>) => {
     setBusy(true);
@@ -120,15 +135,25 @@ function Bridge() {
   else if (dir === "in" && !z.isConnected)
     action = {
       label: "Connect NoirWallet",
-      run: () => void z.connect(NOIR_WALLET).catch((e: unknown) => setErr(firstLine(e))),
+      run: () => void connectZcash().catch((e: unknown) => setErr(firstLine(e))),
     };
   else if (!isConnected) action = { label: "Connect BNB wallet", run: openConnectModal };
+  else if (chainId !== network.bsc.id)
+    action = {
+      label: switching ? "Switching…" : "Switch to BNB Chain",
+      run: () => switchChain({ chainId: network.bsc.id }),
+    };
   else if (!s.vault)
     action = { label: s.unlocking ? "Sign in your wallet…" : "Unlock", run: () => void s.unlock() };
+  else if (wei === null) action = { label: amount ? "Enter a valid amount" : "Enter an amount" };
   else if (!amountOk) action = { label: `Minimum ${formatAmount(min, BNB_DECIMALS)} BNB` };
+  else if (insufficient) action = { label: "Not enough BNB" };
   else if (dir === "out" && !payout.address)
     action = { label: payout.bad ? "Shielded address only" : "Enter a Zcash address" };
-  else if (dir === "out" && !s.pool) action = { label: "Opening pool account…" };
+  else if (dir === "out" && !s.pool && network.privacyPools)
+    action = s.unlocking
+      ? { label: "Sign in your wallet…" }
+      : { label: "Open pool account", run: () => void s.unlock() };
   else if (busy)
     action = {
       label: dir === "out" ? (proving ? "Proving…" : "Confirm in wallet…") : "Locking quote…",
@@ -155,7 +180,21 @@ function Bridge() {
       run: () =>
         go(async () => {
           if (!s.vault || wei === null) throw new Error("Not ready");
-          const t = await startBridgeIn({ vault: s.vault }, { depositWei: wei, zcash: z });
+          const ctx = { vault: s.vault };
+          let t;
+          try {
+            t = await startBridgeIn(ctx, { depositWei: wei, zcash: z });
+          } catch (e) {
+            // A refund to the public t-address links the user's Zcash activity; ask first.
+            if (!(e instanceof TransparentRefundNeeded)) throw e;
+            if (!window.confirm(`${e.message}\n\nUse the transparent address for refunds?`))
+              throw new Error("Cancelled: no shielded refund address.");
+            t = await startBridgeIn(ctx, {
+              depositWei: wei,
+              zcash: z,
+              allowTransparentRefund: true,
+            });
+          }
           s.upsert(t);
           return t;
         }),
@@ -169,9 +208,16 @@ function Bridge() {
       chain="BNB Chain"
       tag={side === "To" ? "private pool" : undefined}
       aside={
-        side === "From" && balance.data
-          ? `Balance ${formatAmount(balance.data.value, BNB_DECIMALS, 4)}`
-          : undefined
+        side === "From" && balance.data ? (
+          <button
+            type="button"
+            className="hover:text-fg"
+            onClick={() => setAmount(formatAmount(maxOut, BNB_DECIMALS, 4))}
+            aria-label="Use maximum amount"
+          >
+            Balance {formatAmount(balance.data.value, BNB_DECIMALS, 4)} · Max
+          </button>
+        ) : undefined
       }
     >
       <input
@@ -185,7 +231,13 @@ function Bridge() {
     </Panel>
   );
   const zecPanel = (side: "From" | "To") => (
-    <Panel side={side} icon={<ZecIcon />} chain="Zcash" tag="shielded">
+    <Panel
+      side={side}
+      icon={<ZecIcon />}
+      chain="Zcash"
+      tag="shielded"
+      aside={side === "From" && zecBalance !== null ? `Shielded ${zecBalance}` : undefined}
+    >
       <span
         className={`w-full truncate font-display text-4xl tracking-tight ${quote ? "" : "text-faint"}`}
       >
@@ -209,6 +261,7 @@ function Bridge() {
               <button
                 type="button"
                 onClick={() => setHold((h) => !h)}
+                aria-pressed={hold}
                 className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${hold ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
               >
                 Delay {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
@@ -242,7 +295,7 @@ function Bridge() {
           {dir === "out" ? zecPanel("To") : bnbPanel("To")}
 
           {dir === "out" && (
-            <div className="mt-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3">
+            <div className="mt-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
               <input
                 aria-label="Zcash recipient"
                 spellCheck={false}
@@ -257,8 +310,11 @@ function Bridge() {
           <dl className="space-y-2 px-3 pt-4 pb-1 text-sm">
             {dir === "out" ? (
               <>
-                <Line k="Relayer fee" v="0.10%" />
-                <Line k="Release" v="5 deposits · 24 h" />
+                <Line k="Relayer fee" v={feeBps === null ? "—" : `${(feeBps / 100).toFixed(2)}%`} />
+                <Line
+                  k="Release"
+                  v={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits · ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`}
+                />
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
             ) : (
@@ -277,8 +333,13 @@ function Bridge() {
           >
             {action.label}
           </button>
+          {distinctive && !err && (
+            <p className="px-3 pt-3 text-center text-xs text-faint">
+              Round amounts (like 0.05 or 0.1) are harder to pair with their withdrawal.
+            </p>
+          )}
           {(err ?? s.error ?? quoteErr) && (
-            <p className="px-3 pt-3 pb-1 text-center text-sm text-ember-light">
+            <p role="alert" className="px-3 pt-3 pb-1 text-center text-sm text-ember-light">
               {err ?? s.error ?? quoteErr}
             </p>
           )}
@@ -310,11 +371,11 @@ function Panel({
   icon: ReactNode;
   chain: string;
   tag?: string | undefined;
-  aside?: string | undefined;
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-base/70 px-4 pt-3.5 pb-4">
+    <div className="rounded-2xl border border-line bg-base/70 px-4 pt-3.5 pb-4 focus-within:border-line-strong">
       <div className="flex items-center justify-between text-xs text-faint">
         <span>{side}</span>
         {aside && <span className="font-mono">{aside}</span>}

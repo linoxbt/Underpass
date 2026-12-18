@@ -10,13 +10,13 @@ import {
   type InEvent,
   type InTransfer,
 } from "@underpass/core";
-import { numberToHex, type Address } from "viem";
+import { getAddress, numberToHex, type Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const OWNER = "0x00000000000000000000000000000000000000AA" as Address;
-const ONE_TIME = "0x00000000000000000000000000000000000000Bb" as Address;
-const FRESH = "0x00000000000000000000000000000000000000Cc" as Address;
-const CONTRACT = "0x00000000000000000000000000000000000000Dd" as Address;
+const OWNER = getAddress("0x00000000000000000000000000000000000000AA".toLowerCase());
+const ONE_TIME = getAddress("0x00000000000000000000000000000000000000Bb".toLowerCase());
+const FRESH = getAddress("0x00000000000000000000000000000000000000Cc".toLowerCase());
+const CONTRACT = getAddress("0x00000000000000000000000000000000000000Dd".toLowerCase());
 const COMMITMENT = numberToHex(77, { size: 32 });
 const VALUE = numberToHex(20_000_000_000_000_000n);
 const DAY = 86_400;
@@ -61,6 +61,7 @@ vi.mock("../withdraw", () => ({
   failedBeforeRelay: (e: unknown) => e instanceof NotSent,
 }));
 vi.mock("./in", () => ({
+  poolName: (id: string) => `pool/in/${id}`,
   openOneTimePool: () =>
     Promise.resolve({
       discoverNotes: () => Promise.resolve(),
@@ -81,13 +82,14 @@ vi.mock("./in", () => ({
     }),
 }));
 vi.mock("./common", () => ({
+  errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
   publicClient: {
     getCode: ({ address }: { address: Address }) =>
       Promise.resolve(address.toLowerCase() === CONTRACT.toLowerCase() ? "0x6080" : undefined),
   },
 }));
 
-const { exitNote, exitInFlight } = await import("./exit");
+const { exitNote, exitInFlight, hasExited, trackExit } = await import("./exit");
 const { loadTransfer, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
 
@@ -138,6 +140,8 @@ describe("private exit", () => {
     expect(done.facts.exitTx).toBe("0xe417");
     expect(done.facts.exitRecipient).toBe(FRESH);
     expect(done.facts.laterDepositsAtSpend).toBe(6);
+    expect(done.step).toBe("withdrawn");
+    expect(hasExited(done)).toBe(true);
     expect((await reload()).facts.exitTx).toBe("0xe417");
   });
 
@@ -158,20 +162,39 @@ describe("private exit", () => {
   it("clears the mark when the relay certainly didn't go out", async () => {
     world.relayOutcome = "not-sent";
     await expect(exitNote(vault, t, FRESH)).rejects.toThrow();
-    expect((await reload()).facts.exitStartedAt).toBeUndefined();
+    const after = await reload();
+    expect(after.step).toBe("in_pool");
+    expect(after.facts.exitStartedAt).toBeUndefined();
   });
 
   it("waits on an unclear relay instead of racing it, then finds it landed", async () => {
     world.relayOutcome = "unclear";
     await expect(exitNote(vault, t, FRESH)).rejects.toThrow(/socket/);
     const pending = await reload();
+    expect(pending.step).toBe("exiting");
     expect(exitInFlight(pending)).toBe(true);
-    await expect(exitNote(vault, pending, FRESH)).rejects.toThrow(/still with the relayer/);
-    // The relayer did send it: the note shows spent after the reload.
+    // No second exit while the first may still land.
+    await expect(exitNote(vault, pending, FRESH)).rejects.toThrow(/not ready/);
+    expect((await trackExit(vault, pending)).transfer.step).toBe("exiting");
+    // The relayer did send it: the note shows spent.
     world.note.status = "SPENT";
-    const found = await exitNote(vault, await reload(), FRESH);
+    const found = (await trackExit(vault, pending)).transfer;
+    expect(found.step).toBe("withdrawn");
     expect(found.facts.exitedAt).toBeDefined();
     expect(found.facts.exitRecipient).toBe(FRESH);
+  });
+
+  it("returns an unclear relay to the pool once the grace window passes unspent", async () => {
+    world.relayOutcome = "unclear";
+    await expect(exitNote(vault, t, FRESH)).rejects.toThrow(/socket/);
+    const pending = await reload();
+    const stale = {
+      ...pending,
+      facts: { ...pending.facts, exitStartedAt: Date.now() - 11 * 60_000 },
+    };
+    const back = (await trackExit(vault, stale)).transfer;
+    expect(back.step).toBe("in_pool");
+    expect(back.facts.exitStartedAt).toBeUndefined();
   });
 
   it("lets a reverted withdrawal be tried again", async () => {
