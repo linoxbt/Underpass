@@ -14,7 +14,7 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useAccount, useBalance, useSwitchChain } from "wagmi";
+import { useAccount, useBalance, useGasPrice, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
@@ -28,6 +28,11 @@ import { useSendTx } from "@/lib/use-send-tx";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 
 type Dir = "out" | "in";
+
+/** Gas for a first keystore registration plus a pool deposit, rounded well up. */
+const GAS_BUDGET = 2_000_000n;
+const MIN_GAS_ROOM_WEI = 5n * 10n ** 14n;
+const bigMax = (a: bigint, b: bigint) => (a > b ? a : b);
 
 export default function BridgePage() {
   return (
@@ -54,6 +59,7 @@ function Bridge() {
   const { switchChain, isPending: switching } = useSwitchChain();
   const { openConnectModal } = useConnectModal();
   const balance = useBalance({ address, chainId: network.bsc.id, query: { enabled: isConnected } });
+  const gasPrice = useGasPrice({ chainId: network.bsc.id, query: { enabled: isConnected } });
   const sendTx = useSendTx();
   const proving = useProving();
 
@@ -77,8 +83,10 @@ function Bridge() {
   const wei = parseAmount(amount, BNB_DECIMALS);
   const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
   const amountOk = wei !== null && wei >= min;
-  // Leave room for the keystore registration and the deposit's gas.
-  const gasRoom = 3n * 10n ** 15n;
+  // Leave room for the keystore registration and the deposit's gas: twice a generous gas
+  // budget at today's price, and never less than 0.0005 BNB. The wallet still estimates each
+  // transaction itself; this only keeps the form from offering an amount that can't be sent.
+  const gasRoom = bigMax((gasPrice.data ?? 0n) * GAS_BUDGET * 2n, MIN_GAS_ROOM_WEI);
   const insufficient =
     dir === "out" && balance.data && wei !== null && wei + gasRoom > balance.data.value;
   const maxOut = balance.data && balance.data.value > gasRoom ? balance.data.value - gasRoom : 0n;
