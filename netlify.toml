@@ -11,6 +11,9 @@
 # 1Click proxy that adds the partner key server-side.
 [functions]
   directory = "apps/push/functions"
+  # esbuild compiles the workspace's TypeScript (@underpass/core points at its src) into each
+  # function. Without it the runtime looks for core's .ts files and the function fails to load.
+  node_bundler = "esbuild"
 
 [build.environment]
   NODE_VERSION = "22"
