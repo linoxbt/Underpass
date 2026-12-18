@@ -35,6 +35,8 @@ export type Watch = {
   asset: string;
   /** Unix seconds of the deposit's block. */
   depositedAt: number;
+  /** The ASP hadn't approved the deposit when the watch was saved. */
+  inReview?: boolean;
 };
 
 export function buildPoolTick(
@@ -126,11 +128,24 @@ function hoursText(seconds: number): string {
 /** One notification for all of a device's watches: the ready ones first. */
 export function notificationFor(statuses: readonly WatchStatus[]): NotificationText | null {
   if (statuses.length === 0) return null;
-  const ready = statuses.filter((s) => s.ready);
+  // Approved deposits first: their "ready" is certain.
+  const ready = statuses
+    .filter((s) => s.ready)
+    .sort((a, b) => Number(Boolean(a.watch.inReview)) - Number(Boolean(b.watch.inReview)));
   if (ready.length > 0) {
     const first = ready[0] as WatchStatus;
     const exit = first.watch.kind === "exit";
     const more = ready.length > 1 ? ` ${String(ready.length - 1)} more ready too.` : "";
+    // The device can't see the ASP's review; the pool part of the wait is all it knows.
+    if (first.watch.inReview) {
+      return {
+        tag: "underpass-ready",
+        title: "Your bridge may be ready",
+        body: "The privacy wait is over. Open Underpass to check the ASP has approved it." + more,
+        url: `/app/bridge?dir=out&t=${encodeURIComponent(first.watch.id)}`,
+        urgent: true,
+      };
+    }
     return {
       tag: "underpass-ready",
       title: exit ? "Ready for a private exit" : "Your bridge is ready to finish",

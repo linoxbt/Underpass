@@ -26,7 +26,7 @@ import { advanceBridgeIn, closeOneTimePools } from "./flows/in";
 import { advanceBridgeOut, draftMayHaveDeposited, reviveDiscardedDeposits } from "./flows/out";
 import { deriveProtocolKeys, poolKeysTypedData } from "./keys";
 import { network } from "./network";
-import { NOTIFY_CHANGED, syncWatches } from "./notify";
+import { NOTIFY_CHANGED, syncWatches, watchKey } from "./notify";
 import { openPool, type PoolSession } from "./pools";
 import { tryTransferLock } from "./locks";
 import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
@@ -259,9 +259,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // again every 10 minutes for deposits the ASP hadn't listed yet. Locked means unknown, so a
   // lock leaves the watches alone.
   const vaultOwner = vault?.owner;
+  const transfers$ = useRef(transfers);
+  useEffect(() => {
+    transfers$.current = transfers;
+  }, [transfers]);
+  const watching = watchKey(transfers);
   useEffect(() => {
     if (!vaultOwner || vaultOwner.toLowerCase() !== address?.toLowerCase()) return;
-    const run = () => void syncWatches(vaultOwner, transfers).catch(() => undefined);
+    const run = () => void syncWatches(vaultOwner, transfers$.current).catch(() => undefined);
     run();
     const id = window.setInterval(run, 10 * 60_000);
     window.addEventListener(NOTIFY_CHANGED, run);
@@ -269,7 +274,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.clearInterval(id);
       window.removeEventListener(NOTIFY_CHANGED, run);
     };
-  }, [vaultOwner, address, transfers]);
+  }, [vaultOwner, address, watching]);
 
   // A different wallet means a different vault and pool account: treat it as locked.
   const sameOwner = Boolean(vault && vault.owner.toLowerCase() === address?.toLowerCase());

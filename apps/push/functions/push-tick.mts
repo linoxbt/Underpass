@@ -4,8 +4,10 @@ import { loadDeposits, NATIVE_ASSET } from "../src/asp";
 import { shouldBroadcast, stateAfter } from "../src/schedule";
 import { sendTick } from "../src/send";
 import {
+  clearFailures,
   deleteSubscription,
   listSubscriptions,
+  recordFailure,
   loadBroadcastState,
   saveBroadcastState,
   vapidKeys,
@@ -35,6 +37,8 @@ export default async () => {
         const result = await sendTick(sub, tick, vapid);
         counts[result]++;
         if (result === "gone") await deleteSubscription(key);
+        else if (result === "failed") await recordFailure(key, sub);
+        else await clearFailures(key, sub);
       }),
     );
   }

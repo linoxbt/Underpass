@@ -13,6 +13,8 @@ import { clearWatches, getWatches, setWatchesFor } from "./notify-store";
  */
 
 const PREF_KEY = "underpass.notify";
+/** The endpoint last registered with the service, so an unchanged one isn't sent again. */
+const SENT_KEY = "underpass.notify.endpoint";
 export const NOTIFY_CHANGED = "underpass:notify-changed";
 
 /** The push service watches the mainnet pool only. */
@@ -78,7 +80,11 @@ async function sendSubscription(method: "POST" | "DELETE", sub: PushSubscription
   if (!res.ok && res.status !== 404) throw new Error(`Notification service: HTTP ${res.status}`);
 }
 
-/** Subscribes this device. Needs permission, so the first call must come from a tap. */
+/**
+ * Subscribes this device and registers it with the service once. Needs permission, so the
+ * first call must come from a tap. Later calls send nothing unless the browser has a new
+ * subscription (it dropped the old one, or the worker let it lapse while idle).
+ */
 async function subscribe(): Promise<void> {
   const reg = await registration();
   let sub = await reg.pushManager.getSubscription();
@@ -92,10 +98,13 @@ async function subscribe(): Promise<void> {
       applicationServerKey: b64urlToBytes(publicKey),
     });
   }
+  if (localStorage.getItem(SENT_KEY) === sub.endpoint) return;
   await sendSubscription("POST", sub);
+  localStorage.setItem(SENT_KEY, sub.endpoint);
 }
 
 async function unsubscribe(): Promise<void> {
+  localStorage.removeItem(SENT_KEY);
   const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
@@ -119,7 +128,10 @@ export async function disableNotify(): Promise<void> {
   await unsubscribe();
 }
 
-/** The transfers a notification can help: waiting on the pool, with nothing to do in the tab. */
+/**
+ * The transfers a notification can help: waiting on the pool, with nothing to do in the tab.
+ * A deposit still in review is watched too; its notification says only that it may be ready.
+ */
 export function watchable(t: Transfer): boolean {
   if (isTerminal(t)) return false;
   return t.direction === "out"
@@ -127,9 +139,20 @@ export function watchable(t: Transfer): boolean {
     : t.step === "in_pool";
 }
 
+/** What decides a device's watches; syncing again is needed only when this changes. */
+export function watchKey(transfers: readonly Transfer[]): string {
+  return transfers
+    .filter(watchable)
+    .map((t) => `${t.id}:${t.step}:${t.facts.noteCommitment ?? ""}`)
+    .sort()
+    .join("|");
+}
+
 /**
- * Brings this device's watches for `owner` in line with its transfers, then subscribes or
- * unsubscribes so the device only gets ticks while something is waiting.
+ * Brings this device's watches for `owner` in line with its transfers. The subscription is
+ * left alone: starting and stopping it with each bridge would show the service when this
+ * device's deposits and withdrawals happen. While nothing is watched, the worker lets it
+ * lapse only after a random few days (see sw/sw.ts).
  */
 export async function syncWatches(owner: string, transfers: readonly Transfer[]): Promise<void> {
   if (!notifyEnabled() || !notifyNetwork) return;
@@ -146,10 +169,11 @@ export async function syncWatches(owner: string, transfers: readonly Transfer[])
         kind: t.direction === "out" ? "bridge-out" : "exit",
         asset: dep.asset,
         depositedAt: dep.timestamp,
+        ...(t.step === "awaiting_asp" ? { inReview: true } : {}),
       });
     }
   }
   await setWatchesFor(owner, watches);
+  // A lapsed subscription comes back while something is watched (it sends only when new).
   if ((await getWatches()).length) await subscribe();
-  else await unsubscribe();
 }

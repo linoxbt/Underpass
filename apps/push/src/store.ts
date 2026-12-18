@@ -1,7 +1,7 @@
 import { getStore } from "@netlify/blobs";
 import { generateVAPIDKeys } from "web-push";
 import type { BroadcastState } from "./schedule";
-import type { PushSubscriptionJSON } from "./subscription";
+import { sameKeys, type PushSubscriptionJSON } from "./subscription";
 
 /**
  * One site-wide store. It holds push subscriptions (a push service URL and its keys, nothing
@@ -23,24 +23,75 @@ export async function vapidKeys(): Promise<Vapid> {
   return ((await s.get("config/vapid", { type: "json" })) as Vapid | null) ?? fresh;
 }
 
-export type StoredSubscription = PushSubscriptionJSON & { createdAt: number };
+export type StoredSubscription = PushSubscriptionJSON & {
+  createdAt: number;
+  /** Sends in a row that failed for a reason other than the browser dropping it. */
+  failures?: number;
+};
 
-export async function saveSubscription(key: string, sub: PushSubscriptionJSON): Promise<void> {
+/** The most subscriptions kept: a tick must reach them all within one scheduled run. */
+export const MAX_SUBSCRIPTIONS = 5_000;
+/** Failed sends in a row before a subscription is dropped (about a day of ticks). */
+export const MAX_FAILURES = 8;
+
+export type SaveResult = "saved" | "unchanged" | "conflict" | "full";
+
+/**
+ * Saves a subscription. The same endpoint with other keys is refused: only the browser that
+ * holds the endpoint's keys may replace it.
+ */
+export async function saveSubscription(
+  key: string,
+  sub: PushSubscriptionJSON,
+): Promise<SaveResult> {
+  const s = store();
+  const existing = (await s.get(key, { type: "json" })) as StoredSubscription | null;
+  if (existing) return sameKeys(existing, sub) ? "unchanged" : "conflict";
+  const { blobs } = await s.list({ prefix: "subs/" });
+  if (blobs.length >= MAX_SUBSCRIPTIONS) return "full";
   const value: StoredSubscription = { ...sub, createdAt: Date.now() };
-  await store().setJSON(key, value);
+  await s.setJSON(key, value);
+  return "saved";
+}
+
+/** Deletes a subscription, but only for a caller that sent its keys. */
+export async function deleteOwnSubscription(key: string, sub: PushSubscriptionJSON) {
+  const s = store();
+  const existing = (await s.get(key, { type: "json" })) as StoredSubscription | null;
+  if (!existing) return "missing";
+  if (!sameKeys(existing, sub)) return "conflict";
+  await s.delete(key);
+  return "deleted";
 }
 
 export async function deleteSubscription(key: string): Promise<void> {
   await store().delete(key);
 }
 
+/** Counts a failed send, dropping the subscription once it has failed too often in a row. */
+export async function recordFailure(key: string, sub: StoredSubscription): Promise<void> {
+  const failures = (sub.failures ?? 0) + 1;
+  if (failures >= MAX_FAILURES) await deleteSubscription(key);
+  else await store().setJSON(key, { ...sub, failures });
+}
+
+export async function clearFailures(key: string, sub: StoredSubscription): Promise<void> {
+  if (sub.failures) await store().setJSON(key, { ...sub, failures: 0 });
+}
+
+/** Every subscription, read a batch at a time. */
 export async function listSubscriptions(): Promise<{ key: string; sub: StoredSubscription }[]> {
   const s = store();
   const { blobs } = await s.list({ prefix: "subs/" });
   const out: { key: string; sub: StoredSubscription }[] = [];
-  for (const b of blobs) {
-    const sub = (await s.get(b.key, { type: "json" })) as StoredSubscription | null;
-    if (sub) out.push({ key: b.key, sub });
+  for (let i = 0; i < blobs.length; i += 50) {
+    const batch = await Promise.all(
+      blobs.slice(i, i + 50).map(async (b) => ({
+        key: b.key,
+        sub: (await s.get(b.key, { type: "json" })) as StoredSubscription | null,
+      })),
+    );
+    for (const { key, sub } of batch) if (sub) out.push({ key, sub });
   }
   return out;
 }

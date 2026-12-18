@@ -39,11 +39,37 @@ export function parseSubscription(value: unknown): PushSubscriptionJSON | null {
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
   if (!isPushHost(url.hostname)) return null;
   const { p256dh, auth } = v.keys ?? {};
-  // p256dh is an uncompressed P-256 point (65 bytes, 87 chars); auth is 16 bytes (22 chars).
-  if (typeof p256dh !== "string" || p256dh.length < 80 || p256dh.length > 100) return null;
-  if (typeof auth !== "string" || auth.length < 16 || auth.length > 32) return null;
+  if (typeof p256dh !== "string" || typeof auth !== "string") return null;
   if (!B64URL.test(p256dh) || !B64URL.test(auth)) return null;
+  // p256dh is an uncompressed P-256 point (65 bytes starting 0x04); auth is 16 bytes.
+  const point = Buffer.from(p256dh, "base64url");
+  if (point.length !== 65 || point[0] !== 0x04) return null;
+  if (Buffer.from(auth, "base64url").length !== 16) return null;
   return { endpoint: url.toString(), keys: { p256dh, auth } };
+}
+
+/**
+ * Whether p256dh is a point on P-256. A key that isn't makes every send fail inside the
+ * encryption step, so such a subscription would only ever cost the tick time.
+ */
+export async function isCurvePoint(p256dh: string): Promise<boolean> {
+  try {
+    await crypto.subtle.importKey(
+      "raw",
+      Buffer.from(p256dh, "base64url"),
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      [],
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Two subscriptions are the same browser's when their keys match as well as the endpoint. */
+export function sameKeys(a: PushSubscriptionJSON, b: PushSubscriptionJSON): boolean {
+  return a.keys.p256dh === b.keys.p256dh && a.keys.auth === b.keys.auth;
 }
 
 /** A stable key for a subscription that doesn't put its endpoint in a key name. */

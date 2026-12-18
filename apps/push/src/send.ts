@@ -7,9 +7,12 @@ export const VAPID_SUBJECT = "https://underpass.linoxbt.tech";
 
 export type SendResult = "sent" | "gone" | "failed";
 
+const GONE = [400, 403, 404, 410, 413];
+
 /**
- * Sends one tick. 404 and 410 mean the browser dropped the subscription, so the caller
- * deletes it; any other failure keeps it for the next tick.
+ * Sends one tick. "gone" means the subscription can never work again: the browser dropped
+ * it (404, 410), or the push service refuses it outright (400 malformed, 403 signed with
+ * another key, 413). Anything else may pass, so the caller counts it and retries next tick.
  */
 export async function sendTick(
   sub: PushSubscriptionJSON,
@@ -26,7 +29,7 @@ export async function sendTick(
     });
     return "sent";
   } catch (e) {
-    if (e instanceof WebPushError && (e.statusCode === 404 || e.statusCode === 410)) return "gone";
+    if (e instanceof WebPushError && GONE.includes(e.statusCode)) return "gone";
     return "failed";
   }
 }

@@ -55,6 +55,18 @@ export async function clearWatches(): Promise<void> {
   await run("readwrite", (s) => s.put({}, "watches"));
 }
 
+/** Since when (Unix seconds) the device has watched nothing, and how long it waits then. */
+export type Idle = { since: number; limit: number };
+
+export async function getIdle(): Promise<Idle | null> {
+  const v = await run<unknown>("readonly", (s) => s.get("idle"));
+  return v && typeof v === "object" ? (v as Idle) : null;
+}
+
+export async function setIdle(idle: Idle | null): Promise<void> {
+  await run("readwrite", (s) => s.put(idle, "idle"));
+}
+
 /** When each watch last got a "ready" notification, so a ready bridge isn't announced every tick. */
 export async function getReadyNotified(): Promise<Record<string, number>> {
   const v = await run<unknown>("readonly", (s) => s.get("readyNotified"));

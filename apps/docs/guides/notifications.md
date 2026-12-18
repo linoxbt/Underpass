@@ -19,6 +19,7 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 | ------------------------------ | --------------------------------------------------------------------- |
 | Bridge waiting for the pool    | Quietly, when the pool changes or every few hours. It shows progress. |
 | Your bridge is ready to finish | When the 24 hours have passed and 5 later deposits have arrived.      |
+| Your bridge may be ready       | The same, for a deposit the ASP hadn't approved when you last looked. |
 | Ready for a private exit       | When a bridge-in note has passed the same gate.                       |
 
 The ready notification rings again every 6 hours while the bridge is still waiting for you.
@@ -41,8 +42,10 @@ Underpass runs one small service for this, on Netlify.
 
 Your device's list holds only each transfer's id, its kind and when its deposit was made. It stays on the device, outside the vault, because the browser needs it while the vault is locked.
 
-When nothing is waiting any more, the device unsubscribes on its own. Turning notifications off removes the subscription and the list.
+The subscription doesn't start and stop with each bridge: that would show the service when your deposits and withdrawals happen. Once nothing is waiting, it lapses on its own after a random 2 to 5 days, with quiet notifications until then. Turning notifications off removes the subscription and the list at once.
+
+Only the browser that subscribed can remove or replace its subscription: the service checks the subscription's keys, which only that browser holds.
 
 ::: warning Timing
-Subscribing just after your deposit, from the same IP address, hints that you made one of the deposits around then. If that matters, turn notifications on later in the wait, or use a VPN.
+Subscribing just after your deposit, from the same IP address, hints that you made one of the deposits around then. If that matters, turn notifications on before you bridge or later in the wait, or use a VPN.
 :::

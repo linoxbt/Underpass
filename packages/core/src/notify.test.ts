@@ -128,6 +128,24 @@ describe("notificationFor", () => {
     });
   });
 
+  it("only says 'may be ready' for a deposit still in the ASP's review", () => {
+    const n = notificationFor([evaluateWatch({ ...watch(dep), inReview: true }, tick, NOW)]);
+    expect(n).toMatchObject({ title: "Your bridge may be ready", urgent: true });
+    expect(n?.body).toMatch(/check the ASP has approved it/);
+  });
+
+  it("leads with an approved bridge over one still in review", () => {
+    const review = { ...watch(dep), id: "t9", inReview: true };
+    const n = notificationFor([
+      evaluateWatch(review, tick, NOW),
+      evaluateWatch(watch(dep), tick, NOW),
+    ]);
+    expect(n).toMatchObject({
+      title: "Your bridge is ready to finish",
+      url: "/app/bridge?dir=out&t=t1",
+    });
+  });
+
   it("points a ready exit at the exit page", () => {
     const n = notificationFor([evaluateWatch(watch(dep, "exit"), tick, NOW)]);
     expect(n).toMatchObject({ title: "Ready for a private exit", url: "/app/exit" });

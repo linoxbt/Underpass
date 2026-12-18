@@ -4,7 +4,13 @@
  * watches and shows one notification. Built to public/sw.js by scripts/build-worker.mjs.
  */
 import { evaluateWatch, notificationFor, parsePoolTick } from "@underpass/core";
-import { getReadyNotified, getWatches, setReadyNotified } from "../lib/notify-store";
+import {
+  getIdle,
+  getReadyNotified,
+  getWatches,
+  setIdle,
+  setReadyNotified,
+} from "../lib/notify-store";
 
 // The project compiles against the DOM lib, so the worker globals it uses are declared here.
 type ExtendableEvent = Event & { waitUntil(p: Promise<unknown>): void };
@@ -30,6 +36,12 @@ const sw = self as unknown as SwScope;
 
 /** Ring again for a bridge that is still ready after this long; between, updates are silent. */
 const READY_REMIND_SECONDS = 6 * 3600;
+/**
+ * With nothing to watch, the subscription lapses after a random 2 to 5 days. Stopping right
+ * after a bridge finished would tell the service when that was.
+ */
+const IDLE_MIN_SECONDS = 2 * 86_400;
+const IDLE_SPREAD_SECONDS = 3 * 86_400;
 
 sw.addEventListener("install", (e: ExtendableEvent) => e.waitUntil(sw.skipWaiting()));
 sw.addEventListener("activate", (e: ExtendableEvent) => e.waitUntil(sw.clients.claim()));
@@ -48,10 +60,10 @@ async function onPush(e: PushEvent) {
   const now = Math.floor(Date.now() / 1000);
   const statuses = tick ? watches.map((w) => evaluateWatch(w, tick, now)) : [];
   const n = notificationFor(statuses);
+  if (watches.length) await setIdle(null).catch(() => undefined);
   if (!n) {
-    // Nothing to watch on this device any more: stop receiving ticks. A push still has to show
-    // a notification, so the last one says so quietly.
-    if (watches.length === 0) await unsubscribe();
+    if (watches.length === 0) await lapseWhenIdle(now);
+    // A push still has to show a notification; this one is quiet.
     await sw.registration.showNotification(
       watches.length ? "Bridge waiting for the pool" : "Underpass",
       {
@@ -96,6 +108,17 @@ async function onPush(e: PushEvent) {
   });
 }
 
+async function lapseWhenIdle(now: number) {
+  const idle = await getIdle().catch(() => null);
+  if (!idle) {
+    const limit = IDLE_MIN_SECONDS + Math.floor(Math.random() * IDLE_SPREAD_SECONDS);
+    await setIdle({ since: now, limit }).catch(() => undefined);
+  } else if (now - idle.since >= idle.limit) {
+    await setIdle(null).catch(() => undefined);
+    await unsubscribe();
+  }
+}
+
 async function unsubscribe() {
   const sub = await sw.registration.pushManager.getSubscription().catch(() => null);
   if (!sub) return;
@@ -110,8 +133,11 @@ async function unsubscribe() {
 sw.addEventListener("notificationclick", (e: NotificationEvent) => {
   e.notification.close();
   const data = e.notification.data as { url?: unknown } | null;
-  const path = typeof data?.url === "string" && data.url.startsWith("/") ? data.url : "/app/bridge";
-  const url = new URL(path, sw.location.origin).href;
+  // Only a path on this site: "//host" or "/\\host" would leave it.
+  const raw = typeof data?.url === "string" && /^\/(?![/\\])/.test(data.url) ? data.url : "";
+  const target = new URL(raw || "/app/bridge", sw.location.origin);
+  const url =
+    target.origin === sw.location.origin ? target.href : `${sw.location.origin}/app/bridge`;
   e.waitUntil(
     (async () => {
       const open = await sw.clients.matchAll({ type: "window", includeUncontrolled: true });

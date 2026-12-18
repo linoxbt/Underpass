@@ -1,14 +1,19 @@
 import type { Config } from "../src/netlify";
-import { deleteSubscription, saveSubscription } from "../src/store";
-import { parseSubscription, subscriptionKey } from "../src/subscription";
+import { deleteOwnSubscription, saveSubscription } from "../src/store";
+import { isCurvePoint, parseSubscription, subscriptionKey } from "../src/subscription";
+
+const MAX_BODY = 4096;
 
 /**
  * Adds or removes a browser's push subscription. The body is only the subscription: no
  * wallet, transfer or deposit, so the service can't tell what a subscriber is waiting for.
+ * Removing or replacing one needs its keys, which only the subscribing browser holds.
  */
 export default async (req: Request) => {
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (declared > MAX_BODY) return new Response("Too large", { status: 413 });
   const text = await req.text();
-  if (text.length > 4096) return new Response("Too large", { status: 413 });
+  if (text.length > MAX_BODY) return new Response("Too large", { status: 413 });
   let body: unknown;
   try {
     body = JSON.parse(text);
@@ -16,10 +21,17 @@ export default async (req: Request) => {
     return new Response("Expected JSON", { status: 400 });
   }
   const sub = parseSubscription(body);
-  if (!sub) return new Response("Not a push subscription", { status: 400 });
+  if (!sub || !(await isCurvePoint(sub.keys.p256dh))) {
+    return new Response("Not a push subscription", { status: 400 });
+  }
   const key = await subscriptionKey(sub.endpoint);
-  if (req.method === "DELETE") await deleteSubscription(key);
-  else await saveSubscription(key, sub);
+  if (req.method === "DELETE") {
+    const r = await deleteOwnSubscription(key, sub);
+    return new Response(null, { status: r === "conflict" ? 403 : 204 });
+  }
+  const r = await saveSubscription(key, sub);
+  if (r === "conflict") return new Response("Subscription exists", { status: 409 });
+  if (r === "full") return new Response("Notifications are full right now", { status: 503 });
   return new Response(null, { status: 204 });
 };
 

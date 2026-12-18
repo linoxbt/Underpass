@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { isPushHost, parseSubscription, subscriptionKey } from "./subscription";
+import { createECDH, randomBytes } from "node:crypto";
+import { isCurvePoint, isPushHost, parseSubscription, subscriptionKey } from "./subscription";
 
-const keys = { p256dh: "B".repeat(87), auth: "a".repeat(22) };
+const ecdh = createECDH("prime256v1");
+ecdh.generateKeys();
+const keys = {
+  p256dh: ecdh.getPublicKey().toString("base64url"),
+  auth: randomBytes(16).toString("base64url"),
+};
 
 describe("parseSubscription", () => {
   it("accepts the push services browsers use", () => {
@@ -33,6 +39,14 @@ describe("parseSubscription", () => {
     expect(parseSubscription({ endpoint })).toBeNull();
     expect(parseSubscription({ endpoint, keys: { ...keys, auth: "short" } })).toBeNull();
     expect(parseSubscription({ endpoint, keys: { ...keys, p256dh: "!".repeat(87) } })).toBeNull();
+    // Right length, but not an uncompressed point (no 0x04 first byte).
+    expect(parseSubscription({ endpoint, keys: { ...keys, p256dh: "A".repeat(87) } })).toBeNull();
+    expect(
+      parseSubscription({
+        endpoint,
+        keys: { ...keys, auth: randomBytes(15).toString("base64url") },
+      }),
+    ).toBeNull();
     expect(parseSubscription(null)).toBeNull();
   });
 
@@ -42,6 +56,15 @@ describe("parseSubscription", () => {
       endpoint,
       keys,
     });
+  });
+});
+
+describe("isCurvePoint", () => {
+  it("accepts a real P-256 key and refuses a point off the curve", async () => {
+    expect(await isCurvePoint(keys.p256dh)).toBe(true);
+    const off = Buffer.from(keys.p256dh, "base64url");
+    off[64] = (off[64] ?? 0) ^ 1;
+    expect(await isCurvePoint(off.toString("base64url"))).toBe(false);
   });
 });
 
