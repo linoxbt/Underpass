@@ -32,8 +32,8 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 **Bridge in (shielded ZEC → a private BNB pool note)**
 
 1. 1Click quotes ZEC → exactly the BNB to deposit plus a little gas, paid to a fresh one-time BSC address (`EXACT_OUTPUT`).
-2. NoirWallet pays the quote from its shielded balance.
-3. The one-time key derives a one-time Privacy Pools account and deposits the BNB into the pool.
+2. NoirWallet pays the quote from its shielded balance. The app records the request before the wallet opens, so if the page reloads mid-payment it looks for the ZEC at 1Click instead of offering to pay again. A payment it didn't see, made before a reload or from another wallet, is picked up the same way.
+3. The one-time key derives a one-time Privacy Pools account and deposits the BNB into the pool. If gas has risen since the quote, it deposits slightly less rather than fail, and never less than the pool minimum.
 4. After the ASP approves it, **Private exit** has the relayer withdraw the note to any address you name, once the same anonymity gate is open.
 
 **Pool deposits survive a crash.** Before a deposit is sent, the prepared note (including its deposit secret) is saved in the vault under `deposit/<transfer id>`, and the deposit is prepared only once per transfer. The deposit secret is what lets you ragequit a deposit the ASP rejects, and the pool's own note discovery can't recover it: it's encrypted to the ASP, not to you. So whenever notes are rediscovered, Underpass puts the saved secret back on the note. A bridge-out deposit you decline in your wallet is discarded; one stuck in "draft" can be checked against the ASP snapshot or discarded from its transfer page.

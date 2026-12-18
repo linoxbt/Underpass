@@ -145,15 +145,41 @@ export async function fundBridgeIn(
     await saveTransfer(ctx.vault, expired);
     return expired;
   }
-  const txid = await zcash.signAndSendTransaction({
-    to: deposit,
-    amount: zatsToZecString(BigInt(zats)),
-    fundingSource: "shielded",
-  });
+  // Record the request before the wallet sees it: if the page reloads while NoirWallet sends,
+  // the transfer looks for the payment at 1Click instead of offering to pay again.
+  const asked: InTransfer = {
+    ...t,
+    facts: { ...t.facts, fundingRequestedAt: Date.now() },
+    updatedAt: Date.now(),
+  };
+  await saveTransfer(ctx.vault, asked);
+  let txid: string;
+  try {
+    txid = await zcash.signAndSendTransaction({
+      to: deposit,
+      amount: zatsToZecString(BigInt(zats)),
+      fundingSource: "shielded",
+    });
+  } catch (e) {
+    // The wallet refused or failed before sending; the user may try again.
+    const facts = { ...asked.facts };
+    delete facts.fundingRequestedAt;
+    await saveTransfer(ctx.vault, { ...asked, facts, updatedAt: Date.now() });
+    throw e;
+  }
   await submitDepositTx(txid, deposit).catch(() => undefined);
-  const next = applyEvent(t, "zec_sent", Date.now(), { facts: { zcashTx: txid } });
+  const next = applyEvent(asked, "zec_sent", Date.now(), { facts: { zcashTx: txid } });
   await saveTransfer(ctx.vault, next);
   return next;
+}
+
+/** How long after a wallet request the app keeps checking 1Click before offering to pay again. */
+export const FUNDING_CHECK_MS = 20 * 60_000;
+
+/** Whether the wallet was asked to pay recently enough that paying again could pay twice. */
+export function fundingInFlight(t: InTransfer, now = Date.now()): boolean {
+  const at = t.facts.fundingRequestedAt;
+  return at !== undefined && now - at < FUNDING_CHECK_MS;
 }
 
 export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
@@ -163,6 +189,34 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
   };
   try {
     switch (t.step) {
+      case "funding": {
+        // A payment the app didn't see (sent before a reload, or from another wallet) still
+        // reaches 1Click; once 1Click has it, the transfer moves on and won't ask again.
+        const deposit = t.facts.oneClickDepositAddress;
+        if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
+        const { status } = await getStatus(deposit);
+        if (status !== "PENDING_DEPOSIT") {
+          return save(
+            applyEvent(t, "zec_sent", Date.now(), { note: `1Click has the ZEC (${status}).` }),
+          );
+        }
+        // Long past the quote's deadline with nothing paid: retire it. A payment that still
+        // arrives that late is refunded by 1Click to the refund address.
+        const deadline = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
+        if (!fundingInFlight(t) && Date.now() > deadline + 60 * MINUTE) {
+          return save(
+            applyEvent(t, "quote_expired", Date.now(), {
+              note: "The quote expired before ZEC was sent.",
+            }),
+          );
+        }
+        return {
+          transfer: t,
+          waitMs: 30 * SECOND,
+          detail: fundingInFlight(t) ? "Looking for your ZEC at 1Click" : "Waiting for your ZEC",
+        };
+      }
+
       case "swapping": {
         const deposit = t.facts.oneClickDepositAddress;
         if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
@@ -237,6 +291,18 @@ export async function ragequitIn(ctx: InContext, t: InTransfer): Promise<InTrans
   return next;
 }
 
+/**
+ * What the one-time address can put in the pool: the quoted amount, or less if gas has risen
+ * since the quote and the arrival no longer covers it. `null` if what is left after gas is
+ * under the pool minimum. `reserve` is the same gas allowance the quote added.
+ */
+export function depositAmount(balance: bigint, quoted: bigint, reserve: bigint): bigint | null {
+  const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
+  const spendable = balance - reserve;
+  const amount = spendable < quoted ? spendable : quoted;
+  return amount >= min && amount > 0n ? amount : null;
+}
+
 type Save = (
   n: InTransfer,
   extra?: Omit<Advance<InTransfer>, "transfer">,
@@ -263,11 +329,18 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
     if (pending > latest) {
       return { transfer: t, waitMs: 15 * SECOND, detail: "Registering the pool keystore" };
     }
-    if (balance <= value) {
+    if (balance === 0n) {
       return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the BNB to arrive" };
     }
+    const amount = depositAmount(balance, value, await poolGasReserve());
+    if (amount === null) {
+      throw new Error(
+        "The BNB that arrived doesn't cover the pool minimum plus gas. It is still on the " +
+          "one-time address; retry when gas is cheaper.",
+      );
+    }
     // Registers the one-time keystore if needed, proves the deposit and saves the note.
-    record = await prepareDeposit(ctx.vault, t.id, pool, value);
+    record = await prepareDeposit(ctx.vault, t.id, pool, amount);
   }
 
   if (t.step === "received") {
