@@ -4,15 +4,16 @@ import {
   depositRatePerDay,
   estimateGateWait,
   evaluateGate,
+  MIN_QUOTE_LIFE_TO_RELAY_MS,
   type GateStatus,
   type InTransfer,
 } from "@underpass/core";
 import type { Address, Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
-import { network } from "../network";
 import { findNote, savePool } from "../pools";
 import { saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
+import { failedBeforeRelay, prepareRelayedWithdraw } from "../withdraw";
 import { openOneTimePool } from "./in";
 
 export type GateView = GateStatus & { etaSeconds: number | null; ratePerDay: number };
@@ -29,10 +30,19 @@ export async function gateFor(commitment: string): Promise<GateView | null> {
   return { ...status, ratePerDay, etaSeconds: estimateGateWait(status, ratePerDay) };
 }
 
+/** Whether a bridge-in note has been taken out through Private exit. */
+export function hasExited(t: InTransfer): boolean {
+  return Boolean(t.facts.exitTx ?? t.facts.exitedAt);
+}
+
 /**
  * Private exit: the relayer withdraws a bridge-in note to an address the user names. The
  * relayer pays gas and signs the transaction, so nothing links the recipient to the
- * one-time address or to Zcash. Refused until the anonymity gate is open, unless forced.
+ * one-time address or to Zcash. Refused until the anonymity gate is open, unless forced;
+ * a note whose deposit isn't in the ASP snapshot yet counts as closed.
+ *
+ * The exit is recorded before it is relayed, so after a reload a spent note is read as
+ * this exit having landed rather than as an error.
  */
 export async function exitNote(
   vault: Vault,
@@ -42,40 +52,87 @@ export async function exitNote(
 ): Promise<InTransfer> {
   if (t.step !== "in_pool" || !t.facts.noteCommitment)
     throw new Error("This note is not ready to exit.");
-  if (t.facts.exitTx) throw new Error("This note has already exited.");
-  const gate = await gateFor(t.facts.noteCommitment);
-  if (!opts.force && gate && !gate.ready)
-    throw new Error("The anonymity gate is still closed for this note.");
+  if (hasExited(t)) throw new Error("This note has already exited.");
 
-  const pools = network.privacyPools;
-  if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
   const pool = await openOneTimePool(vault, t.id);
   await pool.discoverNotes();
   const note = await findNote(pool, t.facts.noteCommitment);
+
+  // An exit relayed before a reload: the note is spent, so it landed.
+  if (note?.status === "SPENT" && t.facts.exitStartedAt) {
+    return record(
+      vault,
+      t,
+      {
+        exitedAt: Date.now(),
+        exitRecipient: t.facts.exitRecipient ?? recipient,
+      },
+      "Found the exit already done after a reload.",
+    );
+  }
   if (note?.status !== "ACTIVE") throw new Error("The note is not spendable yet.");
 
-  const prepared = await pool.prepareWithdraw({
-    inputCommitments: [note.commitment],
-    amount: note.value,
-    tokenId: pools.nativeAsset,
-    recipientAddress: recipient,
-  });
-  const option = prepared.relayerOptions[0];
-  if (!option) throw new Error("The relayer returned no quote for this withdrawal.");
-  const receipt = await pool.relayWithdraw(option);
+  const gate = await gateFor(t.facts.noteCommitment);
+  if (!opts.force) {
+    if (!gate)
+      throw new Error("This note's deposit isn't in the ASP snapshot yet; try again shortly.");
+    if (!gate.ready) throw new Error("The anonymity gate is still closed for this note.");
+  }
+
+  const prepared = await prepareRelayedWithdraw(pool, note, recipient, MIN_QUOTE_LIFE_TO_RELAY_MS);
+  const started = await record(vault, t, { exitStartedAt: Date.now(), exitRecipient: recipient });
+  let receipt;
+  try {
+    receipt = await pool.relayWithdraw(prepared.option);
+  } catch (e) {
+    // Certainly not sent: clear the mark so the exit can simply be tried again.
+    if (failedBeforeRelay(e)) {
+      const facts = { ...started.facts };
+      delete facts.exitStartedAt;
+      await saveTransfer(vault, { ...started, facts, updatedAt: Date.now() });
+    }
+    throw e;
+  }
   if (!receipt.status) throw new Error("The relayed withdrawal reverted.");
   await savePool(pool, { store: vault, name: `pool/in/${t.id}` });
-
-  const next: InTransfer = {
-    ...t,
-    updatedAt: Date.now(),
-    facts: {
-      ...t.facts,
+  return record(
+    vault,
+    started,
+    {
       exitTx: receipt.txHash,
-      exitRecipient: recipient,
+      exitedAt: Date.now(),
+      relayerFee: prepared.fee.toString(),
       ...(gate ? { laterDepositsAtSpend: gate.laterDeposits } : {}),
     },
-    history: [...t.history, { step: t.step, at: Date.now(), event: "exited_privately" }],
+    undefined,
+    "exited_privately",
+  );
+}
+
+async function record(
+  vault: Vault,
+  t: InTransfer,
+  facts: InTransfer["facts"],
+  note?: string,
+  event?: string,
+): Promise<InTransfer> {
+  const now = Date.now();
+  const next: InTransfer = {
+    ...t,
+    updatedAt: now,
+    facts: { ...t.facts, ...facts },
+    history:
+      event || note
+        ? [
+            ...t.history,
+            {
+              step: t.step,
+              at: now,
+              event: event ?? "exited_privately",
+              ...(note ? { note } : {}),
+            },
+          ]
+        : t.history,
   };
   await saveTransfer(vault, next);
   return next;

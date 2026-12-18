@@ -14,6 +14,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
+import { hasExited } from "@/lib/flows/exit";
 import { fundBridgeIn, ragequitIn } from "@/lib/flows/in";
 import { discardDraftOut, ragequitOut, resumeDraftDeposit } from "@/lib/flows/out";
 import { bscAddress, bscTx, fmtBnb, fmtZec, short, zecTx } from "@/lib/format";
@@ -289,7 +290,7 @@ function Actions({ t }: { t: Transfer }) {
         </button>
       </>
     );
-  } else if (t.direction === "in" && t.step === "in_pool" && !t.facts.exitTx) {
+  } else if (t.direction === "in" && t.step === "in_pool" && !hasExited(t)) {
     body = (
       <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
         Exit this note privately
@@ -431,6 +432,10 @@ function Facts({ t }: { t: Transfer }) {
       {f.zcashRecipient && <Row k="Zcash recipient" v={short(f.zcashRecipient, 8, 6)} />}
       {f.zcashTx && <Row k="Zcash transaction" v={link(zecTx(f.zcashTx), f.zcashTx)} />}
       {f.exitTx && <Row k="Private exit" v={link(bscTx(f.exitTx), f.exitTx)} />}
+      {!f.exitTx && f.exitedAt !== undefined && (
+        <Row k="Private exit" v={`done, to ${short(f.exitRecipient)}`} />
+      )}
+      {f.relayerFee && <Row k="Relayer fee" v={fmtBnb(f.relayerFee)} />}
       {f.ragequitTx && <Row k="Ragequit" v={link(bscTx(f.ragequitTx), f.ragequitTx)} />}
       {f.sweepTx && <Row k="Recovery" v={link(bscTx(f.sweepTx), f.sweepTx)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />

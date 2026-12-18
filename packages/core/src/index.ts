@@ -12,3 +12,4 @@ export * from "./oneclick";
 export * from "./pool";
 export * from "./zcash";
 export * from "./oneclick-response";
+export * from "./relayer-quote";

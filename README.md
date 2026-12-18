@@ -37,6 +37,8 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 
 **Pool deposits survive a crash.** Before a deposit is sent, the prepared note (including its deposit secret) is saved in the vault under `deposit/<transfer id>`, and the deposit is prepared only once per transfer. The deposit secret is what lets you ragequit a deposit the ASP rejects, and the pool's own note discovery can't recover it: it's encrypted to the ASP, not to you. So whenever notes are rediscovered, Underpass puts the saved secret back on the note. A bridge-out deposit you decline in your wallet is discarded; one stuck in "draft" can be checked against the ASP snapshot or discarded from its transfer page.
 
+**Relayed withdrawals are sized and checked.** The relayer adds its fee on top of what the recipient gets, so spending a whole note asks for the note minus the fee (10 bps plus gas: 0.000081 BNB on a 0.02 BNB note on Dec 18, 2026, leaving about 81 gwei of change in the pool). Before relaying, Underpass checks the signed quote pays the right address, fits in the note, charges at most 3%, and has time left: fee commitments expire after about 60 seconds, so a slow 1Click quote or proof means quoting again. Private exit refuses a note whose deposit isn't in the ASP snapshot yet, and records the exit before relaying so a reload can't mistake it for an error.
+
 **Proofs run in a Web Worker.** Groth16 proving for deposits and withdrawals runs in `public/prover.worker.js`, built from `apps/web/src/lib/prover/prove.worker.ts` by `scripts/build-worker.mjs`, so the page stays responsive. Browsers without workers fall back to proving on the main thread.
 
 Every transfer is a state machine (`packages/core/src/machine.ts`) persisted in an encrypted IndexedDB vault, so a reload resumes where it stopped. Each transfer page has a **privacy receipt** listing every public event it left and what each can be paired with.
@@ -130,7 +132,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 | 4   | Bridge state machine                      | Done: every transition tested, crash-safe resumes, cross-tab lock, refund sweep |
 | 5   | 1Click client                             | Done: signed, echo-checked quotes; timeouts, retries, plain errors              |
 | 6   | Privacy Pools deposit and notes           | Done: crash-safe deposits that keep the deposit secret; proving in a Web Worker |
-| 7   | Relayed withdrawal and anonymity-set gate | Done                                                                            |
+| 7   | Relayed withdrawal and anonymity-set gate | Done: whole-note sizing, checked fee quotes, crash-safe exit                    |
 | 8   | Zcash payout                              | Direct shielded payout (Q3); t-address path cut                                 |
 | 9   | Bridge out, end to end                    | Code-complete; needs a funded run                                               |
 | 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run                                 |
