@@ -92,7 +92,7 @@ export function StepBadge({ t }: { t: Transfer }) {
       ? "text-shield-light border-shield/60"
       : t.step === "failed" || t.step === "rejected"
         ? "text-bad border-bad/50"
-        : t.step === "refunded" || t.step === "exited"
+        : t.step === "refunded" || t.step === "exited" || t.step === "swept"
           ? "text-dim border-line-strong"
           : "text-ember-light border-ember/50";
   return (

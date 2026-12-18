@@ -1,6 +1,6 @@
 "use client";
 
-import { isTerminal, type InTransfer, type OutTransfer, type Transfer } from "@underpass/core";
+import { isTerminal, type Transfer } from "@underpass/core";
 import {
   createContext,
   useCallback,
@@ -13,12 +13,14 @@ import {
 } from "react";
 import type { Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
+import type { Advance } from "./flows/common";
 import { advanceBridgeIn } from "./flows/in";
 import { advanceBridgeOut } from "./flows/out";
 import { deriveProtocolKeys, poolKeysTypedData } from "./keys";
 import { network } from "./network";
 import { openPool, type PoolSession } from "./pools";
-import { loadTransfers } from "./transfers";
+import { tryTransferLock } from "./locks";
+import { loadTransfer, loadTransfers } from "./transfers";
 import { Vault, vaultUnlockMessage } from "./vault";
 
 type Live = { detail?: string; nextAt?: number };
@@ -123,21 +125,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       timers.push(
         window.setTimeout(() => {
           running.current.add(t.id);
-          const step =
-            t.direction === "out"
-              ? advanceBridgeOut(
-                  { vault, pool: pool as PoolSession, owner: vault.owner },
-                  t as OutTransfer,
-                )
-              : advanceBridgeIn({ vault }, t as InTransfer);
-          void step
+          // One tab at a time per transfer, working from the copy in the vault: another tab
+          // may have moved it on since this tab last looked.
+          void tryTransferLock(t.id, async (): Promise<Advance<Transfer>> => {
+            const fresh = (await loadTransfer(vault, t.id)) ?? t;
+            if (fresh.updatedAt !== t.updatedAt) return { transfer: fresh };
+            return fresh.direction === "out"
+              ? advanceBridgeOut({ vault, pool: pool as PoolSession, owner: vault.owner }, fresh)
+              : advanceBridgeIn({ vault }, fresh);
+          })
             .then((r) => {
-              upsert(r.transfer);
+              if (r.busy) {
+                setLive((l) => ({
+                  ...l,
+                  [t.id]: {
+                    detail: "Another Underpass tab is working on this transfer",
+                    nextAt: Date.now() + 30_000,
+                  },
+                }));
+                return;
+              }
+              upsert(r.value.transfer);
               setLive((l) => ({
                 ...l,
                 [t.id]: {
-                  ...(r.detail ? { detail: r.detail } : {}),
-                  ...(r.waitMs ? { nextAt: Date.now() + r.waitMs } : {}),
+                  ...(r.value.detail ? { detail: r.value.detail } : {}),
+                  ...(r.value.waitMs ? { nextAt: Date.now() + r.value.waitMs } : {}),
                 },
               }));
             })

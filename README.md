@@ -52,6 +52,8 @@ Residual risks:
 - **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
 - **The 1Click partner key ships in the bundle.** Anyone can read it; the worst case is someone using its fee rate.
 - **Browser storage.** One-time keys live only in this browser's vault, encrypted with a key derived from the BSC wallet's signature. Clearing site data loses them, and with them any funds they hold, unless you downloaded an encrypted backup from Settings; the backup opens only with the same wallet. Smart-contract and MPC wallets that sign the same message differently each time can't reopen the vault, and the app says so instead of showing an empty history.
+- **Recovering refunds.** If 1Click refunds a bridge out, or a bridge-in note is ragequit, the BNB lands on the transfer's one-time address. The transfer page asks for an address and sweeps it there. Sending it to the wallet you bridged from links the two publicly, so pick a fresh one.
+- **One tab at a time per transfer.** Each transfer runs under a browser lock, so a second tab waits instead of making its own one-time key. Transfers from a one-time key are signed and saved before they're sent, so a reload or crash re-sends the same bytes rather than signing a second transfer.
 - **The private-shard hold is unproven with funds.** 1Click accepts the one-time key's signed payout intent (open question 6, checked from an empty account), but no funded payout has run, so the hold is off unless a build sets `NEXT_PUBLIC_ENABLE_HOLD=true`. Without it, the relayer withdrawal pairs with the 1Click payout by timing, as above.
 
 ## Pages
@@ -114,23 +116,23 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 
 ## Build phases
 
-| #   | Phase                                     | Status                                          |
-| --- | ----------------------------------------- | ----------------------------------------------- |
-| 0   | Foundation                                | Done                                            |
-| 1   | Day 1 probes                              | Done; Q4, Q5 and Q7 need funds                  |
-| 2   | Wallets (BSC and NoirWallet)              | Done                                            |
-| 3   | Encrypted local vault                     | Done: key check, encrypted backup and restore   |
-| 4   | Bridge state machine                      | Done, unit-tested                               |
-| 5   | 1Click client                             | Done                                            |
-| 6   | Privacy Pools deposit and notes           | Done                                            |
-| 7   | Relayed withdrawal and anonymity-set gate | Done                                            |
-| 8   | Zcash payout                              | Direct shielded payout (Q3); t-address path cut |
-| 9   | Bridge out, end to end                    | Code-complete; needs a funded run               |
-| 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run |
-| 11  | Bridge in                                 | Code-complete; needs a funded run               |
-| 12  | Private exit                              | Code-complete; needs a funded run               |
-| 13  | Receipt, UI, threat model                 | Done; deploy waits for your go-ahead            |
-| 14  | Demo and submission                       | Drafts in `docs/`                               |
+| #   | Phase                                     | Status                                                                          |
+| --- | ----------------------------------------- | ------------------------------------------------------------------------------- |
+| 0   | Foundation                                | Done                                                                            |
+| 1   | Day 1 probes                              | Done; Q4, Q5 and Q7 need funds                                                  |
+| 2   | Wallets (BSC and NoirWallet)              | Done                                                                            |
+| 3   | Encrypted local vault                     | Done: key check, encrypted backup and restore                                   |
+| 4   | Bridge state machine                      | Done: every transition tested, crash-safe resumes, cross-tab lock, refund sweep |
+| 5   | 1Click client                             | Done                                                                            |
+| 6   | Privacy Pools deposit and notes           | Done                                                                            |
+| 7   | Relayed withdrawal and anonymity-set gate | Done                                                                            |
+| 8   | Zcash payout                              | Direct shielded payout (Q3); t-address path cut                                 |
+| 9   | Bridge out, end to end                    | Code-complete; needs a funded run                                               |
+| 10  | Private-shard hold                        | Code-complete behind a flag; needs a funded run                                 |
+| 11  | Bridge in                                 | Code-complete; needs a funded run                                               |
+| 12  | Private exit                              | Code-complete; needs a funded run                                               |
+| 13  | Receipt, UI, threat model                 | Done; deploy waits for your go-ahead                                            |
+| 14  | Demo and submission                       | Drafts in `docs/`                                                               |
 
 ## What still needs funds
 

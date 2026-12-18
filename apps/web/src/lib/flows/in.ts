@@ -1,5 +1,6 @@
 import {
   applyEvent,
+  resumeInDeposit,
   bridgeInQuote,
   createTransfer,
   newTransferId,
@@ -180,12 +181,51 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
       case "received": {
         const key = await loadOneTimeKey(ctx.vault, t.id);
         if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
-        const balance = await publicClient.getBalance({ address: key.address });
         const value = BigInt(t.facts.noteValue ?? "0");
-        if (balance <= value) {
-          return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the BNB to arrive" };
-        }
         const pool = await openOneTimePool(ctx.vault, t.id);
+        await pool.discoverNotes();
+        const existing = (await poolNotes(pool))[0];
+        const [balance, latest, pending] = await Promise.all([
+          publicClient.getBalance({ address: key.address }),
+          publicClient.getTransactionCount({ address: key.address }),
+          publicClient.getTransactionCount({ address: key.address, blockTag: "pending" }),
+        ]);
+        const noteFacts = (n: NonNullable<typeof existing>) => ({
+          noteCommitment: n.commitment,
+          poolLabel: n.label.toString(),
+          noteValue: hexToBigInt(n.value).toString(),
+        });
+        switch (
+          resumeInDeposit({
+            hasNote: Boolean(existing),
+            pendingTx: pending > latest,
+            balance,
+            depositWei: value,
+          })
+        ) {
+          case "wait":
+            return {
+              transfer: t,
+              waitMs: 15 * SECOND,
+              detail:
+                pending > latest
+                  ? "Pool deposit pending on BNB Chain"
+                  : "Waiting for the BNB to arrive",
+            };
+          case "record": {
+            // The deposit went through before a reload: record it instead of waiting for BNB
+            // that is already in the pool.
+            const note = existing as NonNullable<typeof existing>;
+            let next = applyEvent(t, "deposit_sent", Date.now(), {
+              note: "Found the deposit already made before a reload.",
+            });
+            next = applyEvent(next, "deposit_confirmed", Date.now(), { facts: noteFacts(note) });
+            await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
+            return save(next);
+          }
+          case "deposit":
+            break;
+        }
         await ensureKeystore(pool);
         const receipt = await pool.deposit({ tokenId: nativeAsset(), value: numberToHex(value) });
         let next = applyEvent(t, "deposit_sent", Date.now(), {
@@ -199,13 +239,7 @@ export async function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Ad
         await pool.discoverNotes();
         const note = (await poolNotes(pool))[0];
         next = applyEvent(next, "deposit_confirmed", Date.now(), {
-          facts: note
-            ? {
-                noteCommitment: note.commitment,
-                poolLabel: note.label.toString(),
-                noteValue: hexToBigInt(note.value).toString(),
-              }
-            : {},
+          facts: note ? noteFacts(note) : {},
         });
         await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
         return save(next);

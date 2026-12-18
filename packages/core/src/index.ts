@@ -6,6 +6,7 @@ export * from "./gate";
 export * from "./hold";
 export * from "./intents";
 export * from "./machine";
+export * from "./resume";
 export * from "./network";
 export * from "./oneclick";
 export * from "./pool";

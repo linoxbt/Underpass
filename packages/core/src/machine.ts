@@ -25,6 +25,7 @@ export const OUT_STEPS = [
   "ragequitting",
   "exited",
   "refunded",
+  "swept",
   "failed",
 ] as const;
 export type OutStep = (typeof OUT_STEPS)[number];
@@ -41,6 +42,7 @@ export const IN_STEPS = [
   "ragequitting",
   "exited",
   "refunded",
+  "swept",
   "failed",
 ] as const;
 export type InStep = (typeof IN_STEPS)[number];
@@ -63,6 +65,7 @@ export type OutEvent =
   | "payout_refunded"
   | "ragequit_sent"
   | "ragequit_confirmed"
+  | "swept"
   | "fail"
   | "retry";
 
@@ -78,6 +81,7 @@ export type InEvent =
   | "asp_rejected"
   | "ragequit_sent"
   | "ragequit_confirmed"
+  | "swept"
   | "fail"
   | "retry";
 
@@ -95,6 +99,8 @@ const OUT: Table<OutStep, OutEvent> = {
   paying_out: { payout_succeeded: "delivered", payout_refunded: "holding" },
   rejected: { ragequit_sent: "ragequitting" },
   ragequitting: { ragequit_confirmed: "exited" },
+  // 1Click refunds bridge out to the one-time address; the user sweeps it out.
+  refunded: { swept: "swept" },
 };
 
 const IN: Table<InStep, InEvent> = {
@@ -106,10 +112,21 @@ const IN: Table<InStep, InEvent> = {
   awaiting_asp: { asp_approved: "in_pool", asp_rejected: "rejected" },
   rejected: { ragequit_sent: "ragequitting" },
   ragequitting: { ragequit_confirmed: "exited" },
+  // A bridge-in ragequit can only return BNB to the one-time address; the user sweeps it out.
+  exited: { swept: "swept" },
 };
 
-export const OUT_TERMINAL: readonly OutStep[] = ["delivered", "exited", "refunded"];
-export const IN_TERMINAL: readonly InStep[] = ["in_pool", "exited", "refunded"];
+/**
+ * Steps where nothing more happens on its own. `refunded` (out) and `exited` (in) are final
+ * for the bridge but leave BNB on the one-time address until the user sweeps it.
+ */
+export const OUT_TERMINAL: readonly OutStep[] = ["delivered", "exited", "refunded", "swept"];
+export const IN_TERMINAL: readonly InStep[] = ["in_pool", "exited", "refunded", "swept"];
+
+/** Whether the transfer ended with BNB on its one-time address that has not been swept yet. */
+export function needsSweep(t: Transfer): boolean {
+  return t.direction === "out" ? t.step === "refunded" : t.step === "exited";
+}
 
 /** Hashes, addresses and amounts gathered along the way. Amounts are base-unit strings. */
 export type TransferFacts = {
@@ -128,6 +145,12 @@ export type TransferFacts = {
   laterDepositsAtSpend?: number;
   /** Bridge out: the one-time address's transfer into the 1Click deposit address. */
   forwardTx?: string;
+  /** The same transfer, signed and saved before broadcast so a reload can send it again. */
+  forwardRawTx?: string;
+  /** Moving BNB left on the one-time address after a refund or a ragequit. */
+  sweepTx?: string;
+  sweepRawTx?: string;
+  sweepRecipient?: string;
   /** Bridge in: the relayed withdrawal that takes the note out to the user's chosen address. */
   exitTx?: string;
   exitRecipient?: string;
@@ -275,5 +298,6 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   ragequitting: "Exiting the pool",
   exited: "Exited the pool",
   refunded: "Refunded",
+  swept: "Recovered from the one-time address",
   failed: "Needs attention",
 };

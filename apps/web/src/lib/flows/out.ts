@@ -12,6 +12,8 @@ import {
   holdPayoutQuote,
   newTransferId,
   pickPayoutAt,
+  resumeSignedSend,
+  resumeWithdrawing,
   swapOutcome,
   type OutTransfer,
 } from "@underpass/core";
@@ -36,11 +38,14 @@ import type { Vault } from "../vault";
 import {
   MINUTE,
   SECOND,
+  broadcast,
+  NOT_SIGNED,
+  rebroadcast,
+  checkSignedSend,
   errorMessage,
-  oneTimeWallet,
   publicClient,
+  signTransfer,
   transferGasReserve,
-  waitForReceipt,
   type Advance,
 } from "./common";
 
@@ -175,17 +180,39 @@ export async function advanceBridgeOut(
         return save(await quoteAndWithdraw(ctx, t));
 
       case "withdrawing": {
-        // Only reached after a reload mid-withdrawal: the note tells us what happened.
+        // Reached after a reload, or a relay call that errored without saying whether the
+        // withdrawal went out. The note, or money on the one-time address, tells us.
         await ctx.pool.discoverNotes();
         const note = t.facts.noteCommitment
           ? await findNote(ctx.pool, t.facts.noteCommitment)
           : undefined;
-        if (note?.status === "SPENT") return save(applyEvent(t, "withdraw_confirmed", Date.now()));
-        return save(
-          applyEvent(t, "withdraw_failed", Date.now(), {
-            note: "Withdrawal did not land; trying again.",
-          }),
-        );
+        const addr = t.facts.oneTimeBscAddress as Address | undefined;
+        const oneTimeBalance = addr ? await publicClient.getBalance({ address: addr }) : 0n;
+        const quotedAt =
+          [...t.history].reverse().find((h) => h.event === "quote_accepted")?.at ?? t.updatedAt;
+        switch (
+          resumeWithdrawing({
+            noteSpent: note?.status === "SPENT",
+            oneTimeBalance,
+            sinceQuoteMs: Date.now() - quotedAt,
+          })
+        ) {
+          case "confirmed":
+            return save(applyEvent(t, "withdraw_confirmed", Date.now()));
+          case "wait":
+            return {
+              transfer: t,
+              waitMs: 30 * SECOND,
+              detail: "Waiting for the withdrawal to land",
+            };
+          case "failed":
+            return save(
+              applyEvent(t, "withdraw_failed", Date.now(), {
+                note: "The withdrawal did not land in 10 minutes; quoting again.",
+              }),
+            );
+        }
+        break;
       }
 
       case "swapping":
@@ -237,6 +264,12 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   if (!commitment || !recipient) throw new Error("This transfer is missing its note or recipient.");
   const note = await findNote(ctx.pool, commitment);
   if (!note) throw new Error("The note is not in this pool account.");
+  if (note.status === "SPENT") {
+    throw new Error(
+      "This note is already spent. If an earlier withdrawal for this transfer landed late, its " +
+        "BNB is on the one-time address; check it before retrying.",
+    );
+  }
 
   let key = await loadOneTimeKey(ctx.vault, t.id);
   if (!key) {
@@ -291,8 +324,10 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       facts: { withdrawTx: receipt.txHash },
     });
     await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
-  } catch (e) {
-    next = applyEvent(next, "withdraw_failed", Date.now(), { note: errorMessage(e) });
+  } catch {
+    // A relay error doesn't say whether the transaction went out (a timeout after broadcast
+    // looks the same as a refusal). Stay in `withdrawing`: its resume check waits for the
+    // note or the money, and only quotes again after the grace period.
   }
   return next;
 }
@@ -308,31 +343,58 @@ async function forwardAndTrack(
   const deposit = t.facts.oneClickDepositAddress;
   if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
 
-  if (!t.facts.forwardTx) {
-    const key = await loadOneTimeKey(ctx.vault, t.id);
-    if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
-    const balance = await publicClient.getBalance({ address: key.address });
-    const reserve = await transferGasReserve();
-    const value = balance - reserve;
-    if (value <= 0n) {
-      return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the withdrawal to arrive" };
-    }
-    const hash = await oneTimeWallet(key).sendTransaction({
-      account: oneTimeAccount(key),
-      chain: network.bsc,
-      to: deposit as Address,
-      value,
-    });
-    await waitForReceipt(hash);
-    await submitDepositTx(hash, deposit).catch(() => undefined);
-    return save(
-      {
+  const key = await loadOneTimeKey(ctx.vault, t.id);
+  if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
+  const { forwardTx, forwardRawTx } = t.facts;
+  const check =
+    forwardTx && forwardRawTx
+      ? await checkSignedSend(key.address, forwardTx as Hex, forwardRawTx as Hex)
+      : NOT_SIGNED;
+  switch (resumeSignedSend(check)) {
+    case "send": {
+      const balance = await publicClient.getBalance({ address: key.address });
+      const value = balance - (await transferGasReserve());
+      if (value <= 0n) {
+        return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the withdrawal to arrive" };
+      }
+      // Sign, save, then send: a reload after this point finds the bytes and the hash.
+      const signed = await signTransfer(key, deposit as Address, value);
+      const recorded: OutTransfer = {
         ...t,
-        facts: { ...t.facts, forwardTx: hash, amountIn: value.toString() },
+        facts: {
+          ...t.facts,
+          forwardTx: signed.hash,
+          forwardRawTx: signed.raw,
+          amountIn: value.toString(),
+        },
         updatedAt: Date.now(),
-      },
-      { waitMs: 15 * SECOND, detail: "Swap started" },
-    );
+      };
+      await saveTransfer(ctx.vault, recorded);
+      await broadcast(signed.raw);
+      await submitDepositTx(signed.hash, deposit).catch(() => undefined);
+      return { transfer: recorded, waitMs: 15 * SECOND, detail: "Forwarded to 1Click" };
+    }
+    case "rebroadcast": {
+      if ((await rebroadcast(forwardRawTx as Hex)) === "dropped") {
+        // The nonce is unused, so the next pass signs again with it; only one can land.
+        const facts = { ...t.facts };
+        delete facts.forwardTx;
+        delete facts.forwardRawTx;
+        const cleared: OutTransfer = { ...t, facts, updatedAt: Date.now() };
+        await saveTransfer(ctx.vault, cleared);
+        return { transfer: cleared, waitMs: SECOND, detail: "Signing the forward again" };
+      }
+      await submitDepositTx(forwardTx as string, deposit).catch(() => undefined);
+      return { transfer: t, waitMs: 15 * SECOND, detail: "Sent the forward again" };
+    }
+    case "wait":
+      return { transfer: t, waitMs: 15 * SECOND, detail: "Forward pending on BNB Chain" };
+    case "reverted":
+      throw new Error("The forward to 1Click reverted; the BNB is still on the one-time address.");
+    case "track":
+    case "replaced":
+      // Either way the deposit address has the BNB; 1Click's status is what matters now.
+      break;
   }
 
   const { status, raw } = await getStatus(deposit);
