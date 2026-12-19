@@ -27,13 +27,13 @@ The card then shows your transfer's stages. You can close the tab; your progress
 
 ## What happens next
 
-| Stage                         | Typical time                     |
-| ----------------------------- | -------------------------------- |
-| Depositing into the pool      | Under a minute                   |
-| Waiting for ASP review        | Usually under an hour            |
-| Waiting for the anonymity set | At least 24 h, often 3 to 6 days |
-| Relayer withdrawing and swap  | 5 to 10 minutes                  |
-| Delivered                     | ZEC is in your shielded wallet   |
+| Stage                        | Typical time                     |
+| ---------------------------- | -------------------------------- |
+| Depositing into the pool     | Under a minute                   |
+| Waiting for ASP review       | Usually under an hour            |
+| Waiting for more deposits    | At least 24 h, often 3 to 6 days |
+| Relayer withdrawing and swap | 5 to 10 minutes                  |
+| Delivered                    | ZEC is in your shielded wallet   |
 
 The anonymity set wait depends on how busy the pool is. See [The anonymity gate](/privacy/anonymity-gate) for how to estimate it.
 

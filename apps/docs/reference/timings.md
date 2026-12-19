@@ -8,7 +8,7 @@
 | ----------------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------- |
 | Depositing into the pool      | Under a minute                                             | Wallet and gas            | BNB Chain                                   |
 | Waiting for ASP review        | Under an hour                                              | 7 days                    | 0xbow's ASP                                 |
-| Waiting for the anonymity set | 1 day at least; 3 to 6 days at December 2026 pool activity | Depends on the pool       | Underpass's gate: 24 h and 5 later deposits |
+| Waiting for more deposits     | 1 day at least; 3 to 6 days at December 2026 pool activity | Depends on the pool       | Underpass's gate: 24 h and 5 later deposits |
 | Getting a swap quote          | Seconds                                                    | —                         | 1Click                                      |
 | Relayer withdrawing           | 1 to 2 minutes                                             | 10 minutes before a retry | 0xbow's relayer                             |
 | Swapping through NEAR Intents | 3 to 8 minutes                                             | Until refund              | 1Click and Zcash confirmations              |

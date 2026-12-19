@@ -45,7 +45,7 @@ Each transfer runs in one tab at a time, so two tabs can't act on it twice. Clos
 
 Most deposits are approved within an hour, and review can take up to 7 days. Nothing in Underpass can speed it up. See [ASP review](/privacy/asp-review).
 
-### "Waiting for the anonymity set" for days
+### "Waiting for more deposits" for days
 
 This is expected on a quiet pool. The gate needs 24 hours and 5 later BNB deposits. See [The anonymity gate](/privacy/anonymity-gate) to estimate when yours opens.
 

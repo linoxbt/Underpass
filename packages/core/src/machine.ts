@@ -455,7 +455,7 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   draft: "Not started",
   depositing: "Depositing into the pool",
   awaiting_asp: "Waiting for ASP review",
-  gated: "Waiting for the anonymity set",
+  gated: "Waiting for more deposits",
   quoting: "Getting a swap quote",
   withdrawing: "Relayer withdrawing",
   swapping: "Swapping through NEAR Intents",

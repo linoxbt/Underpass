@@ -35,6 +35,7 @@ import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
 import { useProving } from "@/lib/use-proving";
 import { useSendTx } from "@/lib/use-send-tx";
+import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 
 type Dir = "out" | "in";
@@ -408,22 +409,6 @@ function Bridge() {
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">Bridge</h1>
             <div className="flex gap-1.5">
-              {(dir === "out" || network.privacyPools) && (
-                <button
-                  type="button"
-                  onClick={() => setFast((f) => !f)}
-                  disabled={dir === "in" && !delivery.address}
-                  title={
-                    dir === "in" && !delivery.address
-                      ? "Fast applies when you deliver to an address"
-                      : "Pay out once the ASP approves, without waiting for the anonymity gate"
-                  }
-                  aria-pressed={fast && (dir === "out" || Boolean(delivery.address))}
-                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${fast && (dir === "out" || delivery.address) ? "border-ember-light/60 text-ember-light" : "border-line text-faint hover:text-dim"}`}
-                >
-                  Fast
-                </button>
-              )}
               {holdAvailable && (
                 <button
                   type="button"
@@ -537,13 +522,14 @@ function Bridge() {
                   }
                 />
                 {usdtIn && <Line k="Pool" v="ppUSDT · earns Aave yield while it waits" />}
+                <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
                 <Line
-                  k="Release"
+                  k="Pays out after"
                   v={
                     fast ? (
-                      <span className="text-ember-light">after ASP review · smaller crowd</span>
+                      <span className="text-ember-light">ASP review · smaller crowd</span>
                     ) : (
-                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits · ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
+                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
                     )
                   }
                 />
@@ -560,7 +546,7 @@ function Bridge() {
                   v={
                     delivery.address ? (
                       `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after ASP review" : "after the gate"}`
-                    ) : asUsdt || fast ? (
+                    ) : asUsdt ? (
                       <span className="text-ember-light">pool note · add Deliver to</span>
                     ) : (
                       "pool note"
@@ -568,7 +554,10 @@ function Bridge() {
                   }
                 />
                 {delivery.address && (
-                  <Line k="Ready in" v={readyIn(fast, poolNumbers?.bnb.gateWait)} />
+                  <>
+                    <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                    <Line k="Ready in" v={readyIn(fast, poolNumbers?.bnb.gateWait)} />
+                  </>
                 )}
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
@@ -667,6 +656,7 @@ function ActivityPanel({
 }) {
   const s = useSession();
   const { isConnected } = useAccount();
+  const stored = useLockedTransferCount();
   const { openConnectModal } = useConnectModal();
   // Unfinished first, then the latest finished ones.
   const list = [
@@ -697,7 +687,9 @@ function ActivityPanel({
               {s.unlocking
                 ? "Sign in your wallet…"
                 : isConnected
-                  ? "Unlock to see your transfers →"
+                  ? stored
+                    ? `${transfersOnDevice(stored)} · Unlock →`
+                    : "Unlock to see your transfers →"
                   : "Connect a wallet to see your transfers →"}
             </button>
           )}
@@ -868,6 +860,42 @@ function readyIn(fast: boolean, gateWait: number | null | undefined): string {
   if (fast) return "after ASP review";
   if (gateWait === undefined) return "—";
   return gateWait === null ? "quiet pool, no estimate" : `~${duration(gateWait)}`;
+}
+
+/** Full privacy (wait for the crowd) or Fast (go once the ASP approves). */
+function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolean) => void }) {
+  const opt = (on: boolean, label: string, title: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={fast === on}
+      title={title}
+      onClick={() => onChange(on)}
+      className={`rounded-full px-2.5 py-0.5 transition-colors ${
+        fast === on
+          ? on
+            ? "bg-ember/20 text-ember-light"
+            : "bg-shield/20 text-shield-light"
+          : "text-faint hover:text-dim"
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <span
+      role="radiogroup"
+      aria-label="Privacy"
+      className="inline-flex rounded-full border border-line p-0.5 text-xs"
+    >
+      {opt(
+        false,
+        "Full",
+        "Wait for more deposits and 24 hours, so the payout hides in a bigger crowd",
+      )}
+      {opt(true, "Fast", "Go once the ASP approves; fewer deposits to hide among")}
+    </span>
+  );
 }
 
 function Line({ k, v }: { k: string; v: ReactNode }) {

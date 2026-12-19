@@ -5,6 +5,7 @@ import { useAccount } from "wagmi";
 import { canBridge } from "@underpass/core";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
+import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
 import { BscButton } from "./wallets";
 import { Card, Notice } from "./ui";
 
@@ -21,6 +22,7 @@ export function RequireUnlock({
 }) {
   const { isConnected } = useAccount();
   const s = useSession();
+  const stored = useLockedTransferCount();
 
   if (needsBridge && !canBridge(network)) {
     return <Notice tone="warn">Testnet build: bridging runs on mainnet only.</Notice>;
@@ -38,8 +40,12 @@ export function RequireUnlock({
   if (!s.vault) {
     return (
       <Card className="max-w-xl">
-        <p className="font-display text-xl tracking-tight">Unlock</p>
-        <p className="mt-1 text-sm text-dim">Two signatures, no transactions.</p>
+        <p className="font-display text-xl tracking-tight">
+          {stored ? `${transfersOnDevice(stored)}` : "Unlock"}
+        </p>
+        <p className="mt-1 text-sm text-dim">
+          {stored ? "Unlock to see them. " : ""}Two signatures, no transactions.
+        </p>
         <button
           type="button"
           className="btn btn-primary mt-6"

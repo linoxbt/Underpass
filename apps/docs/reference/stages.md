@@ -9,7 +9,7 @@
 | Not started                      | A draft. The deposit was prepared but may not have been sent.   |
 | Depositing into the pool         | The deposit is sent and being confirmed.                        |
 | Waiting for ASP review           | The ASP hasn't approved the deposit yet.                        |
-| Waiting for the anonymity set    | Approved. Waiting for 24 hours and 5 later deposits.            |
+| Waiting for more deposits        | Approved. Waiting for 24 hours and 5 later deposits.            |
 | Getting a swap quote             | A one-time address is made and 1Click quotes the swap.          |
 | Relayer withdrawing              | The relayer is withdrawing the note to the one-time address.    |
 | Swapping through NEAR Intents    | 1Click is swapping BNB for ZEC.                                 |

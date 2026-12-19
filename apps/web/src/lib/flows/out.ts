@@ -466,7 +466,7 @@ async function advanceBridgeOutStep(
         const note = await findNote(ctx.pool, t.facts.noteCommitment);
         if (note?.status === "ACTIVE") return save(applyEvent(t, "asp_approved", Date.now()));
         if (note?.status === "REJECTED") return save(applyEvent(t, "asp_rejected", Date.now()));
-        return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP to review the deposit" };
+        return { transfer: t, waitMs: MINUTE };
       }
 
       case "gated": {

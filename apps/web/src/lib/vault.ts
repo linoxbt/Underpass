@@ -74,6 +74,22 @@ function tx<T>(
   });
 }
 
+/**
+ * How many transfers `owner` has on this device, read without unlocking. Record names are
+ * stored in the clear (only contents are sealed), so this reveals nothing the disk doesn't;
+ * it lets a locked page say "1 transfer on this device" instead of looking empty.
+ */
+export async function storedTransferCount(owner: Address): Promise<number> {
+  const db = await openDb();
+  try {
+    const keys = await tx<IDBValidKey[]>(db, "readonly", (st) => st.getAllKeys());
+    const prefix = `${owner.toLowerCase()}:transfer/`;
+    return keys.filter((k) => typeof k === "string" && k.startsWith(prefix)).length;
+  } finally {
+    db.close();
+  }
+}
+
 type Sealed = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
 
 /** An export of one owner's records. They stay sealed: reading them needs the same wallet. */

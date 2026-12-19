@@ -31,7 +31,7 @@ Once the deposit is sent, the card switches to your transfer's stages. The [Acti
 | --- | ----------------------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
 | 1   | Depositing into the pool      | Your deposit is being mined and recorded in your pool account.                | Under a minute                      |
 | 2   | Waiting for ASP review        | 0xbow's ASP is reviewing the deposit.                                         | Usually under an hour, up to 7 days |
-| 3   | Waiting for the anonymity set | Underpass waits for 24 hours and 5 later BNB deposits.                        | 1 to 6 days                         |
+| 3   | Waiting for more deposits     | Underpass waits for 24 hours and 5 later BNB deposits.                        | 1 to 6 days                         |
 | 4   | Getting a swap quote          | A one-time address is made and 1Click quotes BNB → ZEC.                       | Seconds                             |
 | 5   | Relayer withdrawing           | The relayer withdraws your note to the one-time address.                      | 1 to 2 minutes                      |
 | 6   | Swapping through NEAR Intents | The one-time address pays 1Click, which swaps and pays your shielded address. | 3 to 8 minutes                      |
@@ -52,7 +52,7 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 
 By default the payout waits for the [anonymity gate](/privacy/anonymity-gate): 5 later deposits and 24 hours. On a quiet pool that can take days.
 
-**Fast** on the Bridge card sends the payout as soon as the ASP approves the deposit. A transfer that's already waiting can switch with **Go once the ASP approves**. Either way:
+Set **Privacy** to **Fast** on the Bridge card to send the payout as soon as the ASP approves the deposit. A transfer that's already waiting can switch with **Go once the ASP approves**. Either way:
 
 - The withdrawal hides among fewer deposits, so it is easier to pair with yours.
 - The [privacy receipt](/privacy/receipt) says the crowd was small.

@@ -352,7 +352,7 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         return {
           transfer: t,
           waitMs: 30 * SECOND,
-          detail: fundingInFlight(t) ? "Looking for your ZEC at 1Click" : "Waiting for your ZEC",
+          ...(fundingInFlight(t) ? { detail: "Looking for your ZEC at 1Click" } : {}),
         };
       }
 
@@ -410,7 +410,7 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
           return save(applyEvent(t, "asp_approved", Date.now(), { facts }));
         if (note?.status === "REJECTED")
           return save(applyEvent(t, "asp_rejected", Date.now(), { facts }));
-        return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP to review the deposit" };
+        return { transfer: t, waitMs: MINUTE };
       }
 
       case "exiting":

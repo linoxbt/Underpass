@@ -2,6 +2,9 @@
 
 ## December 20, 2026
 
+- **Clearer waiting.** The current step shows what to expect ("Often hours; can take up to 7 days") and how long it has been there ("3 h so far"), instead of repeating its own name. _Waiting for the anonymity set_ is now _Waiting for more deposits_.
+- **Privacy: Full or Fast.** The **FAST** pill became a **Privacy** choice in the summary: **Full** waits for 5 more deposits and 24 hours, **Fast** goes once the ASP approves. On bridge in it appears once you name a delivery address.
+- **Your transfers, before you unlock.** A locked page says how many transfers this wallet has on this device ("1 transfer on this device · Unlock"), so a reload no longer looks like an empty account.
 - **Bridge in refunds go to your Orchard receiver.** 1Click could not save a confidential quote whose refund was a full unified address, so every bridge in from Zcash stopped at the quote with "Error saving a quote to DB". Underpass now sends the Orchard part of your own unified address as the refund address: same wallet, still shielded, and short enough for 1Click to store.
 - **A finished transfer drops its last status line.** "Waiting for the ASP to review the deposit" no longer shows under a transfer that has already exited.
 - **Wait estimates.** The Bridge card shows **Ready in**: the likely wait for the anonymity gate at the pool's recent deposit rate, for BNB or ppUSDT, or "after ASP review" with **Fast**. The Pool page switches between BNB and ppUSDT.

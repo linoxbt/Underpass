@@ -7,7 +7,7 @@ import {
   type Transfer,
 } from "@underpass/core";
 import { describe, expect, it } from "vitest";
-import { pathFor } from "./timeline";
+import { pathFor, timeAtStep } from "./timeline";
 
 const walk = <T extends Transfer>(t: T, events: string[]): T =>
   events.reduce((x, e) => applyEvent(x as never, e as never, 1) as T, t);
@@ -89,5 +89,17 @@ describe("pathFor", () => {
     const t = out(["deposit_sent", "deposit_confirmed", "asp_approved", "gate_passed", "fail"]);
     expect(t.step).toBe("failed");
     expect(pathFor(t)).toContain(t.resumeStep);
+  });
+});
+
+describe("timeAtStep", () => {
+  it("measures from the latest entry into the step", () => {
+    let t = createTransfer("out", "mainnet", newTransferId(), 1_000, {});
+    t = applyEvent(t, "deposit_sent", 2_000);
+    t = applyEvent(t, "deposit_confirmed", 5_000);
+    expect(t.step).toBe("awaiting_asp");
+    expect(timeAtStep(t, "awaiting_asp", 65_000)).toBe(60_000);
+    expect(timeAtStep(t, "depositing", 65_000)).toBe(63_000);
+    expect(timeAtStep(t, "gated", 65_000)).toBeNull();
   });
 });

@@ -1,17 +1,43 @@
 "use client";
 
 import { ANONYMITY_GATE_DEFAULTS, STEP_LABELS, type Transfer } from "@underpass/core";
+import { useEffect, useState } from "react";
 
 const OUT_BASE = ["depositing", "awaiting_asp", "gated", "quoting", "withdrawing", "swapping"];
 const IN_BASE = ["funding", "swapping", "received", "depositing", "awaiting_asp", "in_pool"];
 const FINAL = new Set(["delivered", "in_pool", "withdrawn", "exited", "refunded", "swept"]);
 
 const EXPLAIN: Record<string, string> = {
-  awaiting_asp: "Usually within an hour; up to 7 days.",
-  gated: `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits and ${String(
+  awaiting_asp: "Often hours; can take up to 7 days.",
+  gated: `Pays out after ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits and ${String(
     ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
-  )} h.`,
+  )} h, so it hides in a crowd.`,
+  funding: "Send the ZEC below.",
+  swapping: "Usually a few minutes.",
+  quoting: "A moment.",
+  withdrawing: "The relayer pays the gas; usually under a minute.",
+  exiting: "The relayer pays the gas; usually under a minute.",
 };
+
+/** Steps worth a "so far" clock: the ones a user waits on. */
+const WAITS = new Set(["awaiting_asp", "gated", "funding", "swapping", "holding", "paying_out"]);
+
+/** How long the transfer has been at `step`, from its history. */
+export function timeAtStep(t: Transfer, step: string, now = Date.now()): number | null {
+  for (let i = t.history.length - 1; i >= 0; i--) {
+    const h = t.history[i];
+    if (h && h.step === step) return Math.max(0, now - h.at);
+  }
+  return null;
+}
+
+function soFar(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${String(Math.round(s / 60))} min so far`;
+  if (s < 86_400 * 2) return `${String(Math.round(s / 3600))} h so far`;
+  return `${String(Math.round(s / 86_400))} days so far`;
+}
 
 /** Where the transfer actually is (a failed one sits at the step it failed in). */
 function effectiveStep(t: Transfer): string {
@@ -112,8 +138,11 @@ export function Timeline({ t, detail }: { t: Transfer; detail?: string | undefin
               >
                 {STEP_LABELS[s as keyof typeof STEP_LABELS]}
               </p>
-              {current && (
+              {current && (detail ?? EXPLAIN[s]) && (
                 <p className="mt-1 text-sm leading-relaxed text-dim">{detail ?? EXPLAIN[s]}</p>
+              )}
+              {current && !finalDone && t.step !== "failed" && WAITS.has(s) && (
+                <StepClock t={t} step={s} />
               )}
             </div>
           </li>
@@ -121,6 +150,18 @@ export function Timeline({ t, detail }: { t: Transfer; detail?: string | undefin
       })}
     </ol>
   );
+}
+
+/** Time spent at the current step, ticking once a minute. */
+function StepClock({ t, step }: { t: Transfer; step: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const ms = timeAtStep(t, step, now);
+  if (ms === null) return null;
+  return <p className="mt-1 font-mono text-[0.7rem] tracking-wide text-faint">{soFar(ms)}</p>;
 }
 
 export function StepBadge({ t }: { t: Transfer }) {
