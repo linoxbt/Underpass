@@ -29,7 +29,8 @@ The transfer page has everything about one transfer:
 
 - **Timeline** and actions, as on the Bridge page.
 - **Privacy receipt**: each public event the transfer has left and what an observer could pair it with. See [The privacy receipt](/privacy/receipt).
-- **Details**: the pool deposit and withdrawal on BscScan, the 1Click swap, the Zcash recipient, and when the transfer started.
+- **On-chain proof**: every step with its explorer link, and **Copy as table** for sharing. See [Verify a transfer](/guides/verify).
+- **Details**: the quote, the Zcash recipient, the relayer fee and when the transfer started.
 
 ## Status lines you may see
 

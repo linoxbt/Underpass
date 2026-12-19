@@ -1,5 +1,9 @@
 # Changelog
 
+## December 20, 2026
+
+- **On-chain proof on every transfer.** The transfer page lists each step with its explorer link: BscScan, the Zcash explorer and the NEAR Intents explorer. **Copy as table** copies them as markdown. See [Verify a transfer](/guides/verify).
+
 ## December 19, 2026 (later)
 
 - **Stop a bridge out and choose where the BNB goes.** **Don't want to bridge anymore? Withdraw your BNB** returns it to the wallet you deposited from (a public ragequit) or, once the ASP approves, withdraws it privately to an address you paste. A withdrawal before the gate opens asks for your OK first. See [Stop a bridge out](/guides/bridge-out#stop-a-bridge-out).

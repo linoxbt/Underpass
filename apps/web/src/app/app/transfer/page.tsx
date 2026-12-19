@@ -3,12 +3,13 @@
 import { isTerminal, type Transfer, privacyReceipt } from "@underpass/core";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
 import { TransferActions as Actions } from "@/components/app/transfer-actions";
-import { bscAddress, bscTx, fmtBnb, fmtZec, short, zecTx } from "@/lib/format";
+import { evidenceMarkdown, evidenceRows } from "@/lib/evidence";
+import { fmtBnb, fmtZec, short } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export default function TransferPage() {
@@ -59,6 +60,7 @@ function TransferView() {
         </Card>
         <div className="flex flex-col gap-6">
           <Receipt t={t} />
+          <Evidence t={t} />
           <Facts t={t} />
         </div>
       </div>
@@ -97,21 +99,48 @@ function Receipt({ t }: { t: Transfer }) {
   );
 }
 
+function Evidence({ t }: { t: Transfer }) {
+  const rows = evidenceRows(t);
+  const [copied, setCopied] = useState(false);
+  if (rows.length === 0) return null;
+  return (
+    <Card>
+      <div className="mb-2 flex items-baseline justify-between">
+        <p className="eyebrow">On-chain proof</p>
+        <button
+          type="button"
+          className="text-xs text-ember-light underline-offset-4 hover:underline"
+          onClick={() => {
+            void navigator.clipboard?.writeText(evidenceMarkdown(t)).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            });
+          }}
+        >
+          {copied ? "Copied" : "Copy as table"}
+        </button>
+      </div>
+      {rows.map((r) => (
+        <Row
+          key={r.step}
+          k={
+            <>
+              {r.step} <span className="text-faint">· {r.chain}</span>
+            </>
+          }
+          v={r.url ? <ExtLink href={r.url}>{short(r.ref)}</ExtLink> : short(r.ref)}
+        />
+      ))}
+      <p className="mt-3 text-xs text-faint">Sharing this table links these steps together.</p>
+    </Card>
+  );
+}
+
 function Facts({ t }: { t: Transfer }) {
   const f = t.facts;
-  const link = (href: string, v: string) => <ExtLink href={href}>{short(v)}</ExtLink>;
   return (
     <Card>
       <p className="eyebrow mb-2">Details</p>
-      {f.depositTx && <Row k="Pool deposit" v={link(bscTx(f.depositTx), f.depositTx)} />}
-      {f.oneTimeBscAddress && (
-        <Row k="One-time address" v={link(bscAddress(f.oneTimeBscAddress), f.oneTimeBscAddress)} />
-      )}
-      {f.withdrawTx && <Row k="Relayed withdrawal" v={link(bscTx(f.withdrawTx), f.withdrawTx)} />}
-      {f.forwardTx && <Row k="Swap deposit" v={link(bscTx(f.forwardTx), f.forwardTx)} />}
-      {f.oneClickDepositAddress && (
-        <Row k="1Click deposit address" v={short(f.oneClickDepositAddress)} />
-      )}
       {f.amountOut && (
         <Row
           k={t.direction === "out" ? "Quoted ZEC" : "Quoted BNB"}
@@ -125,14 +154,10 @@ function Facts({ t }: { t: Transfer }) {
       )}
       {f.payoutIntentHash && <Row k="Payout intent" v={short(f.payoutIntentHash)} />}
       {f.zcashRecipient && <Row k="Zcash recipient" v={short(f.zcashRecipient, 8, 6)} />}
-      {f.zcashTx && <Row k="Zcash transaction" v={link(zecTx(f.zcashTx), f.zcashTx)} />}
-      {f.exitTx && <Row k="Private exit" v={link(bscTx(f.exitTx), f.exitTx)} />}
       {!f.exitTx && f.exitedAt !== undefined && (
         <Row k="Private exit" v={`done, to ${short(f.exitRecipient)}`} />
       )}
       {f.relayerFee && <Row k="Relayer fee" v={fmtBnb(f.relayerFee)} />}
-      {f.ragequitTx && <Row k="Ragequit" v={link(bscTx(f.ragequitTx), f.ragequitTx)} />}
-      {f.sweepTx && <Row k="Recovery" v={link(bscTx(f.sweepTx), f.sweepTx)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />
       {!isTerminal(t) && <p className="mt-3 text-xs text-faint">Keep this tab open.</p>}
     </Card>
