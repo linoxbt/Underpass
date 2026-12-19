@@ -23,10 +23,11 @@ import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
 import { NotifyToggle } from "@/components/app/notify-toggle";
 import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
+import { evidenceRows } from "@/lib/evidence";
 import { exitKnown } from "@/lib/flows/exit";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { ago, duration, fmtBnb, fmtZec, fmtOutIn } from "@/lib/format";
+import { ago, duration, fmtBnb, fmtZec, fmtOutIn, short } from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { network } from "@/lib/network";
 import { usePoolNumbers } from "@/lib/pool-stats";
@@ -407,12 +408,18 @@ function Bridge() {
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">Bridge</h1>
             <div className="flex gap-1.5">
-              {(dir === "out" || delivery.address) && (
+              {(dir === "out" || network.privacyPools) && (
                 <button
                   type="button"
                   onClick={() => setFast((f) => !f)}
-                  aria-pressed={fast}
-                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${fast ? "border-ember-light/60 text-ember-light" : "border-line text-faint hover:text-dim"}`}
+                  disabled={dir === "in" && !delivery.address}
+                  title={
+                    dir === "in" && !delivery.address
+                      ? "Fast applies when you deliver to an address"
+                      : "Pay out once the ASP approves, without waiting for the anonymity gate"
+                  }
+                  aria-pressed={fast && (dir === "out" || Boolean(delivery.address))}
+                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${fast && (dir === "out" || delivery.address) ? "border-ember-light/60 text-ember-light" : "border-line text-faint hover:text-dim"}`}
                 >
                   Fast
                 </button>
@@ -467,7 +474,7 @@ function Bridge() {
                   placeholder="Deliver to · 0x… (optional)"
                   className={`min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
                 />
-                {delivery.address && network.privacyPools?.usdt && (
+                {network.privacyPools?.usdt && (
                   <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
                     {(["BNB", "USDT"] as const).map((tk) => (
                       <button
@@ -551,9 +558,13 @@ function Bridge() {
                 <Line
                   k="Lands as"
                   v={
-                    delivery.address
-                      ? `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after ASP review" : "after the gate"}`
-                      : "pool note"
+                    delivery.address ? (
+                      `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after ASP review" : "after the gate"}`
+                    ) : asUsdt || fast ? (
+                      <span className="text-ember-light">pool note · add Deliver to</span>
+                    ) : (
+                      "pool note"
+                    )
                   }
                 />
                 {delivery.address && (
@@ -655,6 +666,8 @@ function ActivityPanel({
   onPick: (t: Transfer) => void;
 }) {
   const s = useSession();
+  const { isConnected } = useAccount();
+  const { openConnectModal } = useConnectModal();
   // Unfinished first, then the latest finished ones.
   const list = [
     ...s.transfers.filter((t) => !isTerminal(t)),
@@ -672,7 +685,22 @@ function ActivityPanel({
       </div>
       {list.length === 0 ? (
         <p className="px-3 pb-3 text-sm text-faint">
-          {s.vault ? "No transfers yet." : "Unlock to see your transfers."}
+          {s.vault ? (
+            "No transfers yet."
+          ) : (
+            <button
+              type="button"
+              onClick={() => (isConnected ? void s.unlock() : openConnectModal?.())}
+              disabled={s.unlocking}
+              className="text-ember-light underline-offset-4 hover:underline disabled:opacity-60"
+            >
+              {s.unlocking
+                ? "Sign in your wallet…"
+                : isConnected
+                  ? "Unlock to see your transfers →"
+                  : "Connect a wallet to see your transfers →"}
+            </button>
+          )}
         </p>
       ) : (
         <ul className="space-y-1.5">
@@ -705,6 +733,38 @@ function ActivityPanel({
   );
 }
 
+/** Each public step so far with its explorer link, so the proof is in sight while it runs. */
+function ProofLinks({ t }: { t: Transfer }) {
+  const rows = evidenceRows(t);
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-2 rounded-2xl border border-line px-4 py-3">
+      <p className="eyebrow mb-1.5">On-chain proof</p>
+      <ul className="space-y-1 text-sm">
+        {rows.map((r) => (
+          <li key={r.step} className="flex justify-between gap-4">
+            <span className="text-faint">
+              {r.step} <span className="text-faint/70">· {r.chain}</span>
+            </span>
+            {r.url ? (
+              <a
+                href={r.url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-dim underline-offset-4 hover:text-fg hover:underline"
+              >
+                {short(r.ref)} ↗
+              </a>
+            ) : (
+              <span className="font-mono text-dim">{short(r.ref)}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** A started transfer's steps, in the same card as the form, until the user starts another. */
 function Progress({
   t,
@@ -734,6 +794,7 @@ function Progress({
             <Timeline t={t} detail={detail} />
             <TransferActions t={t} />
           </div>
+          <ProofLinks t={t} />
           <div className="flex items-center justify-between px-3 pt-4 pb-2 text-sm">
             <Link href={`/app/transfer?id=${t.id}`} className="text-dim hover:text-fg">
               Details →
