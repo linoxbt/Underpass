@@ -1,18 +1,34 @@
-// Writes apps/web/out/_headers: for every exported page, the site's Content-Security-Policy
-// with 'unsafe-inline' in script-src replaced by the SHA-256 hashes of that page's own inline
-// scripts (Next's bootstrap, VitePress's theme script). An injected inline script then has no
-// matching hash and doesn't run. The policy is the one in netlify.toml, so the two can't drift.
+// Writes apps/web/out/_headers with the site's Content-Security-Policy. Every exported page
+// gets it with 'unsafe-inline' in script-src replaced by the SHA-256 hashes of that page's own
+// inline scripts (Next's bootstrap, VitePress's theme script), so an injected inline script
+// has no matching hash and doesn't run. Everything else (the 404 page, assets) gets BASE.
+// It lives here, not in netlify.toml, because netlify.toml's headers win over _headers.
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const OUT = "apps/web/out";
-const toml = readFileSync("netlify.toml", "utf8");
-const base = /Content-Security-Policy = "([^"]+)"/.exec(toml)?.[1];
-if (!base) throw new Error("netlify.toml has no Content-Security-Policy");
-if (!/script-src [^;]*'unsafe-inline'/.test(base)) {
-  throw new Error("netlify.toml's script-src no longer has 'unsafe-inline' to replace");
-}
+/**
+ * Scripts only from this site; the prover needs WebAssembly ('wasm-unsafe-eval') but never
+ * eval. connect-src lists every host the app talks to: the BSC RPCs, the ASP and relayer, the
+ * circuit fallbacks, NEAR's RPC and the wallet SDKs. 1Click goes through /api/1click on this
+ * site. A build with a custom NEXT_PUBLIC_BSC_*_RPC_URL must add that host here.
+ */
+const BASE = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://bsc.drpc.org https://bsc-testnet-rpc.publicnode.com https://data-seed-prebsc-1-s1.bnbchain.org:8545 https://api-v2.0xbow.io https://relayer-v2-prod-149184580131.us-east1.run.app https://gateway.pinata.cloud https://ipfs.filebase.io https://rpc.mainnet.near.org https://*.walletconnect.org https://*.walletconnect.com wss://relay.walletconnect.org wss://relay.walletconnect.com https://api.web3modal.org https://metamask-sdk.api.cx.metamask.io wss://metamask-sdk.api.cx.metamask.io https://mm-sdk-analytics.api.cx.metamask.io",
+  "img-src 'self' data: blob: https:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "frame-src https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.org",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
 
 function pages(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -35,7 +51,7 @@ function routes(file) {
 }
 
 const SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
-const lines = [];
+const lines = ["/*", `  Content-Security-Policy: ${BASE}`, ""];
 let pageCount = 0;
 let hashCount = 0;
 for (const file of pages(OUT).sort()) {
@@ -48,7 +64,7 @@ for (const file of pages(OUT).sort()) {
     if (!body) continue;
     hashes.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
   }
-  const csp = base.replace(
+  const csp = BASE.replace(
     /script-src ([^;]*)'unsafe-inline'/,
     (_, before) => `script-src ${before}${[...hashes].join(" ")}`,
   );
