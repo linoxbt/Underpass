@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import vectors from "./fixtures/zip316-unified-address.json";
 import {
+  orchardRefundAddress,
   paymentUri,
   shieldedPayoutAddress,
   shieldedRefundAddress,
@@ -89,6 +90,26 @@ describe("shieldedRefundAddress", () => {
       );
     }
     expect(() => shieldedRefundAddress(T1, "mainnet")).toThrow(/only shielded/);
+  });
+});
+
+describe("orchardRefundAddress", () => {
+  const withOrchard =
+    vectors.vectors.find((v) => v.p2pkh_bytes && v.sapling_raw_addr && v.orchard_raw_addr)
+      ?.unified_addr ?? "";
+  const saplingOnly =
+    vectors.vectors.find((v) => v.sapling_raw_addr && !v.orchard_raw_addr && !v.p2pkh_bytes)
+      ?.unified_addr ?? "";
+
+  it("takes a unified address with an Orchard receiver", () => {
+    expect(orchardRefundAddress(withOrchard, "mainnet")).toBe(
+      shieldedRefundAddress(withOrchard, "mainnet"),
+    );
+  });
+
+  it("refuses Sapling addresses that 1Click won't refund to", () => {
+    expect(() => orchardRefundAddress(ZS, "mainnet")).toThrow(/Orchard/);
+    if (saplingOnly) expect(() => orchardRefundAddress(saplingOnly, "mainnet")).toThrow(/Orchard/);
   });
 });
 

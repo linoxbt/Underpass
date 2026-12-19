@@ -8,21 +8,25 @@ import {
 } from "@underpass/core";
 import { useEffect, useState } from "react";
 import { DepositChart, type DayCount } from "@/components/app/deposit-chart";
-import { Card, Notice, PageHead, Stat } from "@/components/app/ui";
+import { Card, ErrorNotice, Notice, PageHead, Stat } from "@/components/app/ui";
 import { loadPoolActivity, type PoolActivity } from "@/lib/asp";
 import { duration, fmtBnb, fmtPpUsdt } from "@/lib/format";
 import { network } from "@/lib/network";
 
 export default function PoolPage() {
   const [loaded, setLoaded] = useState<{ a: PoolActivity; now: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!network.privacyPools) return;
     loadPoolActivity().then(
-      (a) => setLoaded({ a, now: Math.floor(Date.now() / 1000) }),
-      (e: unknown) => setErr(e instanceof Error ? e.message : String(e)),
+      (a) => {
+        setErr(null);
+        setLoaded({ a, now: Math.floor(Date.now() / 1000) });
+      },
+      (e: unknown) => setErr(e ?? new Error("The pool data didn't load.")),
     );
-  }, []);
+  }, [attempt]);
 
   const [token, setToken] = useState<"BNB" | "ppUSDT">("BNB");
   const ppUsdt = network.privacyPools?.ppUsdt ?? null;
@@ -72,7 +76,13 @@ export default function PoolPage() {
       {!network.privacyPools ? (
         <Notice tone="warn">{network.unavailable.privacyPools}</Notice>
       ) : err ? (
-        <Notice tone="bad">{err}</Notice>
+        <ErrorNotice
+          error={err}
+          onRetry={() => {
+            setErr(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : (
         <div className="grid gap-6">
           <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">

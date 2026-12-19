@@ -55,7 +55,7 @@ vi.mock("../oneclick", async (orig) => {
   };
 });
 
-const { advanceBridgeIn, startBridgeIn } = await import("./in");
+const { advanceBridgeIn, setDelivery, startBridgeIn } = await import("./in");
 type Vault = import("../vault").Vault;
 
 function memoryVault(): Vault {
@@ -160,5 +160,40 @@ describe("one-step delivery", () => {
     const r = await advanceBridgeIn({ vault }, note({}));
     expect(r.transfer.step).toBe("in_pool");
     expect(world.exits).toHaveLength(0);
+  });
+});
+
+describe("setDelivery", () => {
+  const note = (facts: InTransfer["facts"]): InTransfer => ({
+    ...createTransfer("in", "mainnet", "t-change" as TransferId, 1, {
+      noteCommitment: "0x01",
+      ...facts,
+    }),
+    step: "in_pool",
+  });
+  const OTHER = "0x00000000000000000000000000000000000000Aa";
+
+  it("cancels a delivery so the note waits for a manual exit", async () => {
+    const t = await setDelivery({ vault }, note({ deliverTo: DEST, deliverToken: "USDT" }), null);
+    expect(t.facts.deliverTo).toBeUndefined();
+    expect(t.facts.deliverToken).toBeUndefined();
+    world.gate = { ready: true, laterDeposits: 9, etaSeconds: 0, depositedAt: 1, laterTimes: [] };
+    const r = await advanceBridgeIn({ vault }, t);
+    expect(world.exits).toHaveLength(0);
+    expect(r.transfer.step).toBe("in_pool");
+  });
+
+  it("changes the address after checking it", async () => {
+    const t = await setDelivery({ vault }, note({ deliverTo: DEST }), OTHER.toLowerCase());
+    expect(t.facts.deliverTo?.toLowerCase()).toBe(OTHER.toLowerCase());
+    expect(t.facts.deliverTo).not.toBe(OTHER.toLowerCase());
+    expect(t.facts.releaseDelaySeconds).toBeGreaterThanOrEqual(3600);
+    await expect(setDelivery({ vault }, t, "0x1234")).rejects.toThrow(/Not a BSC address/);
+  });
+
+  it("refuses once the exit has started", async () => {
+    await expect(
+      setDelivery({ vault }, note({ deliverTo: DEST, exitStartedAt: 5 }), null),
+    ).rejects.toThrow(/already started/);
   });
 });

@@ -101,3 +101,13 @@ export function useShieldedBalance(): string | null {
   }, [z.isConnected, adapter]);
   return z.isConnected && balance?.for === adapter ? balance.zec : null;
 }
+
+/**
+ * The other Zcash network's name when NoirWallet is connected on it, or null. A testnet
+ * wallet on the mainnet build (or the reverse) would refund and pay on the wrong chain.
+ */
+export function useZcashWrongNetwork(): string | null {
+  const z = useWallet();
+  if (!z.isConnected || !z.chainId) return null;
+  return z.chainId === `zcash:${network.network}` ? null : z.chainId.replace("zcash:", "");
+}

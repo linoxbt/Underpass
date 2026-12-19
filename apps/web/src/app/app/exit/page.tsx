@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { type Address } from "viem";
 import { RequireUnlock } from "@/components/app/unlock";
-import { Card, Notice, PageHead, Row } from "@/components/app/ui";
+import { Card, ErrorNotice, Notice, PageHead, Row } from "@/components/app/ui";
 import {
   exitInFlight,
   exitKnown,
@@ -88,9 +88,7 @@ function ExitCard({ t }: { t: InTransfer }) {
     setErr(null);
     withTransferLock(t.id, () => exitNote(vault, t, recipient, opts))
       .then((n) => s.upsert(n))
-      .catch((e: unknown) =>
-        setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
-      )
+      .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
   };
 
@@ -113,6 +111,21 @@ function ExitCard({ t }: { t: InTransfer }) {
           Exit to <span className="font-mono text-fg">{short(t.facts.exitRecipient)}</span> is with
           the relayer…
         </p>
+      </Card>
+    );
+  }
+  // A note set to deliver itself is managed on its transfer page, not here.
+  if (t.facts.deliverTo) {
+    return (
+      <Card>
+        <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
+        <p className="mt-3 text-sm text-dim">
+          Delivers{t.facts.deliverToken === "USDT" ? " as USDT" : ""} to{" "}
+          <span className="font-mono text-fg">{short(t.facts.deliverTo)}</span> when ready.
+        </p>
+        <Link href={`/app/transfer?id=${t.id}`} className="btn btn-ghost mt-4">
+          Change or cancel
+        </Link>
       </Card>
     );
   }
@@ -207,7 +220,11 @@ function ExitCard({ t }: { t: InTransfer }) {
       >
         {busy ? "Proving…" : !open && force ? "Exit anyway" : "Exit"}
       </button>
-      {err && <p className="mt-3 text-sm text-bad">{err}</p>}
+      {err && (
+        <div className="mt-3">
+          <ErrorNotice error={new Error(err)} />
+        </div>
+      )}
     </Card>
   );
 }

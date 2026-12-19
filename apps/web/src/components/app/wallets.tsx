@@ -3,7 +3,8 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { short } from "@/lib/format";
-import { useConnectZcash, useZcashWallet } from "@/lib/zcash";
+import { network } from "@/lib/network";
+import { useConnectZcash, useZcashWallet, useZcashWrongNetwork } from "@/lib/zcash";
 
 function Pill({
   tone,
@@ -68,11 +69,22 @@ export function BscButton() {
 export function ZecButton() {
   const z = useZcashWallet();
   const connectZcash = useConnectZcash();
+  const wrongNetwork = useZcashWrongNetwork();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (z.isConnected) {
     return (
-      <ZecAccount address={z.shieldedAddress ?? z.address ?? ""} onDisconnect={z.disconnect} />
+      <span className="relative">
+        <ZecAccount address={z.shieldedAddress ?? z.address ?? ""} onDisconnect={z.disconnect} />
+        {wrongNetwork && (
+          <span
+            role="alert"
+            className="absolute top-11 right-0 w-56 rounded-lg border border-bad/40 bg-raised p-3 text-xs text-bad shadow-xl"
+          >
+            NoirWallet is on {wrongNetwork}. Switch it to {network.network}.
+          </span>
+        )}
+      </span>
     );
   }
   return (

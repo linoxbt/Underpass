@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { TransferId } from "./bridge";
 import {
   applyEvent,
+  attention,
   canAutoRetry,
   createTransfer,
   InvalidTransition,
   isTerminal,
+  needsSweep,
   nextStep,
   retryTransfer,
   type InTransfer,
   type OutTransfer,
+  type Transfer,
+  type TransferFacts,
 } from "./machine";
 
 const id = "t-1" as TransferId;
@@ -192,5 +196,45 @@ describe("retryTransfer", () => {
     const back = retryTransfer(applyEvent(t, "fail", 3, { error: "x" }), 4);
     expect(back.step).toBe("depositing");
     expect(back.facts.payoutAttempts).toBe(2);
+  });
+});
+
+describe("attention", () => {
+  const at = (t: Transfer, step: string, facts: TransferFacts = {}, resume?: string) =>
+    ({ ...t, step, resumeStep: resume, facts: { ...t.facts, ...facts } }) as unknown as Transfer;
+  const out = createTransfer("out", "mainnet", id, 1);
+  const inn = createTransfer("in", "mainnet", id, 1);
+
+  it("marks a note in the pool as needing the user unless it delivers itself", () => {
+    expect(attention(at(inn, "in_pool"))).toBe("action");
+    expect(attention(at(inn, "in_pool", { deliverTo: "0xabc" }))).toBe("moving");
+  });
+
+  it("marks a refund or exit with funds left on the one-time address as needing the user", () => {
+    expect(attention(at(out, "refunded"))).toBe("action");
+    expect(attention(at(inn, "exited"))).toBe("action");
+    expect(attention(at(out, "swept"))).toBe("done");
+  });
+
+  it("tells finished, moving and failed transfers apart", () => {
+    expect(attention(at(out, "delivered"))).toBe("done");
+    expect(attention(at(out, "gated"))).toBe("moving");
+    expect(attention(at(out, "failed", {}, "quoting"))).toBe("action");
+    expect(attention(at(out, "rejected"))).toBe("action");
+  });
+});
+
+describe("needsSweep after 1Click FAILED", () => {
+  it("offers the sweep once 1Click says the forwarded swap failed", () => {
+    const base = {
+      ...createTransfer("out", "mainnet", id, 1, {
+        oneTimeBscAddress: "0x1",
+        forwardTx: "0xf",
+      }),
+      step: "failed" as const,
+      resumeStep: "swapping" as const,
+    };
+    expect(needsSweep(base)).toBe(false);
+    expect(needsSweep({ ...base, facts: { ...base.facts, oneClickFailed: true } })).toBe(true);
   });
 });

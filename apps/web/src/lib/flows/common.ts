@@ -126,10 +126,42 @@ const ZCASH_NOT_SENT = new Set([
   "INVALID_INPUT",
   "UNSUPPORTED_METHOD",
   "UNSUPPORTED_CHAIN",
+  // Another request is open in the wallet; this one never reached it.
+  "REQUEST_PENDING",
 ]);
-export function zcashCertainlyNotSent(e: unknown): boolean {
+/** Provider errors the wallet raises before it builds a transaction. */
+const ZCASH_REFUSED_BEFORE_SIGNING =
+  /insufficient|not enough (funds|balance|zec)|wallet is locked|locked wallet|unlock (your|the) wallet/i;
+
+function zcashCode(e: unknown): string | undefined {
   const code = (e as { code?: unknown } | null)?.code;
-  return (typeof code === "string" && ZCASH_NOT_SENT.has(code)) || declined(e);
+  return typeof code === "string" ? code : undefined;
+}
+
+export function zcashCertainlyNotSent(e: unknown): boolean {
+  const code = zcashCode(e);
+  if (code && ZCASH_NOT_SENT.has(code)) return true;
+  if (code === "PROVIDER_ERROR" && ZCASH_REFUSED_BEFORE_SIGNING.test(errorMessage(e))) return true;
+  return declined(e);
+}
+
+/** A Zcash wallet error as one plain sentence that says whether ZEC may have gone out. */
+export function zcashErrorText(e: unknown): string {
+  const code = zcashCode(e);
+  const msg = errorMessage(e);
+  if (code === "USER_REJECTED" || declined(e))
+    return "You declined in NoirWallet. Nothing was sent.";
+  if (code === "REQUEST_PENDING")
+    return "NoirWallet has another request open. Finish or close it, then try again. Nothing was sent.";
+  if (code === "UNSUPPORTED_CHAIN")
+    return "NoirWallet is on the other Zcash network. Switch it, then try again. Nothing was sent.";
+  if (code === "WALLET_NOT_FOUND")
+    return "NoirWallet isn't installed or reachable. Nothing was sent.";
+  if (/insufficient|not enough/i.test(msg))
+    return "Not enough shielded ZEC in NoirWallet. Nothing was sent.";
+  if (/locked/i.test(msg)) return "Unlock NoirWallet, then try again. Nothing was sent.";
+  if (zcashCertainlyNotSent(e)) return "NoirWallet refused the payment. Nothing was sent.";
+  return "NoirWallet didn't confirm the payment. Underpass checks 1Click for it for 20 minutes before offering to pay again.";
 }
 
 /** Whether `address` has a transaction in the mempool that hasn't been mined yet. */

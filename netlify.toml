@@ -27,8 +27,10 @@
   [headers.values]
     X-Frame-Options = "DENY"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
-    # Scripts only from this site. Next's static export inlines its bootstrap, hence
-    # 'unsafe-inline'; the prover needs WebAssembly ('wasm-unsafe-eval') but never eval.
+    # Scripts only from this site. Next's static export inlines its bootstrap, so this base
+    # policy has 'unsafe-inline'; scripts/csp-hashes.mjs writes out/_headers with this same
+    # policy per page, 'unsafe-inline' replaced by the hashes of that page's own inline
+    # scripts. The prover needs WebAssembly ('wasm-unsafe-eval') but never eval.
     # connect-src lists every host the app talks to: the BSC RPCs, the ASP and relayer, the
     # circuit fallbacks, NEAR's RPC and the wallet SDKs. 1Click goes through /api/1click on
     # this site. A build with a custom NEXT_PUBLIC_BSC_*_RPC_URL must add that host here.

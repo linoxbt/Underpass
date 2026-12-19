@@ -1,11 +1,10 @@
 "use client";
 
-import { ANONYMITY_GATE_DEFAULTS, STEP_LABELS, type Transfer } from "@underpass/core";
+import { ANONYMITY_GATE_DEFAULTS, attention, STEP_LABELS, type Transfer } from "@underpass/core";
 import { useEffect, useState } from "react";
 
 const OUT_BASE = ["depositing", "awaiting_asp", "gated", "quoting", "withdrawing", "swapping"];
 const IN_BASE = ["funding", "swapping", "received", "depositing", "awaiting_asp", "in_pool"];
-const FINAL = new Set(["delivered", "in_pool", "withdrawn", "exited", "refunded", "swept"]);
 
 const EXPLAIN: Record<string, string> = {
   awaiting_asp: "Often hours; can take up to 7 days.",
@@ -104,7 +103,7 @@ export function Timeline({ t, detail }: { t: Transfer; detail?: string | undefin
       {path.map((s, i) => {
         const done = !offPath && i < idx;
         const current = !offPath && i === idx;
-        const finalDone = current && FINAL.has(s) && t.step !== "failed";
+        const finalDone = current && attention(t) === "done";
         return (
           <li
             key={s}
@@ -164,20 +163,39 @@ function StepClock({ t, step }: { t: Transfer; step: string }) {
   return <p className="mt-1 font-mono text-[0.7rem] tracking-wide text-faint">{soFar(ms)}</p>;
 }
 
+/** What the user must do at a step that waits for them. */
+const ACTION_LABELS: Partial<Record<string, string>> = {
+  in_pool: "Ready to withdraw",
+  refunded: "Sweep the refund",
+  exited: "Sweep the BNB",
+  draft: "Not started",
+};
+
 export function StepBadge({ t }: { t: Transfer }) {
+  const a = attention(t);
+  const bad = t.step === "failed" || t.step === "rejected";
   const tone =
-    t.step === "delivered" || t.step === "in_pool" || t.step === "withdrawn"
+    a === "done"
       ? "text-shield-light border-shield/60"
-      : t.step === "failed" || t.step === "rejected"
+      : bad
         ? "text-bad border-bad/50"
-        : t.step === "refunded" || t.step === "exited" || t.step === "swept"
-          ? "text-dim border-line-strong"
+        : a === "action"
+          ? "text-fg border-fg/40"
           : "text-ember-light border-ember/50";
+  const label =
+    t.step === "in_pool" && t.facts.deliverTo
+      ? "Delivering"
+      : a === "action"
+        ? (ACTION_LABELS[t.step] ?? STEP_LABELS[t.step])
+        : STEP_LABELS[t.step];
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[0.68rem] tracking-wider uppercase ${tone}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[0.68rem] tracking-wider uppercase ${tone}`}
     >
-      {STEP_LABELS[t.step]}
+      {a === "action" && !bad && (
+        <span aria-hidden className="size-1.5 rounded-full bg-ember-light" />
+      )}
+      {label}
     </span>
   );
 }
@@ -186,7 +204,7 @@ export function StepBadge({ t }: { t: Transfer }) {
 export function StageBar({ t }: { t: Transfer }) {
   const path = pathFor(t);
   const idx = path.indexOf(effectiveStep(t));
-  const done = FINAL.has(t.step);
+  const done = attention(t) === "done";
   const failed = t.step === "failed" || t.step === "rejected";
   return (
     <span

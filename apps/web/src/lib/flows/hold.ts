@@ -23,7 +23,39 @@ export function secureRandom01(): number {
   return (n ?? 0) / 2 ** 32;
 }
 
+/** A release quote below the floor the user agreed to; nothing was signed. */
+export class HoldBelowFloor extends Error {
+  constructor(
+    readonly amountOut: bigint,
+    readonly minOut: bigint,
+  ) {
+    super("1Click's quote for the release is below the amount you agreed to.");
+    this.name = "HoldBelowFloor";
+  }
+}
+
+/**
+ * How long a release waits for the rate to come back above the floor. After that it goes
+ * at the market rate, so the funds never sit in the private account indefinitely.
+ */
+export const HOLD_FLOOR_PATIENCE_MS = 24 * 3600_000;
+
+/** Whether a release that came in below the floor should still wait for a better rate. */
+export function holdFloorApplies(payoutAt: number | undefined, now = Date.now()): boolean {
+  return now - (payoutAt ?? now) < HOLD_FLOOR_PATIENCE_MS;
+}
+
 export type HeldPayout = { depositAddress: string; intentHash: string; amountOut: bigint };
+
+/**
+ * After a reload, a payout quoted this recently may have had its intent submitted with the
+ * answer lost: 1Click can take a little while to show it. Wait that long before quoting again.
+ */
+export const PAYOUT_SETTLE_MS = 5 * 60_000;
+
+export function payoutMaySettle(quotedAt: number | undefined, now = Date.now()): boolean {
+  return quotedAt !== undefined && now - quotedAt < PAYOUT_SETTLE_MS;
+}
 
 /**
  * Spends ZEC held in a Confidential Intents account with one intent signed by the one-time
@@ -36,6 +68,8 @@ export async function sendHeldZec(opts: {
   amount: bigint;
   attempts: number;
   quote: QuoteBody;
+  /** The least the release may pay out; a lower quote throws {@link HoldBelowFloor}. */
+  minOut?: bigint | undefined;
   /** Saves the deposit address before anything is signed. */
   onQuoted: (depositAddress: string) => Promise<void>;
 }): Promise<HeldPayout> {
@@ -50,6 +84,9 @@ export async function sendHeldZec(opts: {
 
   const q = await getQuote(opts.quote);
   if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payout.");
+  if (opts.minOut !== undefined && q.amountOut < opts.minOut) {
+    throw new HoldBelowFloor(q.amountOut, opts.minOut);
+  }
   await opts.onQuoted(q.depositAddress);
 
   const payload = await generatePayoutIntent(q.depositAddress, account);

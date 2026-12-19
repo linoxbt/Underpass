@@ -3,7 +3,7 @@
  * vault. A push carries the public pool tick; the worker checks it against this device's
  * watches and shows one notification. Built to public/sw.js by scripts/build-worker.mjs.
  */
-import { evaluateWatch, notificationFor, parsePoolTick } from "@underpass/core";
+import { evaluateWatch, notificationFor, parsePoolTick, tickFor } from "@underpass/core";
 import {
   getIdle,
   getReadyNotified,
@@ -58,7 +58,12 @@ async function onPush(e: PushEvent) {
   const tick = parsePoolTick(raw);
   const watches = await getWatches().catch(() => []);
   const now = Math.floor(Date.now() / 1000);
-  const statuses = tick ? watches.map((w) => evaluateWatch(w, tick, now)) : [];
+  const statuses = tick
+    ? watches.flatMap((w) => {
+        const pool = tickFor(tick, w.asset);
+        return pool ? [evaluateWatch(w, pool, now)] : [];
+      })
+    : [];
   const n = notificationFor(statuses);
   if (watches.length) await setIdle(null).catch(() => undefined);
   if (!n) {

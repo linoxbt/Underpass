@@ -29,7 +29,18 @@ export type PoolTick = {
   since: number;
   /** Deposit times of `asset` at or after `since`, oldest first. */
   deposits: number[];
+  /**
+   * The same for the other pools (ppUSDT), in one push so each device shows one notification.
+   * Older workers ignore it and read only the first pool.
+   */
+  more?: PoolSeries[];
 };
+
+/** One pool's recent deposit times within a tick. */
+export type PoolSeries = { asset: string; since: number; deposits: number[] };
+
+/** Fewer deposits for the extra pools, so the whole tick stays under the push size cap. */
+export const TICK_MAX_EXTRA_DEPOSITS = 60;
 
 /** What waits on the gate: a bridge out's payout, or a bridge in's private exit. */
 export type WatchKind = "bridge-out" | "exit";
@@ -74,6 +85,40 @@ export function buildPoolTick(
   return { v: 1, at: now, asset: a, since, deposits: times };
 }
 
+/**
+ * One tick for several pools: the first asset's in full, the rest in `more`. The service
+ * sends this to every subscriber.
+ */
+export function buildPoolTicks(
+  deposits: readonly PoolDepositEvent[],
+  assets: readonly string[],
+  now: number,
+): PoolTick {
+  const [first, ...rest] = assets;
+  const tick = buildPoolTick(deposits, first ?? "", now);
+  const more = rest.map((a) => {
+    const t = buildPoolTick(deposits, a, now, TICK_WINDOW_DAYS, TICK_MAX_EXTRA_DEPOSITS);
+    return { asset: t.asset, since: t.since, deposits: t.deposits };
+  });
+  return more.length ? { ...tick, more } : tick;
+}
+
+/** The tick as seen by a watch of `asset`: its own pool's series, or null if it has none. */
+export function tickFor(tick: PoolTick, asset: string): PoolTick | null {
+  const a = asset.toLowerCase();
+  if (tick.asset === a) return tick;
+  const series = tick.more?.find((m) => m.asset === a);
+  return series ? { v: 1, at: tick.at, ...series } : null;
+}
+
+/** The newest deposit in any of the tick's pools, in Unix seconds (0 when none). */
+export function latestTickDeposit(tick: PoolTick): number {
+  return Math.max(
+    tick.deposits.at(-1) ?? 0,
+    ...(tick.more ?? []).map((m) => m.deposits.at(-1) ?? 0),
+  );
+}
+
 /** Rejects anything that isn't a well-formed tick, so a bad payload can't throw later. */
 export function parsePoolTick(value: unknown): PoolTick | null {
   if (typeof value !== "object" || value === null) return null;
@@ -82,12 +127,27 @@ export function parsePoolTick(value: unknown): PoolTick | null {
   if (t.v !== 1 || !num(t.at) || !num(t.since) || typeof t.asset !== "string") return null;
   if (!Array.isArray(t.deposits) || t.deposits.length > TICK_MAX_DEPOSITS * 2) return null;
   if (!t.deposits.every(num)) return null;
+  const more: PoolSeries[] = [];
+  if (Array.isArray(t.more)) {
+    for (const m of t.more.slice(0, 4) as unknown[]) {
+      if (typeof m !== "object" || m === null) continue;
+      const r = m as Record<string, unknown>;
+      if (typeof r.asset !== "string" || !num(r.since) || !Array.isArray(r.deposits)) continue;
+      if (r.deposits.length > TICK_MAX_DEPOSITS * 2 || !r.deposits.every(num)) continue;
+      more.push({
+        asset: r.asset.toLowerCase(),
+        since: r.since as number,
+        deposits: r.deposits as number[],
+      });
+    }
+  }
   return {
     v: 1,
     at: t.at as number,
     since: t.since as number,
     asset: t.asset.toLowerCase(),
     deposits: t.deposits as number[],
+    ...(more.length ? { more } : {}),
   };
 }
 

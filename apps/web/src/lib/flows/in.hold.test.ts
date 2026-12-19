@@ -16,6 +16,7 @@ const world = {
   held: 0n,
   signedBy: [] as string[],
   submitted: 0,
+  bnbOut: 21_500_000_000_000_000n,
 };
 
 vi.mock("../env", async (orig) => {
@@ -46,8 +47,7 @@ vi.mock("../oneclick", async (orig) => {
       return Promise.resolve({
         depositAddress: `deposit-${String(n)}`,
         amountIn,
-        amountOut:
-          body.destinationAsset === ONE_CLICK_ASSETS.bnb ? 21_500_000_000_000_000n : amountIn,
+        amountOut: body.destinationAsset === ONE_CLICK_ASSETS.bnb ? world.bnbOut : amountIn,
         deadline: new Date(Date.now() + 3_600_000).toISOString(),
         seconds: 60,
       });
@@ -102,6 +102,7 @@ beforeEach(() => {
   world.held = 0n;
   world.signedBy = [];
   world.submitted = 0;
+  world.bnbOut = 21_500_000_000_000_000n;
 });
 
 const wallet = {
@@ -173,6 +174,31 @@ describe("bridge in with the hold", () => {
     world.status.set(releaseDeposit, "SUCCESS");
     const done = await advanceBridgeIn({ vault }, r.transfer);
     expect(done.transfer.step).toBe("received");
+  });
+
+  it("waits instead of releasing below the agreed BNB, then goes after a day", async () => {
+    const t0 = await startBridgeIn(
+      { vault },
+      { depositWei: 20_000_000_000_000_000n, zcash: wallet, hold: true },
+    );
+    world.held = 1_428_000n;
+    // Agreed 0.021 BNB; the rate fell so the release would give 0.019 (more than 3% less).
+    world.bnbOut = 19_000_000_000_000_000n;
+    const t: InTransfer = {
+      ...t0,
+      step: "holding",
+      facts: { ...t0.facts, payoutAt: Date.now() - 1 },
+    };
+    await saveTransfer(vault, t);
+    const r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("holding");
+    expect(r.detail).toMatch(/below the 0\.0203\d* you agreed to/);
+    expect(world.submitted).toBe(0);
+
+    const late = { ...t, facts: { ...t.facts, payoutAt: Date.now() - 25 * 3_600_000 } };
+    const after = await advanceBridgeIn({ vault }, late);
+    expect(after.transfer.step).toBe("paying_out");
+    expect(world.submitted).toBe(1);
   });
 
   it("deposits a held arrival on a round grid", () => {

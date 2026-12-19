@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { useSession } from "@/lib/session";
 import { loadTransfers, pauseTransfer } from "@/lib/transfers";
 import { Notice } from "./ui";
+import { UnlockInline } from "./unlock";
 
 type Msg = { tone: "ok" | "bad"; text: string };
 
@@ -21,7 +22,12 @@ export function VaultBackup() {
   const [msg, setMsg] = useState<Msg | null>(null);
   const vault = s.vault;
   if (!vault) {
-    return <p className="text-sm text-dim">Unlock to back up or restore this vault.</p>;
+    return (
+      <div className="grid gap-3">
+        <p className="text-sm text-dim">Unlock to back up or restore this vault.</p>
+        <UnlockInline />
+      </div>
+    );
   }
 
   async function download() {

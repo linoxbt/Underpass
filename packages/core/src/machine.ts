@@ -216,10 +216,35 @@ export function needsSweep(t: Transfer): boolean {
       // The forward went out and 1Click may still pay or refund: sweeping would end the
       // transfer and nobody would watch for that refund. Retrying tracks it; a refund then
       // offers the sweep.
-      !(t.direction === "out" && t.resumeStep === "swapping" && t.facts.forwardTx)
+      // Unless 1Click said the swap FAILED: then it is not paying out, and its refund lands
+      // on the one-time address for the user to sweep.
+      !(
+        t.direction === "out" &&
+        t.resumeStep === "swapping" &&
+        t.facts.forwardTx &&
+        !t.facts.oneClickFailed
+      )
     );
   }
   return t.direction === "out" ? t.step === "refunded" : t.step === "exited";
+}
+
+/**
+ * What a transfer needs from the user, for lists and badges:
+ * - `action`: it waits for the user (a failure, a rejection, a note to withdraw, funds to
+ *   sweep off the one-time address);
+ * - `moving`: it moves on its own;
+ * - `done`: nothing is left to do.
+ * A bridge-in note `in_pool` set to deliver itself is `moving`, not done.
+ */
+export type Attention = "action" | "moving" | "done";
+
+export function attention(t: Transfer): Attention {
+  if (t.step === "failed" || t.step === "rejected" || t.step === "draft") return "action";
+  if (needsSweep(t)) return "action";
+  if (t.step === "in_pool") return t.facts.deliverTo ? "moving" : "action";
+  if (isTerminal(t)) return "done";
+  return "moving";
 }
 
 /** Hashes, addresses and amounts gathered along the way. Amounts are base-unit strings. */
@@ -237,6 +262,8 @@ export type TransferFacts = {
   zcashTx?: string;
   /** Bridge in: epoch ms the wallet was asked to pay, saved first so a reload can't pay twice. */
   fundingRequestedAt?: number;
+  /** 1Click saw less ZEC than quoted; it refunds that after the deadline. */
+  incompleteDeposit?: boolean;
   oneTimeBscAddress?: string;
   laterDepositsAtSpend?: number;
   /** How old the note's deposit was, in seconds, when it was spent. */
@@ -310,7 +337,11 @@ export type TransferFacts = {
   payoutDepositAddress?: string;
   payoutIntentHash?: string;
   payoutAttempts?: number;
+  /** When the latest payout was quoted, before its intent went to 1Click. */
+  payoutQuotedAt?: number;
   /** Bridge out: the least ZEC the user accepts, in zatoshi per 1 BNB (see rate.ts). */
+  /** 1Click reported the swap FAILED: no payout will come, and any refund is sweepable. */
+  oneClickFailed?: boolean;
   minZecPerBnb?: string;
   /** A live quote below that floor, waiting for the user's OK: zatoshi out and wei in. */
   lowQuoteOut?: string;

@@ -41,7 +41,7 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 
 ## While you wait
 
-- **Close the tab if you like.** Progress is saved in your browser's vault.
+- **Close the tab if you like.** Progress is saved in your browser's vault, and the transfer picks up where it stopped when you open Underpass again. It only moves while a tab is open, so turn on notifications to hear when to come back.
 - **Get notified.** Press **Notify me when it's ready** and you'll be told when to come back. See [Ready notifications](/guides/notifications).
 - **Come back to finish.** Your keys stay in your browser, so the next stage only starts while an Underpass tab is open.
 - **Don't clear this site's data.** That would delete the vault. Keep the [backup](/guides/recovery#back-up-your-vault).

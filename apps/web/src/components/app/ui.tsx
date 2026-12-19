@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { plainError } from "@/lib/errors";
 
 /** App pages carry a title and nothing else; the landing page does the explaining. */
 export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
@@ -54,6 +55,39 @@ export function Notice({
           : "border-line bg-fg/[0.03] text-dim";
   return (
     <div className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${c}`}>{children}</div>
+  );
+}
+
+/** An error as a plain sentence, the raw text behind "Details", and an optional retry. */
+export function ErrorNotice({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry?: (() => void) | undefined;
+}) {
+  const { text, detail } = plainError(error);
+  return (
+    <Notice tone="bad">
+      <p>{text}</p>
+      {detail && (
+        <details className="mt-1.5">
+          <summary className="cursor-pointer text-xs text-bad/80 hover:text-bad">Details</summary>
+          <pre className="mt-1.5 max-h-40 overflow-auto font-mono text-[0.68rem] break-all whitespace-pre-wrap text-bad/80">
+            {detail}
+          </pre>
+        </details>
+      )}
+      {onRetry && (
+        <button
+          type="button"
+          className="mt-2 text-xs font-medium underline underline-offset-4"
+          onClick={onRetry}
+        >
+          Retry
+        </button>
+      )}
+    </Notice>
   );
 }
 

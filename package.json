@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "pnpm --filter @underpass/web dev",
     "build": "pnpm -r build",
-    "build:site": "pnpm --filter @underpass/push bundle && pnpm --filter @underpass/web build && pnpm --filter @underpass/docs build && node scripts/copy-docs.mjs",
+    "build:site": "pnpm --filter @underpass/push bundle && pnpm --filter @underpass/web build && pnpm --filter @underpass/docs build && node scripts/copy-docs.mjs && node scripts/csp-hashes.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",

@@ -26,6 +26,7 @@ import { network } from "./network";
 import { NOTIFY_CHANGED, syncWatches, watchKey } from "./notify";
 import type { PoolSession } from "./pools";
 import { tryTransferLock } from "./locks";
+import { plainError } from "./errors";
 import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
 import {
   signaturesMatch,
@@ -183,7 +184,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         );
       }
     } catch (e) {
-      setError(e instanceof Error ? (e.message.split("\n")[0] ?? e.message) : String(e));
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       unlocking$.current = false;
       setConfirming(false);
@@ -289,7 +290,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               setLive((l) => ({
                 ...l,
                 [t.id]: {
-                  detail: e instanceof Error ? (e.message.split("\n")[0] ?? e.message) : String(e),
+                  detail: `${plainError(e).text} Retrying in a minute.`,
                   nextAt: Date.now() + 60_000,
                 },
               }));

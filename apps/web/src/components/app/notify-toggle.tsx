@@ -11,8 +11,9 @@ import {
   notifySupported,
 } from "@/lib/notify";
 import { useSession } from "@/lib/session";
+import { UnlockInline } from "./unlock";
 
-function useNotifyState() {
+export function useNotifyState() {
   const [on, setOn] = useState(false);
   const [supported, setSupported] = useState(false);
   const [homeScreen, setHomeScreen] = useState(false);
@@ -84,7 +85,17 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
             {busy ? "Turning on…" : "Notify me when it’s ready"}
           </button>
         )}
-        {err && <p className="text-xs text-red-400">{err}</p>}
+        {err && <p className="text-xs text-bad">{err}</p>}
+      </div>
+    );
+  }
+
+  // Turning notifications on needs the vault (the watches come from its transfers).
+  if (!on && !s.vault) {
+    return (
+      <div className="flex items-center justify-between gap-4">
+        <span className="text-sm">Notify me when a bridge is ready</span>
+        <UnlockInline label="Unlock to turn on" />
       </div>
     );
   }
@@ -106,7 +117,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
           />
         </button>
       </label>
-      {err && <p className="text-xs text-red-400">{err}</p>}
+      {err && <p className="text-xs text-bad">{err}</p>}
     </div>
   );
 }

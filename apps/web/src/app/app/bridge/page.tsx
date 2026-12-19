@@ -3,12 +3,14 @@
 import {
   checkExitRecipient,
   ANONYMITY_GATE_DEFAULTS,
+  attention,
   BNB_DECIMALS,
   HOLD_DEFAULTS,
   canBridge,
   formatAmount,
   isTerminal,
   parseAmount,
+  orchardRefundAddress,
   shieldedPayoutAddress,
   type Transfer,
 } from "@underpass/core";
@@ -20,7 +22,7 @@ import { erc20Abi } from "viem";
 import { useAccount, useBalance, useGasPrice, useReadContract, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
-import { NotifyToggle } from "@/components/app/notify-toggle";
+import { NotifyToggle, useNotifyState } from "@/components/app/notify-toggle";
 import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { evidenceRows } from "@/lib/evidence";
@@ -29,6 +31,7 @@ import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { ago, cleanAmountInput, duration, fmtBnb, fmtZec, fmtOutIn, short } from "@/lib/format";
 import { watchable } from "@/lib/notify";
+import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
 import { usePoolNumbers } from "@/lib/pool-stats";
 import { relayerFeeBps } from "@/lib/relayer";
@@ -36,7 +39,12 @@ import { useSession } from "@/lib/session";
 import { useProving } from "@/lib/use-proving";
 import { useSendTx } from "@/lib/use-send-tx";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
-import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
+import {
+  useConnectZcash,
+  useShieldedBalance,
+  useZcashWallet,
+  useZcashWrongNetwork,
+} from "@/lib/zcash";
 
 type Dir = "out" | "in";
 
@@ -52,6 +60,10 @@ const USDT_MIN = 11n * 10n ** 18n;
 /** Whether the network offers USDT pay-in (the pool's ppUSDT share and plain USDT). */
 const usdtOffered = Boolean(network.privacyPools?.ppUsdt && network.privacyPools.usdt);
 
+/** How often the rate refreshes, and how old it may be when a bridge out starts. */
+const QUOTE_REFRESH_MS = 45_000;
+const QUOTE_MAX_AGE_MS = 120_000;
+
 export default function BridgePage() {
   return (
     <Suspense>
@@ -60,8 +72,7 @@ export default function BridgePage() {
   );
 }
 
-const firstLine = (e: unknown) =>
-  e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e);
+const firstLine = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function Bridge() {
   const params = useSearchParams();
@@ -75,6 +86,7 @@ function Bridge() {
   const s = useSession();
   const z = useZcashWallet();
   const connectZcash = useConnectZcash();
+  const zcashWrongNetwork = useZcashWrongNetwork();
   const zecBalance = useShieldedBalance();
   const { address, isConnected, chainId } = useAccount();
   const { switchChain, isPending: switching } = useSwitchChain();
@@ -111,7 +123,23 @@ function Bridge() {
     swapIn?: bigint;
     seconds?: number | null;
     err?: string;
+    /** When the estimate came back. */
+    at?: number;
   } | null>(null);
+  // Rates move: refresh the estimate while the tab is visible, so the floor set at the start
+  // of a bridge out is never an old rate.
+  const [refreshTick, setRefreshTick] = useState(() => Date.now());
+  useEffect(() => {
+    const bump = () => {
+      if (document.visibilityState === "visible") setRefreshTick(Date.now());
+    };
+    const id = window.setInterval(bump, QUOTE_REFRESH_MS);
+    document.addEventListener("visibilitychange", bump);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", bump);
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // Set when bridge in can only refund to the public t-address; the user chooses in the card.
@@ -161,7 +189,8 @@ function Bridge() {
   const refund = useMemo(() => {
     if (!refundTo) return { address: null, bad: false };
     try {
-      return { address: shieldedPayoutAddress(refundTo, network.network), bad: false };
+      // A pasted refund address has no transparent fallback: it must be one 1Click refunds to.
+      return { address: orchardRefundAddress(refundTo, network.network), bad: false };
     } catch {
       return { address: null, bad: true };
     }
@@ -193,7 +222,7 @@ function Bridge() {
               seconds: r.seconds,
             }))
           : estimateBridgeIn(wei).then((r) => ({ zec: r.zecIn, seconds: r.seconds }));
-      q.then((r) => live && setQuoted({ key: quoteKey, ...r })).catch(
+      q.then((r) => live && setQuoted({ key: quoteKey, ...r, at: Date.now() })).catch(
         (e: unknown) => live && setQuoted({ key: quoteKey, err: firstLine(e) }),
       );
     }, 450);
@@ -201,7 +230,8 @@ function Bridge() {
       live = false;
       window.clearTimeout(h);
     };
-  }, [dir, wei, amountOk, quoteKey, inUnit]);
+  }, [dir, wei, amountOk, quoteKey, inUnit, refreshTick]);
+  const quoteFresh = current?.at !== undefined && refreshTick - current.at < QUOTE_MAX_AGE_MS;
 
   const go = (f: () => Promise<{ id: string } | null>) => {
     setBusy(true);
@@ -219,11 +249,12 @@ function Bridge() {
   // One button walks the user through whatever is missing, like any bridge.
   let action: { label: string; run?: (() => void) | undefined } = { label: "Bridge" };
   if (!canBridge(network)) action = { label: "Mainnet only" };
+  else if (zcashWrongNetwork) action = { label: `Switch NoirWallet to ${network.network}` };
   else if (dir === "in" && !z.isConnected && !refund.address)
     action = refund.bad
-      ? { label: "Shielded refund address only" }
+      ? { label: "Refund needs a u1… address with Orchard" }
       : {
-          label: "Connect NoirWallet",
+          label: "Connect NoirWallet or paste a refund address",
           run: () => void connectZcash().catch((e: unknown) => setErr(firstLine(e))),
         };
   else if (dir === "in" && delivery.bad) action = { label: "Check the delivery address" };
@@ -268,6 +299,7 @@ function Bridge() {
   else if (dir === "out" && (current?.zec === undefined || current.swapIn === undefined))
     // The estimate sets the rate floor: no bridge out until there is one.
     action = { label: current?.err ? "No rate right now" : "Getting a rate…" };
+  else if (dir === "out" && !quoteFresh) action = { label: "Refreshing the rate…" };
   else if (dir === "out")
     action = {
       label: "Bridge to Zcash",
@@ -358,7 +390,10 @@ function Bridge() {
         aria-label={`${side === "From" ? inUnit : "BNB"} amount`}
         inputMode="decimal"
         value={amount}
-        onChange={(e) => setAmount(cleanAmountInput(e.target.value))}
+        onChange={(e) => {
+          setAmount(cleanAmountInput(e.target.value));
+          setErr(null);
+        }}
         className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none"
       />
       {side === "From" && usdtOffered ? (
@@ -370,8 +405,13 @@ function Bridge() {
               aria-pressed={(tk === "USDT") === payUsdt}
               onClick={() => {
                 if ((tk === "USDT") === payUsdt) return;
+                if ((tk === "USDT") === payUsdt) return;
                 setPayUsdt(tk === "USDT");
-                setAmount(tk === "USDT" ? "25" : "0.05");
+                // An amount in the other unit means nothing here; keep only an empty field's default.
+                setAmount((a) =>
+                  a === "" || a === "25" || a === "0.05" ? (tk === "USDT" ? "25" : "0.05") : "",
+                );
+                setErr(null);
               }}
               className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.7rem] tracking-wider transition-colors ${(tk === "USDT") === payUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
             >
@@ -390,7 +430,15 @@ function Bridge() {
       icon={<ZecIcon />}
       chain="Zcash"
       tag="shielded"
-      aside={side === "From" && zecBalance !== null ? `Shielded ${zecBalance}` : undefined}
+      aside={
+        side === "From" && zecBalance !== null
+          ? `Shielded ${zecBalance}`
+          : side === "To" && quote
+            ? quoteFresh
+              ? "Live rate"
+              : "Updating rate…"
+            : undefined
+      }
     >
       <span
         className={`w-full truncate font-display text-4xl tracking-tight ${quote ? "" : "text-faint"}`}
@@ -463,15 +511,18 @@ function Bridge() {
 
           {dir === "in" && (
             <div className="mt-2 space-y-2">
-              <div className="flex items-center gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                <input
-                  aria-label="Deliver to"
-                  spellCheck={false}
-                  value={deliverTo}
-                  onChange={(e) => setDeliverTo(e.target.value.trim())}
-                  placeholder="Deliver to · 0x… (optional)"
-                  className={`min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
-                />
+              <div className="flex items-end gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                <label className="grid min-w-0 flex-1 gap-1">
+                  <span className="text-[0.7rem] text-faint">Deliver to (optional)</span>
+                  <input
+                    spellCheck={false}
+                    autoComplete="off"
+                    value={deliverTo}
+                    onChange={(e) => setDeliverTo(e.target.value.trim())}
+                    placeholder="0x… BNB Chain address"
+                    className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
+                  />
+                </label>
                 {network.privacyPools?.usdt && (
                   <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
                     {(["BNB", "USDT"] as const).map((tk) => (
@@ -489,16 +540,19 @@ function Bridge() {
                 )}
               </div>
               {!z.isConnected && (
-                <div className="rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                <label className="grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                  <span className="text-[0.7rem] text-faint">
+                    Refund address, from any Zcash wallet
+                  </span>
                   <input
-                    aria-label="Zcash refund address"
                     spellCheck={false}
+                    autoComplete="off"
                     value={refundTo}
                     onChange={(e) => setRefundTo(e.target.value.trim())}
-                    placeholder="Any Zcash wallet · u1… refund address"
+                    placeholder="u1… shielded address"
                     className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${refund.bad ? "text-bad" : ""}`}
                   />
-                </div>
+                </label>
               )}
               {delivery.reason && (
                 <p className={`px-3 text-xs ${delivery.bad ? "text-bad" : "text-ember-light"}`}>
@@ -509,16 +563,17 @@ function Bridge() {
           )}
 
           {dir === "out" && (
-            <div className="mt-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+            <label className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+              <span className="text-[0.7rem] text-faint">Zcash recipient</span>
               <input
-                aria-label="Zcash recipient"
                 spellCheck={false}
+                autoComplete="off"
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value.trim())}
-                placeholder={z.shieldedAddress ?? "Recipient · u1… shielded address"}
+                placeholder={z.shieldedAddress ?? "u1… shielded address"}
                 className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${payout.bad ? "text-bad" : ""}`}
               />
-            </div>
+            </label>
           )}
 
           <dl className="space-y-2 px-3 pt-4 pb-1 text-sm">
@@ -528,7 +583,7 @@ function Bridge() {
                   k="Relayer fee"
                   v={
                     usdtIn
-                      ? "~0.25% in ppUSDT"
+                      ? "~0.4% in ppUSDT"
                       : feeBps === null
                         ? "—"
                         : `${(feeBps / 100).toFixed(2)}%`
@@ -576,6 +631,12 @@ function Bridge() {
               </>
             )}
           </dl>
+          {fast && (dir === "out" || delivery.address) && (
+            <p className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light">
+              Fast pays out once the ASP approves, among fewer deposits. An observer has a better
+              chance of matching your deposit to your payout.
+            </p>
+          )}
 
           <button
             type="button"
@@ -638,11 +699,7 @@ function Bridge() {
                 : "Round amounts (like 0.05 or 0.1) are harder to pair with their withdrawal."}
             </p>
           )}
-          {(err ?? s.error ?? quoteErr) && (
-            <p role="alert" className="px-3 pt-3 pb-1 text-center text-sm text-ember-light">
-              {err ?? s.error ?? quoteErr}
-            </p>
-          )}
+          {(err ?? s.error ?? quoteErr) && <InlineError raw={err ?? s.error ?? quoteErr ?? ""} />}
         </div>
       </div>
     </Layout>
@@ -671,10 +728,11 @@ function ActivityPanel({
   const { isConnected } = useAccount();
   const stored = useLockedTransferCount();
   const { openConnectModal } = useConnectModal();
-  // Unfinished first, then the latest finished ones.
+  // Those waiting for the user first, then the moving ones, then the latest finished.
   const list = [
-    ...s.transfers.filter((t) => !isTerminal(t)),
-    ...s.transfers.filter((t) => isTerminal(t)).slice(0, 4),
+    ...s.transfers.filter((t) => attention(t) === "action"),
+    ...s.transfers.filter((t) => attention(t) === "moving"),
+    ...s.transfers.filter((t) => attention(t) === "done").slice(0, 4),
   ];
   return (
     <section className="glass rounded-[1.5rem] p-2.5">
@@ -787,6 +845,7 @@ function Progress({
   onNew: () => void;
 }) {
   const out = t.direction === "out";
+  const notify = useNotifyState();
   return (
     <>
       <div className="relative">
@@ -819,9 +878,9 @@ function Progress({
       {!isTerminal(t) && (
         <div className="mt-5 space-y-3 text-center">
           <p className="text-xs text-faint">
-            {watchable(t)
-              ? "Progress is saved. You can close this tab while it waits."
-              : "Progress is saved. Keep a tab open so it keeps moving."}
+            {watchable(t) && notify.on
+              ? "Progress is saved. It moves while Underpass is open; you'll get a notification when it needs you."
+              : "Progress is saved. It moves while Underpass is open, so come back to finish it."}
           </p>
           {watchable(t) && <NotifyToggle variant="inline" />}
         </div>
@@ -888,6 +947,7 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolea
       type="button"
       role="radio"
       aria-checked={fast === on}
+      tabIndex={fast === on ? 0 : -1}
       title={title}
       onClick={() => onChange(on)}
       className={`rounded-full px-2.5 py-0.5 transition-colors ${
@@ -906,6 +966,13 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolea
       role="radiogroup"
       aria-label="Privacy"
       className="inline-flex rounded-full border border-line p-0.5 text-xs"
+      onKeyDown={(e) => {
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+        e.preventDefault();
+        onChange(!fast);
+        const radios = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+        radios[fast ? 0 : 1]?.focus();
+      }}
     >
       {opt(
         false,
@@ -922,6 +989,26 @@ function Line({ k, v }: { k: string; v: ReactNode }) {
     <div className="flex justify-between gap-4">
       <dt className="text-faint">{k}</dt>
       <dd className="font-mono text-dim">{v}</dd>
+    </div>
+  );
+}
+
+/** The bridge card's error line: one plain sentence, the raw text a tap away. */
+function InlineError({ raw }: { raw: string }) {
+  const { text, detail } = plainError(new Error(raw));
+  return (
+    <div role="alert" className="px-3 pt-3 pb-1 text-center text-sm text-ember-light">
+      <p>{text}</p>
+      {detail && (
+        <details className="mt-1 text-left">
+          <summary className="cursor-pointer text-center text-xs text-faint hover:text-dim">
+            Details
+          </summary>
+          <pre className="mt-1 max-h-32 overflow-auto font-mono text-[0.65rem] break-all whitespace-pre-wrap text-faint">
+            {detail}
+          </pre>
+        </details>
+      )}
     </div>
   );
 }

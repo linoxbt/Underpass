@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPoolTick,
+  buildPoolTicks,
+  latestTickDeposit,
+  tickFor,
   evaluateWatch,
   notificationFor,
   parsePoolTick,
@@ -188,5 +191,67 @@ describe("evaluateWatch with a release delay", () => {
     expect(delayed.ready).toBe(false);
     expect(delayed.secondsNeeded).toBe(3600);
     expect(evaluateWatch({ ...watch, releaseDelay: 2 * 3600 }, tick, now + 3600).ready).toBe(true);
+  });
+});
+
+describe("ticks for several pools", () => {
+  const BNB = "0xBnB";
+  const USDT = "0xPpUsdt";
+  const now = 10_000_000;
+  const deposits = [
+    { asset: BNB, timestamp: now - 3000 },
+    { asset: USDT, timestamp: now - 2000 },
+    { asset: USDT, timestamp: now - 1000 },
+  ];
+
+  it("carries each pool's deposits and gives each watch its own pool", () => {
+    const tick = buildPoolTicks(deposits, [BNB, USDT], now);
+    expect(tick.deposits).toEqual([now - 3000]);
+    expect(tickFor(tick, USDT)?.deposits).toEqual([now - 2000, now - 1000]);
+    expect(tickFor(tick, BNB)).toBe(tick);
+    expect(tickFor(tick, "0xother")).toBeNull();
+    expect(latestTickDeposit(tick)).toBe(now - 1000);
+  });
+
+  it("survives a round trip through the push payload", () => {
+    const tick = buildPoolTicks(deposits, [BNB, USDT], now);
+    const back = parsePoolTick(JSON.parse(JSON.stringify(tick)));
+    expect(back).toEqual(tick);
+    expect(parsePoolTick({ ...tick, more: [{ asset: 1 }] })?.more).toBeUndefined();
+  });
+
+  it("lets a USDT watch become ready from USDT deposits", () => {
+    const tick = buildPoolTicks(
+      [1, 2, 3, 4, 5].map((i) => ({ asset: USDT, timestamp: now - 1000 + i })),
+      [BNB, USDT],
+      now,
+    );
+    const watch = {
+      id: "w",
+      kind: "bridge-out" as const,
+      asset: USDT,
+      depositedAt: now - 2 * 86_400,
+    };
+    const sub = tickFor(tick, USDT);
+    expect(sub && evaluateWatch(watch, sub, now).ready).toBe(true);
+  });
+});
+
+describe("tick size", () => {
+  it("fits a web push payload with both pools full", () => {
+    const now = 1_800_000_000;
+    const deposits = Array.from({ length: 600 }, (_, i) => ({
+      asset:
+        i % 2
+          ? "0x55d398326f99059ff775485246999027b3197955"
+          : "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+      timestamp: now - 1000 - i,
+    }));
+    const tick = buildPoolTicks(
+      deposits,
+      ["0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE", "0x55d398326f99059ff775485246999027b3197955"],
+      now,
+    );
+    expect(new TextEncoder().encode(JSON.stringify(tick)).length).toBeLessThan(3800);
   });
 });

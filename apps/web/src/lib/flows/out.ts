@@ -32,6 +32,7 @@ import {
   isDelegatedEoaCode,
   MIN_QUOTE_LIFE_TO_RELAY_MS,
   WITHDRAW_GRACE_MS,
+  ZEC_PAYOUT_FEE_ZAT,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
 import { getAddress, TransactionNotFoundError, type Address, type Hex } from "viem";
@@ -74,7 +75,14 @@ import {
 } from "../transfers";
 import { withPoolAccount } from "../locks";
 import { draftMayHaveDeposited } from "./draft";
-import { IN_FLIGHT, secureRandom01, sendHeldZec } from "./hold";
+import {
+  HoldBelowFloor,
+  holdFloorApplies,
+  IN_FLIGHT,
+  payoutMaySettle,
+  secureRandom01,
+  sendHeldZec,
+} from "./hold";
 import { exitKnown, gateFor } from "./exit";
 
 export { draftMayHaveDeposited };
@@ -666,6 +674,13 @@ async function advanceBridgeOutStep(
               { waitMs: 15 * SECOND },
             );
           }
+          if (payoutMaySettle(t.facts.payoutQuotedAt)) {
+            return {
+              transfer: t,
+              waitMs: 30 * SECOND,
+              detail: "Checking the payout started before the reload",
+            };
+          }
         }
         if (held === 0n) {
           return {
@@ -674,10 +689,18 @@ async function advanceBridgeOutStep(
             detail: "Waiting for the ZEC to show in the private account",
           };
         }
-        return save(await payOutHold(ctx, t, key, held), {
-          waitMs: 15 * SECOND,
-          detail: "Payout sent",
-        });
+        let paid: OutTransfer;
+        try {
+          paid = await payOutHold(ctx, t, key, held);
+        } catch (e) {
+          if (!(e instanceof HoldBelowFloor)) throw e;
+          return {
+            transfer: t,
+            waitMs: 10 * MINUTE,
+            detail: `1Click would pay ${fmtZec(e.amountOut.toString(), 4)} ZEC, below the ${fmtZec(e.minOut.toString(), 4)} expected. Waiting up to a day for a better quote.`,
+          };
+        }
+        return save(paid, { waitMs: 15 * SECOND, detail: "Payout sent" });
       }
 
       case "paying_out":
@@ -1100,6 +1123,7 @@ async function forwardAndTrack(
       // recover it from there (and a retry checks 1Click again).
       return save(
         applyEvent(t, "fail", Date.now(), {
+          facts: { oneClickFailed: true },
           error: `1Click reported ${status}. Any refund lands on the one-time address; recover it below.`,
         }),
       );
@@ -1196,6 +1220,15 @@ async function requoteForward(
  * address, have 1Click build the intent that funds it, check that intent does only that,
  * then sign it with the one-time key and submit it.
  */
+/** Basis points a ZEC-to-ZEC payout may lose beyond 1Click's flat fee before it waits. */
+export const HOLD_OUT_FLOOR_BPS = 100n;
+
+/** The least ZEC a held payout may deliver: the held amount, less two flat fees and 1%. */
+export function holdOutFloor(held: bigint): bigint {
+  const floor = held - 2n * ZEC_PAYOUT_FEE_ZAT - (held * HOLD_OUT_FLOOR_BPS) / 10_000n;
+  return floor > 0n ? floor : 0n;
+}
+
 async function payOutHold(
   ctx: OutContext,
   t: OutTransfer,
@@ -1213,6 +1246,7 @@ async function payOutHold(
     account,
     amount,
     attempts,
+    minOut: holdFloorApplies(t.facts.payoutAt) ? holdOutFloor(amount) : undefined,
     quote: holdPayoutQuote({
       dry: false,
       now: Date.now(),
@@ -1224,7 +1258,7 @@ async function payOutHold(
     onQuoted: async (depositAddress) => {
       pending = {
         ...t,
-        facts: { ...t.facts, payoutDepositAddress: depositAddress },
+        facts: { ...t.facts, payoutDepositAddress: depositAddress, payoutQuotedAt: Date.now() },
         updatedAt: Date.now(),
       };
       delete pending.facts.payoutIntentHash;

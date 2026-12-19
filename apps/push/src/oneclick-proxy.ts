@@ -4,9 +4,9 @@
  * are forwarded, bodies are capped, and only the headers 1Click needs go either way. Nothing
  * is logged or stored: a request's quote, addresses and token pass through and are dropped.
  *
- * Requests from other sites' pages are refused, and a quote can't add app fees on top of
- * Underpass's key. A script outside a browser can still call it like the app does; the rate
- * limit and the partner terms bound what that gets.
+ * Requests that don't come from Underpass's own pages are refused, and a quote can't add app
+ * fees on top of Underpass's key. A script can still forge browser headers; the rate limit
+ * and the partner terms bound what that gets.
  */
 
 export const ONE_CLICK_UPSTREAM = "https://1click.chaindefuser.com";
@@ -38,17 +38,24 @@ function deny(status: number, message: string): Response {
   return Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
 }
 
-/** True for a request from a page on another site, by the headers browsers always send. */
+/**
+ * True unless the request shows it comes from one of Underpass's own pages: browsers send
+ * `Sec-Fetch-Site: same-origin` on every same-origin fetch, and an Origin on every POST.
+ * A request with neither (a bare script) is refused too; a script can still forge them, so
+ * the rate limit stays the real bound.
+ */
 function crossSite(req: Request, url: URL): boolean {
   const site = req.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") return true;
+  if (site && site !== "same-origin") return true;
   const origin = req.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).host !== url.host;
-  } catch {
-    return true;
+  if (origin) {
+    try {
+      if (new URL(origin).host !== url.host) return true;
+    } catch {
+      return true;
+    }
   }
+  return site !== "same-origin" && !origin;
 }
 
 export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Response> {

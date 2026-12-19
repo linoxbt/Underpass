@@ -4,6 +4,7 @@ import Link from "next/link";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, PageHead } from "@/components/app/ui";
 import { StepBadge } from "@/components/app/timeline";
+import { attention } from "@underpass/core";
 import { ago, fmtBnb, fmtOutIn } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
@@ -30,10 +31,13 @@ function ActivityList() {
       </Card>
     );
   }
+  // Transfers that wait for the user first, then the ones still moving, then the finished.
+  const rank = { action: 0, moving: 1, done: 2 } as const;
+  const list = [...s.transfers].sort((a, b) => rank[attention(a)] - rank[attention(b)]);
   return (
     <Card className="p-0 sm:p-0">
       <ul className="divide-y divide-line">
-        {s.transfers.map((t) => (
+        {list.map((t) => (
           <li key={t.id}>
             <Link
               href={`/app/transfer?id=${t.id}`}
@@ -46,7 +50,11 @@ function ActivityList() {
               </span>
               <span className="min-w-0">
                 <span className="block font-display tracking-tight">
-                  {t.direction === "out" ? "BNB → shielded ZEC" : "ZEC → pool note"}
+                  {t.direction === "out"
+                    ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → shielded ZEC`
+                    : t.facts.deliverTo
+                      ? `ZEC → ${t.facts.deliverToken === "USDT" ? "USDT" : "BNB"}`
+                      : "ZEC → pool note"}
                 </span>
                 <span className="block text-sm text-dim">
                   {t.direction === "out" ? fmtOutIn(t.facts) : fmtBnb(t.facts.noteValue)} ·{" "}

@@ -460,7 +460,7 @@ function Gate() {
       </div>
       <div className="lp-mono mt-4 flex justify-between text-[0.7rem] text-white/60">
         <span>3 / 5 deposits</span>
-        <span>14 h left</span>
+        <span>~3 days left</span>
       </div>
     </div>
   );

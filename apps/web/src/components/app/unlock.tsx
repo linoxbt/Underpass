@@ -7,6 +7,7 @@ import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
 import { BscButton } from "./wallets";
+import { plainError } from "@/lib/errors";
 import { Card, Notice } from "./ui";
 
 /**
@@ -59,9 +60,33 @@ export function RequireUnlock({
               : "Sign in your wallet…"
             : "Unlock"}
         </button>
-        {s.error && <p className="mt-4 text-sm text-bad">{s.error}</p>}
+        {s.error && <p className="mt-4 text-sm text-bad">{plainError(new Error(s.error)).text}</p>}
       </Card>
     );
   }
   return <>{children}</>;
+}
+
+/** A compact Unlock (or Connect) control for settings that need the vault. */
+export function UnlockInline({ label = "Unlock" }: { label?: string }) {
+  const { isConnected } = useAccount();
+  const s = useSession();
+  if (!isConnected) return <BscButton />;
+  return (
+    <div className="grid gap-2">
+      <button
+        type="button"
+        className="btn btn-ghost w-fit"
+        disabled={s.unlocking}
+        onClick={() => void s.unlock()}
+      >
+        {s.unlocking
+          ? s.confirming
+            ? "Sign once more to confirm…"
+            : "Sign in your wallet…"
+          : label}
+      </button>
+      {s.error && <p className="text-xs text-bad">{plainError(new Error(s.error)).text}</p>}
+    </div>
+  );
 }

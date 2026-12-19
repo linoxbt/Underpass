@@ -30,7 +30,7 @@ Underpass is new and has not had an external audit. Use amounts you can afford t
 
 The site is served with:
 
-- a Content Security Policy that only allows scripts from the site itself (`'unsafe-inline'` is needed by Next's static export), and network requests only to the hosts the app uses: the BNB Chain RPCs, the ASP and relayer, NEAR's RPC, the circuit mirrors and the wallet connectors;
+- a Content Security Policy that only allows scripts from the site itself, plus each page's own inline scripts by their SHA-256 hashes (computed at build time), so an injected script doesn't run; and network requests only to the hosts the app uses: the BNB Chain RPCs, the ASP and relayer, NEAR's RPC, the circuit mirrors and the wallet connectors;
 - `frame-ancestors 'none'` and `X-Frame-Options: DENY`, so it can't be framed;
 - HSTS for a year;
 - `Referrer-Policy: no-referrer`.

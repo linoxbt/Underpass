@@ -1,4 +1,4 @@
-import type { PoolTick } from "@underpass/core";
+import { latestTickDeposit, type PoolTick } from "@underpass/core";
 
 /** What the last broadcast sent, so the tick only pushes when there's something new. */
 export type BroadcastState = {
@@ -18,14 +18,13 @@ export const HEARTBEAT_SECONDS = 3 * 3600;
 
 export function shouldBroadcast(prev: BroadcastState | null, tick: PoolTick): boolean {
   if (!prev) return true;
-  const latest = tick.deposits.at(-1) ?? 0;
-  if (latest > prev.latestDeposit) return true;
+  if (latestTickDeposit(tick) > prev.latestDeposit) return true;
   return tick.at - prev.sentAt >= HEARTBEAT_SECONDS;
 }
 
 export function stateAfter(tick: PoolTick): BroadcastState {
   return {
-    latestDeposit: tick.deposits.at(-1) ?? 0,
+    latestDeposit: latestTickDeposit(tick),
     count: tick.deposits.length,
     sentAt: tick.at,
   };

@@ -10,9 +10,16 @@ import { short } from "@/lib/format";
  * address and the exact amount. The transfer notices the payment at 1Click on its own.
  */
 export function ZecPay({ address, zats }: { address: string; zats: bigint }) {
-  const uri = useMemo(() => paymentUri(address, zats), [address, zats]);
+  // A malformed deposit address must not take the page down; the copy buttons still work.
+  const uri = useMemo(() => {
+    try {
+      return paymentUri(address, zats);
+    } catch {
+      return null;
+    }
+  }, [address, zats]);
   // The SVG is generated here from the URI alone, so it carries no outside markup.
-  const svg = useMemo(() => encodeQR(uri, "svg", { border: 2 }), [uri]);
+  const svg = useMemo(() => (uri ? encodeQR(uri, "svg", { border: 2 }) : ""), [uri]);
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (what: string, value: string) => {
     void navigator.clipboard?.writeText(value).then(() => {
@@ -23,7 +30,7 @@ export function ZecPay({ address, zats }: { address: string; zats: bigint }) {
   return (
     <div className="mt-4 flex gap-4">
       <a
-        href={uri}
+        href={uri ?? undefined}
         aria-label="Open in your Zcash wallet"
         className="block size-32 shrink-0 rounded-xl bg-white p-1.5 [&_svg]:size-full"
         dangerouslySetInnerHTML={{ __html: svg }}

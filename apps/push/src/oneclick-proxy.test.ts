@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { proxyOneClick } from "./oneclick-proxy";
 
 const base = "https://underpass.example/api/1click";
+const SAME = { "sec-fetch-site": "same-origin" };
+/** A request as the app's own page sends it. */
+const req = (url: string, init: RequestInit = {}) =>
+  new Request(url, { ...init, headers: { ...SAME, ...(init.headers as Record<string, string>) } });
 
 function upstream(status = 200, body: unknown = { ok: true }) {
   return vi.fn<typeof fetch>(() =>
@@ -23,7 +27,7 @@ describe("proxyOneClick", () => {
   it("forwards an allowed call with the server key and only the needed headers", async () => {
     const f = upstream();
     const res = await proxyOneClick(
-      new Request(`${base}/v0/quote`, {
+      req(`${base}/v0/quote`, {
         method: "POST",
         body: JSON.stringify({ dry: true }),
         headers: {
@@ -52,16 +56,19 @@ describe("proxyOneClick", () => {
   it("refuses other sites' pages, app fees and non-JSON bodies", async () => {
     const f = upstream();
     const deps = { key: "k", fetch: f };
-    const quote = (body: string, headers: Record<string, string> = {}) =>
+    const quote = (body: string, headers: Record<string, string> = SAME) =>
       proxyOneClick(new Request(`${base}/v0/quote`, { method: "POST", body, headers }), deps);
     expect((await quote("{}", { origin: "https://evil.example" })).status).toBe(403);
     expect((await quote("{}", { "sec-fetch-site": "cross-site" })).status).toBe(403);
     expect((await quote("{}", { "sec-fetch-site": "same-site" })).status).toBe(403);
     expect((await quote('{"appFees":[{"recipient":"x","fee":100}]}')).status).toBe(400);
     expect((await quote("not json")).status).toBe(400);
+    // A bare request with no browser headers is refused.
+    expect((await quote("{}", {})).status).toBe(403);
+    expect((await quote("{}", { "sec-fetch-site": "none" })).status).toBe(403);
     expect(f).not.toHaveBeenCalled();
-    // Server-to-server and same-origin calls carry no cross-site marker.
     expect((await quote("{}")).status).toBe(200);
+    expect((await quote("{}", { origin: base.replace(/\/api.*$/, "") })).status).toBe(200);
   });
 
   it("serves an upstream HTML error page as inert JSON", async () => {
@@ -73,7 +80,7 @@ describe("proxyOneClick", () => {
         }),
       ),
     );
-    const r = await proxyOneClick(new Request(`${base}/v0/status?depositAddress=a`), {
+    const r = await proxyOneClick(req(`${base}/v0/status?depositAddress=a`), {
       key: "k",
       fetch: html,
     });
@@ -85,48 +92,48 @@ describe("proxyOneClick", () => {
   it("refuses endpoints and methods the app doesn't use", async () => {
     const f = upstream();
     const deps = { key: "k", fetch: f };
-    expect((await proxyOneClick(new Request(`${base}/v0/orders`), deps)).status).toBe(404);
-    expect((await proxyOneClick(new Request(`${base}/v0/quote`), deps)).status).toBe(405);
-    expect((await proxyOneClick(new Request(`${base}/../admin`), deps)).status).toBe(404);
+    expect((await proxyOneClick(req(`${base}/v0/orders`), deps)).status).toBe(404);
+    expect((await proxyOneClick(req(`${base}/v0/quote`), deps)).status).toBe(405);
+    expect((await proxyOneClick(req(`${base}/../admin`), deps)).status).toBe(404);
     expect(f).not.toHaveBeenCalled();
   });
 
   it("keeps only the status query parameters and a well-formed bearer token", async () => {
     const f = upstream();
-    await proxyOneClick(
-      new Request(`${base}/v0/status?depositAddress=0xabc&depositMemo=7&evil=1`),
-      { key: undefined, fetch: f },
-    );
+    await proxyOneClick(req(`${base}/v0/status?depositAddress=0xabc&depositMemo=7&evil=1`), {
+      key: undefined,
+      fetch: f,
+    });
     expect(call(f, 0)[0]).toBe(
       "https://1click.chaindefuser.com/v0/status?depositAddress=0xabc&depositMemo=7",
     );
     expect(new Headers(call(f, 0)[1].headers).get("x-api-key")).toBeNull();
 
     await proxyOneClick(
-      new Request(`${base}/v0/account/balances`, { headers: { authorization: "Bearer a.b-c_d" } }),
+      req(`${base}/v0/account/balances`, { headers: { authorization: "Bearer a.b-c_d" } }),
       { key: "k", fetch: f },
     );
     expect(new Headers(call(f, 1)[1].headers).get("authorization")).toBe("Bearer a.b-c_d");
     await proxyOneClick(
-      new Request(`${base}/v0/account/balances`, { headers: { authorization: "Basic eA==" } }),
+      req(`${base}/v0/account/balances`, { headers: { authorization: "Basic eA==" } }),
       { key: "k", fetch: f },
     );
     expect(new Headers(call(f, 2)[1].headers).get("authorization")).toBeNull();
   });
 
   it("caps bodies and reports upstream failures plainly", async () => {
-    const big = new Request(`${base}/v0/quote`, { method: "POST", body: "x".repeat(70_000) });
+    const big = req(`${base}/v0/quote`, { method: "POST", body: "x".repeat(70_000) });
     expect((await proxyOneClick(big, { key: "k", fetch: upstream() })).status).toBe(413);
 
     const down = vi.fn<typeof fetch>(() => Promise.reject(new TypeError("fetch failed")));
-    const r = await proxyOneClick(new Request(`${base}/v0/status?depositAddress=a`), {
+    const r = await proxyOneClick(req(`${base}/v0/status?depositAddress=a`), {
       key: "k",
       fetch: down,
     });
     expect(r.status).toBe(502);
 
     const passthrough = await proxyOneClick(
-      new Request(`${base}/v0/quote`, { method: "POST", body: "{}" }),
+      req(`${base}/v0/quote`, { method: "POST", body: "{}" }),
       { key: "k", fetch: upstream(401, { message: "bad key" }) },
     );
     expect(passthrough.status).toBe(401);

@@ -11,11 +11,15 @@ import {
   resumeSignedSend,
   createTransfer,
   shieldedRefundAddress,
+  orchardRefundAddress,
   newTransferId,
   swapOutcome,
   zatsToZecString,
+  parseAmount,
+  ZEC_DECIMALS,
   type InTransfer,
   canAutoRetry,
+  isTerminal,
   nextStep,
   READ_ONLY_STEPS,
 } from "@underpass/core";
@@ -23,7 +27,14 @@ import { formatEther, getAddress, hexToBigInt, type Address, type Hex } from "vi
 import { swapLimitWei } from "../relayer-details";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { exitKnown, exitNote, gateFor, trackExit } from "./exit";
-import { IN_FLIGHT, secureRandom01, sendHeldZec } from "./hold";
+import {
+  HoldBelowFloor,
+  holdFloorApplies,
+  IN_FLIGHT,
+  payoutMaySettle,
+  secureRandom01,
+  sendHeldZec,
+} from "./hold";
 import { readHeldZec } from "../confidential";
 import { env } from "../env";
 import {
@@ -55,6 +66,7 @@ import {
   checkSignedSend,
   errorMessage,
   zcashCertainlyNotSent,
+  zcashErrorText,
   rebroadcast,
   signTransfer,
   oneTimeWallet,
@@ -69,6 +81,10 @@ import {
 export type ZcashSender = {
   shieldedAddress: string | null;
   transparentAddress: string | null;
+  /** The wallet's spendable shielded ZEC as a decimal string, when it reports one. */
+  shieldedBalance?: string | null;
+  /** The wallet's chain, `zcash:mainnet` or `zcash:testnet`, when it reports one. */
+  chainId?: string | null;
   signAndSendTransaction(tx: {
     to: string;
     amount: string;
@@ -134,6 +150,14 @@ export function withHoldMargin(zats: bigint): bigint {
   return zats + (zats * HOLD_IN_MARGIN_BPS + 9_999n) / 10_000n;
 }
 
+/** How far below the BNB agreed at the start a held release may land, in basis points. */
+export const HOLD_IN_FLOOR_BPS = 300n;
+
+/** The least BNB a held bridge in releases: what the user agreed to, less the tolerance. */
+export function holdInFloor(agreedWei: bigint): bigint {
+  return agreedWei - (agreedWei * HOLD_IN_FLOOR_BPS) / 10_000n;
+}
+
 /**
  * Quote ZEC → exactly `depositWei` plus pool gas, paid to a fresh one-time BSC address.
  * Refunds go back to the shielded receivers of the user's address when 1Click takes it, else
@@ -156,10 +180,13 @@ export async function startBridgeIn(
     hold?: boolean;
   },
 ): Promise<InTransfer> {
-  const shielded = input.zcash.shieldedAddress
-    ? shieldedRefundAddress(input.zcash.shieldedAddress, network.network)
-    : undefined;
   const transparent = input.zcash.transparentAddress;
+  // With no transparent fallback, the shielded refund address must be one 1Click accepts.
+  const shielded = input.zcash.shieldedAddress
+    ? transparent
+      ? shieldedRefundAddress(input.zcash.shieldedAddress, network.network)
+      : orchardRefundAddress(input.zcash.shieldedAddress, network.network)
+    : undefined;
   if (!shielded && !transparent) throw new Error("Connect a Zcash wallet first.");
   // The transparent address is public and reused; it is only ever used with consent.
   if (!shielded && !input.allowTransparentRefund) throw new TransparentRefundNeeded();
@@ -279,6 +306,17 @@ export async function fundBridgeIn(
   // "not connected" error from inside the request can come after the wallet already sent.
   if (!zcash.shieldedAddress && !zcash.transparentAddress)
     throw new Error("Connect NoirWallet first. Nothing was sent.");
+  if (zcash.chainId && zcash.chainId !== `zcash:${network.network}`)
+    throw new Error(
+      `NoirWallet is on ${zcash.chainId.replace("zcash:", "")}. Switch it to ${network.network}, then try again. Nothing was sent.`,
+    );
+  // The payment is shielded only, so a short shielded balance fails in the wallet; say so
+  // here instead of holding the payment for 20 minutes on an error that sent nothing.
+  const have = zcash.shieldedBalance ? parseAmount(zcash.shieldedBalance, ZEC_DECIMALS) : null;
+  if (have !== null && have < BigInt(zats))
+    throw new Error(
+      `NoirWallet has ${zcash.shieldedBalance ?? "0"} shielded ZEC; this needs ${zatsToZecString(BigInt(zats))}. Nothing was sent.`,
+    );
   // Record the request before the wallet sees it: if the page reloads while NoirWallet sends,
   // the transfer looks for the payment at 1Click instead of offering to pay again.
   const asked: InTransfer = {
@@ -303,10 +341,26 @@ export async function fundBridgeIn(
       delete facts.fundingRequestedAt;
       await saveTransfer(ctx.vault, { ...asked, facts, updatedAt: Date.now() });
     }
-    throw e;
+    throw new Error(zcashErrorText(e), { cause: e });
   }
   await submitDepositTx(txid, deposit).catch(() => undefined);
   const next = applyEvent(asked, "zec_sent", Date.now(), { facts: { zcashTx: txid } });
+  await saveTransfer(ctx.vault, next);
+  return next;
+}
+
+/**
+ * The user says they paid from another Zcash wallet. Recorded like a wallet request, so the
+ * payment details step aside while Underpass looks for the ZEC at 1Click, and the user isn't
+ * invited to pay a second time from NoirWallet.
+ */
+export async function markFundingSent(ctx: InContext, t: InTransfer): Promise<InTransfer> {
+  if (t.step !== "funding") throw new Error("This transfer is not waiting for ZEC.");
+  const next: InTransfer = {
+    ...t,
+    facts: { ...t.facts, fundingRequestedAt: Date.now() },
+    updatedAt: Date.now(),
+  };
   await saveTransfer(ctx.vault, next);
   return next;
 }
@@ -338,6 +392,30 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         const deposit = t.facts.oneClickDepositAddress;
         if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
         const { status } = await getStatus(deposit);
+        // No deadline on record counts as expired an hour after the quote was taken.
+        const quotedAt = t.history.find((h) => h.event === "quote_accepted")?.at ?? t.createdAt;
+        const parsed = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
+        const deadline = Number.isFinite(parsed) ? parsed : quotedAt + 60 * MINUTE;
+        if (status === "INCOMPLETE_DEPOSIT") {
+          // Less ZEC than quoted arrived: 1Click refunds it after the deadline. Paying the
+          // full amount again would not complete it, so the payment request steps aside.
+          if (Date.now() > deadline) {
+            return save(
+              applyEvent(t, "zec_sent", Date.now(), {
+                facts: { incompleteDeposit: true },
+                note: "1Click got less ZEC than quoted; watching for its refund.",
+              }),
+            );
+          }
+          const marked = t.facts.incompleteDeposit
+            ? t
+            : { ...t, facts: { ...t.facts, incompleteDeposit: true }, updatedAt: Date.now() };
+          return save(marked, {
+            waitMs: 30 * SECOND,
+            detail:
+              "1Click received less ZEC than quoted. It refunds it to your refund address after the deadline.",
+          });
+        }
         if (status !== "PENDING_DEPOSIT") {
           return save(
             applyEvent(t, "zec_sent", Date.now(), { note: `1Click has the ZEC (${status}).` }),
@@ -345,10 +423,6 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         }
         // Long past the quote's deadline with nothing paid: retire it. A payment that still
         // arrives that late is refunded by 1Click to the refund address.
-        // No deadline on record counts as expired an hour after the quote was taken.
-        const quotedAt = t.history.find((h) => h.event === "quote_accepted")?.at ?? t.createdAt;
-        const parsed = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
-        const deadline = Number.isFinite(parsed) ? parsed : quotedAt + 60 * MINUTE;
         if (!fundingInFlight(t) && Date.now() > deadline + 60 * MINUTE) {
           return save(
             applyEvent(t, "quote_expired", Date.now(), {
@@ -661,6 +735,13 @@ async function releaseHold(
         { waitMs: 15 * SECOND },
       );
     }
+    if (payoutMaySettle(t.facts.payoutQuotedAt)) {
+      return {
+        transfer: t,
+        waitMs: 30 * SECOND,
+        detail: "Checking the release started before the reload",
+      };
+    }
   }
   if (held === 0n) {
     return {
@@ -671,28 +752,42 @@ async function releaseHold(
   }
   const attempts = t.facts.payoutAttempts ?? 0;
   let pending: InTransfer = t;
-  const sent = await sendHeldZec({
-    key,
-    account,
-    amount: held,
-    attempts,
-    quote: holdReleaseQuote({
-      dry: false,
-      now: Date.now(),
-      amountZec: held,
+  const agreed = t.facts.amountOut ? BigInt(t.facts.amountOut) : 0n;
+  const minOut =
+    agreed > 0n && holdFloorApplies(t.facts.payoutAt) ? holdInFloor(agreed) : undefined;
+  let sent;
+  try {
+    sent = await sendHeldZec({
+      key,
       account,
-      oneTimeBscAddress,
-    }),
-    onQuoted: async (depositAddress) => {
-      pending = {
-        ...t,
-        facts: { ...t.facts, payoutDepositAddress: depositAddress },
-        updatedAt: Date.now(),
-      };
-      delete pending.facts.payoutIntentHash;
-      await saveTransfer(ctx.vault, pending);
-    },
-  });
+      amount: held,
+      attempts,
+      minOut,
+      quote: holdReleaseQuote({
+        dry: false,
+        now: Date.now(),
+        amountZec: held,
+        account,
+        oneTimeBscAddress,
+      }),
+      onQuoted: async (depositAddress) => {
+        pending = {
+          ...t,
+          facts: { ...t.facts, payoutDepositAddress: depositAddress, payoutQuotedAt: Date.now() },
+          updatedAt: Date.now(),
+        };
+        delete pending.facts.payoutIntentHash;
+        await saveTransfer(ctx.vault, pending);
+      },
+    });
+  } catch (e) {
+    if (!(e instanceof HoldBelowFloor)) throw e;
+    return {
+      transfer: t,
+      waitMs: 10 * MINUTE,
+      detail: `The rate would give ${formatEther(e.amountOut)} BNB, below the ${formatEther(e.minOut)} you agreed to. Waiting up to a day for it to recover.`,
+    };
+  }
   return save(
     applyEvent(pending, "payout_sent", Date.now(), {
       facts: {
@@ -729,6 +824,37 @@ async function trackRelease(t: InTransfer, save: Save): Promise<Advance<InTransf
         detail: `Release: ${status.toLowerCase().replaceAll("_", " ")}`,
       };
   }
+}
+
+/**
+ * Change where a note delivers itself, or cancel the delivery (`to` null) so the user exits
+ * it by hand. Only before the exit has started: once the relayer has it, the address is
+ * fixed.
+ */
+export async function setDelivery(
+  ctx: InContext,
+  t: InTransfer,
+  to: string | null,
+): Promise<InTransfer> {
+  if (t.facts.exitStartedAt !== undefined || t.step === "exiting" || isTerminal(t))
+    throw new Error("The exit has already started; its address can't change.");
+  const facts = { ...t.facts };
+  if (to === null) {
+    delete facts.deliverTo;
+    delete facts.deliverToken;
+  } else {
+    const check = checkExitRecipient(
+      to,
+      exitKnown(await loadTransfers(ctx.vault), ctx.vault.owner),
+    );
+    if (!check.ok) throw new Error(check.reason);
+    facts.deliverTo = getAddress(to);
+    if (facts.releaseDelaySeconds === undefined)
+      facts.releaseDelaySeconds = pickReleaseDelaySeconds(secureRandom01());
+  }
+  const next: InTransfer = { ...t, facts, updatedAt: Date.now() };
+  await saveTransfer(ctx.vault, next);
+  return next;
 }
 
 /**

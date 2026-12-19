@@ -23,7 +23,7 @@ Distinctive amounts like 0.0731 BNB are easy to pair with their withdrawal. Unde
 <li>Choose <strong>Bridge to Zcash</strong> and confirm in your wallet. The first time, your wallet may ask for two transactions: a one-time pool registration and the deposit.</li>
 </ol>
 
-The card then shows your transfer's stages. You can close the tab; your progress is saved. Press **Notify me when it's ready** to hear when the wait is over.
+The card then shows your transfer's stages. Progress is saved, so you can close the tab, but the transfer only moves while Underpass is open. Press **Notify me when it's ready** to hear when to come back.
 
 ## What happens next
 

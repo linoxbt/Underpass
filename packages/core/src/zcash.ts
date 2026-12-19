@@ -97,6 +97,25 @@ export function shieldedRefundAddress(address: string, network: Network): string
 }
 
 /**
+ * A refund address that 1Click will take: one with an Orchard receiver. A Sapling address
+ * or a Sapling-only unified address passes `shieldedRefundAddress` but 1Click refuses it
+ * when the quote is made; a pasted refund address with no transparent fallback is checked
+ * here first, so the user hears it before anything is quoted.
+ */
+export function orchardRefundAddress(address: string, network: Network): string {
+  const refund = shieldedRefundAddress(address, network);
+  const ok =
+    zcashAddressKind(refund, network) === "unified" &&
+    decodeUnifiedAddress(refund, network).some((r) => r.typecode === RECEIVER.orchard);
+  if (!ok) {
+    throw new Error(
+      "Use a unified address (u1…) from a wallet with Orchard; 1Click can't refund to Sapling-only addresses.",
+    );
+  }
+  return refund;
+}
+
+/**
  * A transparent address for random bytes, for dry (price-only) quotes. Nothing can spend
  * from it and nothing is ever sent there: it stands in for the user's own address, so an
  * estimate tells 1Click nothing about who is asking.

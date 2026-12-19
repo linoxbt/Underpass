@@ -12,11 +12,17 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ExtLink, Notice } from "@/components/app/ui";
+import { ErrorNotice, ExtLink, Notice } from "@/components/app/ui";
 import { ZecPay } from "@/components/app/zec-pay";
 import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
 import { bscTx, fmtZec, short } from "@/lib/format";
-import { fundBridgeIn, fundingInFlight, ragequitIn } from "@/lib/flows/in";
+import {
+  fundBridgeIn,
+  fundingInFlight,
+  markFundingSent,
+  ragequitIn,
+  setDelivery,
+} from "@/lib/flows/in";
 import {
   acceptLowQuote,
   canGoFast,
@@ -31,13 +37,18 @@ import { sweepOneTime } from "@/lib/flows/sweep";
 import { loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
-import { useConnectZcash, useZcashWallet } from "@/lib/zcash";
+import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
+import { useProvingSeconds } from "@/lib/use-proving";
 
 /** The buttons a transfer needs from its user at its current step, if any. */
+/** Steps whose work includes a zero-knowledge proof. */
+const PROVING_STEPS = new Set<string>(["quoting", "withdrawing", "exiting", "ragequitting"]);
+
 export function TransferActions({ t }: { t: Transfer }) {
   const s = useSession();
   const z = useZcashWallet();
   const connectZcash = useConnectZcash();
+  const shielded = useShieldedBalance();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sweepTo, setSweepTo] = useState("");
@@ -46,6 +57,8 @@ export function TransferActions({ t }: { t: Transfer }) {
   const [confirmBack, setConfirmBack] = useState(false);
   const [confirmFast, setConfirmFast] = useState(false);
   const [payAnyWallet, setPayAnyWallet] = useState(false);
+  const [newTo, setNewTo] = useState<string | null>(null);
+  const provingSecs = useProvingSeconds();
   /** Stopping a bridge out: back to the depositing wallet, or privately to another one. */
   const [stopMode, setStopMode] = useState<"back" | "other">("back");
   const [stopTo, setStopTo] = useState("");
@@ -91,9 +104,7 @@ export function TransferActions({ t }: { t: Transfer }) {
       return f();
     })
       .then((n) => s.upsert(n))
-      .catch((e: unknown) =>
-        setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
-      )
+      .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
   };
   const vault = s.vault;
@@ -400,7 +411,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   } else if (t.step === "failed") {
     body = (
       <>
-        <Notice tone="bad">{t.error}</Notice>
+        <ErrorNotice error={new Error(t.error ?? "")} />
         <button
           type="button"
           className="btn btn-ghost mt-4"
@@ -414,7 +425,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             })
           }
         >
-          Try again from “{t.resumeStep}”
+          Try again
         </button>
         {t.resumeStep === "holding" || t.resumeStep === "paying_out"
           ? keyReveal(
@@ -469,9 +480,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                   await s.refresh();
                   router.push("/app/activity");
                 })
-                .catch((e: unknown) =>
-                  setErr(e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)),
-                )
+                .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
                 .finally(() => setBusy(false));
             }}
           >
@@ -481,29 +490,53 @@ export function TransferActions({ t }: { t: Transfer }) {
       </>
     );
   } else if (t.direction === "in" && t.step === "funding") {
+    const deadline = t.facts.oneClickDeadline ? new Date(t.facts.oneClickDeadline) : null;
     body = (
       <>
         <p className="text-sm text-dim">
           <span className="font-mono text-fg">{fmtZec(t.facts.amountIn, 8)}</span>
-          {t.facts.oneClickDeadline
-            ? ` · by ${new Date(t.facts.oneClickDeadline).toLocaleTimeString()}`
+          {deadline
+            ? ` · by ${deadline.toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`
             : ""}
         </p>
-        {fundingInFlight(t as InTransfer) && !busy ? (
-          <p className="mt-4 text-sm text-dim">Looking for your ZEC at 1Click…</p>
+        {t.facts.incompleteDeposit ? (
+          <p className="mt-4 text-sm text-ember-light">
+            1Click received less ZEC than quoted, so it refunds it to your refund address after the
+            deadline. Don&apos;t pay again.
+          </p>
+        ) : fundingInFlight(t as InTransfer) && !busy ? (
+          <p className="mt-4 text-sm text-dim">
+            Looking for your ZEC at 1Click. Don&apos;t pay again for 20 minutes.
+          </p>
         ) : z.isConnected && !payAnyWallet ? (
           <>
             <button
               type="button"
               className="btn btn-primary mt-4 w-full"
               disabled={busy}
-              onClick={() => run(() => fundBridgeIn({ vault }, t as InTransfer, z))}
+              onClick={() =>
+                run(() =>
+                  fundBridgeIn({ vault }, t as InTransfer, {
+                    shieldedAddress: z.shieldedAddress,
+                    transparentAddress: z.transparentAddress,
+                    shieldedBalance: shielded,
+                    chainId: z.chainId,
+                    signAndSendTransaction: (tx) => z.signAndSendTransaction(tx),
+                  }),
+                )
+              }
             >
               {busy ? "Confirm in NoirWallet…" : "Send ZEC"}
             </button>
+            {shielded !== null && (
+              <p className="mt-2 text-center font-mono text-xs text-faint">
+                Shielded balance {shielded} ZEC
+              </p>
+            )}
             <button
               type="button"
-              className="mt-3 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
+              className="mt-3 text-sm text-faint underline-offset-4 hover:text-dim hover:underline disabled:opacity-40"
+              disabled={busy}
               onClick={() => setPayAnyWallet(true)}
             >
               Pay from another Zcash wallet
@@ -514,7 +547,24 @@ export function TransferActions({ t }: { t: Transfer }) {
             {t.facts.oneClickDepositAddress && t.facts.amountIn && (
               <ZecPay address={t.facts.oneClickDepositAddress} zats={BigInt(t.facts.amountIn)} />
             )}
-            {!z.isConnected && (
+            <button
+              type="button"
+              className="btn btn-primary mt-4 w-full"
+              disabled={busy}
+              onClick={() => run(() => markFundingSent({ vault }, t as InTransfer))}
+            >
+              I&apos;ve sent it
+            </button>
+            {z.isConnected ? (
+              <button
+                type="button"
+                className="mt-3 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
+                disabled={busy}
+                onClick={() => setPayAnyWallet(false)}
+              >
+                Pay with NoirWallet instead
+              </button>
+            ) : (
               <button
                 type="button"
                 className="mt-3 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
@@ -572,6 +622,76 @@ export function TransferActions({ t }: { t: Transfer }) {
         {t.direction === "out" ? "Swap refunded." : "Ragequit done."} Send it to a fresh address.
       </>,
     );
+  } else if (
+    t.direction === "in" &&
+    t.step === "in_pool" &&
+    !hasExited(t) &&
+    t.facts.deliverTo &&
+    t.facts.exitStartedAt === undefined
+  ) {
+    const to = t.facts.deliverTo;
+    body = (
+      <>
+        <p className="text-sm text-dim">
+          Delivers{t.facts.deliverToken === "USDT" ? " as USDT" : ""} to{" "}
+          <span className="font-mono text-fg">{short(to)}</span> when ready.
+        </p>
+        {newTo === null ? (
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => setNewTo("")}
+            >
+              Change address
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => run(() => setDelivery({ vault }, t as InTransfer, null))}
+            >
+              Cancel delivery
+            </button>
+          </div>
+        ) : (
+          <form
+            className="mt-4 grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const value = newTo.trim();
+              run(async () => {
+                const n = await setDelivery({ vault }, t as InTransfer, value);
+                setNewTo(null);
+                return n;
+              });
+            }}
+          >
+            <label className="grid gap-1.5 text-xs text-faint">
+              New BNB Chain address
+              <input
+                className="field font-mono text-sm"
+                value={newTo}
+                onChange={(e) => setNewTo(e.target.value)}
+                placeholder="0x…"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+            <div className="flex gap-3">
+              <button type="submit" className="btn btn-primary" disabled={busy || !newTo.trim()}>
+                Save
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => setNewTo(null)}>
+                Keep {short(to)}
+              </button>
+            </div>
+          </form>
+        )}
+        {takeBack}
+      </>
+    );
   } else if (t.direction === "in" && t.step === "in_pool" && !hasExited(t)) {
     body = (
       <>
@@ -603,12 +723,25 @@ export function TransferActions({ t }: { t: Transfer }) {
       </p>
     );
   }
-  if (!body) return null;
+  // A proof takes from seconds to a minute or two on a phone; show that it is working.
+  const provingNote =
+    provingSecs !== null && (busy || PROVING_STEPS.has(t.step)) ? (
+      <p role="status" className="mb-4 flex items-center gap-2 text-sm text-ember-light">
+        <span aria-hidden className="size-2 animate-pulse rounded-full bg-ember-light" />
+        Proving… {provingSecs}s · usually under a minute
+      </p>
+    ) : null;
+  if (!body && !provingNote) return null;
   return (
     <div className="mt-8 border-t border-line pt-6">
+      {provingNote}
       {body}
       {info && <p className="mt-3 text-sm text-dim">{info}</p>}
-      {err && <p className="mt-3 text-sm text-bad">{err}</p>}
+      {err && (
+        <div className="mt-3">
+          <ErrorNotice error={new Error(err)} />
+        </div>
+      )}
     </div>
   );
 }

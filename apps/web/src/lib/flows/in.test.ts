@@ -20,6 +20,7 @@ const world = {
   quoteFails: false,
   /** Deposit transactions reported to 1Click. */
   submitted: [] as string[],
+  status: "PENDING_DEPOSIT" as string,
 };
 
 vi.mock("../network", async () => {
@@ -34,6 +35,7 @@ vi.mock("../oneclick", async (orig) => {
   const actual = await orig<typeof import("../oneclick")>();
   return {
     ...actual,
+    getStatus: () => Promise.resolve({ status: world.status }),
     submitDepositTx: (txid: string) => {
       world.submitted.push(txid);
       return Promise.resolve();
@@ -58,7 +60,14 @@ vi.mock("../oneclick", async (orig) => {
   };
 });
 
-const { fundBridgeIn, startBridgeIn, TransparentRefundNeeded } = await import("./in");
+const {
+  advanceBridgeIn,
+  fundBridgeIn,
+  fundingInFlight,
+  markFundingSent,
+  startBridgeIn,
+  TransparentRefundNeeded,
+} = await import("./in");
 const { loadTransfer, loadTransfers } = await import("../transfers");
 type Vault = import("../vault").Vault;
 
@@ -205,6 +214,63 @@ describe("fundBridgeIn", () => {
     expect(after.facts.fundingRequestedAt).toBeUndefined();
   });
 
+  it("refuses before asking when the shielded balance is too low", async () => {
+    const t = await started();
+    const send = vi.fn(() => Promise.resolve("never"));
+    await expect(
+      fundBridgeIn({ vault }, t, { ...wallet(send), shieldedBalance: "0.0001" }),
+    ).rejects.toThrow(/shielded ZEC; this needs .* Nothing was sent/);
+    expect(send).not.toHaveBeenCalled();
+    const after = (await loadTransfer(vault, t.id)) as InTransfer;
+    expect(after.facts.fundingRequestedAt).toBeUndefined();
+  });
+
+  it("releases the payment mark when the wallet refused before signing", async () => {
+    for (const e of [
+      Object.assign(new Error("Another request is pending"), { code: "REQUEST_PENDING" }),
+      Object.assign(new Error("Insufficient shielded balance"), { code: "PROVIDER_ERROR" }),
+    ]) {
+      const t = await started();
+      await expect(
+        fundBridgeIn(
+          { vault },
+          t,
+          wallet(() => Promise.reject(e)),
+        ),
+      ).rejects.toThrow(/Nothing was sent/);
+      const after = (await loadTransfer(vault, t.id)) as InTransfer;
+      expect(after.facts.fundingRequestedAt).toBeUndefined();
+    }
+  });
+
+  it("explains that an unclear wallet answer holds the payment for a while", async () => {
+    const t = await started();
+    await expect(
+      fundBridgeIn(
+        { vault },
+        t,
+        wallet(() => Promise.reject(new Error("socket hang up"))),
+      ),
+    ).rejects.toThrow(/checks 1Click for it for 20 minutes/);
+  });
+
+  it("marks a payment made from another wallet so it isn't offered again", async () => {
+    const t = await started();
+    const next = await markFundingSent({ vault }, t);
+    expect(fundingInFlight(next)).toBe(true);
+    const after = (await loadTransfer(vault, t.id)) as InTransfer;
+    expect(after.facts.fundingRequestedAt).toBeDefined();
+  });
+
+  it("refuses a wallet on the other Zcash network before asking it", async () => {
+    const t = await started();
+    const send = vi.fn(() => Promise.resolve("never"));
+    await expect(
+      fundBridgeIn({ vault }, t, { ...wallet(send), chainId: "zcash:testnet" }),
+    ).rejects.toThrow(/on testnet\. Switch it to mainnet.*Nothing was sent/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("pays the quoted amount from the shielded balance", async () => {
     const t = await started();
     const z = wallet(() => Promise.resolve("zec-txid"));
@@ -216,5 +282,37 @@ describe("fundBridgeIn", () => {
     });
     expect(sent.step).toBe("swapping");
     expect(world.submitted).toEqual(["zec-txid"]);
+  });
+});
+
+describe("funding with an incomplete deposit", () => {
+  it("stops asking for payment and waits for 1Click's refund", async () => {
+    world.status = "INCOMPLETE_DEPOSIT";
+    try {
+      const t = await startBridgeIn(
+        { vault },
+        { depositWei: DEPOSIT, zcash: wallet(() => Promise.resolve("")) },
+      );
+      const r = await advanceBridgeIn({ vault }, t);
+      expect(r.transfer.step).toBe("funding");
+      expect(r.transfer.facts.incompleteDeposit).toBe(true);
+      expect(r.detail).toMatch(/less ZEC than quoted/);
+    } finally {
+      world.status = "PENDING_DEPOSIT";
+    }
+  });
+
+  it("moves on for a deposit 1Click has", async () => {
+    world.status = "PROCESSING";
+    try {
+      const t = await startBridgeIn(
+        { vault },
+        { depositWei: DEPOSIT, zcash: wallet(() => Promise.resolve("")) },
+      );
+      const r = await advanceBridgeIn({ vault }, t);
+      expect(r.transfer.step).toBe("swapping");
+    } finally {
+      world.status = "PENDING_DEPOSIT";
+    }
   });
 });
