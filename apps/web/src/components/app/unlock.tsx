@@ -44,7 +44,8 @@ export function RequireUnlock({
           {stored ? `${transfersOnDevice(stored)}` : "Unlock"}
         </p>
         <p className="mt-1 text-sm text-dim">
-          {stored ? "Unlock to see them. " : ""}Two signatures, no transactions.
+          {stored ? `Unlock to see ${stored === 1 ? "it" : "them"}. ` : ""}Two signatures, no
+          transactions.
         </p>
         <button
           type="button"

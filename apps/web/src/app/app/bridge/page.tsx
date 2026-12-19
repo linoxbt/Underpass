@@ -682,7 +682,7 @@ function ActivityPanel({
               type="button"
               onClick={() => (isConnected ? void s.unlock() : openConnectModal?.())}
               disabled={s.unlocking}
-              className="text-ember-light underline-offset-4 hover:underline disabled:opacity-60"
+              className="text-left text-ember-light underline-offset-4 hover:underline disabled:opacity-60"
             >
               {s.unlocking
                 ? "Sign in your wallet…"
