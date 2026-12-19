@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import vectors from "./fixtures/zip316-unified-address.json";
-import { shieldedPayoutAddress, zcashAddressKind } from "./zcash";
+import { paymentUri, shieldedPayoutAddress, zcashAddressKind } from "./zcash";
 import { unifiedReceiverKinds } from "./zcash-ua";
 
 const UA =
@@ -64,5 +64,18 @@ describe("throwawayTransparentAddress", () => {
     expect(a).not.toBe(b);
     expect(zcashAddressKind(a, "mainnet")).toBe("transparent");
     expect(zcashAddressKind(throwawayTransparentAddress("testnet"), "testnet")).toBe("transparent");
+  });
+});
+
+describe("paymentUri", () => {
+  it("builds a ZIP-321 request with the amount in ZEC", () => {
+    expect(paymentUri("t1DepositAddress", 1_428_000n)).toBe(
+      "zcash:t1DepositAddress?amount=0.01428",
+    );
+    expect(paymentUri("t1Dep", 100_000_000n)).toBe("zcash:t1Dep?amount=1");
+  });
+  it("refuses a zero amount or a malformed address", () => {
+    expect(() => paymentUri("t1Dep", 0n)).toThrow();
+    expect(() => paymentUri("t1Dep?amount=9", 1n)).toThrow();
   });
 });

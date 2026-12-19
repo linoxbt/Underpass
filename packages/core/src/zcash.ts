@@ -1,5 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bech32, createBase58check } from "@scure/base";
+import { zatsToZecString } from "./amounts";
 import type { Network } from "./network";
 import { shieldedOnlyUnifiedAddress } from "./zcash-ua";
 
@@ -82,4 +83,15 @@ export function throwawayTransparentAddress(network: Network): string {
   const prefix = network === "mainnet" ? [0x1c, 0xb8] : [0x1d, 0x25];
   const hash = crypto.getRandomValues(new Uint8Array(20));
   return createBase58check(sha256).encode(Uint8Array.from([...prefix, ...hash]));
+}
+
+/**
+ * A ZIP-321 payment request for one payment: `zcash:<address>?amount=<ZEC>`. Any ZIP-321
+ * wallet (Zashi, YWallet, Zingo and others) opens it, or scans it as a QR code, with the
+ * address and amount filled in.
+ */
+export function paymentUri(address: string, zats: bigint): string {
+  if (zats <= 0n) throw new RangeError("A payment request needs a positive amount.");
+  if (!/^[a-zA-Z0-9]+$/.test(address)) throw new Error("Not a Zcash address.");
+  return `zcash:${address}?amount=${zatsToZecString(zats)}`;
 }

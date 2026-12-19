@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  checkExitRecipient,
   ANONYMITY_GATE_DEFAULTS,
   BNB_DECIMALS,
   HOLD_DEFAULTS,
@@ -21,6 +22,7 @@ import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
 import { NotifyToggle } from "@/components/app/notify-toggle";
 import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
+import { exitKnown } from "@/lib/flows/exit";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { ago, duration, fmtBnb, fmtZec } from "@/lib/format";
@@ -75,6 +77,10 @@ function Bridge() {
   const [recipient, setRecipient] = useState("");
   const [hold, setHold] = useState(false);
   const [fast, setFast] = useState(false);
+  /** Bridge in without NoirWallet: refunds go to a pasted shielded address. */
+  const [refundTo, setRefundTo] = useState("");
+  /** Bridge in: exit the note privately to this address on its own. */
+  const [deliverTo, setDeliverTo] = useState("");
   const [quoted, setQuoted] = useState<{
     key: string;
     zec?: bigint;
@@ -115,6 +121,21 @@ function Bridge() {
       return { address: null, bad: true };
     }
   }, [to]);
+  const refund = useMemo(() => {
+    if (!refundTo) return { address: null, bad: false };
+    try {
+      return { address: shieldedPayoutAddress(refundTo, network.network), bad: false };
+    } catch {
+      return { address: null, bad: true };
+    }
+  }, [refundTo]);
+  const delivery = useMemo(() => {
+    if (!deliverTo) return { address: null, bad: false, reason: null };
+    const c = checkExitRecipient(deliverTo, exitKnown(s.transfers, s.owner));
+    return c.ok
+      ? { address: deliverTo, bad: false, reason: c.warning ?? null }
+      : { address: null, bad: true, reason: c.reason };
+  }, [deliverTo, s.transfers, s.owner]);
   // A quote belongs to the inputs it was asked for; a stale one is simply not shown. Estimates
   // use throwaway addresses, so they need no wallet and reveal none.
   const quoteKey = `${dir}|${String(wei)}`;
@@ -161,11 +182,14 @@ function Bridge() {
   // One button walks the user through whatever is missing, like any bridge.
   let action: { label: string; run?: (() => void) | undefined } = { label: "Bridge" };
   if (!canBridge(network)) action = { label: "Mainnet only" };
-  else if (dir === "in" && !z.isConnected)
-    action = {
-      label: "Connect NoirWallet",
-      run: () => void connectZcash().catch((e: unknown) => setErr(firstLine(e))),
-    };
+  else if (dir === "in" && !z.isConnected && !refund.address)
+    action = refund.bad
+      ? { label: "Shielded refund address only" }
+      : {
+          label: "Connect NoirWallet",
+          run: () => void connectZcash().catch((e: unknown) => setErr(firstLine(e))),
+        };
+  else if (dir === "in" && delivery.bad) action = { label: "Check the delivery address" };
   else if (!isConnected) action = { label: "Connect BNB wallet", run: openConnectModal };
   else if (chainId !== network.bsc.id)
     action = {
@@ -230,7 +254,14 @@ function Bridge() {
           if (!s.vault || wei === null) throw new Error("Not ready");
           const ctx = { vault: s.vault };
           try {
-            const t = await startBridgeIn(ctx, { depositWei: wei, zcash: z, hold });
+            const t = await startBridgeIn(ctx, {
+              depositWei: wei,
+              zcash: z.isConnected
+                ? z
+                : { shieldedAddress: refund.address, transparentAddress: null },
+              hold,
+              ...(delivery.address ? { deliverTo: delivery.address, fast } : {}),
+            });
             s.upsert(t);
             return t;
           } catch (e) {
@@ -309,7 +340,7 @@ function Bridge() {
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">Bridge</h1>
             <div className="flex gap-1.5">
-              {dir === "out" && (
+              {(dir === "out" || delivery.address) && (
                 <button
                   type="button"
                   onClick={() => setFast((f) => !f)}
@@ -358,6 +389,38 @@ function Bridge() {
 
           {dir === "out" ? zecPanel("To") : bnbPanel("To")}
 
+          {dir === "in" && (
+            <div className="mt-2 space-y-2">
+              <div className="rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                <input
+                  aria-label="Deliver to"
+                  spellCheck={false}
+                  value={deliverTo}
+                  onChange={(e) => setDeliverTo(e.target.value.trim())}
+                  placeholder="Deliver to · 0x… (optional)"
+                  className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
+                />
+              </div>
+              {!z.isConnected && (
+                <div className="rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                  <input
+                    aria-label="Zcash refund address"
+                    spellCheck={false}
+                    value={refundTo}
+                    onChange={(e) => setRefundTo(e.target.value.trim())}
+                    placeholder="Any Zcash wallet · u1… refund address"
+                    className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${refund.bad ? "text-bad" : ""}`}
+                  />
+                </div>
+              )}
+              {delivery.reason && (
+                <p className={`px-3 text-xs ${delivery.bad ? "text-bad" : "text-ember-light"}`}>
+                  {delivery.reason}
+                </p>
+              )}
+            </div>
+          )}
+
           {dir === "out" && (
             <div className="mt-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
               <input
@@ -389,7 +452,16 @@ function Bridge() {
               </>
             ) : (
               <>
-                <Line k="Lands as" v="pool note" />
+                <Line
+                  k="Lands as"
+                  v={
+                    delivery.address
+                      ? fast
+                        ? "BNB at your address · after ASP review"
+                        : "BNB at your address · after the gate"
+                      : "pool note"
+                  }
+                />
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
             )}
@@ -425,7 +497,13 @@ function Bridge() {
                       if (!s.vault || wei === null) throw new Error("Not ready");
                       const t = await startBridgeIn(
                         { vault: s.vault },
-                        { depositWei: wei, zcash: z, hold, allowTransparentRefund: true },
+                        {
+                          depositWei: wei,
+                          zcash: z,
+                          hold,
+                          allowTransparentRefund: true,
+                          ...(delivery.address ? { deliverTo: delivery.address, fast } : {}),
+                        },
                       );
                       s.upsert(t);
                       return t;

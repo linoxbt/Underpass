@@ -2,6 +2,8 @@
 
 ## December 20, 2026
 
+- **Bridge in from any Zcash wallet.** Paste a shielded refund address instead of connecting NoirWallet, then pay with a ZIP-321 QR code. See [Pay from any Zcash wallet](/guides/bridge-in#pay-from-any-zcash-wallet).
+- **One-step delivery.** Name a BNB address when starting a bridge in and the note exits there privately on its own once the gate opens, or once the ASP approves with **Fast**. See [Deliver to an address](/guides/bridge-in#deliver-to-an-address).
 - **The private-shard delay works for bridge in too.** The ZEC waits 2–12 hours in a confidential NEAR account, then all of it becomes BNB on the one-time address. The ZEC payment no longer pairs with the BNB arrival. Off on the live app until a funded test, like the bridge-out delay.
 - **Fast mode for bridge out.** Choose **Fast** to pay out once the ASP approves, without waiting for 5 later deposits and 24 hours. A waiting transfer can switch too. The receipt marks the smaller crowd. See [Fast mode](/guides/bridge-out#fast-mode).
 - **On-chain proof on every transfer.** The transfer page lists each step with its explorer link: BscScan, the Zcash explorer and the NEAR Intents explorer. **Copy as table** copies them as markdown. See [Verify a transfer](/guides/verify).

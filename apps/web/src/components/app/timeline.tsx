@@ -62,7 +62,8 @@ export function pathFor(t: Transfer): string[] {
     return has("swept") ? [...path.filter((s) => steps.has(s)), "swept"] : path;
   }
   const inBase = at === "draft" ? ["draft", ...base] : base;
-  const path = has("exiting") || has("withdrawn") ? [...inBase, "exiting", "withdrawn"] : inBase;
+  const exits = has("exiting") || has("withdrawn") || Boolean(t.facts.deliverTo);
+  const path = exits ? [...inBase, "exiting", "withdrawn"] : inBase;
   return has("swept") ? [...path.filter((s) => steps.has(s)), "swept"] : path;
 }
 

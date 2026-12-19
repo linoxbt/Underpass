@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ExtLink, Notice } from "@/components/app/ui";
+import { ZecPay } from "@/components/app/zec-pay";
 import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
 import { bscTx, fmtZec, short } from "@/lib/format";
 import { fundBridgeIn, fundingInFlight, ragequitIn } from "@/lib/flows/in";
@@ -45,6 +46,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [confirmBack, setConfirmBack] = useState(false);
   const [confirmFast, setConfirmFast] = useState(false);
+  const [payAnyWallet, setPayAnyWallet] = useState(false);
   /** Stopping a bridge out: back to the depositing wallet, or privately to another one. */
   const [stopMode, setStopMode] = useState<"back" | "other">("back");
   const [stopTo, setStopTo] = useState("");
@@ -482,21 +484,43 @@ export function TransferActions({ t }: { t: Transfer }) {
         </p>
         {fundingInFlight(t as InTransfer) && !busy ? (
           <p className="mt-4 text-sm text-dim">Looking for your ZEC at 1Click…</p>
+        ) : z.isConnected && !payAnyWallet ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary mt-4 w-full"
+              disabled={busy}
+              onClick={() => run(() => fundBridgeIn({ vault }, t as InTransfer, z))}
+            >
+              {busy ? "Confirm in NoirWallet…" : "Send ZEC"}
+            </button>
+            <button
+              type="button"
+              className="mt-3 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
+              onClick={() => setPayAnyWallet(true)}
+            >
+              Pay from another Zcash wallet
+            </button>
+          </>
         ) : (
-          <button
-            type="button"
-            className="btn btn-primary mt-4 w-full"
-            disabled={busy}
-            onClick={() =>
-              z.isConnected
-                ? run(() => fundBridgeIn({ vault }, t as InTransfer, z))
-                : void connectZcash().catch((e: unknown) =>
+          <>
+            {t.facts.oneClickDepositAddress && t.facts.amountIn && (
+              <ZecPay address={t.facts.oneClickDepositAddress} zats={BigInt(t.facts.amountIn)} />
+            )}
+            {!z.isConnected && (
+              <button
+                type="button"
+                className="mt-3 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
+                onClick={() =>
+                  void connectZcash().catch((e: unknown) =>
                     setErr(e instanceof Error ? e.message : String(e)),
                   )
-            }
-          >
-            {busy ? "Confirm in NoirWallet…" : z.isConnected ? "Send ZEC" : "Connect NoirWallet"}
-          </button>
+                }
+              >
+                Or connect NoirWallet
+              </button>
+            )}
+          </>
         )}
       </>
     );

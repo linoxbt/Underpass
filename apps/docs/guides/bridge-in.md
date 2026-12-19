@@ -1,10 +1,10 @@
 # Bridge shielded ZEC to BNB
 
-<p class="lead">Pay shielded ZEC from NoirWallet and receive a private BNB note in the pool. Then exit it to any BNB address, whenever you choose.</p>
+<p class="lead">Pay shielded ZEC from NoirWallet or any Zcash wallet and receive a private BNB note in the pool. Exit it to any BNB address when you choose, or name the address up front and it is delivered on its own.</p>
 
 ## Prerequisites
 
-- **NoirWallet**, extension or phone app, with shielded ZEC.
+- **A Zcash wallet** with shielded ZEC: NoirWallet, or any wallet that opens ZIP-321 payment requests (Zashi, YWallet, Zingo and others).
 - **A BNB Chain wallet** to unlock Underpass. It signs two free messages and sends nothing. The BNB you bridge never touches it.
 - Enough ZEC for at least **0.02 BNB**, the pool minimum, plus the swap's costs.
 
@@ -28,6 +28,22 @@
 | 4   | Depositing into the pool      | The one-time address deposits into the pool from a one-time pool account. | Under a minute        |
 | 5   | Waiting for ASP review        | The ASP reviews the deposit.                                              | Usually under an hour |
 | 6   | In the pool                   | Your note is ready. Use Private exit when the gate opens.                 | —                     |
+
+## Pay from any Zcash wallet
+
+Without NoirWallet, paste a shielded `u1…` address in **Any Zcash wallet · u1… refund address**. Refunds go there. On the transfer, Underpass shows a payment QR code with the 1Click deposit address and the exact amount:
+
+- Scan it, or tap it on a phone, to open your wallet with both filled in.
+- Or copy the amount and the address.
+- Pay from your shielded balance, the exact amount, before the quote's deadline.
+
+Underpass notices the payment at 1Click on its own. With NoirWallet connected, **Pay from another Zcash wallet** shows the same code.
+
+## Deliver to an address
+
+Fill **Deliver to · 0x…** and the note goes there privately on its own once the [anonymity gate](/privacy/anonymity-gate) opens, through the relayer like a [private exit](/guides/private-exit). Turn on **Fast** to deliver as soon as the ASP approves instead, with a smaller crowd.
+
+Use a fresh address. Underpass refuses addresses that would link the exit to the deposit, and warns if you name the wallet you unlocked with. The delivery runs while Underpass is open in a tab; [notifications](/guides/notifications) tell you when it is ready.
 
 ## Delay
 

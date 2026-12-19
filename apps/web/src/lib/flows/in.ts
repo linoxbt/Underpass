@@ -1,6 +1,7 @@
 import {
   applyEvent,
   bridgeInHoldQuote,
+  checkExitRecipient,
   bridgeInQuote,
   confidentialAccountId,
   holdReleaseQuote,
@@ -16,9 +17,9 @@ import {
   nextStep,
   READ_ONLY_STEPS,
 } from "@underpass/core";
-import { hexToBigInt, type Hex } from "viem";
+import { getAddress, hexToBigInt, type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
-import { trackExit } from "./exit";
+import { exitKnown, exitNote, gateFor, trackExit } from "./exit";
 import { IN_FLIGHT, secureRandom01, sendHeldZec } from "./hold";
 import { readHeldZec } from "../confidential";
 import { env } from "../env";
@@ -35,7 +36,13 @@ import { duration } from "../format";
 import { network } from "../network";
 import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
 import { findNote, openPool, poolNotes, savePool, type PoolSession } from "../pools";
-import { loadOneTimeKey, loadTransfer, saveOneTimeKey, saveTransfer } from "../transfers";
+import {
+  loadOneTimeKey,
+  loadTransfer,
+  loadTransfers,
+  saveOneTimeKey,
+  saveTransfer,
+} from "../transfers";
 import type { Vault } from "../vault";
 import {
   MINUTE,
@@ -133,8 +140,13 @@ export async function startBridgeIn(
   ctx: InContext,
   input: {
     depositWei: bigint;
-    zcash: ZcashSender;
+    /** Where refunds go; any Zcash wallet's address works, NoirWallet's or a pasted one. */
+    zcash: Pick<ZcashSender, "shieldedAddress" | "transparentAddress">;
     allowTransparentRefund?: boolean;
+    /** Exit the note privately to this BNB Chain address on its own, once the gate opens. */
+    deliverTo?: string;
+    /** With deliverTo: go once the ASP approves, without the anonymity gate. */
+    fast?: boolean;
     /** Hold the ZEC on NEAR's private shard for a few hours before it becomes BNB. */
     hold?: boolean;
   },
@@ -146,6 +158,15 @@ export async function startBridgeIn(
   if (!shielded && !transparent) throw new Error("Connect a Zcash wallet first.");
   // The transparent address is public and reused; it is only ever used with consent.
   if (!shielded && !input.allowTransparentRefund) throw new TransparentRefundNeeded();
+  let deliverTo: Address | undefined;
+  if (input.deliverTo) {
+    const check = checkExitRecipient(
+      input.deliverTo,
+      exitKnown(await loadTransfers(ctx.vault), ctx.vault.owner),
+    );
+    if (!check.ok) throw new Error(check.reason);
+    deliverTo = getAddress(input.deliverTo);
+  }
   const id = newTransferId();
   // The key is saved only once a quote exists, so a failed quote leaves nothing behind.
   const key: OneTimeKey = newOneTimeKey();
@@ -197,6 +218,7 @@ export async function startBridgeIn(
     noteValue: input.depositWei.toString(),
     amountOut: bnbOutWei.toString(),
     ...(holdAccount ? { holdRequested: true, holdAccount } : {}),
+    ...(deliverTo ? { deliverTo, ...(input.fast ? { fastMode: true } : {}) } : {}),
   });
   t = applyEvent(t, "quote_accepted", Date.now(), {
     facts: {
@@ -377,6 +399,9 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
 
       case "exiting":
         return await trackExit(ctx.vault, t);
+
+      case "in_pool":
+        return await deliverNote(ctx, t);
 
       default:
         return { transfer: t };
@@ -681,4 +706,25 @@ async function trackRelease(t: InTransfer, save: Save): Promise<Advance<InTransf
         detail: `Release: ${status.toLowerCase().replaceAll("_", " ")}`,
       };
   }
+}
+
+/**
+ * One-step delivery: a note with an address to go to exits there privately on its own, as
+ * soon as the anonymity gate opens (in fast mode, as soon as the ASP has approved it).
+ */
+async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
+  const to = t.facts.deliverTo;
+  if (!to || !t.facts.noteCommitment) return { transfer: t };
+  const gate = await gateFor(t.facts.noteCommitment, await loadTransfers(ctx.vault));
+  if (!gate) return { transfer: t, waitMs: 5 * MINUTE, detail: "Waiting for the ASP snapshot" };
+  if (!gate.ready && !t.facts.fastMode) {
+    const eta = gate.etaSeconds === null ? "quiet pool" : `~${duration(gate.etaSeconds)}`;
+    return {
+      transfer: t,
+      waitMs: 5 * MINUTE,
+      detail: `Delivers once the gate opens: ${String(gate.laterDeposits)} of 5 deposits, ${eta}`,
+    };
+  }
+  const done = await exitNote(ctx.vault, t, to as Address, { force: !gate.ready });
+  return { transfer: done, waitMs: SECOND };
 }

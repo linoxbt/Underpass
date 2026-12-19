@@ -273,6 +273,11 @@ export type TransferFacts = {
    * anonymity gate. The withdrawal hides among fewer deposits; the receipt says so.
    */
   fastMode?: boolean;
+  /**
+   * Bridge in: a BNB Chain address the note goes to on its own, through a private exit,
+   * once the anonymity gate opens (or the ASP approves, in fast mode).
+   */
+  deliverTo?: string;
   /** The Confidential Intents account the swap pays into (the one-time key's address). */
   holdAccount?: string;
   /** ZEC in zatoshis that reached the account; what the payout spends. */

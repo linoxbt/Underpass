@@ -197,7 +197,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const lookingForDeposit = draftMayHaveDeposited(t);
       if (isTerminal(t) || running.current.has(t.id)) continue;
       // So is a failure in a step that only reads: it resumes without the user (canAutoRetry).
-      if (WAITS_FOR_USER.includes(t.step) && !lookingForDeposit && !canAutoRetry(t)) continue;
+      // A bridge-in note with an address to deliver to exits on its own (one-step delivery).
+      const delivering = t.direction === "in" && t.step === "in_pool" && !!t.facts.deliverTo;
+      if (WAITS_FOR_USER.includes(t.step) && !lookingForDeposit && !delivering && !canAutoRetry(t))
+        continue;
       if (paused.has(t.id)) continue;
       if (t.direction === "out" && !pool) continue;
       const due = live[t.id]?.nextAt ?? 0;
