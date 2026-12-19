@@ -92,6 +92,13 @@ describe("evaluateWatch", () => {
     });
   });
 
+  it("is ready at once in fast mode, waiting only on the ASP", () => {
+    const young = NOW - 600;
+    const empty = tickWith([young]);
+    expect(evaluateWatch(watch(young), empty, NOW).ready).toBe(false);
+    expect(evaluateWatch({ ...watch(young), fast: true }, empty, NOW).ready).toBe(true);
+  });
+
   it("does not count the watch's own deposit", () => {
     const dep = NOW - 2 * DAY;
     expect(evaluateWatch(watch(dep), tickWith([dep]), NOW).laterDeposits).toBe(0);

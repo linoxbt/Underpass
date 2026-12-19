@@ -10,6 +10,7 @@ import {
   ONE_CLICK_ASSETS,
   confidentialAccountId,
   type OutTransfer,
+  privacyReceipt,
   type QuoteBody,
   CONFIDENTIAL_ZEC_MINTER,
 } from "@underpass/core";
@@ -277,7 +278,9 @@ vi.mock("./common", async (orig) => {
 const {
   acceptLowQuote,
   advanceBridgeOut,
+  canGoFast,
   discardDraftOut,
+  goFast,
   ragequitOut,
   draftMayHaveDeposited,
   resumeDraftDeposit,
@@ -825,6 +828,28 @@ describe("bridge out, end to end", () => {
     r = await tick(t.id);
     expect(r.transfer.step).toBe("withdrawn");
     expect(pool.relayWithdraw).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes as soon as the ASP approves in fast mode, and the receipt says the crowd was small", async () => {
+    const { t, commitment } = await depositedAndApproved();
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(canGoFast(r.transfer)).toBe(true);
+    const fast = await goFast(vault, r.transfer as OutTransfer);
+    expect(fast.facts.fastMode).toBe(true);
+    expect(canGoFast(fast)).toBe(false);
+    await expect(goFast(vault, fast)).rejects.toThrow(/can't switch/);
+
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    // No later deposits and minutes old: fast mode goes anyway.
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    expect(r.transfer.facts.laterDepositsAtSpend).toBe(0);
+    const receipt = privacyReceipt(r.transfer);
+    expect(receipt.weak).toBe(true);
+    expect(receipt.summary).toMatch(/You chose speed/);
   });
 
   it("settles a withdrawal to another wallet whose relayer call failed after it landed", async () => {

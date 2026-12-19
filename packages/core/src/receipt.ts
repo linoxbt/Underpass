@@ -79,6 +79,8 @@ export function privacyReceipt(
     summary = "The ragequit is public and returns the funds along the deposit's own trail.";
   } else if (f.sweepTx) {
     summary = "The recovery is public: it links the one-time address to where it was sent.";
+  } else if (f.fastMode && (few || soon)) {
+    summary = `You chose speed: spent after ${String(f.laterDepositsAtSpend ?? 0)} later deposits and ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h, under the gate's ${String(minLater)} deposits and ${String(minAgeSeconds / 3600)} h. A small crowd to hide in.`;
   } else if (few) {
     summary = `Spent after ${String(f.laterDepositsAtSpend)} later deposits, under the ${String(minLater)} the gate asks for: a small crowd to hide in.`;
   } else if (soon) {

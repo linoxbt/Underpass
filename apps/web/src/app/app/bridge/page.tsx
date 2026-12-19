@@ -74,6 +74,7 @@ function Bridge() {
   const [amount, setAmount] = useState("0.05");
   const [recipient, setRecipient] = useState("");
   const [hold, setHold] = useState(false);
+  const [fast, setFast] = useState(false);
   const [quoted, setQuoted] = useState<{
     key: string;
     zec?: bigint;
@@ -209,6 +210,7 @@ function Bridge() {
               amountWei: wei,
               zcashRecipient: payout.address,
               hold,
+              fast,
               // The rate the user saw sets the least ZEC the swap may give days later.
               ...(current?.zec !== undefined && current.swapIn !== undefined
                 ? { estimate: { zecOut: current.zec, swapIn: current.swapIn } }
@@ -306,15 +308,28 @@ function Bridge() {
         <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">Bridge</h1>
-            {dir === "out" && holdAvailable && (
-              <button
-                type="button"
-                onClick={() => setHold((h) => !h)}
-                aria-pressed={hold}
-                className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${hold ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
-              >
-                Delay {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
-              </button>
+            {dir === "out" && (
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFast((f) => !f)}
+                  aria-pressed={fast}
+                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${fast ? "border-ember-light/60 text-ember-light" : "border-line text-faint hover:text-dim"}`}
+                >
+                  Fast
+                </button>
+                {holdAvailable && (
+                  <button
+                    type="button"
+                    onClick={() => setHold((h) => !h)}
+                    aria-pressed={hold}
+                    className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${hold ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                  >
+                    Delay {HOLD_DEFAULTS.minHoldMs / 3_600_000}–
+                    {HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -362,7 +377,13 @@ function Bridge() {
                 <Line k="Relayer fee" v={feeBps === null ? "—" : `${(feeBps / 100).toFixed(2)}%`} />
                 <Line
                   k="Release"
-                  v={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits · ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`}
+                  v={
+                    fast ? (
+                      <span className="text-ember-light">after ASP review · smaller crowd</span>
+                    ) : (
+                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits · ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
+                    )
+                  }
                 />
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
@@ -595,7 +616,7 @@ function Unit({ children }: { children: ReactNode }) {
   return <span className="shrink-0 font-mono text-sm text-dim">{children}</span>;
 }
 
-function Line({ k, v }: { k: string; v: string }) {
+function Line({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="flex justify-between gap-4">
       <dt className="text-faint">{k}</dt>

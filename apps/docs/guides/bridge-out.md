@@ -48,6 +48,16 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 - **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Finish your open deposit** until it does. **Discard** and **Check deposit** on a draft wait 10 minutes after it was prepared and refuse while your wallet has a transaction pending, so a deposit still on its way isn't sent twice or forgotten. A discarded draft whose deposit lands later comes back on its own.
 - **Changed your mind?** See [Stop a bridge out](#stop-a-bridge-out).
 
+## Fast mode
+
+By default the payout waits for the [anonymity gate](/privacy/anonymity-gate): 5 later deposits and 24 hours. On a quiet pool that can take days.
+
+**Fast** on the Bridge card sends the payout as soon as the ASP approves the deposit. A transfer that's already waiting can switch with **Go once the ASP approves**. Either way:
+
+- The withdrawal hides among fewer deposits, so it is easier to pair with yours.
+- The [privacy receipt](/privacy/receipt) says the crowd was small.
+- The ASP review still applies. Nothing skips it.
+
 ## Stop a bridge out
 
 While the deposit waits for ASP review or for the crowd, **Don't want to bridge anymore? Withdraw your BNB** on the transfer offers two ways out:

@@ -41,10 +41,10 @@ The transfer shows _Waiting for the anonymity set_, with a status such as _2 of 
 
 ## Leaving early
 
-| Transfer       | Early exit?                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bridge out     | No. The payout always waits for the gate.                                                                                                   |
-| Bridge-in note | Yes, with **Exit early (smaller crowd)** on the Private exit page. The [privacy receipt](/privacy/receipt) records how small the crowd was. |
+| Transfer       | Early exit?                                                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bridge out     | Yes, with **Fast** on the Bridge card or **Go once the ASP approves** on a waiting transfer. The payout then waits only for the ASP's review. |
+| Bridge-in note | Yes, with **Exit early (smaller crowd)** on the Private exit page. The [privacy receipt](/privacy/receipt) records how small the crowd was.   |
 
 ## Why not lower it?
 

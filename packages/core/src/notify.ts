@@ -42,6 +42,8 @@ export type Watch = {
    * since they hide nothing from the user, so the device takes them off the tick's count.
    */
   ownLater?: number[];
+  /** The user chose to go once the ASP approves, so only the review is waited on. */
+  fast?: boolean;
 };
 
 export function buildPoolTick(
@@ -94,6 +96,9 @@ export type WatchStatus = {
  * counted exactly; its deposit part is taken as met, since the app checks the real gate
  * again before it spends anything.
  */
+/** Fast mode waits for nothing but the ASP. */
+const FAST_RULE: GateRule = { minLaterDeposits: 0, minAgeSeconds: 0 };
+
 export function evaluateWatch(
   watch: Watch,
   tick: PoolTick,
@@ -109,7 +114,7 @@ export function evaluateWatch(
   ).length;
   later = Math.max(0, later - own);
   if (sameAsset && watch.depositedAt < tick.since) later = Math.max(later, rule.minLaterDeposits);
-  const gate = evaluateGate(watch.depositedAt, later, now, rule);
+  const gate = evaluateGate(watch.depositedAt, later, now, watch.fast ? FAST_RULE : rule);
   return {
     watch,
     ready: sameAsset && gate.ready,

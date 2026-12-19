@@ -34,6 +34,22 @@ describe("privacyReceipt", () => {
     expect(r.summary).toBe("Nothing links your BSC and Zcash wallets.");
   });
 
+  it("says when the user chose speed over the gate", () => {
+    const r = privacyReceipt(
+      make("out", {
+        depositTx: "0x1",
+        withdrawTx: "0x2",
+        fastMode: true,
+        laterDepositsAtSpend: 1,
+        ageAtSpendSeconds: 3 * 3600,
+      }),
+    );
+    expect(r.weak).toBe(true);
+    expect(r.summary).toBe(
+      "You chose speed: spent after 1 later deposits and 3 h, under the gate's 5 deposits and 24 h. A small crowd to hide in.",
+    );
+  });
+
   it("lists a stopped bridge out's withdrawal to the user's own wallet", () => {
     const r = privacyReceipt(
       make(

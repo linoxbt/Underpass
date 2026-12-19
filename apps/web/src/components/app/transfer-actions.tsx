@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ANONYMITY_GATE_DEFAULTS,
   applyEvent,
   checkExitRecipient,
   needsSweep,
@@ -17,7 +18,9 @@ import { bscTx, fmtZec, short } from "@/lib/format";
 import { fundBridgeIn, fundingInFlight, ragequitIn } from "@/lib/flows/in";
 import {
   acceptLowQuote,
+  canGoFast,
   discardDraftOut,
+  goFast,
   ragequitOut,
   resumeDraftDeposit,
   retryOut,
@@ -41,6 +44,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   const [info, setInfo] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [confirmBack, setConfirmBack] = useState(false);
+  const [confirmFast, setConfirmFast] = useState(false);
   /** Stopping a bridge out: back to the depositing wallet, or privately to another one. */
   const [stopMode, setStopMode] = useState<"back" | "other">("back");
   const [stopTo, setStopTo] = useState("");
@@ -127,6 +131,43 @@ export function TransferActions({ t }: { t: Transfer }) {
     const ctx = { vault, pool: s.pool, owner: s.owner };
     run(() => withdrawOutTo(ctx, t as OutTransfer, stopTo.trim(), { force: !gateOpen }));
   };
+  /** Give up the rest of the anonymity gate: go once the ASP approves. */
+  const fastOut = t.facts.fastMode ? (
+    <p className="text-sm text-ember-light">Fast: goes once the ASP approves.</p>
+  ) : !canGoFast(t) ? null : confirmFast ? (
+    <div className="space-y-3">
+      <Notice tone="warn">
+        Skips the wait for {ANONYMITY_GATE_DEFAULTS.minLaterDeposits} later deposits and{" "}
+        {ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600} h. Fewer deposits to hide among.
+      </Notice>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="btn btn-primary flex-1"
+          disabled={busy}
+          onClick={() => run(() => goFast(vault, t as OutTransfer))}
+        >
+          Go fast
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost flex-1"
+          disabled={busy}
+          onClick={() => setConfirmFast(false)}
+        >
+          Keep waiting
+        </button>
+      </div>
+    </div>
+  ) : (
+    <button
+      type="button"
+      className="text-sm text-ember-light underline-offset-4 hover:underline"
+      onClick={() => setConfirmFast(true)}
+    >
+      Go once the ASP approves →
+    </button>
+  );
   const stopOut = (
     <div className="mt-5">
       {confirmBack ? (
@@ -506,7 +547,12 @@ export function TransferActions({ t }: { t: Transfer }) {
       </>
     );
   } else if (t.direction === "out" && (t.step === "awaiting_asp" || t.step === "gated")) {
-    body = stopOut;
+    body = (
+      <>
+        {fastOut}
+        {stopOut}
+      </>
+    );
   } else if (t.step === "awaiting_asp") {
     body = takeBack;
   } else if (t.direction === "out" && t.step === "withdrawn") {

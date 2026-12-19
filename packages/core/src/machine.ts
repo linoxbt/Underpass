@@ -258,6 +258,11 @@ export type TransferFacts = {
   noteValue?: string;
   /** Bridge out with the hold: the user asked for it when starting the transfer. */
   holdRequested?: boolean;
+  /**
+   * Bridge out: the user chose to go as soon as the ASP approves, without waiting for the
+   * anonymity gate. The withdrawal hides among fewer deposits; the receipt says so.
+   */
+  fastMode?: boolean;
   /** The Confidential Intents account the swap pays into (the one-time key's address). */
   holdAccount?: string;
   /** ZEC in zatoshis that reached the account; what the payout spends. */

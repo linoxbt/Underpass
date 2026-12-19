@@ -156,6 +156,8 @@ export async function startBridgeOut(
     amountWei: bigint;
     zcashRecipient: string;
     hold?: boolean;
+    /** Go once the ASP approves, without the anonymity gate. */
+    fast?: boolean;
     /** The estimate the user saw: its ZEC out for its BNB in sets the rate floor. */
     estimate?: { zecOut: bigint; swapIn: bigint };
   },
@@ -172,6 +174,7 @@ export async function startBridgeOut(
     zcashRecipient,
     minZecPerBnb: floor.toString(),
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
+    ...(input.fast ? { fastMode: true } : {}),
   });
   await saveTransfer(ctx.vault, t);
 
@@ -461,7 +464,7 @@ async function advanceBridgeOutStep(
         const own = ownCommitments(await loadTransfers(ctx.vault));
         const later = countLaterDeposits(activity.deposits, dep.asset, dep.timestamp, own);
         const gate = evaluateGate(dep.timestamp, later, nowSec, ANONYMITY_GATE_DEFAULTS);
-        if (gate.ready) {
+        if (gate.ready || t.facts.fastMode) {
           // The ASP can withdraw an approval during the wait; check before spending.
           const note = await pooled(ctx, async () => {
             await ctx.pool.discoverNotes();
@@ -663,6 +666,30 @@ export class RateBelowFloor extends Error {
   ) {
     super("1Click's rate is below the floor this transfer was started with.");
   }
+}
+
+/** Steps where a bridge out still waits on the pool and can switch to fast mode. */
+const FAST_SWITCHABLE: readonly OutTransfer["step"][] = [
+  "draft",
+  "depositing",
+  "awaiting_asp",
+  "gated",
+];
+
+export function canGoFast(t: Transfer): t is OutTransfer {
+  return t.direction === "out" && !t.facts.fastMode && FAST_SWITCHABLE.includes(t.step);
+}
+
+/**
+ * The user gives up the rest of the anonymity gate: the transfer goes as soon as the ASP
+ * approves. Reloaded from the vault so a step the runner just saved isn't overwritten.
+ */
+export async function goFast(vault: Vault, given: OutTransfer): Promise<OutTransfer> {
+  const t = ((await loadTransfer(vault, given.id)) as Transfer | undefined) ?? given;
+  if (!canGoFast(t)) throw new Error("This transfer can't switch to fast mode now.");
+  const next = { ...t, facts: { ...t.facts, fastMode: true }, updatedAt: Date.now() };
+  await saveTransfer(vault, next);
+  return next;
 }
 
 /**
