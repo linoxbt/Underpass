@@ -5,5 +5,11 @@
 export { walletPublicClient } from "./flows/common";
 export { advanceBridgeIn, closeOneTimePools } from "./flows/in";
 export { advanceBridgeOut, reviveDiscardedDeposits } from "./flows/out";
-export { deriveProtocolKeys, poolKeysTypedData } from "./keys";
+export {
+  deriveProtocolKeys,
+  POOL_KEY_CHECK,
+  PoolKeyMismatchError,
+  poolKeysTypedData,
+  protocolKeysFingerprint,
+} from "./keys";
 export { openPool } from "./pools";

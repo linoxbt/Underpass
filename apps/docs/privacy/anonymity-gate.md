@@ -37,7 +37,15 @@ A deposit at 15:59 UTC on Dec 18 passes the 24-hour mark at 15:59 UTC on Dec 19.
 
 ## While it waits
 
-The transfer shows _Waiting for more deposits_, with a status such as _2 of 5 later deposits, 19 h left of the 24 h wait, opens in ~3 days_. The estimate comes from the pool's deposit rate over the last 30 days, the same one the Pool and Exit pages show. Deposits from your own other transfers in this vault aren't counted: they hide you from no one. Underpass checks every 5 minutes while a tab is open. When the gate opens, the withdrawal and swap start on their own.
+The transfer shows _Waiting for more deposits_, with a status such as _2 of 5 later deposits, 19 h left of the 24 h wait, opens in ~3 days_. The estimate comes from the pool's deposit rate over the last 30 days, the same one the Pool and Exit pages show. Deposits from your own other transfers in this vault aren't counted: they hide you from no one. Underpass checks every 5 minutes while a tab is open.
+
+## A random wait after the gate opens
+
+Anyone can work out the moment a deposit's gate opens: the pool's deposit times are public. A withdrawal that went at that moment would pair itself with its deposit. So each transfer draws a random wait of **1 to 12 hours** when it starts, from your browser's cryptographic random source, and goes that long after its gate opens. The transfer shows _Gate open. Leaves at a random time, in about 4 h_. Ready notifications wait for the same moment. **Fast** skips both the gate and this wait.
+
+## Round amounts
+
+The withdrawal is your deposit less the relayer's fee, so a distinctive amount would pair the two however long you wait. A bridge out takes round amounts only: steps of 0.01 BNB, or whole dollars of USDT. **Max** rounds down to one.
 
 ## Leaving early
 

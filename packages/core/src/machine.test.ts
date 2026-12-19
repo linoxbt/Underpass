@@ -7,6 +7,7 @@ import {
   InvalidTransition,
   isTerminal,
   nextStep,
+  retryTransfer,
   type InTransfer,
   type OutTransfer,
 } from "./machine";
@@ -168,5 +169,28 @@ describe("canAutoRetry", () => {
     expect(canAutoRetry({ ...base, step: "failed", resumeStep: "swapping" })).toBe(false);
     expect(canAutoRetry({ ...base, step: "failed" })).toBe(false);
     expect(canAutoRetry({ ...base, step: "awaiting_asp" })).toBe(false);
+  });
+});
+
+describe("retryTransfer", () => {
+  it("gives a held bridge in a fresh set of payout attempts", () => {
+    let t: InTransfer = createTransfer("in", "mainnet", id, 1);
+    for (const e of ["quote_accepted", "zec_sent", "swap_to_hold"] as const) {
+      t = applyEvent(t, e, 2);
+    }
+    t = { ...t, facts: { ...t.facts, payoutAttempts: 3 } };
+    const failed = applyEvent(t, "fail", 3, { error: "release refused" });
+    const back = retryTransfer(failed, 4);
+    expect(back.step).toBe("holding");
+    expect(back.facts.payoutAttempts).toBeUndefined();
+  });
+
+  it("leaves other facts alone when the retry is not into a held payout", () => {
+    let t = createTransfer("out", "mainnet", id, 1);
+    t = applyEvent(t, "deposit_sent", 2);
+    t = { ...t, facts: { ...t.facts, payoutAttempts: 2 } };
+    const back = retryTransfer(applyEvent(t, "fail", 3, { error: "x" }), 4);
+    expect(back.step).toBe("depositing");
+    expect(back.facts.payoutAttempts).toBe(2);
   });
 });

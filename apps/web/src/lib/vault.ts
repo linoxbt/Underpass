@@ -90,6 +90,41 @@ export async function storedTransferCount(owner: Address): Promise<number> {
   }
 }
 
+/** Whether this browser holds a vault for `owner`, read without unlocking it. */
+export async function vaultExists(owner: Address): Promise<boolean> {
+  const db = await openDb();
+  try {
+    const keys = await tx<IDBValidKey[]>(db, "readonly", (st) => st.getAllKeys());
+    const prefix = `${owner.toLowerCase()}:`;
+    return keys.some((k) => typeof k === "string" && k.startsWith(prefix));
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Whether two signatures of the same message give the same vault key. Both s forms of an
+ * ECDSA signature count as the same; anything else means the wallet signs differently each
+ * time, and a key made from it could not be made again on the next visit.
+ */
+export function signaturesMatch(a: Hex, b: Hex): boolean {
+  const x = vaultSecret(a);
+  const y = vaultSecret(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+/** Thrown when a wallet gives two different signatures for the same message. */
+export class UnstableSignatureError extends Error {
+  constructor() {
+    super(
+      "Your wallet gave two different signatures for the same message. Underpass makes your " +
+        "keys from that signature, so on your next visit it could not open your funds. Use a " +
+        "wallet that signs the same way every time (most browser and hardware wallets do).",
+    );
+    this.name = "UnstableSignatureError";
+  }
+}
+
 type Sealed = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
 
 /** An export of one owner's records. They stay sealed: reading them needs the same wallet. */

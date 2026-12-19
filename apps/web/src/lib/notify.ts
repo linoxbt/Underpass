@@ -227,6 +227,7 @@ async function syncWatchesNow(vault: Vault, transfers: readonly Transfer[]): Pro
         depositedAt: dep.timestamp,
         ...(t.step === "awaiting_asp" ? { inReview: true } : {}),
         ...(t.facts.fastMode ? { fast: true } : {}),
+        ...(t.facts.releaseDelaySeconds ? { releaseDelay: t.facts.releaseDelaySeconds } : {}),
         ...ownLaterOf(own, dep),
       });
     }

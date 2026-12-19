@@ -289,6 +289,11 @@ export type TransferFacts = {
    */
   fastMode?: boolean;
   /**
+   * Seconds to wait after the anonymity gate opens before the note is spent, drawn at random
+   * when the transfer starts so the withdrawal's time can't be computed from public data.
+   */
+  releaseDelaySeconds?: number;
+  /**
    * Bridge in: a BNB Chain address the note goes to on its own, through a private exit,
    * once the anonymity gate opens (or the ASP approves, in fast mode).
    */
@@ -369,6 +374,19 @@ export function createTransfer<D extends Direction>(
     facts,
     history: [{ step: "draft", at: now, event: "created" }],
   } as D extends "out" ? OutTransfer : InTransfer;
+}
+
+/**
+ * The user's "Try again" on a failed transfer. A held payout that hit its attempt limit gets
+ * a fresh set of attempts, in either direction, since the user asked for it; otherwise it
+ * would fail again straight away and the held funds would have no way forward.
+ */
+export function retryTransfer<T extends Transfer>(t: T, now = Date.now()): T {
+  const next = applyEvent<Transfer>(t, "retry", now) as T;
+  if (next.step !== "holding" && next.step !== "paying_out") return next;
+  const facts = { ...next.facts };
+  delete facts.payoutAttempts;
+  return { ...next, facts };
 }
 
 /**

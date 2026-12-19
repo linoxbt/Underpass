@@ -173,6 +173,38 @@ describe("fundBridgeIn", () => {
     expect(after.facts.fundingRequestedAt).toBeDefined();
   });
 
+  it("keeps the payment mark when the session drops during the request", async () => {
+    const t = await started();
+    // WalletConnect raises this after the wallet answered if the session changed mid-call.
+    const dropped = Object.assign(new Error("Wallet not connected"), {
+      code: "WALLET_NOT_CONNECTED",
+    });
+    await expect(
+      fundBridgeIn(
+        { vault },
+        t,
+        wallet(() => Promise.reject(dropped)),
+      ),
+    ).rejects.toThrow();
+    const after = (await loadTransfer(vault, t.id)) as InTransfer;
+    expect(after.facts.fundingRequestedAt).toBeDefined();
+  });
+
+  it("refuses to ask a wallet that isn't connected, and sets no payment mark", async () => {
+    const t = await started();
+    const send = vi.fn(() => Promise.resolve("never"));
+    await expect(
+      fundBridgeIn({ vault }, t, {
+        shieldedAddress: null,
+        transparentAddress: null,
+        signAndSendTransaction: send,
+      }),
+    ).rejects.toThrow(/Connect NoirWallet/);
+    expect(send).not.toHaveBeenCalled();
+    const after = (await loadTransfer(vault, t.id)) as InTransfer;
+    expect(after.facts.fundingRequestedAt).toBeUndefined();
+  });
+
   it("pays the quoted amount from the shielded balance", async () => {
     const t = await started();
     const z = wallet(() => Promise.resolve("zec-txid"));

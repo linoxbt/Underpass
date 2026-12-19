@@ -11,7 +11,13 @@ const OWNER = "0x00000000000000000000000000000000000000aa" as Address;
 const DEST = "0x00000000000000000000000000000000000FE11a" as Address;
 
 const world = {
-  gate: null as null | { ready: boolean; laterDeposits: number; etaSeconds: number | null },
+  gate: null as null | {
+    ready: boolean;
+    laterDeposits: number;
+    etaSeconds: number | null;
+    depositedAt?: number;
+    laterTimes?: number[];
+  },
   exits: [] as { to: string; force: boolean | undefined }[],
 };
 
@@ -100,18 +106,47 @@ describe("one-step delivery", () => {
     step: "in_pool",
   });
 
-  it("waits for the gate, then exits to the address on its own", async () => {
-    const t = note({ deliverTo: DEST });
+  it("waits for the gate and its random delay, then exits to the address on its own", async () => {
+    const t = note({ deliverTo: DEST, releaseDelaySeconds: 2 * 3600 });
+    const now = Math.floor(Date.now() / 1000);
     world.gate = { ready: false, laterDeposits: 2, etaSeconds: 3 * 86_400 };
     let r = await advanceBridgeIn({ vault }, t);
     expect(r.transfer.step).toBe("in_pool");
     expect(r.detail).toMatch(/2 of 5 deposits/);
     expect(world.exits).toHaveLength(0);
 
-    world.gate = { ready: true, laterDeposits: 5, etaSeconds: 0 };
+    // The gate opened an hour ago: anyone can compute that, so it still waits its 2 h delay.
+    const later = [1, 2, 3, 4, 5].map((i) => now - 3600 - 5 + i);
+    world.gate = {
+      ready: true,
+      laterDeposits: 5,
+      etaSeconds: 0,
+      depositedAt: now - 30 * 3600,
+      laterTimes: later,
+    };
+    r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("in_pool");
+    expect(r.detail).toMatch(/random time/);
+    expect(world.exits).toHaveLength(0);
+
+    // Three hours after it opened, the delay is over.
+    world.gate = { ...world.gate, laterTimes: later.map((x) => x - 2 * 3600) };
     r = await advanceBridgeIn({ vault }, t);
     expect(r.transfer.step).toBe("withdrawn");
     expect(world.exits).toEqual([{ to: DEST, force: false }]);
+  });
+
+  it("draws a delay for a delivery started before delays existed", async () => {
+    world.gate = {
+      ready: true,
+      laterDeposits: 5,
+      etaSeconds: 0,
+      depositedAt: Math.floor(Date.now() / 1000) - 30 * 3600,
+      laterTimes: [1, 2, 3, 4, 5].map((i) => Math.floor(Date.now() / 1000) - 3600 + i),
+    };
+    const r = await advanceBridgeIn({ vault }, note({ deliverTo: DEST }));
+    expect(r.transfer.facts.releaseDelaySeconds).toBeGreaterThanOrEqual(3600);
+    expect(world.exits).toHaveLength(0);
   });
 
   it("goes before the gate in fast mode", async () => {

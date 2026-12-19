@@ -4,7 +4,7 @@ import {
   isDelegatedEoaCode,
   WITHDRAW_GRACE_MS,
   type Transfer,
-  countLaterDeposits,
+  laterDepositTimes,
   ownCommitments,
   depositRatePerDay,
   estimateGateWait,
@@ -24,7 +24,13 @@ import { failedBeforeRelay, prepareRelayedSwap, prepareRelayedWithdraw } from ".
 import { errorMessage, publicClient } from "./common";
 import { openOneTimePool, poolName } from "./in";
 
-export type GateView = GateStatus & { etaSeconds: number | null; ratePerDay: number };
+export type GateView = GateStatus & {
+  etaSeconds: number | null;
+  ratePerDay: number;
+  /** Unix seconds of the deposit, and of the later deposits that count, for the release wait. */
+  depositedAt: number;
+  laterTimes: number[];
+};
 
 /**
  * How close a note is to the anonymity gate, for the exit page and the receipt. `own` holds
@@ -38,15 +44,21 @@ export async function gateFor(
   const dep = findDeposit(activity, commitment as Hex);
   if (!dep) return null;
   const now = Math.floor(Date.now() / 1000);
-  const later = countLaterDeposits(
+  const laterTimes = laterDepositTimes(
     activity.deposits,
     dep.asset,
     dep.timestamp,
     ownCommitments(own),
   );
-  const status = evaluateGate(dep.timestamp, later, now, ANONYMITY_GATE_DEFAULTS);
+  const status = evaluateGate(dep.timestamp, laterTimes.length, now, ANONYMITY_GATE_DEFAULTS);
   const ratePerDay = depositRatePerDay(activity.deposits, dep.asset, now);
-  return { ...status, ratePerDay, etaSeconds: estimateGateWait(status, ratePerDay) };
+  return {
+    ...status,
+    ratePerDay,
+    etaSeconds: estimateGateWait(status, ratePerDay),
+    depositedAt: dep.timestamp,
+    laterTimes,
+  };
 }
 
 /** What an exit recipient is checked against: this browser's one-time addresses and the pool. */

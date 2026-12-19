@@ -174,3 +174,19 @@ describe("notificationFor", () => {
     );
   });
 });
+
+describe("evaluateWatch with a release delay", () => {
+  it("is ready only once the transfer's own delay after the gate has passed", () => {
+    const now = 1_000_000;
+    const depositedAt = now - 3 * 86_400;
+    // The fifth later deposit, which opened the gate, came an hour ago.
+    const deposits = [1, 2, 3, 4].map((i) => depositedAt + i).concat([now - 3600]);
+    const tick = { v: 1 as const, at: now, asset: "a", since: depositedAt - 10, deposits };
+    const watch = { id: "x", kind: "bridge-out" as const, asset: "A", depositedAt };
+    expect(evaluateWatch(watch, tick, now).ready).toBe(true);
+    const delayed = evaluateWatch({ ...watch, releaseDelay: 2 * 3600 }, tick, now);
+    expect(delayed.ready).toBe(false);
+    expect(delayed.secondsNeeded).toBe(3600);
+    expect(evaluateWatch({ ...watch, releaseDelay: 2 * 3600 }, tick, now + 3600).ready).toBe(true);
+  });
+});

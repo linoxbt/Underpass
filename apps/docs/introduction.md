@@ -29,7 +29,7 @@ Read the full [privacy model](/privacy/model) before you move a meaningful amoun
 
 ## No server holds your funds
 
-Underpass is a static website. There is no Underpass backend, database or account.
+Underpass runs in your browser. There is no account and no database, and no Underpass server ever holds keys or funds. A few small functions sit beside the site: a relay that adds the 1Click partner key to quote and status requests, a USDT exit quote relay, pool statistics, and optional ready notifications. The relays see your IP address and the addresses in the requests they forward ([what each service sees](/privacy/model#what-each-service-sees)).
 
 - Every key is made and kept in your browser, encrypted with a key derived from your wallet's signature.
 - Every transaction is signed in your browser or your wallet.

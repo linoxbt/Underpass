@@ -6,6 +6,8 @@ import {
   confidentialAccountId,
   holdReleaseQuote,
   pickPayoutAt,
+  pickReleaseDelaySeconds,
+  releaseWaitSeconds,
   resumeSignedSend,
   createTransfer,
   shieldedRefundAddress,
@@ -232,6 +234,7 @@ export async function startBridgeIn(
       ? {
           deliverTo,
           ...(input.fast ? { fastMode: true } : {}),
+          releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
           ...(input.deliverToken ? { deliverToken: input.deliverToken } : {}),
         }
       : {}),
@@ -272,6 +275,10 @@ export async function fundBridgeIn(
     await saveTransfer(ctx.vault, expired);
     return expired;
   }
+  // A wallet with no address isn't connected. Refuse here, before the payment mark, because a
+  // "not connected" error from inside the request can come after the wallet already sent.
+  if (!zcash.shieldedAddress && !zcash.transparentAddress)
+    throw new Error("Connect NoirWallet first. Nothing was sent.");
   // Record the request before the wallet sees it: if the page reloads while NoirWallet sends,
   // the transfer looks for the payment at 1Click instead of offering to pay again.
   const asked: InTransfer = {
@@ -740,6 +747,30 @@ async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTra
       waitMs: 5 * MINUTE,
       detail: `Delivers once the gate opens: ${String(gate.laterDeposits)} of 5 deposits, ${eta}`,
     };
+  }
+  if (!t.facts.fastMode) {
+    // As on bridge out: a random wait after the gate opens, so the exit's time can't be
+    // computed from the deposit's.
+    const delay = t.facts.releaseDelaySeconds;
+    if (delay === undefined) {
+      const facts = { ...t.facts, releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()) };
+      const next = { ...t, facts, updatedAt: Date.now() };
+      await saveTransfer(ctx.vault, next);
+      return { transfer: next, waitMs: SECOND };
+    }
+    const wait = releaseWaitSeconds(
+      gate.depositedAt,
+      gate.laterTimes,
+      Math.floor(Date.now() / 1000),
+      delay,
+    );
+    if (wait > 0) {
+      return {
+        transfer: t,
+        waitMs: Math.min(wait * 1000, 5 * MINUTE),
+        detail: `Gate open. Delivers at a random time, in about ${duration(wait)}, so its timing can't be matched`,
+      };
+    }
   }
   const done = await exitNote(ctx.vault, t, to as Address, {
     force: !gate.ready,

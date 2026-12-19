@@ -1,16 +1,16 @@
 # Architecture
 
-<p class="lead">Underpass is a static site that runs every step in your browser and talks to public services directly. Its only server part sends optional ready notifications and never holds keys.</p>
+<p class="lead">Underpass runs every step in your browser. Beside the static site, a few Netlify functions relay 1Click and LI.FI requests (adding the partner key), serve pool statistics and send optional ready notifications. None of them holds keys or funds.</p>
 
 ## Components
 
-| Part    | Where             | What it does                                                                                                       |
-| ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Web app | `apps/web`        | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                                  |
-| Core    | `packages/core`   | Network settings, the transfer state machine, the anonymity gate, 1Click quote bodies. No browser code.            |
-| Push    | `apps/push`       | Netlify Functions for ready notifications: the public key, subscribe and unsubscribe, and a tick every 15 minutes. |
-| Probes  | `packages/probes` | Scripts that checked the spec's open questions against the live services.                                          |
-| Docs    | `apps/docs`       | This site.                                                                                                         |
+| Part    | Where             | What it does                                                                                                                                                                                                       |
+| ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web app | `apps/web`        | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                                                                                                                                  |
+| Core    | `packages/core`   | Network settings, the transfer state machine, the anonymity gate, 1Click quote bodies. No browser code.                                                                                                            |
+| Push    | `apps/push`       | Netlify Functions: the 1Click relay (`/api/1click`, adds the partner key), the LI.FI quote relay (`/api/lifi`), pool stats (`/api/pool/stats`), and ready notifications (key, subscribe, a tick every 15 minutes). |
+| Probes  | `packages/probes` | Scripts that checked the spec's open questions against the live services.                                                                                                                                          |
+| Docs    | `apps/docs`       | This site.                                                                                                                                                                                                         |
 
 ## How a transfer runs
 

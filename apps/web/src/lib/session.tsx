@@ -27,7 +27,13 @@ import { NOTIFY_CHANGED, syncWatches, watchKey } from "./notify";
 import type { PoolSession } from "./pools";
 import { tryTransferLock } from "./locks";
 import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
-import { Vault, vaultUnlockMessage } from "./vault";
+import {
+  signaturesMatch,
+  UnstableSignatureError,
+  Vault,
+  vaultExists,
+  vaultUnlockMessage,
+} from "./vault";
 
 /** The SDK-bound half of the session, loaded on first use (see session-sdk). */
 const sdk = () => import("./session-sdk");
@@ -42,6 +48,8 @@ type SessionValue = {
   vault: Vault | null;
   pool: PoolSession | null;
   unlocking: boolean;
+  /** The wallet is asked for the same signature a second time, to check it signs the same. */
+  confirming: boolean;
   error: string | null;
   transfers: Transfer[];
   live: Record<string, Live>;
@@ -67,6 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [vault, setVault] = useState<Vault | null>(null);
   const [pool, setPool] = useState<PoolSession | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [live, setLive] = useState<Record<string, Live>>({});
@@ -121,26 +130,52 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // step is left.
       let v = vault && vault.owner.toLowerCase() === address.toLowerCase() ? vault : null;
       if (!v) {
-        const sig = await walletClient.signMessage({
-          account: address,
-          message: vaultUnlockMessage(address),
-        });
+        // A first vault in this browser: ask twice and compare, before anything is stored.
+        // A wallet that signs differently each time would lock its owner out on the next visit.
+        const fresh = !(await vaultExists(address));
+        const signVault = () =>
+          walletClient.signMessage({ account: address, message: vaultUnlockMessage(address) });
+        const sig = await signVault();
         if (size(sig) !== 65) throw new Error("The wallet returned a non-standard signature.");
+        if (fresh) {
+          setConfirming(true);
+          const again = await signVault();
+          setConfirming(false);
+          if (!signaturesMatch(sig, again)) throw new UnstableSignatureError();
+        }
         v = await Vault.open(address, sig);
         setVault(v);
         setTransfers(await loadTransfers(v));
         setPaused(await pausedTransfers(v));
       }
       if (network.privacyPools && !pool) {
-        const poolSig = await walletClient.signTypedData({
-          account: address,
-          ...m.poolKeysTypedData(address, network.bsc.id),
-        });
+        const signPool = () =>
+          walletClient.signTypedData({
+            account: address,
+            ...m.poolKeysTypedData(address, network.bsc.id),
+          });
+        const poolSig = await signPool();
         if (size(poolSig) !== 65) throw new Error("The wallet returned a non-standard signature.");
+        const keys = m.deriveProtocolKeys(address, poolSig);
+        // The pool keys must be the ones this vault was set up with, or notes deposited now
+        // could not be spent later. The first time, sign twice and keep a fingerprint.
+        const print = m.protocolKeysFingerprint(keys);
+        const saved = await v.get<string>(m.POOL_KEY_CHECK);
+        if (saved === undefined) {
+          setConfirming(true);
+          const again = await signPool();
+          setConfirming(false);
+          if (m.protocolKeysFingerprint(m.deriveProtocolKeys(address, again)) !== print) {
+            throw new UnstableSignatureError();
+          }
+          await v.put(m.POOL_KEY_CHECK, print);
+        } else if (saved !== print) {
+          throw new m.PoolKeyMismatchError();
+        }
         setPool(
           await m.openPool({
             owner: address,
-            keys: m.deriveProtocolKeys(address, poolSig),
+            keys,
             walletClient,
             vault: { store: v, name: `pool/${address.toLowerCase()}` },
             ownAccount: true,
@@ -151,6 +186,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(e instanceof Error ? (e.message.split("\n")[0] ?? e.message) : String(e));
     } finally {
       unlocking$.current = false;
+      setConfirming(false);
       setUnlocking(false);
     }
   }, [address, walletClient, vault, pool]);
@@ -315,6 +351,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       vault: sameOwner ? vault : null,
       pool: sameOwner ? pool : null,
       unlocking,
+      confirming,
       error,
       transfers: sameOwner ? transfers : [],
       live,
@@ -333,6 +370,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       vault,
       pool,
       unlocking,
+      confirming,
       error,
       transfers,
       live,

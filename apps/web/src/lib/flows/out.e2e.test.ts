@@ -427,7 +427,7 @@ async function depositedAndApproved(hold = false, estimate = EST) {
   world.deposits.push({
     commitment,
     asset: NATIVE,
-    timestamp: nowSec - 25 * 3600,
+    timestamp: nowSec - 40 * 3600,
     txHash: t.facts.depositTx as Hex,
   });
   return { t, commitment, nowSec };
@@ -671,6 +671,27 @@ describe("bridge out, end to end", () => {
     expect(new Set(world.relayed.map((a) => a.toLowerCase())).size).toBe(1);
   });
 
+  it("waits a random delay after the gate opens, so the withdrawal's time can't be computed", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    expect(t.facts.releaseDelaySeconds).toBeGreaterThanOrEqual(3600);
+    expect(t.facts.releaseDelaySeconds).toBeLessThan(12 * 3600);
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    // The crowd filled up 10 minutes ago, well past the 24 h minimum age.
+    addLaterDeposits(5, nowSec - 600);
+    await tick(t.id); // gated
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.detail).toMatch(/random time/);
+    expect(world.quotes).toHaveLength(0);
+    // Once the delay is over it goes.
+    await saveTransfer(vault, {
+      ...r.transfer,
+      facts: { ...r.transfer.facts, releaseDelaySeconds: 300 },
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+  });
+
   it("quotes again before forwarding to a deposit address that has expired", async () => {
     const { t, commitment, nowSec } = await depositedAndApproved();
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
@@ -699,6 +720,39 @@ describe("bridge out, end to end", () => {
     expect(world.forwarded.get(r.transfer.facts.oneClickDepositAddress!.toLowerCase())).toBe(
       BigInt(amount!),
     );
+  });
+
+  it("holds the funds when the re-quote before the forward is below the user's floor", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id); // gated
+    await tick(t.id); // quoting
+    let r = await tick(t.id); // withdraw
+    expect(r.transfer.step).toBe("swapping");
+    const first = r.transfer.facts.oneClickDepositAddress!;
+    // The first deposit address is about to expire, and the rate has since fallen far below
+    // the floor the user agreed to.
+    await saveTransfer(vault, {
+      ...r.transfer,
+      facts: {
+        ...r.transfer.facts,
+        oneClickDeadline: new Date(Date.now() + 60_000).toISOString(),
+        minZecPerBnb: (10n ** 30n).toString(),
+      },
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    expect(r.transfer.facts.lowQuoteOut).toBeDefined();
+    expect(r.transfer.facts.oneClickDepositAddress).toBe(first);
+    expect(world.forwarded.size).toBe(0);
+    // The user accepts the lower rate; the next re-quote goes ahead and the forward follows.
+    const accepted = await acceptLowQuote(vault, r.transfer);
+    expect(accepted.facts.lowQuoteOut).toBeUndefined();
+    r = await tick(t.id);
+    expect(r.transfer.facts.oneClickDepositAddress).not.toBe(first);
+    r = await tick(t.id);
+    expect(r.transfer.facts.forwardTx).toBeDefined();
   });
 
   it("re-sends the saved forward after a crash between signing and sending", async () => {
@@ -1001,7 +1055,19 @@ describe("bridge out, end to end", () => {
     expect(world.quotes).toHaveLength(0);
   });
 
-  it("discards the transfer when the user declines the deposit in their wallet", async () => {
+  it("refuses an odd amount, which would pair the deposit with its withdrawal", async () => {
+    const send = vi.fn(() => Promise.resolve(hex(1)));
+    await expect(
+      startBridgeOut(
+        ctx(),
+        { amountWei: NOTE + 1_234n, zcashRecipient: ua.full, estimate: EST },
+        send,
+      ),
+    ).rejects.toThrow(/round amount/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sets the transfer aside when the user declines, keeping the secret in case it was sent", async () => {
     const send = vi.fn(() =>
       Promise.reject(Object.assign(new Error("User rejected the request."), { code: 4001 })),
     );
@@ -1009,7 +1075,10 @@ describe("bridge out, end to end", () => {
       startBridgeOut(ctx(), { amountWei: NOTE, zcashRecipient: ua.full, estimate: EST }, send),
     ).rejects.toThrow(/declined/);
     expect(await vault.list("transfer/")).toEqual([]);
-    expect(await vault.list("deposit/")).toEqual([]);
+    // A wallet can report a rejection after it broadcast: the deposit secret stays, archived,
+    // so the draft comes back (and can be ragequit) if the deposit lands.
+    expect(await vault.list("discarded/")).toHaveLength(1);
+    expect(await vault.list("deposit/")).toHaveLength(1);
   });
 
   it("adopts a deposit the wallet sent although the page never heard back", async () => {
@@ -1229,7 +1298,7 @@ describe("bridge out, end to end", () => {
     world.deposits.push({
       commitment,
       asset: PPUSDT,
-      timestamp: Math.floor(Date.now() / 1000) - 25 * 3600,
+      timestamp: Math.floor(Date.now() / 1000) - 40 * 3600,
       txHash: t.facts.depositTx as Hex,
     });
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
@@ -1347,7 +1416,7 @@ describe("bridge out, end to end", () => {
     world.deposits.push({
       commitment: t.facts.noteCommitment as Hex,
       asset: PPUSDT,
-      timestamp: Math.floor(Date.now() / 1000) - 25 * 3600,
+      timestamp: Math.floor(Date.now() / 1000) - 40 * 3600,
       txHash: t.facts.depositTx as Hex,
     });
     await tick(t.id);

@@ -132,7 +132,7 @@ export default function Landing() {
         id="how"
         label="How it works"
         title="Under, across, and out."
-        sub="Four steps each way. You sign once; the rest runs in your browser."
+        sub="Four steps each way. Your wallet signs to unlock and to deposit; your browser runs the rest."
       >
         <How />
       </Section>
@@ -155,7 +155,8 @@ export default function Landing() {
                 unlocks.
               </Point>
               <Point icon={<IconLayers />} title="Nothing new to trust">
-                Contracts and public protocols do the work. There is no Underpass server to log you.
+                Contracts and public protocols do the work. No Underpass server holds keys or funds;
+                its small quote relay sees only your IP and the request.
               </Point>
               <Point icon={<IconReturn />} title="Always recoverable">
                 If a deposit is declined, ragequit returns it. Refunds can be swept to any address.

@@ -29,7 +29,7 @@ The transfer page has everything about one transfer:
 
 - **Timeline** and actions, as on the Bridge page.
 - **Privacy receipt**: each public event the transfer has left and what an observer could pair it with. See [The privacy receipt](/privacy/receipt).
-- **On-chain proof**: every step with its explorer link, and **Copy as table** for sharing. See [Verify a transfer](/guides/verify).
+- **On-chain proof** (closed until you choose **Show**): every step with its explorer link, and **Copy as table**, which asks you to confirm because it links your deposit to your payout. See [Verify a transfer](/guides/verify).
 - **Details**: the quote, the Zcash recipient, the relayer fee and when the transfer started.
 
 ## Status lines you may see

@@ -11,7 +11,7 @@ const EXPLAIN: Record<string, string> = {
   awaiting_asp: "Often hours; can take up to 7 days.",
   gated: `Pays out after ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits and ${String(
     ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
-  )} h, so it hides in a crowd.`,
+  )} h, then a random 1–12 h, so it hides in a crowd.`,
   funding: "Send the ZEC below.",
   swapping: "Usually a few minutes.",
   quoting: "A moment.",

@@ -1,4 +1,10 @@
-import { countLaterDeposits, evaluateGate, type GateRule, type PoolDepositEvent } from "./gate";
+import {
+  countLaterDeposits,
+  evaluateGate,
+  releaseWaitSeconds,
+  type GateRule,
+  type PoolDepositEvent,
+} from "./gate";
 import { ANONYMITY_GATE_DEFAULTS } from "./pool";
 
 /**
@@ -44,6 +50,8 @@ export type Watch = {
   ownLater?: number[];
   /** The user chose to go once the ASP approves, so only the review is waited on. */
   fast?: boolean;
+  /** The transfer's random wait after the gate opens, in seconds (see releaseDelaySeconds). */
+  releaseDelay?: number;
 };
 
 export function buildPoolTick(
@@ -115,12 +123,25 @@ export function evaluateWatch(
   later = Math.max(0, later - own);
   if (sameAsset && watch.depositedAt < tick.since) later = Math.max(later, rule.minLaterDeposits);
   const gate = evaluateGate(watch.depositedAt, later, now, watch.fast ? FAST_RULE : rule);
+  // Once the gate is open, the transfer still waits its own random delay before it goes.
+  let secondsNeeded = gate.secondsNeeded;
+  if (sameAsset && gate.ready && !watch.fast && watch.releaseDelay) {
+    const ownTimes = [...(watch.ownLater ?? [])];
+    const times = tick.deposits.filter((ts) => {
+      if (ts <= watch.depositedAt) return false;
+      const i = ownTimes.indexOf(ts);
+      if (i < 0) return true;
+      ownTimes.splice(i, 1);
+      return false;
+    });
+    secondsNeeded = releaseWaitSeconds(watch.depositedAt, times, now, watch.releaseDelay, rule);
+  }
   return {
     watch,
-    ready: sameAsset && gate.ready,
+    ready: sameAsset && gate.ready && secondsNeeded === 0,
     laterDeposits: later,
     depositsNeeded: gate.depositsNeeded,
-    secondsNeeded: gate.secondsNeeded,
+    secondsNeeded,
   };
 }
 

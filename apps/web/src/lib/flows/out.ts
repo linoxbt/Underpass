@@ -3,7 +3,9 @@ import {
   applyEvent,
   bridgeOutQuote,
   confidentialAccountId,
-  countLaterDeposits,
+  laterDepositTimes,
+  pickReleaseDelaySeconds,
+  releaseWaitSeconds,
   depositRatePerDay,
   estimateGateWait,
   ownCommitments,
@@ -135,6 +137,10 @@ export type SendTx = (tx: PreparedTransaction) => Promise<Hex>;
  * public by design; the privacy comes from the withdrawal the pool later makes on its own.
  * See `lib/deposit.ts` for why the note is saved before the wallet sends anything.
  */
+/** The grids bridge-out amounts must sit on (BNB in wei, USDT in its 18-decimal unit). */
+export const ROUND_BNB = 10n ** 16n;
+export const ROUND_USDT = 10n ** 18n;
+
 export async function startBridgeOut(
   ctx: OutContext,
   input: {
@@ -151,6 +157,15 @@ export async function startBridgeOut(
   sendTx: SendTx,
 ): Promise<OutTransfer> {
   const usdt = input.payToken === "USDT";
+  // The withdrawal is the deposit less a fee, so a distinctive amount would pair them.
+  // Round amounts only: 0.01 BNB steps, or whole dollars.
+  if (input.amountWei % (usdt ? ROUND_USDT : ROUND_BNB) !== 0n) {
+    throw new Error(
+      usdt
+        ? "Use a whole-dollar amount: an odd amount pairs your deposit with its withdrawal."
+        : "Use a round amount (0.01 BNB steps): an odd amount pairs your deposit with its withdrawal.",
+    );
+  }
   // Payouts go to shielded receivers only, whatever the caller passed.
   const zcashRecipient = shieldedPayoutAddress(input.zcashRecipient, network.network);
   const floor = input.estimate && rateFloor(input.estimate.zecOut, input.estimate.swapIn);
@@ -163,6 +178,7 @@ export async function startBridgeOut(
     minZecPerBnb: floor.toString(),
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
     ...(input.fast ? { fastMode: true } : {}),
+    releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
     ...(usdt ? { payToken: "USDT" as const, usdtIn: input.amountWei.toString() } : {}),
   });
   if (usdt && (await usdtBalance(ctx.owner, walletPublicClient)) < input.amountWei) {
@@ -196,7 +212,10 @@ export async function startBridgeOut(
     hash = await sendDeposit(ctx, record, sendTx);
   } catch (e) {
     if (declined(e)) {
-      await discardTransfer(ctx.vault, t.id);
+      // Archived, not deleted: a wallet that reports a rejection after it broadcast would
+      // otherwise lose the deposit secret, and with it the only way to ragequit the note.
+      // The draft comes back by itself if the deposit shows up in the pool.
+      await archiveDraft(ctx.vault, t);
       throw new Error(
         `You declined the ${usdt ? "USDT approval or deposit" : "deposit"} in your wallet. No funds went into the pool.`,
       );
@@ -477,8 +496,30 @@ async function advanceBridgeOutStep(
         if (!dep) return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP snapshot" };
         const nowSec = Math.floor(Date.now() / 1000);
         const own = ownCommitments(await loadTransfers(ctx.vault));
-        const later = countLaterDeposits(activity.deposits, dep.asset, dep.timestamp, own);
+        const times = laterDepositTimes(activity.deposits, dep.asset, dep.timestamp, own);
+        const later = times.length;
         const gate = evaluateGate(dep.timestamp, later, nowSec, ANONYMITY_GATE_DEFAULTS);
+        if (gate.ready && !t.facts.fastMode) {
+          // The gate opens at a moment anyone can compute from public data. Going then would
+          // pair the withdrawal with this deposit, so it waits its own random delay first.
+          const delay = t.facts.releaseDelaySeconds;
+          if (delay === undefined) {
+            // A transfer started before the delay existed gets one now.
+            const drawn = {
+              ...t.facts,
+              releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
+            };
+            return save({ ...t, facts: drawn, updatedAt: Date.now() }, { waitMs: SECOND });
+          }
+          const wait = releaseWaitSeconds(dep.timestamp, times, nowSec, delay);
+          if (wait > 0) {
+            return {
+              transfer: t,
+              waitMs: Math.min(wait * 1000, 5 * MINUTE),
+              detail: `Gate open. Leaves at a random time, in about ${duration(wait)}, so its timing can't be matched to your deposit`,
+            };
+          }
+        }
         if (gate.ready || t.facts.fastMode) {
           // The ASP can withdraw an approval during the wait; check before spending.
           const note = await pooled(ctx, async () => {
@@ -556,6 +597,7 @@ async function advanceBridgeOutStep(
           resumeWithdrawing({
             noteSpent: note?.status === "SPENT",
             oneTimeBalance,
+            expected: BigInt(t.facts.amountIn ?? "0"),
             sinceQuoteMs: Date.now() - quotedAt,
           })
         ) {
@@ -716,7 +758,13 @@ export async function goFast(vault: Vault, given: OutTransfer): Promise<OutTrans
  * it, and the next quote goes ahead if the rate hasn't fallen further.
  */
 export async function acceptLowQuote(vault: Vault, t: OutTransfer): Promise<OutTransfer> {
-  if (t.step !== "quoting" || !t.facts.lowQuoteOut || !t.facts.lowQuoteIn) {
+  // At quoting nothing is withdrawn yet; at swapping the funds wait on the one-time address
+  // because the re-quote before the forward came in under the floor.
+  if (
+    (t.step !== "quoting" && t.step !== "swapping") ||
+    !t.facts.lowQuoteOut ||
+    !t.facts.lowQuoteIn
+  ) {
     throw new Error("There is no quote waiting for your OK.");
   }
   const floor = acceptedFloor(BigInt(t.facts.lowQuoteOut), BigInt(t.facts.lowQuoteIn));
@@ -936,10 +984,27 @@ async function forwardAndTrack(
       // with the same one-time key, for the same amount.
       const deadline = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
       if (!Number.isFinite(deadline) || deadline - Date.now() < FORWARD_MIN_QUOTE_LIFE_MS) {
-        return save(await requoteForward(t, key, value), {
-          waitMs: SECOND,
-          detail: "Quote expired before the forward; quoted again",
-        });
+        try {
+          return save(await requoteForward(t, key, value), {
+            waitMs: SECOND,
+            detail: "Quote expired before the forward; quoted again",
+          });
+        } catch (e) {
+          if (!(e instanceof RateBelowFloor)) throw e;
+          const low = {
+            ...t,
+            facts: {
+              ...t.facts,
+              lowQuoteOut: e.amountOut.toString(),
+              lowQuoteIn: e.swapIn.toString(),
+            },
+            updatedAt: Date.now(),
+          };
+          return save(low, {
+            waitMs: 15 * MINUTE,
+            detail: `1Click now offers ${fmtZec(e.amountOut.toString(), 4)} ZEC, below your floor of ${fmtZec(e.minOut.toString(), 4)}. Waiting for a better rate or your OK.`,
+          });
+        }
       }
       // Sign, save, then send: a reload after this point finds the bytes and the hash.
       // At the price just checked against the balance, so the forward pays for itself.
@@ -1101,10 +1166,19 @@ async function requoteForward(
     }),
   );
   if (!q.depositAddress || !q.deadline) throw new Error("1Click returned no deposit address.");
+  // The same floor as the first quote: nothing is forwarded at a rate below the one the user
+  // agreed to. The funds wait on the one-time address for a better rate or the user's OK.
+  const floor = t.facts.minZecPerBnb ? BigInt(t.facts.minZecPerBnb) : 0n;
+  if (floor > 0n && q.amountOut < minOutAt(amountWei, floor)) {
+    throw new RateBelowFloor(q.amountOut, amountWei, minOutAt(amountWei, floor));
+  }
+  const facts = { ...t.facts };
+  delete facts.lowQuoteOut;
+  delete facts.lowQuoteIn;
   return {
     ...t,
     facts: {
-      ...t.facts,
+      ...facts,
       oneClickDepositAddress: q.depositAddress,
       oneClickDeadline: q.deadline,
       amountOut: q.amountOut.toString(),
@@ -1378,16 +1452,4 @@ async function settleOutExit(
     return [outExitFailed(t, "The relayer never sent the withdrawal; the deposit is unspent.")];
   }
   return [t, { waitMs: 30 * SECOND, detail: "Waiting for the relayed withdrawal" }];
-}
-
-/**
- * Retry a failed transfer. A held payout that hit its attempt limit gets a fresh set of
- * attempts, since the user asked for it.
- */
-export function retryOut(t: OutTransfer): OutTransfer {
-  const next = applyEvent(t, "retry", Date.now());
-  if (next.step !== "holding") return next;
-  const facts = { ...next.facts };
-  delete facts.payoutAttempts;
-  return { ...next, facts };
 }

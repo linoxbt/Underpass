@@ -102,36 +102,73 @@ function Receipt({ t }: { t: Transfer }) {
 function Evidence({ t }: { t: Transfer }) {
   const rows = evidenceRows(t);
   const [copied, setCopied] = useState(false);
+  const [asking, setAsking] = useState(false);
   if (rows.length === 0) return null;
+  const copy = () => {
+    setAsking(false);
+    void navigator.clipboard?.writeText(evidenceMarkdown(t)).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+  // Closed by default: open, it shows the deposit next to the payout, which is the link the
+  // bridge exists to hide, to anyone looking at the screen.
   return (
     <Card>
-      <div className="mb-2 flex items-baseline justify-between">
-        <p className="eyebrow">On-chain proof</p>
-        <button
-          type="button"
-          className="text-xs text-ember-light underline-offset-4 hover:underline"
-          onClick={() => {
-            void navigator.clipboard?.writeText(evidenceMarkdown(t)).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            });
-          }}
-        >
-          {copied ? "Copied" : "Copy as table"}
-        </button>
-      </div>
-      {rows.map((r) => (
-        <Row
-          key={r.step}
-          k={
-            <>
-              {r.step} <span className="text-faint">· {r.chain}</span>
-            </>
-          }
-          v={r.url ? <ExtLink href={r.url}>{short(r.ref)}</ExtLink> : short(r.ref)}
-        />
-      ))}
-      <p className="mt-3 text-xs text-faint">Sharing this table links these steps together.</p>
+      <details className="group">
+        <summary className="eyebrow flex cursor-pointer list-none items-center justify-between">
+          On-chain proof
+          <span className="text-faint group-open:hidden">Show</span>
+          <span className="hidden text-faint group-open:inline">Hide</span>
+        </summary>
+        <p className="mt-2 text-xs text-ember-light">
+          These links tie your deposit to your payout. Don&apos;t share or screenshot them.
+        </p>
+        <div className="mt-2">
+          {rows.map((r) => (
+            <Row
+              key={r.step}
+              k={
+                <>
+                  {r.step} <span className="text-faint">· {r.chain}</span>
+                </>
+              }
+              v={r.url ? <ExtLink href={r.url}>{short(r.ref)}</ExtLink> : short(r.ref)}
+            />
+          ))}
+        </div>
+        {asking ? (
+          <div role="alertdialog" aria-label="Copy the proof table" className="mt-3 text-sm">
+            <p className="text-dim">
+              Anyone you give this table can see which deposit paid which payout.
+            </p>
+            <div className="mt-2 flex gap-4">
+              <button
+                type="button"
+                className="text-ember-light underline-offset-4 hover:underline"
+                onClick={copy}
+              >
+                Copy anyway
+              </button>
+              <button
+                type="button"
+                className="text-faint hover:text-fg"
+                onClick={() => setAsking(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="mt-3 text-xs text-faint underline-offset-4 hover:underline"
+            onClick={() => setAsking(true)}
+          >
+            {copied ? "Copied" : "Copy as table"}
+          </button>
+        )}
+      </details>
     </Card>
   );
 }

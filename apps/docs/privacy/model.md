@@ -29,17 +29,18 @@
 
 Beyond what is public on-chain:
 
-| Service                   | Sees                                                                                                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1Click (NEAR Intents)** | Which one-time BNB address paid which Zcash address (bridge out), or which Zcash payment funded which one-time address (bridge in). Not your BNB wallet.   |
-| **0xbow relayer**         | The withdrawal's recipient (a one-time address or your exit address) and your IP address. Not who deposited.                                               |
-| **0xbow ASP**             | Deposits, which are public anyway. It reviews them.                                                                                                        |
-| **BNB Chain RPCs**        | Your IP address and which addresses your browser asks about.                                                                                               |
-| **Netlify (site host)**   | Your IP address and which pages you load.                                                                                                                  |
-| **Underpass**             | Only if you turn on [ready notifications](/guides/notifications): that a device subscribed, when, and from which IP address. Never which deposit is yours. |
+| Service                     | Sees                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1Click (NEAR Intents)**   | Which one-time BNB address paid which Zcash address (bridge out), or which Zcash payment funded which one-time address (bridge in). Not your BNB wallet or your IP address: your requests reach it through the Underpass relay.                                                                                                                                              |
+| **0xbow relayer**           | The withdrawal's recipient (a one-time address or your exit address) and your IP address. Not who deposited.                                                                                                                                                                                                                                                                 |
+| **0xbow ASP**               | Deposits, which are public anyway. It reviews them.                                                                                                                                                                                                                                                                                                                          |
+| **BNB Chain RPCs**          | Your IP address and which addresses your browser asks about.                                                                                                                                                                                                                                                                                                                 |
+| **Netlify (site host)**     | Your IP address and which pages you load.                                                                                                                                                                                                                                                                                                                                    |
+| **Underpass relays**        | Every 1Click quote and status check, and every USDT exit quote, passes through small Underpass functions on Netlify that add the partner key. They see your IP address next to the addresses in each request (your Zcash address, the one-time address, the 1Click deposit address), and Netlify's request logs keep the request paths for a while. They store nothing else. |
+| **Underpass notifications** | Only if you turn on [ready notifications](/guides/notifications): that a device subscribed, when, and from which IP address. Never which deposit is yours.                                                                                                                                                                                                                   |
 
 ::: tip Hide your IP address too
-Your browser talks to the RPCs, the ASP, the relayer and 1Click directly. If your IP address matters, use a VPN or Tor.
+Your browser talks to the RPCs, the ASP and the relayer directly, and to 1Click through the Underpass relay. If your IP address matters, use a VPN or Tor.
 :::
 
 ## Two RPCs, kept apart

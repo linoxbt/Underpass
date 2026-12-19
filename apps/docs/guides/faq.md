@@ -4,7 +4,7 @@
 
 ### Is Underpass custodial?
 
-No. Underpass is a static website. Keys are made and kept in your browser, encrypted with your wallet's signature, and every transaction is signed in your browser or wallet. There is no Underpass server that holds funds or keys.
+No. Keys are made and kept in your browser, encrypted with your wallet's signature, and every transaction is signed in your browser or wallet. No Underpass server holds funds or keys. Underpass does run a few small functions: a relay for 1Click quotes and status checks (it adds the partner key), a USDT exit quote relay, pool statistics, and optional notifications. The relays see your IP address and the addresses they forward.
 
 ### Is it a "privacy bridge"?
 

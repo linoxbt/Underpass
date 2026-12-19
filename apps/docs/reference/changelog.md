@@ -1,6 +1,18 @@
 # Changelog
 
-## December 20, 2026
+## December 20, 2026 (later)
+
+- **A random wait after the gate.** The moment a deposit's gate opens can be worked out from public data, so a withdrawal at that moment paired itself with its deposit. Each transfer now waits a random 1 to 12 hours after its gate opens, drawn when it starts. Notifications wait for the same moment. See [A random wait after the gate opens](/privacy/anonymity-gate#a-random-wait-after-the-gate-opens).
+- **Round amounts for bridge out.** Steps of 0.01 BNB, or whole dollars of USDT, since the withdrawal carries the deposit's amount. **Max** rounds down.
+- **The proof is closed by default.** **On-chain proof** opens on **Show**, and **Copy as table** asks first: it links your deposit to your payout.
+- **Unlock checks your wallet signs the same way.** The first unlock asks for each signature twice and compares them. Later unlocks check your pool keys against a fingerprint in your vault, so a wallet that changed can't deposit into an account it couldn't spend from.
+- **"1,5" means 1.5.** Amount fields read a comma as a decimal point, as phone keyboards in many countries type it. Before, "1,5" became 15.
+- **No double payment after a dropped WalletConnect session.** If NoirWallet's session ended during a payment, the app offered **Send ZEC** again although the ZEC might have gone. It now keeps checking 1Click instead.
+- **The swap's rate floor holds on a re-quote.** A quote that expired before the forward is replaced only at a rate at or above your floor; below it, the BNB waits on the one-time address for a better rate or your OK.
+- **Dust can't fake a withdrawal.** Only the spent note, or the full quoted amount on the one-time address, counts as the withdrawal landing.
+- **A declined deposit keeps its secret.** If a wallet reports a rejection after it sent the deposit, the draft comes back when the deposit lands, and can still be ragequit.
+- **A held bridge in can be retried.** **Try again** gives the release a fresh set of attempts, and the one-time key is offered so you can withdraw the held ZEC yourself.
+- **Clearer about what Underpass runs.** The site, docs and FAQ now say that a small relay forwards 1Click and LI.FI requests and sees your IP address, instead of calling Underpass a static site with no server.
 
 - **Clearer waiting.** The current step shows what to expect ("Often hours; can take up to 7 days") and how long it has been there ("3 h so far"), instead of repeating its own name. _Waiting for the anonymity set_ is now _Waiting for more deposits_.
 - **Privacy: Full or Fast.** The **FAST** pill became a **Privacy** choice in the summary: **Full** waits for 5 more deposits and 24 hours, **Fast** goes once the ASP approves. On bridge in it appears once you name a delivery address.

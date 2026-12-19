@@ -10,7 +10,9 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   BACKUP_FORMAT,
+  signaturesMatch,
   Vault,
+  vaultExists,
   VaultKeyMismatchError,
   vaultSecret,
   vaultUnlockMessage,
@@ -83,6 +85,35 @@ describe("vaultSecret", () => {
   it("uses any other signature (EIP-1271 and the like) as is", () => {
     const blob: Hex = `0x${"ab".repeat(97)}`;
     expect(vaultSecret(blob)).toEqual(new Uint8Array(97).fill(0xab));
+  });
+});
+
+describe("signaturesMatch and vaultExists", () => {
+  it("treats a repeat signature, and its other s form, as the same", async () => {
+    const { sig } = await wallet();
+    expect(signaturesMatch(sig, sig)).toBe(true);
+    const p = parseSignature(sig);
+    const flipped = serializeSignature({
+      r: p.r,
+      s: `0x${(N - BigInt(p.s)).toString(16).padStart(64, "0")}`,
+      yParity: p.yParity === 0 ? 1 : 0,
+    });
+    expect(signaturesMatch(sig, flipped)).toBe(true);
+  });
+
+  it("tells two different signatures apart", async () => {
+    const a = await wallet();
+    const b = await wallet();
+    expect(signaturesMatch(a.sig, b.sig)).toBe(false);
+  });
+
+  it("knows whether this browser has a vault for an owner without unlocking it", async () => {
+    const { owner, sig } = await wallet();
+    expect(await vaultExists(owner)).toBe(false);
+    await Vault.open(owner, sig);
+    expect(await vaultExists(owner)).toBe(true);
+    const other = await wallet();
+    expect(await vaultExists(other.owner)).toBe(false);
   });
 });
 

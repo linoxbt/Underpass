@@ -116,11 +116,13 @@ export async function broadcast(raw: Hex): Promise<void> {
  * Zcash wallet errors that mean the payment certainly did not go out: the user declined, or
  * the wallet refused the request before signing. Anything else (a timeout, a provider error)
  * may have been sent, so the app keeps checking 1Click instead of offering to pay again.
+ * WALLET_NOT_CONNECTED is not on the list: the WalletConnect adapter also raises it after the
+ * wallet has answered, when the session changed during the request, so the ZEC may be gone.
+ * The caller checks the connection before asking instead.
  */
 const ZCASH_NOT_SENT = new Set([
   "USER_REJECTED",
   "WALLET_NOT_FOUND",
-  "WALLET_NOT_CONNECTED",
   "INVALID_INPUT",
   "UNSUPPORTED_METHOD",
   "UNSUPPORTED_CHAIN",

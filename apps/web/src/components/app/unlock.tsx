@@ -53,7 +53,11 @@ export function RequireUnlock({
           disabled={s.unlocking}
           onClick={() => void s.unlock()}
         >
-          {s.unlocking ? "Sign in your wallet…" : "Unlock"}
+          {s.unlocking
+            ? s.confirming
+              ? "Sign once more to confirm…"
+              : "Sign in your wallet…"
+            : "Unlock"}
         </button>
         {s.error && <p className="mt-4 text-sm text-bad">{s.error}</p>}
       </Card>

@@ -8,7 +8,7 @@ Connect any wallet that RainbowKit supports: MetaMask, Rabby, Trust Wallet, Coin
 
 ### Two signatures to unlock
 
-The first time you choose **Unlock** in a browser, your wallet asks for two signatures. Neither sends a transaction or costs gas.
+Each time you choose **Unlock**, your wallet asks for two signatures. Neither sends a transaction or costs gas. The very first time, it asks for each one twice (four prompts): Underpass compares the pairs to make sure your wallet signs the same way every time, before anything is stored.
 
 | Signature                    | What it is for                                                                                        |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,7 @@ Because the keys come from signatures, the same wallet always produces the same 
 
 ### Regular wallets only
 
-The wallet must be an EOA, a regular wallet with a private key. Smart-contract wallets (Safe, Argent and other ERC-1271 wallets) and some MPC wallets can produce a different signature each time, which would make your vault unreadable on the next visit. Underpass checks this and refuses such wallets with a clear message. EIP-7702 accounts, which are EOAs with delegated code, are supported.
+The wallet must be an EOA, a regular wallet with a private key. Smart-contract wallets (Safe, Argent and other ERC-1271 wallets) and some MPC wallets can produce a different signature each time, which would make your vault unreadable on the next visit. Underpass checks this and refuses such wallets with a clear message: on first use by signing each message twice and comparing, and on every later unlock by comparing your pool keys with a fingerprint saved in your vault. A mismatch stops the unlock before any deposit, so you can't put funds into an account you couldn't spend from. EIP-7702 accounts, which are EOAs with delegated code, are supported.
 
 ### The first deposit registers your account
 

@@ -2,9 +2,9 @@
 
 import {
   ANONYMITY_GATE_DEFAULTS,
-  applyEvent,
   checkExitRecipient,
   needsSweep,
+  retryTransfer,
   type InTransfer,
   type OutTransfer,
   type Transfer,
@@ -24,7 +24,6 @@ import {
   goFast,
   ragequitOut,
   resumeDraftDeposit,
-  retryOut,
   withdrawOutTo,
 } from "@/lib/flows/out";
 import { withTransferLock } from "@/lib/locks";
@@ -408,8 +407,8 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() =>
             run(async () => {
-              // Bridge out clears its payout attempt count when it resumes a held payout.
-              const n = t.direction === "out" ? retryOut(t) : applyEvent(t, "retry", Date.now());
+              // A held payout, either way, gets a fresh set of attempts.
+              const n = retryTransfer(t);
               await saveTransfer(vault, n);
               return n;
             })
@@ -417,7 +416,7 @@ export function TransferActions({ t }: { t: Transfer }) {
         >
           Try again from “{t.resumeStep}”
         </button>
-        {t.direction === "out" && (t.resumeStep === "holding" || t.resumeStep === "paying_out")
+        {t.resumeStep === "holding" || t.resumeStep === "paying_out"
           ? keyReveal(
               <>
                 Your ZEC is held on NEAR&apos;s private shard for{" "}
@@ -532,7 +531,11 @@ export function TransferActions({ t }: { t: Transfer }) {
         )}
       </>
     );
-  } else if (t.direction === "out" && t.step === "quoting" && t.facts.lowQuoteOut) {
+  } else if (
+    t.direction === "out" &&
+    (t.step === "quoting" || (t.step === "swapping" && !t.facts.forwardTx)) &&
+    t.facts.lowQuoteOut
+  ) {
     body = (
       <>
         <Notice tone="warn">

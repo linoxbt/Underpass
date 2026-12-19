@@ -9,18 +9,24 @@ export const WITHDRAW_GRACE_MS = 10 * 60_000;
 export type WithdrawingCheck = {
   /** The pool reports the note as spent. */
   noteSpent: boolean;
-  /** Wei on the one-time address; only the withdrawal pays it. */
+  /** What the one-time address holds now (wei, or USDT units for a USDT transfer). */
   oneTimeBalance: bigint;
+  /**
+   * What the withdrawal pays there for the swap (the quoted amount in). Anyone can send dust
+   * to the address, so only a balance that covers this counts as the withdrawal landing.
+   */
+  expected: bigint;
   /** Milliseconds since the quote was accepted and the relay request sent. */
   sinceQuoteMs: number;
 };
 
 /**
- * A withdrawal found in flight after a reload. Funds on the one-time address prove it landed
- * even if note discovery lags; otherwise the relayer gets a grace period before a new quote.
+ * A withdrawal found in flight after a reload. The spent note, or the quoted amount on the
+ * one-time address, proves it landed even if note discovery lags. A smaller balance proves
+ * nothing (anyone can send dust), so the relayer gets a grace period before a new quote.
  */
 export function resumeWithdrawing(c: WithdrawingCheck): "confirmed" | "wait" | "failed" {
-  if (c.noteSpent || c.oneTimeBalance > 0n) return "confirmed";
+  if (c.noteSpent || (c.expected > 0n && c.oneTimeBalance >= c.expected)) return "confirmed";
   if (c.sinceQuoteMs < WITHDRAW_GRACE_MS) return "wait";
   return "failed";
 }

@@ -27,7 +27,7 @@ import { evidenceRows } from "@/lib/evidence";
 import { exitKnown } from "@/lib/flows/exit";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { ago, duration, fmtBnb, fmtZec, fmtOutIn, short } from "@/lib/format";
+import { ago, cleanAmountInput, duration, fmtBnb, fmtZec, fmtOutIn, short } from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { network } from "@/lib/network";
 import { usePoolNumbers } from "@/lib/pool-stats";
@@ -144,8 +144,10 @@ function Bridge() {
     : balance.data && balance.data.value > gasRoom
       ? balance.data.value - gasRoom
       : 0n;
-  // A distinctive amount pairs a deposit with its withdrawal; round amounts blend in.
-  const distinctive = wei !== null && amountOk && wei % (usdtIn ? 10n ** 18n : 10n ** 16n) !== 0n;
+  // A distinctive amount pairs a deposit with its withdrawal; round amounts blend in. Bridge
+  // out requires them: its withdrawal is the deposit less a fee, so the amount carries over.
+  const roundGrid = usdtIn ? 10n ** 18n : 10n ** 16n;
+  const distinctive = wei !== null && amountOk && wei % roundGrid !== 0n;
 
   const to = recipient || z.shieldedAddress || "";
   const payout = useMemo(() => {
@@ -232,11 +234,20 @@ function Bridge() {
       run: () => switchChain({ chainId: network.bsc.id }),
     };
   else if (!s.vault)
-    action = { label: s.unlocking ? "Sign in your wallet…" : "Unlock", run: () => void s.unlock() };
+    action = {
+      label: s.unlocking
+        ? s.confirming
+          ? "Sign once more to confirm…"
+          : "Sign in your wallet…"
+        : "Unlock",
+      run: () => void s.unlock(),
+    };
   else if (wei === null) action = { label: amount ? "Enter a valid amount" : "Enter an amount" };
   else if (!amountOk) action = { label: `Minimum ${formatAmount(min, BNB_DECIMALS)} ${inUnit}` };
   else if (insufficient) action = { label: `Not enough ${inUnit}` };
   else if (noGas) action = { label: "Not enough BNB for gas" };
+  else if (dir === "out" && distinctive)
+    action = { label: usdtIn ? "Use a whole-dollar amount" : "Use a round amount (0.01 steps)" };
   else if (dir === "out" && !payout.address)
     action = { label: payout.bad ? "Shielded address only" : "Enter a Zcash address" };
   else if (dir === "out" && !s.pool && network.privacyPools)
@@ -327,7 +338,9 @@ function Bridge() {
           <button
             type="button"
             className="hover:text-fg"
-            onClick={() => setAmount(formatAmount(maxOut, BNB_DECIMALS, usdtIn ? 2 : 4))}
+            onClick={() =>
+              setAmount(formatAmount(maxOut - (maxOut % roundGrid), BNB_DECIMALS, usdtIn ? 0 : 2))
+            }
             aria-label="Use maximum amount"
           >
             Balance{" "}
@@ -345,7 +358,7 @@ function Bridge() {
         aria-label={`${side === "From" ? inUnit : "BNB"} amount`}
         inputMode="decimal"
         value={amount}
-        onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
+        onChange={(e) => setAmount(cleanAmountInput(e.target.value))}
         className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none"
       />
       {side === "From" && usdtOffered ? (
@@ -529,7 +542,7 @@ function Bridge() {
                     fast ? (
                       <span className="text-ember-light">ASP review · smaller crowd</span>
                     ) : (
-                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
+                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h + random 1–12 h`
                     )
                   }
                 />
@@ -730,9 +743,15 @@ function ProofLinks({ t }: { t: Transfer }) {
   const rows = evidenceRows(t);
   if (rows.length === 0) return null;
   return (
-    <div className="mt-2 rounded-2xl border border-line px-4 py-3">
-      <p className="eyebrow mb-1.5">On-chain proof</p>
-      <ul className="space-y-1 text-sm">
+    // Closed by default, so the deposit and the payout aren't side by side on screen.
+    <details className="group mt-2 rounded-2xl border border-line px-4 py-3">
+      <summary className="eyebrow flex cursor-pointer list-none items-center justify-between">
+        On-chain proof
+        <span className="text-faint group-open:hidden">Show</span>
+        <span className="hidden text-faint group-open:inline">Hide</span>
+      </summary>
+      <p className="mt-1.5 text-xs text-ember-light">These link your deposit to your payout.</p>
+      <ul className="mt-1.5 space-y-1 text-sm">
         {rows.map((r) => (
           <li key={r.step} className="flex justify-between gap-4">
             <span className="text-faint">
@@ -753,7 +772,7 @@ function ProofLinks({ t }: { t: Transfer }) {
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }
 

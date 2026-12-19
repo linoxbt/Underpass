@@ -66,7 +66,10 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
   return rows;
 }
 
-/** A markdown table of a transfer's evidence, ready to paste into a submission. */
+/**
+ * A markdown table of a transfer's evidence. It links the deposit to the payout, so the app
+ * only copies it after the user confirms they mean to reveal that.
+ */
 export function evidenceMarkdown(t: Transfer): string {
   const f = t.facts;
   const what =

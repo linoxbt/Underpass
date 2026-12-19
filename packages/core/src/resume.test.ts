@@ -8,27 +8,56 @@ import {
 
 describe("resumeWithdrawing", () => {
   it("confirms when the pool reports the note spent", () => {
-    expect(resumeWithdrawing({ noteSpent: true, oneTimeBalance: 0n, sinceQuoteMs: 0 })).toBe(
-      "confirmed",
-    );
+    expect(
+      resumeWithdrawing({ noteSpent: true, oneTimeBalance: 0n, expected: 100n, sinceQuoteMs: 0 }),
+    ).toBe("confirmed");
   });
   it("confirms when funds reached the one-time address before discovery caught up", () => {
-    expect(resumeWithdrawing({ noteSpent: false, oneTimeBalance: 1n, sinceQuoteMs: 0 })).toBe(
-      "confirmed",
-    );
+    expect(
+      resumeWithdrawing({
+        noteSpent: false,
+        oneTimeBalance: 100n,
+        expected: 100n,
+        sinceQuoteMs: 0,
+      }),
+    ).toBe("confirmed");
+  });
+  it("does not take dust someone sent to the one-time address as the withdrawal", () => {
+    expect(
+      resumeWithdrawing({ noteSpent: false, oneTimeBalance: 1n, expected: 100n, sinceQuoteMs: 0 }),
+    ).toBe("wait");
+    expect(
+      resumeWithdrawing({
+        noteSpent: false,
+        oneTimeBalance: 1n,
+        expected: 100n,
+        sinceQuoteMs: WITHDRAW_GRACE_MS,
+      }),
+    ).toBe("failed");
+  });
+  it("needs the spent note when the quoted amount is unknown", () => {
+    expect(
+      resumeWithdrawing({ noteSpent: false, oneTimeBalance: 5n, expected: 0n, sinceQuoteMs: 0 }),
+    ).toBe("wait");
   });
   it("waits while the relayer may still land it", () => {
     expect(
       resumeWithdrawing({
         noteSpent: false,
         oneTimeBalance: 0n,
+        expected: 100n,
         sinceQuoteMs: WITHDRAW_GRACE_MS - 1,
       }),
     ).toBe("wait");
   });
   it("gives up once the grace period is over", () => {
     expect(
-      resumeWithdrawing({ noteSpent: false, oneTimeBalance: 0n, sinceQuoteMs: WITHDRAW_GRACE_MS }),
+      resumeWithdrawing({
+        noteSpent: false,
+        oneTimeBalance: 0n,
+        expected: 100n,
+        sinceQuoteMs: WITHDRAW_GRACE_MS,
+      }),
     ).toBe("failed");
   });
 });

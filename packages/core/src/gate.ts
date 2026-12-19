@@ -27,13 +27,73 @@ export function countLaterDeposits(
   after: number,
   own: ReadonlySet<bigint> = new Set(),
 ): number {
+  return laterDepositTimes(deposits, asset, after, own).length;
+}
+
+/** The times of the deposits {@link countLaterDeposits} counts, oldest first. */
+export function laterDepositTimes(
+  deposits: readonly PoolDepositEvent[],
+  asset: string,
+  after: number,
+  own: ReadonlySet<bigint> = new Set(),
+): number[] {
   const a = asset.toLowerCase();
-  return deposits.filter(
-    (d) =>
-      d.asset.toLowerCase() === a &&
-      d.timestamp > after &&
-      !(d.commitment !== undefined && own.has(d.commitment)),
-  ).length;
+  return deposits
+    .filter(
+      (d) =>
+        d.asset.toLowerCase() === a &&
+        d.timestamp > after &&
+        !(d.commitment !== undefined && own.has(d.commitment)),
+    )
+    .map((d) => d.timestamp)
+    .sort((x, y) => x - y);
+}
+
+/**
+ * When the gate opened, in Unix seconds: the later of the minimum age and the deposit that
+ * completed the crowd. `null` while it is still shut. Anyone can work this out from public
+ * data, which is why the release waits a further random delay after it.
+ */
+export function gateOpenedAt(
+  depositedAt: number,
+  laterTimes: readonly number[],
+  rule: GateRule = ANONYMITY_GATE_DEFAULTS,
+): number | null {
+  const aged = depositedAt + rule.minAgeSeconds;
+  if (rule.minLaterDeposits <= 0) return aged;
+  const kth = laterTimes[rule.minLaterDeposits - 1];
+  return kth === undefined ? null : Math.max(aged, kth);
+}
+
+/**
+ * The random wait between the gate opening and the withdrawal. Without it the withdrawal
+ * lands minutes after a moment any observer can compute for every deposit, which pairs them.
+ */
+export const RELEASE_DELAY = { minSeconds: 3_600, maxSeconds: 12 * 3_600 } as const;
+
+/** A uniform draw in the release window; pass a cryptographic `random01` in [0, 1). */
+export function pickReleaseDelaySeconds(
+  random01: number,
+  window: { minSeconds: number; maxSeconds: number } = RELEASE_DELAY,
+): number {
+  if (!(random01 >= 0 && random01 < 1)) throw new RangeError("random01 must be in [0, 1)");
+  return window.minSeconds + Math.floor(random01 * (window.maxSeconds - window.minSeconds));
+}
+
+/**
+ * Seconds still to wait after an open gate before releasing: 0 when the release may go.
+ * A gate that opened before its time can be read (the deposit predates the data) counts as
+ * opened at the minimum age.
+ */
+export function releaseWaitSeconds(
+  depositedAt: number,
+  laterTimes: readonly number[],
+  now: number,
+  delaySeconds: number,
+  rule: GateRule = ANONYMITY_GATE_DEFAULTS,
+): number {
+  const opened = gateOpenedAt(depositedAt, laterTimes, rule) ?? depositedAt + rule.minAgeSeconds;
+  return Math.max(0, opened + delaySeconds - now);
 }
 
 /** The note commitments of the user's own transfers, for `countLaterDeposits`. */

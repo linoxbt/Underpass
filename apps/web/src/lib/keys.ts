@@ -1,5 +1,5 @@
 import { CryptoService, type ProtocolKeys } from "@0xbow/privacy-pools-v2-sdk";
-import { keccak256, type Address, type Hex, type LocalAccount } from "viem";
+import { keccak256, toHex, type Address, type Hex, type LocalAccount } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 /** A BSC key that exists for one transfer: it receives a withdrawal or a swap and forwards it. */
@@ -51,4 +51,35 @@ export async function deriveOneTimeProtocolKeys(key: OneTimeKey, chainId: number
   const account = oneTimeAccount(key);
   const signature = await account.signTypedData(poolKeysTypedData(account.address, chainId));
   return deriveProtocolKeys(account.address, signature);
+}
+
+/** Vault record that holds {@link protocolKeysFingerprint} for the owner's pool account. */
+export const POOL_KEY_CHECK = "meta/pool-key";
+
+/**
+ * A hash of the pool keys a signature derived. Saved on first use and compared on every
+ * unlock, so a wallet that starts signing differently is caught before it deposits into an
+ * account whose notes it could not spend.
+ */
+export function protocolKeysFingerprint(keys: ProtocolKeys): Hex {
+  const flat = Object.entries(keys as unknown as Record<string, unknown>)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(
+      ([k, v]) =>
+        `${k}=${JSON.stringify(v, (_, x: unknown) => (typeof x === "bigint" ? x.toString() : x))}`,
+    )
+    .join(";");
+  return keccak256(toHex(flat));
+}
+
+/** Thrown when the pool keys from this unlock differ from the ones this vault was set up with. */
+export class PoolKeyMismatchError extends Error {
+  constructor() {
+    super(
+      "Your wallet's signature now gives different pool keys from the ones this browser set " +
+        "up, so it could not spend your existing notes. Nothing was changed. Check that this " +
+        "is the same wallet and account, and that it signs the same way every time.",
+    );
+    this.name = "PoolKeyMismatchError";
+  }
 }

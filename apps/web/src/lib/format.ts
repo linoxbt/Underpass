@@ -53,3 +53,20 @@ const ZEC_EXPLORER =
 export const bscTx = (hash: string) => `${BSC_EXPLORER}/tx/${hash}`;
 export const bscAddress = (a: string) => `${BSC_EXPLORER}/address/${a}`;
 export const zecTx = (hash: string) => `${ZEC_EXPLORER}/transactions/${hash}`;
+
+/**
+ * Normalises what someone types into an amount field. Phones in many locales type "," as the
+ * decimal point, so "1,5" means 1.5, not 15. A lone separator is the decimal point. When both
+ * "," and "." appear, the last one is the decimal point and the others group thousands.
+ * Several of one kind ("1.234.567") are all grouping. Everything but digits is dropped.
+ */
+export function cleanAmountInput(raw: string): string {
+  const s = raw.replace(/[^\d.,]/g, "");
+  const last = Math.max(s.lastIndexOf("."), s.lastIndexOf(","));
+  if (last < 0) return s;
+  const sep = s.charAt(last);
+  const mixed = s.includes(".") && s.includes(",");
+  const repeated = s.split(sep).length > 2;
+  if (!mixed && repeated) return s.replace(/[.,]/g, "");
+  return s.slice(0, last).replace(/[.,]/g, "") + "." + s.slice(last + 1).replace(/[.,]/g, "");
+}

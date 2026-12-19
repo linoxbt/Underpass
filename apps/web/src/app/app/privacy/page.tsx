@@ -12,6 +12,7 @@ const PUBLIC = [
   "The swap payout",
   "BNB Chain amounts",
   "Your IP, to the services you call",
+  "Your IP and swap addresses, to the Underpass quote relay",
 ];
 
 export default function PrivacyPage() {

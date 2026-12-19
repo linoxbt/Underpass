@@ -4,7 +4,12 @@ import {
   depositRatePerDay,
   estimateGateWait,
   evaluateGate,
+  gateOpenedAt,
+  laterDepositTimes,
   ownCommitments,
+  pickReleaseDelaySeconds,
+  RELEASE_DELAY,
+  releaseWaitSeconds,
 } from "./gate";
 
 const BNB = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
@@ -66,5 +71,37 @@ describe("anonymity gate", () => {
       timestamp: now - i * DAY - 1,
     }));
     expect(depositRatePerDay(deposits, BNB, now, 30)).toBe(1);
+  });
+});
+
+describe("release delay", () => {
+  const rule = { minLaterDeposits: 5, minAgeSeconds: 86_400 };
+  it("opens the gate at the later of the minimum age and the deposit that fills the crowd", () => {
+    expect(gateOpenedAt(1_000, [2_000, 3_000, 4_000, 5_000], rule)).toBeNull();
+    expect(gateOpenedAt(1_000, [2_000, 3_000, 4_000, 5_000, 6_000], rule)).toBe(87_400);
+    expect(gateOpenedAt(1_000, [2_000, 3_000, 4_000, 5_000, 100_000], rule)).toBe(100_000);
+  });
+
+  it("draws the delay inside the window and refuses a bad random number", () => {
+    expect(pickReleaseDelaySeconds(0)).toBe(RELEASE_DELAY.minSeconds);
+    expect(pickReleaseDelaySeconds(0.999999)).toBeLessThan(RELEASE_DELAY.maxSeconds);
+    expect(() => pickReleaseDelaySeconds(1)).toThrow(RangeError);
+  });
+
+  it("counts the wait from when the gate opened, not from now", () => {
+    const later = [2_000, 3_000, 4_000, 5_000, 100_000];
+    expect(releaseWaitSeconds(1_000, later, 100_000, 3_600, rule)).toBe(3_600);
+    expect(releaseWaitSeconds(1_000, later, 103_000, 3_600, rule)).toBe(600);
+    expect(releaseWaitSeconds(1_000, later, 200_000, 3_600, rule)).toBe(0);
+  });
+
+  it("lists later deposits oldest first, leaving out the user's own", () => {
+    const deps = [
+      { asset: "A", timestamp: 30, commitment: 3n },
+      { asset: "A", timestamp: 10, commitment: 1n },
+      { asset: "a", timestamp: 20, commitment: 2n },
+      { asset: "B", timestamp: 40, commitment: 4n },
+    ];
+    expect(laterDepositTimes(deps, "A", 5, new Set([2n]))).toEqual([10, 30]);
   });
 });
