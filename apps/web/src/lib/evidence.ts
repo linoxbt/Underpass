@@ -57,6 +57,7 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
   } else {
     zec("Shielded ZEC payment", f.zcashTx);
     swap("1Click swap (confidential)", f.oneClickDepositAddress);
+    swap("Private release swap", f.payoutDepositAddress);
     bsc("Pool deposit", f.depositTx);
     bsc("Private exit", f.exitTx);
     bsc("Ragequit", f.ragequitTx);

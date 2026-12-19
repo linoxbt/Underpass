@@ -1,6 +1,10 @@
 import {
   applyEvent,
+  bridgeInHoldQuote,
   bridgeInQuote,
+  confidentialAccountId,
+  holdReleaseQuote,
+  pickPayoutAt,
   resumeSignedSend,
   createTransfer,
   shieldedPayoutAddress,
@@ -15,6 +19,9 @@ import {
 import { hexToBigInt, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { trackExit } from "./exit";
+import { IN_FLIGHT, secureRandom01, sendHeldZec } from "./hold";
+import { readHeldZec } from "../confidential";
+import { env } from "../env";
 import {
   loadDepositRecord,
   prepareDeposit,
@@ -107,6 +114,16 @@ export class TransparentRefundNeeded extends Error {
   }
 }
 
+/** Bridge in may hold on the private shard: the same switch as bridge out's hold. */
+export const holdInAvailable = env.NEXT_PUBLIC_ENABLE_HOLD;
+
+/** Extra ZEC a held bridge in takes, in basis points, for the rate to move during the hold. */
+export const HOLD_IN_MARGIN_BPS = 200n;
+
+export function withHoldMargin(zats: bigint): bigint {
+  return zats + (zats * HOLD_IN_MARGIN_BPS + 9_999n) / 10_000n;
+}
+
 /**
  * Quote ZEC → exactly `depositWei` plus pool gas, paid to a fresh one-time BSC address.
  * Refunds go back to the shielded receivers of the user's address when 1Click takes it, else
@@ -114,7 +131,13 @@ export class TransparentRefundNeeded extends Error {
  */
 export async function startBridgeIn(
   ctx: InContext,
-  input: { depositWei: bigint; zcash: ZcashSender; allowTransparentRefund?: boolean },
+  input: {
+    depositWei: bigint;
+    zcash: ZcashSender;
+    allowTransparentRefund?: boolean;
+    /** Hold the ZEC on NEAR's private shard for a few hours before it becomes BNB. */
+    hold?: boolean;
+  },
 ): Promise<InTransfer> {
   const shielded = input.zcash.shieldedAddress
     ? shieldedPayoutAddress(input.zcash.shieldedAddress, network.network)
@@ -128,16 +151,30 @@ export async function startBridgeIn(
   const key: OneTimeKey = newOneTimeKey();
   const bnbOutWei = input.depositWei + (await poolGasReserve());
 
-  const ask = (zcashRefundTo: string) =>
-    getQuote(
-      bridgeInQuote({
+  const hold = Boolean(input.hold && holdInAvailable);
+  const holdAccount = hold ? confidentialAccountId(key.address) : undefined;
+  const ask = async (zcashRefundTo: string) => {
+    const direct = bridgeInQuote({
+      dry: !!holdAccount,
+      now: Date.now(),
+      bnbOutWei,
+      oneTimeBscAddress: key.address,
+      zcashRefundTo,
+    });
+    if (!holdAccount) return getQuote(direct);
+    // The hold first parks ZEC privately and swaps it hours later, so it takes what the
+    // direct swap would cost today plus a margin for the rate to move in between.
+    const today = await getQuote(direct);
+    return getQuote(
+      bridgeInHoldQuote({
         dry: false,
         now: Date.now(),
-        bnbOutWei,
-        oneTimeBscAddress: key.address,
+        amountZec: withHoldMargin(today.amountIn),
+        account: holdAccount,
         zcashRefundTo,
       }),
     );
+  };
   let q;
   if (shielded) {
     try {
@@ -159,6 +196,7 @@ export async function startBridgeIn(
     oneTimeBscAddress: key.address,
     noteValue: input.depositWei.toString(),
     amountOut: bnbOutWei.toString(),
+    ...(holdAccount ? { holdRequested: true, holdAccount } : {}),
   });
   t = applyEvent(t, "quote_accepted", Date.now(), {
     facts: {
@@ -285,8 +323,15 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
         const { status } = await getStatus(deposit);
         switch (swapOutcome(status)) {
-          case "success":
-            return save(applyEvent(t, "swap_succeeded", Date.now()));
+          case "success": {
+            if (!t.facts.holdAccount) return save(applyEvent(t, "swap_succeeded", Date.now()));
+            const now = Date.now();
+            return save(
+              applyEvent(t, "swap_to_hold", now, {
+                facts: { payoutAt: pickPayoutAt(now, secureRandom01()) },
+              }),
+            );
+          }
           case "refunded":
             return save(
               applyEvent(t, "swap_refunded", Date.now(), { note: "1Click refunded the ZEC." }),
@@ -301,6 +346,12 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
             };
         }
       }
+
+      case "holding":
+        return await releaseHold(ctx, t, save);
+
+      case "paying_out":
+        return await trackRelease(t, save);
 
       case "received":
       case "depositing":
@@ -393,6 +444,12 @@ export function depositAmount(balance: bigint, quoted: bigint, reserve: bigint):
   return amount >= min && amount > 0n ? amount : null;
 }
 
+/** Down to a thousandth of a BNB, so a held deposit's amount doesn't stand out. */
+export function roundDownWei(wei: bigint): bigint {
+  const grid = 10n ** 15n;
+  return wei > 0n ? (wei / grid) * grid : 0n;
+}
+
 type Save = (
   n: InTransfer,
   extra?: Omit<Advance<InTransfer>, "transfer">,
@@ -422,7 +479,14 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
     if (balance === 0n) {
       return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the BNB to arrive" };
     }
-    const amount = depositAmount(balance, value, await poolGasReserve());
+    const reserve = await poolGasReserve();
+    // A held bridge in swaps all its ZEC, so what arrives varies with the rate: deposit all
+    // of it on a round grid instead of the planned amount.
+    const amount = depositAmount(
+      balance,
+      t.facts.holdAccount ? roundDownWei(balance - reserve) : value,
+      reserve,
+    );
     if (amount === null) {
       throw new Error(
         "The BNB that arrived doesn't cover the pool minimum plus gas. It is still on the " +
@@ -500,5 +564,121 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
           },
         }),
       );
+  }
+}
+
+/**
+ * A held bridge in, once its random time comes: swap all the ZEC in the private account to
+ * BNB on the one-time address with one intent the one-time key signs.
+ */
+async function releaseHold(
+  ctx: InContext,
+  t: InTransfer,
+  save: Save,
+): Promise<Advance<InTransfer>> {
+  const wait = (t.facts.payoutAt ?? 0) - Date.now();
+  if (wait > 0) {
+    return {
+      transfer: t,
+      waitMs: Math.min(wait, 5 * MINUTE),
+      detail: `Held on NEAR's private shard; released in about ${duration(wait / 1000)}`,
+    };
+  }
+  const { holdAccount: account, oneTimeBscAddress } = t.facts;
+  if (!account || !oneTimeBscAddress) throw new Error("This transfer is missing its hold account.");
+  const key = await loadOneTimeKey(ctx.vault, t.id);
+  if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
+  if (confidentialAccountId(key.address) !== account) {
+    throw new Error("The vault's one-time key does not match the hold account.");
+  }
+  let held: bigint;
+  try {
+    held = await readHeldZec(key, account);
+  } catch (e) {
+    return {
+      transfer: t,
+      waitMs: 2 * MINUTE,
+      detail: `Can't read the private account yet (${errorMessage(e)}); retrying`,
+    };
+  }
+  // A release whose intent was submitted before a reload is tracked, not sent twice.
+  const prior = t.facts.payoutDepositAddress;
+  if (prior && !t.facts.payoutIntentHash) {
+    const { status } = await getStatus(prior);
+    if (swapOutcome(status) === "success" || IN_FLIGHT.has(status) || held === 0n) {
+      return save(
+        applyEvent(t, "payout_sent", Date.now(), {
+          note: "Found the release already under way after a reload.",
+        }),
+        { waitMs: 15 * SECOND },
+      );
+    }
+  }
+  if (held === 0n) {
+    return {
+      transfer: t,
+      waitMs: 2 * MINUTE,
+      detail: "Waiting for the ZEC to show in the private account",
+    };
+  }
+  const attempts = t.facts.payoutAttempts ?? 0;
+  let pending: InTransfer = t;
+  const sent = await sendHeldZec({
+    key,
+    account,
+    amount: held,
+    attempts,
+    quote: holdReleaseQuote({
+      dry: false,
+      now: Date.now(),
+      amountZec: held,
+      account,
+      oneTimeBscAddress,
+    }),
+    onQuoted: async (depositAddress) => {
+      pending = {
+        ...t,
+        facts: { ...t.facts, payoutDepositAddress: depositAddress },
+        updatedAt: Date.now(),
+      };
+      delete pending.facts.payoutIntentHash;
+      await saveTransfer(ctx.vault, pending);
+    },
+  });
+  return save(
+    applyEvent(pending, "payout_sent", Date.now(), {
+      facts: {
+        payoutDepositAddress: sent.depositAddress,
+        payoutIntentHash: sent.intentHash,
+        payoutAttempts: attempts + 1,
+        amountOut: sent.amountOut.toString(),
+      },
+    }),
+    { waitMs: 15 * SECOND, detail: "Release sent" },
+  );
+}
+
+async function trackRelease(t: InTransfer, save: Save): Promise<Advance<InTransfer>> {
+  const deposit = t.facts.payoutDepositAddress;
+  if (!deposit) throw new Error("This transfer has no release deposit address.");
+  const { status } = await getStatus(deposit);
+  switch (swapOutcome(status)) {
+    case "success":
+      return save(applyEvent(t, "payout_succeeded", Date.now()));
+    case "refunded":
+    case "failed":
+      // Refunds go back to the private account, so the release can be tried again shortly.
+      return save(
+        applyEvent(t, "payout_refunded", Date.now(), {
+          facts: { payoutAt: Date.now() + 2 * MINUTE },
+          note: `1Click reported ${status} for the release; the ZEC stays in the private account.`,
+        }),
+      );
+    default:
+      return {
+        transfer: t,
+        waitMs: 15 * SECOND,
+        detail: `Release: ${status.toLowerCase().replaceAll("_", " ")}`,
+      };
   }
 }

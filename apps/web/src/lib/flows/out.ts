@@ -1,9 +1,7 @@
 import {
   ANONYMITY_GATE_DEFAULTS,
-  ZEC_PAYOUT_FEE_ZAT,
   applyEvent,
   bridgeOutQuote,
-  checkPayoutIntent,
   confidentialAccountId,
   countLaterDeposits,
   depositRatePerDay,
@@ -12,7 +10,6 @@ import {
   createTransfer,
   MIN_QUOTE_LIFE_TO_PREPARE_MS,
   RelayerQuoteError,
-  encodeErc191Signature,
   evaluateGate,
   holdPayoutQuote,
   newTransferId,
@@ -40,16 +37,9 @@ import { findDeposit, loadPoolActivity } from "../asp";
 import { env } from "../env";
 import { duration, fmtZec } from "../format";
 import { readHeldZec } from "../confidential";
-import { newOneTimeKey, oneTimeAccount, type OneTimeKey } from "../keys";
+import { newOneTimeKey, type OneTimeKey } from "../keys";
 import { network } from "../network";
-import {
-  generatePayoutIntent,
-  getQuote,
-  getStatus,
-  OneClickError,
-  submitDepositTx,
-  submitPayoutIntent,
-} from "../oneclick";
+import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
 import {
   loadDepositRecord,
   prepareDeposit,
@@ -72,6 +62,7 @@ import {
 } from "../transfers";
 import { withPoolAccount } from "../locks";
 import { draftMayHaveDeposited } from "./draft";
+import { IN_FLIGHT, secureRandom01, sendHeldZec } from "./hold";
 import { exitKnown, gateFor } from "./exit";
 
 export { draftMayHaveDeposited };
@@ -125,22 +116,6 @@ function pooled<T>(ctx: OutContext, fn: () => Promise<T>): Promise<T> {
 
 /** Whether this build offers the private-shard hold (NEXT_PUBLIC_ENABLE_HOLD). */
 export const holdAvailable = env.NEXT_PUBLIC_ENABLE_HOLD;
-
-/** A payout that fails this many times stops and asks the user, rather than looping. */
-const MAX_PAYOUT_ATTEMPTS = 3;
-
-/** 1Click statuses that mean a payout's funding intent has landed and is being worked on. */
-const IN_FLIGHT: ReadonlySet<string> = new Set([
-  "KNOWN_DEPOSIT_TX",
-  "INCOMPLETE_DEPOSIT",
-  "PROCESSING",
-]);
-
-/** A uniform draw in [0, 1) from the browser's CSPRNG, so the hold time can't be guessed. */
-function secureRandom01(): number {
-  const [n] = crypto.getRandomValues(new Uint32Array(1));
-  return (n ?? 0) / 2 ** 32;
-}
 
 /** Sends a prepared transaction from the user's wallet and returns its hash. */
 export type SendTx = (tx: PreparedTransaction) => Promise<Hex>;
@@ -1069,46 +1044,36 @@ async function payOutHold(
     throw new Error("This transfer is missing its hold account or recipient.");
   }
   const attempts = t.facts.payoutAttempts ?? 0;
-  if (attempts >= MAX_PAYOUT_ATTEMPTS) {
-    throw new Error(
-      `The payout failed ${String(attempts)} times. The ZEC is still in the private account ` +
-        `${account}; retry later.`,
-    );
-  }
-  if (amount <= ZEC_PAYOUT_FEE_ZAT) {
-    throw new Error("The held ZEC does not cover 1Click's payout fee.");
-  }
-
-  const q = await getQuote(
-    holdPayoutQuote({ dry: false, now: Date.now(), amountZec: amount, account, zcashRecipient }),
-  );
-  if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payout.");
-
-  // Record the payout before submitting, so a reload finds it instead of paying twice.
-  const pending: OutTransfer = {
-    ...t,
-    facts: { ...t.facts, payoutDepositAddress: q.depositAddress },
-    updatedAt: Date.now(),
-  };
-  delete pending.facts.payoutIntentHash;
-  await saveTransfer(ctx.vault, pending);
-
-  const payload = await generatePayoutIntent(q.depositAddress, account);
-  checkPayoutIntent(payload, {
-    signerId: account,
-    depositAddress: q.depositAddress,
-    maxAmount: amount,
-    now: Date.now(),
+  let pending: OutTransfer = t;
+  const sent = await sendHeldZec({
+    key,
+    account,
+    amount,
+    attempts,
+    quote: holdPayoutQuote({
+      dry: false,
+      now: Date.now(),
+      amountZec: amount,
+      account,
+      zcashRecipient,
+    }),
+    // Record the payout before submitting, so a reload finds it instead of paying twice.
+    onQuoted: async (depositAddress) => {
+      pending = {
+        ...t,
+        facts: { ...t.facts, payoutDepositAddress: depositAddress },
+        updatedAt: Date.now(),
+      };
+      delete pending.facts.payoutIntentHash;
+      await saveTransfer(ctx.vault, pending);
+    },
   });
-  const signature = await oneTimeAccount(key).signMessage({ message: payload });
-  const intentHash = await submitPayoutIntent(payload, encodeErc191Signature(signature));
-
   return applyEvent(pending, "payout_sent", Date.now(), {
     facts: {
-      payoutDepositAddress: q.depositAddress,
-      payoutIntentHash: intentHash,
+      payoutDepositAddress: sent.depositAddress,
+      payoutIntentHash: sent.intentHash,
       payoutAttempts: attempts + 1,
-      amountOut: q.amountOut.toString(),
+      amountOut: sent.amountOut.toString(),
     },
   });
 }

@@ -54,7 +54,9 @@ const OUT_SPEC: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
 const IN_SPEC: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   draft: { quote_accepted: "funding" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
-  swapping: { swap_succeeded: "received", swap_refunded: "refunded" },
+  swapping: { swap_succeeded: "received", swap_to_hold: "holding", swap_refunded: "refunded" },
+  holding: { payout_sent: "paying_out" },
+  paying_out: { payout_succeeded: "received", payout_refunded: "holding" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: {
@@ -99,7 +101,11 @@ const IN_EVENTS: readonly InEvent[] = [
   "quote_expired",
   "zec_sent",
   "swap_succeeded",
+  "swap_to_hold",
   "swap_refunded",
+  "payout_sent",
+  "payout_succeeded",
+  "payout_refunded",
   "deposit_sent",
   "deposit_confirmed",
   "asp_approved",

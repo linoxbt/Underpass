@@ -86,6 +86,55 @@ export function bridgeInQuote(
 }
 
 /**
+ * Bridge in with the hold (leg A): the user's ZEC goes into their Confidential Intents
+ * account on NEAR's private shard instead of straight to BNB Chain. Same asset in and out,
+ * so nothing is swapped yet; refunds go back to the user's Zcash address.
+ */
+export function bridgeInHoldQuote(
+  p: Common & { amountZec: bigint; account: string; zcashRefundTo: string },
+): QuoteBody {
+  return {
+    dry: p.dry,
+    swapType: "EXACT_INPUT",
+    slippageTolerance: p.slippageBps ?? DEFAULT_SLIPPAGE_BPS,
+    originAsset: ONE_CLICK_ASSETS.zec,
+    depositType: "ORIGIN_CHAIN",
+    destinationAsset: ONE_CLICK_ASSETS.zec,
+    amount: p.amountZec.toString(),
+    refundTo: p.zcashRefundTo,
+    refundType: "ORIGIN_CHAIN",
+    recipient: p.account,
+    recipientType: "CONFIDENTIAL_INTENTS",
+    deadline: new Date(p.now + QUOTE_DEADLINE_MS).toISOString(),
+    confidentiality: DEFAULT_CONFIDENTIALITY,
+  };
+}
+
+/**
+ * Bridge in with the hold (leg B): the held ZEC, all of it, swaps to BNB on the one-time
+ * address hours later. Funded by a signed intent; a refund lands back in the account.
+ */
+export function holdReleaseQuote(
+  p: Common & { amountZec: bigint; account: string; oneTimeBscAddress: string },
+): QuoteBody {
+  return {
+    dry: p.dry,
+    swapType: "EXACT_INPUT",
+    slippageTolerance: p.slippageBps ?? DEFAULT_SLIPPAGE_BPS,
+    originAsset: ONE_CLICK_ASSETS.zec,
+    depositType: "CONFIDENTIAL_INTENTS",
+    destinationAsset: ONE_CLICK_ASSETS.bnb,
+    amount: p.amountZec.toString(),
+    refundTo: p.account,
+    refundType: "CONFIDENTIAL_INTENTS",
+    recipient: p.oneTimeBscAddress,
+    recipientType: "DESTINATION_CHAIN",
+    deadline: new Date(p.now + QUOTE_DEADLINE_MS).toISOString(),
+    confidentiality: DEFAULT_CONFIDENTIALITY,
+  };
+}
+
+/**
  * The hold's payout (leg B): spend ZEC already in the user's Confidential Intents account to
  * their Zcash address. Funded by a signed intent, not an on-chain deposit, and a refund
  * lands back in the same account so the payout can simply be tried again.

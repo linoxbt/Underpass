@@ -55,10 +55,23 @@ export function privacyReceipt(
   } else {
     // The payment leaves the shielded pool to 1Click's address: its amount and time are
     // public, the sending wallet is not.
+    // With the hold, the ZEC waits 2–12 h on the private shard and all of it is swapped, so
+    // neither the time nor the exact amount carries over to the BNB arrival.
+    const held = Boolean(f.holdAccount);
     if (f.zcashTx || (f.oneClickDepositAddress && t.step !== "funding" && t.step !== "draft"))
-      rows.push({ event: "ZEC payment", pairsWith: "the BNB arrival, by amount and time" });
+      rows.push({
+        event: "ZEC payment",
+        pairsWith: held ? "nothing public (held privately)" : "the BNB arrival, by amount and time",
+      });
+    if (held && (f.payoutAt !== undefined || f.payoutIntentHash))
+      rows.push({ event: "Private hold", pairsWith: "nothing public" });
     if (f.depositTx) {
-      rows.push({ event: "BNB arrival", pairsWith: "the ZEC payment, by amount and time" });
+      rows.push({
+        event: "BNB arrival",
+        pairsWith: held
+          ? "any ZEC swap in the 2–12 h window"
+          : "the ZEC payment, by amount and time",
+      });
       rows.push({ event: "Pool deposit", pairsWith: "the arrival (same address)" });
     }
     if (f.exitTx || f.exitedAt !== undefined)

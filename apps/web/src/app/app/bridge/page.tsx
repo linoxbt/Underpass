@@ -230,7 +230,7 @@ function Bridge() {
           if (!s.vault || wei === null) throw new Error("Not ready");
           const ctx = { vault: s.vault };
           try {
-            const t = await startBridgeIn(ctx, { depositWei: wei, zcash: z });
+            const t = await startBridgeIn(ctx, { depositWei: wei, zcash: z, hold });
             s.upsert(t);
             return t;
           } catch (e) {
@@ -308,8 +308,8 @@ function Bridge() {
         <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">Bridge</h1>
-            {dir === "out" && (
-              <div className="flex gap-1.5">
+            <div className="flex gap-1.5">
+              {dir === "out" && (
                 <button
                   type="button"
                   onClick={() => setFast((f) => !f)}
@@ -318,19 +318,19 @@ function Bridge() {
                 >
                   Fast
                 </button>
-                {holdAvailable && (
-                  <button
-                    type="button"
-                    onClick={() => setHold((h) => !h)}
-                    aria-pressed={hold}
-                    className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${hold ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
-                  >
-                    Delay {HOLD_DEFAULTS.minHoldMs / 3_600_000}–
-                    {HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+              {holdAvailable && (
+                <button
+                  type="button"
+                  onClick={() => setHold((h) => !h)}
+                  aria-pressed={hold}
+                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${hold ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                >
+                  Delay {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000}{" "}
+                  h
+                </button>
+              )}
+            </div>
           </div>
 
           {dir === "out" ? bnbPanel("From") : zecPanel("From")}
@@ -425,7 +425,7 @@ function Bridge() {
                       if (!s.vault || wei === null) throw new Error("Not ready");
                       const t = await startBridgeIn(
                         { vault: s.vault },
-                        { depositWei: wei, zcash: z, allowTransparentRefund: true },
+                        { depositWei: wei, zcash: z, hold, allowTransparentRefund: true },
                       );
                       s.upsert(t);
                       return t;

@@ -18,11 +18,21 @@ After the gate, the relayer's withdrawal, the one-time address's payment to 1Cli
 
 ## The optional delay
 
-Underpass can add a random 2 to 12 hour delay between the swap and the Zcash payout, by holding the ZEC in a confidential account on NEAR's private shard:
+Underpass can add a random 2 to 12 hour delay by holding the ZEC in a confidential account on NEAR's private shard. The account belongs to the transfer's one-time key.
 
-1. The swap pays ZEC into a confidential account owned by the transfer's one-time key.
+**Bridge out:**
+
+1. The swap pays ZEC into the confidential account.
 2. After a random wait between 2 and 12 hours, 1Click quotes a payout from that account to your shielded address.
 3. The browser checks the payout moves at most the held ZEC, only to that quote, then the one-time key signs it.
+
+**Bridge in:**
+
+1. Your ZEC goes into the confidential account instead of being swapped at once. Underpass asks for 2% more ZEC than today's swap needs, so a move in the rate during the wait is covered.
+2. After a random wait between 2 and 12 hours, all the held ZEC is swapped to BNB on the one-time address, with one intent the one-time key signs.
+3. The pool deposit takes whatever BNB arrived, rounded down to 0.001 BNB.
+
+Without the delay, the ZEC payment and the BNB arrival pair by amount and time. With it, the BNB arrival pairs with any swap in the 2–12 hour window, and its amount follows the rate, not your payment.
 
 This is built but **off on the live app** until a funded test has run. When enabled, a **Delay 2–12 h** button appears on the Bridge card.
 

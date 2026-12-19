@@ -29,6 +29,10 @@
 | 5   | Waiting for ASP review        | The ASP reviews the deposit.                                              | Usually under an hour |
 | 6   | In the pool                   | Your note is ready. Use Private exit when the gate opens.                 | —                     |
 
+## Delay
+
+**Delay 2–12 h** on the Bridge card holds your ZEC on NEAR's private shard for a random time before it becomes BNB. Your ZEC payment then no longer pairs with the BNB arrival by time or amount. See [The optional delay](/privacy/timing-and-amounts#the-optional-delay).
+
 ## Refund address
 
 If 1Click can't complete the swap, it refunds your ZEC. Underpass gives 1Click your shielded address, with any transparent receiver removed, as the refund address. If 1Click won't accept a shielded refund address, Underpass asks before falling back to NoirWallet's transparent address, because a transparent refund would be public.

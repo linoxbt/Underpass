@@ -34,6 +34,24 @@ describe("privacyReceipt", () => {
     expect(r.summary).toBe("Nothing links your BSC and Zcash wallets.");
   });
 
+  it("unpairs a held bridge in's payment from its BNB arrival", () => {
+    const r = privacyReceipt(
+      make("in", {
+        zcashTx: "z",
+        holdAccount: "0xabc",
+        payoutAt: 5,
+        payoutIntentHash: "h",
+        depositTx: "0x1",
+      }),
+    );
+    expect(r.rows.map((x) => [x.event, x.pairsWith])).toEqual([
+      ["ZEC payment", "nothing public (held privately)"],
+      ["Private hold", "nothing public"],
+      ["BNB arrival", "any ZEC swap in the 2–12 h window"],
+      ["Pool deposit", "the arrival (same address)"],
+    ]);
+  });
+
   it("says when the user chose speed over the gate", () => {
     const r = privacyReceipt(
       make("out", {

@@ -29,8 +29,11 @@ export function pathFor(t: Transfer): string[] {
   const has = (s: string) => steps.has(s);
   const out = t.direction === "out";
   const base = out ? [...OUT_BASE] : [...IN_BASE];
-  if (out && (t.facts.holdRequested || has("holding") || has("paying_out")))
-    base.push("holding", "paying_out");
+  if (t.facts.holdRequested || has("holding") || has("paying_out")) {
+    if (out) base.push("holding", "paying_out");
+    // Bridge in holds the ZEC between the swap in and the BNB's arrival.
+    else base.splice(base.indexOf("swapping") + 1, 0, "holding", "paying_out");
+  }
 
   // Taken back with a ragequit: after a rejection, or because the user stopped waiting.
   if (has("rejected") || has("ragequitting")) {

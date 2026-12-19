@@ -39,6 +39,8 @@ export const IN_STEPS = [
   "draft",
   "funding",
   "swapping",
+  "holding",
+  "paying_out",
   "received",
   "depositing",
   "awaiting_asp",
@@ -84,7 +86,11 @@ export type InEvent =
   | "quote_expired"
   | "zec_sent"
   | "swap_succeeded"
+  | "swap_to_hold"
   | "swap_refunded"
+  | "payout_sent"
+  | "payout_succeeded"
+  | "payout_refunded"
   | "deposit_sent"
   | "deposit_confirmed"
   | "asp_approved"
@@ -132,7 +138,11 @@ const OUT: Table<OutStep, OutEvent> = {
 const IN: Table<InStep, InEvent> = {
   draft: { quote_accepted: "funding" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
-  swapping: { swap_succeeded: "received", swap_refunded: "refunded" },
+  // With the hold, the ZEC waits in a private-shard account; a signed intent later swaps it
+  // to BNB on the one-time address. A refunded release lands back in the account.
+  swapping: { swap_succeeded: "received", swap_to_hold: "holding", swap_refunded: "refunded" },
+  holding: { payout_sent: "paying_out" },
+  paying_out: { payout_succeeded: "received", payout_refunded: "holding" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: {
@@ -428,7 +438,7 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   withdrawing: "Relayer withdrawing",
   swapping: "Swapping through NEAR Intents",
   holding: "Held on the private shard",
-  paying_out: "Paying out ZEC",
+  paying_out: "Releasing from the private shard",
   delivered: "Delivered",
   funding: "Waiting for your ZEC",
   received: "BNB received",
