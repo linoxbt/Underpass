@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import vectors from "./fixtures/zip316-unified-address.json";
-import { paymentUri, shieldedPayoutAddress, zcashAddressKind } from "./zcash";
-import { unifiedReceiverKinds } from "./zcash-ua";
+import {
+  paymentUri,
+  shieldedPayoutAddress,
+  shieldedRefundAddress,
+  zcashAddressKind,
+} from "./zcash";
+import { decodeUnifiedAddress, RECEIVER, unifiedReceiverKinds } from "./zcash-ua";
 
 const UA =
   "u17ffs7tw0zn5d3qqfy8zmg8wkdc7x2m4n6lp8wzf8a0kj0sx3d5yv6c3ghwqr0y5q4n2x9h7ej6cd4xg5h0v3zs6k8f2ul9lmy8zcz7pq9t4e3w2a6s5d4f3g2h7j8k9l0q2w3e4r5t6y7u8i9o0p2a3s4d5f6g7h8j9k0l2u0yjh0f";
@@ -53,6 +58,37 @@ describe("shieldedPayoutAddress", () => {
     expect(shieldedPayoutAddress(` ${zs} `, "mainnet")).toBe(zs);
     expect(() => shieldedPayoutAddress(T1, "mainnet")).toThrow(/only shielded/);
     expect(() => shieldedPayoutAddress("0xabc", "mainnet")).toThrow(/not a Zcash address/);
+  });
+});
+
+describe("shieldedRefundAddress", () => {
+  const withOrchard =
+    vectors.vectors.find((v) => v.p2pkh_bytes && v.sapling_raw_addr && v.orchard_raw_addr)
+      ?.unified_addr ?? "";
+  const saplingOnly =
+    vectors.vectors.find((v) => v.sapling_raw_addr && !v.orchard_raw_addr && !v.p2pkh_bytes)
+      ?.unified_addr ?? "";
+
+  it("keeps only the Orchard receiver of a unified address", () => {
+    expect(withOrchard).not.toBe("");
+    const out = shieldedRefundAddress(withOrchard, "mainnet");
+    const r = decodeUnifiedAddress(out, "mainnet");
+    expect(r.map((x) => x.typecode)).toEqual([RECEIVER.orchard]);
+    const orchard = decodeUnifiedAddress(withOrchard, "mainnet").find(
+      (x) => x.typecode === RECEIVER.orchard,
+    );
+    expect(r[0]?.data).toEqual(orchard?.data);
+    // Short enough for 1Click to save as a confidential refund.
+    expect(out.length).toBeLessThan(120);
+  });
+
+  it("leaves addresses without an Orchard receiver as payouts would send them", () => {
+    if (saplingOnly) {
+      expect(shieldedRefundAddress(saplingOnly, "mainnet")).toBe(
+        shieldedPayoutAddress(saplingOnly, "mainnet"),
+      );
+    }
+    expect(() => shieldedRefundAddress(T1, "mainnet")).toThrow(/only shielded/);
   });
 });
 

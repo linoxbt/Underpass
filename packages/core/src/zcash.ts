@@ -2,7 +2,12 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bech32, createBase58check } from "@scure/base";
 import { zatsToZecString } from "./amounts";
 import type { Network } from "./network";
-import { shieldedOnlyUnifiedAddress } from "./zcash-ua";
+import {
+  RECEIVER,
+  decodeUnifiedAddress,
+  encodeUnifiedAddress,
+  shieldedOnlyUnifiedAddress,
+} from "./zcash-ua";
 
 export type ZcashAddressKind = "transparent" | "sapling" | "unified";
 
@@ -72,6 +77,23 @@ export function shieldedPayoutAddress(address: string, network: Network): string
     default:
       throw new Error("That is not a Zcash address for this network.");
   }
+}
+
+/**
+ * The address a 1Click refund is sent to. A unified address is cut down to its Orchard
+ * receiver: 1Click fails to save a confidential quote whose refund is a full unified address
+ * ("Error saving a quote to DB") and refuses Sapling-only ones, but takes Orchard-only. The
+ * Orchard receiver is part of the user's own address, so the refund still reaches the same
+ * wallet, shielded. Without an Orchard receiver this is `shieldedPayoutAddress`, which 1Click
+ * may refuse; the caller then falls back to the transparent address with the user's consent.
+ */
+export function shieldedRefundAddress(address: string, network: Network): string {
+  const payout = shieldedPayoutAddress(address, network);
+  if (zcashAddressKind(payout, network) !== "unified") return payout;
+  const orchard = decodeUnifiedAddress(payout, network).filter(
+    (r) => r.typecode === RECEIVER.orchard,
+  );
+  return orchard.length ? encodeUnifiedAddress(orchard, network) : payout;
 }
 
 /**

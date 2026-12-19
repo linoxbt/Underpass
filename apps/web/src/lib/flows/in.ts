@@ -8,7 +8,7 @@ import {
   pickPayoutAt,
   resumeSignedSend,
   createTransfer,
-  shieldedPayoutAddress,
+  shieldedRefundAddress,
   newTransferId,
   swapOutcome,
   zatsToZecString,
@@ -155,7 +155,7 @@ export async function startBridgeIn(
   },
 ): Promise<InTransfer> {
   const shielded = input.zcash.shieldedAddress
-    ? shieldedPayoutAddress(input.zcash.shieldedAddress, network.network)
+    ? shieldedRefundAddress(input.zcash.shieldedAddress, network.network)
     : undefined;
   const transparent = input.zcash.transparentAddress;
   if (!shielded && !transparent) throw new Error("Connect a Zcash wallet first.");

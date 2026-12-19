@@ -3,13 +3,15 @@
  * the refund-address consent, keys saved only after a quote, and the guard against paying a
  * quote twice when the wallet's answer is unclear.
  */
-import { type InTransfer } from "@underpass/core";
+import { type InTransfer, shieldedRefundAddress } from "@underpass/core";
 import type { Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ua from "../../../../../packages/core/src/fixtures/zcash-keys-ua-pair.json";
 
 const OWNER = "0x00000000000000000000000000000000000000aa" as Address;
 const T_ADDR = "t1Rv4exT7bqhZqi2j7xz8bUHDMxwosrjADU";
+/** The Orchard-only form of the wallet's address: what 1Click takes as a confidential refund. */
+const ORCHARD = shieldedRefundAddress(ua.full, "mainnet");
 
 const world = {
   quotes: [] as { refundTo: string }[],
@@ -89,18 +91,18 @@ beforeEach(() => {
 const DEPOSIT = 20_000_000_000_000_000n;
 
 describe("startBridgeIn", () => {
-  it("refunds to the shielded-only address and saves the key with the quote", async () => {
+  it("refunds to the Orchard receiver and saves the key with the quote", async () => {
     const t = await startBridgeIn(
       { vault },
       { depositWei: DEPOSIT, zcash: wallet(() => Promise.resolve("")) },
     );
-    expect(world.quotes.map((q) => q.refundTo)).toEqual([ua.shieldedOnly]);
+    expect(world.quotes.map((q) => q.refundTo)).toEqual([ORCHARD]);
     expect(t.step).toBe("funding");
     expect(await vault.list("otk/")).toEqual([`otk/${t.id}`]);
   });
 
   it("asks before falling back to the public transparent address", async () => {
-    world.refusedRefunds.add(ua.shieldedOnly);
+    world.refusedRefunds.add(ORCHARD);
     const z = wallet(() => Promise.resolve(""));
     await expect(
       startBridgeIn({ vault }, { depositWei: DEPOSIT, zcash: z }),

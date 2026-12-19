@@ -2,6 +2,8 @@
 
 ## December 20, 2026
 
+- **Bridge in refunds go to your Orchard receiver.** 1Click could not save a confidential quote whose refund was a full unified address, so every bridge in from Zcash stopped at the quote with "Error saving a quote to DB". Underpass now sends the Orchard part of your own unified address as the refund address: same wallet, still shielded, and short enough for 1Click to store.
+- **A finished transfer drops its last status line.** "Waiting for the ASP to review the deposit" no longer shows under a transfer that has already exited.
 - **Wait estimates.** The Bridge card shows **Ready in**: the likely wait for the anonymity gate at the pool's recent deposit rate, for BNB or ppUSDT, or "after ASP review" with **Fast**. The Pool page switches between BNB and ppUSDT.
 - **Pay in USDT.** A bridge out can start from 11 USDT. It enters the pool as ppUSDT, the busiest BNB Chain asset, earns Aave yield while it waits, and the relayer unwraps it to USDT with a gas top-up for the swap to ZEC. See [Pay in USDT](/guides/bridge-out#pay-in-usdt).
 - **Exit as USDT.** A private exit, or a one-step delivery, can pay the recipient in USDT instead of BNB. The relayer withdraws and swaps in one transaction through the Privacy Pools v2 swap contract, with a LI.FI quote fetched through Underpass's server. See [Receive USDT instead of BNB](/guides/private-exit#receive-usdt-instead-of-bnb).

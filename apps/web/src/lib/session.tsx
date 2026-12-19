@@ -164,7 +164,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // again right after it calls this.
     setLive((m) => {
       const cur = m[t.id];
-      if (!cur?.nextAt) return m;
+      if (!cur) return m;
+      // A finished transfer keeps no live line: "Waiting for the ASP…" would outlive the exit.
+      if (isTerminal(t)) {
+        const rest = { ...m };
+        delete rest[t.id];
+        return rest;
+      }
+      if (!cur.nextAt) return m;
       return { ...m, [t.id]: { ...cur, nextAt: 0 } };
     });
   }, []);
@@ -230,6 +237,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 return;
               }
               upsert(r.value.transfer);
+              if (isTerminal(r.value.transfer)) return;
               // A step that names no wait still pauses briefly, so a step that keeps returning
               // without progress can't spin.
               setLive((l) => ({
