@@ -4,7 +4,7 @@ import Link from "next/link";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, PageHead } from "@/components/app/ui";
 import { StepBadge } from "@/components/app/timeline";
-import { ago, fmtBnb } from "@/lib/format";
+import { ago, fmtBnb, fmtOutIn } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export default function ActivityPage() {
@@ -49,7 +49,7 @@ function ActivityList() {
                   {t.direction === "out" ? "BNB → shielded ZEC" : "ZEC → pool note"}
                 </span>
                 <span className="block text-sm text-dim">
-                  {fmtBnb(t.direction === "out" ? t.facts.amountIn : t.facts.noteValue)} ·{" "}
+                  {t.direction === "out" ? fmtOutIn(t.facts) : fmtBnb(t.facts.noteValue)} ·{" "}
                   {ago(t.createdAt)}
                   {s.live[t.id]?.detail ? ` · ${s.live[t.id]?.detail ?? ""}` : ""}
                 </span>

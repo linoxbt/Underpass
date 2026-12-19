@@ -4,6 +4,8 @@ import { DEFAULT_CONFIDENTIALITY } from "./intents";
 /** 1Click asset ids for the two sides of the bridge (non-deprecated variants). */
 export const ONE_CLICK_ASSETS = {
   bnb: "nep141:bnb.omdep.near",
+  /** BSC-USD (USDT) on BNB Chain, 18 decimals. */
+  usdtBsc: "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
   zec: "nep141:zec.omft.near",
 } as const;
 
@@ -42,13 +44,15 @@ export function bridgeOutQuote(
     zcashRecipient: string;
     refundTo: string;
     hold?: { nearAccount: string };
+    /** What the one-time address sends: BNB (default) or USDT; `amountWei` is in its units. */
+    origin?: "BNB" | "USDT";
   },
 ): QuoteBody {
   return {
     dry: p.dry,
     swapType: "EXACT_INPUT",
     slippageTolerance: p.slippageBps ?? DEFAULT_SLIPPAGE_BPS,
-    originAsset: ONE_CLICK_ASSETS.bnb,
+    originAsset: p.origin === "USDT" ? ONE_CLICK_ASSETS.usdtBsc : ONE_CLICK_ASSETS.bnb,
     depositType: "ORIGIN_CHAIN",
     destinationAsset: ONE_CLICK_ASSETS.zec,
     amount: p.amountWei.toString(),

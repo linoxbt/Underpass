@@ -1,6 +1,6 @@
-# Bridge BNB to shielded ZEC
+# Bridge BNB or USDT to shielded ZEC
 
-<p class="lead">Send BNB from your wallet and receive ZEC at a shielded Zcash address, with no on-chain link between the two.</p>
+<p class="lead">Send BNB or USDT from your wallet and receive ZEC at a shielded Zcash address, with no on-chain link between the two.</p>
 
 ::: info Time to complete
 A few minutes of your time, then usually **3 to 6 days** of waiting while the pool gathers other deposits around yours. The wait is what makes the transfer private. See [The anonymity gate](/privacy/anonymity-gate).
@@ -8,7 +8,7 @@ A few minutes of your time, then usually **3 to 6 days** of waiting while the po
 
 ## Prerequisites
 
-- A regular BNB Chain wallet with at least 0.02 BNB plus about 0.0005 BNB for gas.
+- A regular BNB Chain wallet with at least 0.02 BNB, or 11 USDT, plus about 0.0005 BNB for gas.
 - A shielded Zcash unified address (`u1…`). NoirWallet fills it in when connected.
 - A [backup of your vault](/guides/recovery#back-up-your-vault) is strongly recommended.
 
@@ -57,6 +57,18 @@ By default the payout waits for the [anonymity gate](/privacy/anonymity-gate): 5
 - The withdrawal hides among fewer deposits, so it is easier to pair with yours.
 - The [privacy receipt](/privacy/receipt) says the crowd was small.
 - The ASP review still applies. Nothing skips it.
+
+## Pay in USDT
+
+**Pay with → USDT** on the Bridge card sends USDT instead of BNB. The minimum is 11 USDT.
+
+- **It goes in as ppUSDT.** Privacy Pools takes USDT through its ppUSDT router: the USDT is lent on Aave and your note holds pool shares. Your wallet asks for a USDT approval first, then the deposit. Underpass checks that both go to the pinned USDT and router contracts.
+- **It hides among more deposits.** ppUSDT is the busiest asset in the BNB Chain pool, so the gate usually opens sooner than for BNB.
+- **It earns while it waits.** The shares gain Aave yield until the payout.
+- **The payout unwraps to USDT.** The relayer withdraws the shares, unwraps them to USDT at the one-time address in the same transaction, and adds a small BNB top-up so that address can pay gas to send the USDT to 1Click. 1Click then swaps USDT → ZEC.
+- **Fees.** The relayer takes about 0.25% in ppUSDT, and 1Click's USDT → ZEC spread is usually under 0.5%.
+- **Taking it back.** A public ragequit returns **ppUSDT shares**, not USDT, to the wallet you deposited from. Withdrawing privately to an address you paste pays USDT.
+- **Recovery.** If a forward is stranded, **Recover USDT** sends it from the one-time address. It needs a little BNB there for gas; Underpass tells you if it is short.
 
 ## Stop a bridge out
 

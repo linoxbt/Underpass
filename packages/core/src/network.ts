@@ -28,6 +28,8 @@ export type PrivacyPoolsDeployment = {
   ppUsdt: Address | null;
   /** Plain USDT on the chain, the token a withdraw-and-swap can pay out in, if any. */
   usdt: Address | null;
+  /** Smallest ppUSDT deposit the Entrypoint accepts, in shares (18 decimals). */
+  ppUsdtMinDepositShares: bigint;
   /** Largest note the relayer will swap on withdraw, in wei of the native coin. */
   maxSwapValueWei: bigint;
   /** Association Set Provider API. */
@@ -87,6 +89,8 @@ const MAINNET: NetworkConfig = {
     ppUsdt: "0x6C17bE9c864254CA4b2d36223f31AdE94B4d64c2",
     // BSC-USD (Binance-Peg USDT), 18 decimals; the relayer lists it as USDT.
     usdt: "0x55d398326f99059fF775485246999027B3197955",
+    // Entrypoint.assets(ppUSDT).minAmount, read Dec 20, 2026. Plain USDT is disabled there.
+    ppUsdtMinDepositShares: parseEther("10"),
     // The relayer's own maxSwapValueWei is the live limit; this is the floor used when it is
     // missing from its details.
     maxSwapValueWei: parseEther("0.4"),

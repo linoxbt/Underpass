@@ -12,8 +12,17 @@ const FALLBACK_RELAYER_FEE_BPS = 10;
  * asking for an estimate tells 1Click nothing about the user's wallets. The real addresses
  * only reach 1Click in the quote for an actual transfer.
  */
-export async function estimateBridgeOut(amountWei: bigint) {
-  const bps = BigInt((await relayerFeeBps().catch(() => null)) ?? FALLBACK_RELAYER_FEE_BPS);
+/**
+ * Paid in USDT, what reaches 1Click is the USDT back out of the ppUSDT share, less the
+ * relayer's fee (about 0.25% on 20 USDT, Dec 2026) and the 0.1% unwrap floor: 0.4% in all.
+ */
+const USDT_ROUND_TRIP_BPS = 40n;
+
+export async function estimateBridgeOut(amountWei: bigint, origin: "BNB" | "USDT" = "BNB") {
+  const bps =
+    origin === "USDT"
+      ? USDT_ROUND_TRIP_BPS
+      : BigInt((await relayerFeeBps().catch(() => null)) ?? FALLBACK_RELAYER_FEE_BPS);
   const swapIn = amountWei - (amountWei * bps) / 10_000n;
   const res = await getQuote(
     bridgeOutQuote({
@@ -22,6 +31,7 @@ export async function estimateBridgeOut(amountWei: bigint) {
       amountWei: swapIn,
       zcashRecipient: throwawayTransparentAddress(network.network),
       refundTo: newOneTimeKey().address,
+      origin,
     }),
   );
   return { swapIn, zecOut: res.amountOut, seconds: res.seconds };

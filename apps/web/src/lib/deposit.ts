@@ -11,6 +11,7 @@ import { publicClient } from "./flows/common";
 import { network } from "./network";
 import { ensureKeystore, type PoolSession } from "./pools";
 import type { Vault } from "./vault";
+import { prepareUsdtDeposit } from "./yield";
 
 /**
  * A Privacy Pools deposit that survives a reload or a crash at any point.
@@ -30,6 +31,11 @@ import type { Vault } from "./vault";
 export type DepositRecord = {
   pendingNote: PendingNote;
   tx: PreparedTransaction;
+  /**
+   * A USDT deposit: the USDT approvals the wallet sends before `tx`, and the most USDT the
+   * router may pull, so a re-send can check the allowance first. Absent for BNB.
+   */
+  usdt?: { approvals: PreparedTransaction[]; maxIn: string };
   txHash?: Hex;
   /** Signed bytes, when a one-time key sends the deposit (bridge in), kept to re-broadcast. */
   rawTx?: Hex;
@@ -69,6 +75,28 @@ export async function prepareDeposit(
   });
   checkPreparedDeposit(prepared, pools.contracts.entrypoint, valueWei);
   const record: DepositRecord = { pendingNote: prepared.pendingNote, tx: prepared.depositTx };
+  await vault.put(recordName(transferId), record);
+  return record;
+}
+
+/**
+ * Step 1 for a USDT deposit (bridge out paid in USDT): at most `budget` USDT goes in through
+ * the ppUSDT router as one note of shares. Prepared once per transfer, like a BNB deposit.
+ */
+export async function prepareUsdtDepositRecord(
+  vault: Vault,
+  transferId: string,
+  pool: PoolSession,
+  budget: bigint,
+): Promise<DepositRecord> {
+  const existing = await loadDepositRecord(vault, transferId);
+  if (existing) return existing;
+  const prepared = await prepareUsdtDeposit(pool, budget);
+  const record: DepositRecord = {
+    pendingNote: prepared.pendingNote,
+    tx: prepared.tx,
+    usdt: { approvals: prepared.approvals, maxIn: prepared.maxUsdtIn.toString() },
+  };
   await vault.put(recordName(transferId), record);
   return record;
 }

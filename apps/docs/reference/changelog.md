@@ -2,6 +2,7 @@
 
 ## December 20, 2026
 
+- **Pay in USDT.** A bridge out can start from 11 USDT. It enters the pool as ppUSDT, the busiest BNB Chain asset, earns Aave yield while it waits, and the relayer unwraps it to USDT with a gas top-up for the swap to ZEC. See [Pay in USDT](/guides/bridge-out#pay-in-usdt).
 - **Exit as USDT.** A private exit, or a one-step delivery, can pay the recipient in USDT instead of BNB. The relayer withdraws and swaps in one transaction through the Privacy Pools v2 swap contract, with a LI.FI quote fetched through Underpass's server. See [Receive USDT instead of BNB](/guides/private-exit#receive-usdt-instead-of-bnb).
 - **Bridge in from any Zcash wallet.** Paste a shielded refund address instead of connecting NoirWallet, then pay with a ZIP-321 QR code. See [Pay from any Zcash wallet](/guides/bridge-in#pay-from-any-zcash-wallet).
 - **One-step delivery.** Name a BNB address when starting a bridge in and the note exits there privately on its own once the gate opens, or once the ASP approves with **Fast**. See [Deliver to an address](/guides/bridge-in#deliver-to-an-address).

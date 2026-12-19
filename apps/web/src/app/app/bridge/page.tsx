@@ -16,7 +16,8 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useAccount, useBalance, useGasPrice, useSwitchChain } from "wagmi";
+import { erc20Abi } from "viem";
+import { useAccount, useBalance, useGasPrice, useReadContract, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
 import { NotifyToggle } from "@/components/app/notify-toggle";
@@ -25,7 +26,7 @@ import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { exitKnown } from "@/lib/flows/exit";
 import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { ago, duration, fmtBnb, fmtZec } from "@/lib/format";
+import { ago, duration, fmtBnb, fmtZec, fmtOutIn } from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { network } from "@/lib/network";
 import { relayerFeeBps } from "@/lib/relayer";
@@ -40,6 +41,13 @@ type Dir = "out" | "in";
 const GAS_BUDGET = 2_000_000n;
 const MIN_GAS_ROOM_WEI = 5n * 10n ** 14n;
 const bigMax = (a: bigint, b: bigint) => (a > b ? a : b);
+/**
+ * Least USDT a bridge out takes. The pool's minimum is 10 ppUSDT shares, and a share is worth
+ * a little over 1 USDT (Aave yield), so 11 USDT clears it with room as the share price rises.
+ */
+const USDT_MIN = 11n * 10n ** 18n;
+/** Whether the network offers USDT pay-in (the pool's ppUSDT share and plain USDT). */
+const usdtOffered = Boolean(network.privacyPools?.ppUsdt && network.privacyPools.usdt);
 
 export default function BridgePage() {
   return (
@@ -82,6 +90,16 @@ function Bridge() {
   /** Bridge in: exit the note privately to this address on its own. */
   const [deliverTo, setDeliverTo] = useState("");
   const [asUsdt, setAsUsdt] = useState(false);
+  /** Bridge out paid in USDT instead of BNB. */
+  const [payUsdt, setPayUsdt] = useState(false);
+  const usdtBal = useReadContract({
+    address: network.privacyPools?.usdt ?? undefined,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: address ? [address] : undefined,
+    chainId: network.bsc.id,
+    query: { enabled: isConnected && usdtOffered && Boolean(address) },
+  });
   const [quoted, setQuoted] = useState<{
     key: string;
     zec?: bigint;
@@ -101,17 +119,29 @@ function Bridge() {
   }, []);
 
   const wei = parseAmount(amount, BNB_DECIMALS);
-  const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
+  const usdtIn = dir === "out" && payUsdt;
+  const inUnit = usdtIn ? "USDT" : "BNB";
+  const min = usdtIn ? USDT_MIN : (network.privacyPools?.nativeMinDepositWei ?? 0n);
   const amountOk = wei !== null && wei >= min;
   // Leave room for the keystore registration and the deposit's gas: twice a generous gas
   // budget at today's price, and never less than 0.0005 BNB. The wallet still estimates each
   // transaction itself; this only keeps the form from offering an amount that can't be sent.
   const gasRoom = bigMax((gasPrice.data ?? 0n) * GAS_BUDGET * 2n, MIN_GAS_ROOM_WEI);
+  // Paid in USDT, the BNB only pays gas; the USDT is checked against its own balance.
+  const noGas = usdtIn && balance.data !== undefined && balance.data.value < gasRoom;
   const insufficient =
-    dir === "out" && balance.data && wei !== null && wei + gasRoom > balance.data.value;
-  const maxOut = balance.data && balance.data.value > gasRoom ? balance.data.value - gasRoom : 0n;
+    dir === "out" &&
+    wei !== null &&
+    (usdtIn
+      ? usdtBal.data !== undefined && wei > usdtBal.data
+      : balance.data !== undefined && wei + gasRoom > balance.data.value);
+  const maxOut = usdtIn
+    ? (usdtBal.data ?? 0n)
+    : balance.data && balance.data.value > gasRoom
+      ? balance.data.value - gasRoom
+      : 0n;
   // A distinctive amount pairs a deposit with its withdrawal; round amounts blend in.
-  const distinctive = wei !== null && amountOk && wei % 10n ** 16n !== 0n;
+  const distinctive = wei !== null && amountOk && wei % (usdtIn ? 10n ** 18n : 10n ** 16n) !== 0n;
 
   const to = recipient || z.shieldedAddress || "";
   const payout = useMemo(() => {
@@ -139,7 +169,7 @@ function Bridge() {
   }, [deliverTo, s.transfers, s.owner]);
   // A quote belongs to the inputs it was asked for; a stale one is simply not shown. Estimates
   // use throwaway addresses, so they need no wallet and reveal none.
-  const quoteKey = `${dir}|${String(wei)}`;
+  const quoteKey = `${dir}|${inUnit}|${String(wei)}`;
   const current = quoted?.key === quoteKey ? quoted : null;
   const quote =
     current?.zec !== undefined ? { zec: current.zec, seconds: current.seconds ?? null } : null;
@@ -151,7 +181,7 @@ function Bridge() {
     const h = window.setTimeout(() => {
       const q =
         dir === "out"
-          ? estimateBridgeOut(wei).then((r) => ({
+          ? estimateBridgeOut(wei, inUnit).then((r) => ({
               zec: r.zecOut,
               swapIn: r.swapIn,
               seconds: r.seconds,
@@ -165,7 +195,7 @@ function Bridge() {
       live = false;
       window.clearTimeout(h);
     };
-  }, [dir, wei, amountOk, quoteKey]);
+  }, [dir, wei, amountOk, quoteKey, inUnit]);
 
   const go = (f: () => Promise<{ id: string } | null>) => {
     setBusy(true);
@@ -200,8 +230,9 @@ function Bridge() {
   else if (!s.vault)
     action = { label: s.unlocking ? "Sign in your wallet…" : "Unlock", run: () => void s.unlock() };
   else if (wei === null) action = { label: amount ? "Enter a valid amount" : "Enter an amount" };
-  else if (!amountOk) action = { label: `Minimum ${formatAmount(min, BNB_DECIMALS)} BNB` };
-  else if (insufficient) action = { label: "Not enough BNB" };
+  else if (!amountOk) action = { label: `Minimum ${formatAmount(min, BNB_DECIMALS)} ${inUnit}` };
+  else if (insufficient) action = { label: `Not enough ${inUnit}` };
+  else if (noGas) action = { label: "Not enough BNB for gas" };
   else if (dir === "out" && !payout.address)
     action = { label: payout.bad ? "Shielded address only" : "Enter a Zcash address" };
   else if (dir === "out" && !s.pool && network.privacyPools)
@@ -236,6 +267,7 @@ function Bridge() {
               zcashRecipient: payout.address,
               hold,
               fast,
+              ...(usdtIn ? { payToken: "USDT" as const } : {}),
               // The rate the user saw sets the least ZEC the swap may give days later.
               ...(current?.zec !== undefined && current.swapIn !== undefined
                 ? { estimate: { zecOut: current.zec, swapIn: current.swapIn } }
@@ -287,26 +319,52 @@ function Bridge() {
       chain="BNB Chain"
       tag={side === "To" ? "private pool" : undefined}
       aside={
-        side === "From" && balance.data ? (
+        side === "From" && (usdtIn ? usdtBal.data !== undefined : balance.data) ? (
           <button
             type="button"
             className="hover:text-fg"
-            onClick={() => setAmount(formatAmount(maxOut, BNB_DECIMALS, 4))}
+            onClick={() => setAmount(formatAmount(maxOut, BNB_DECIMALS, usdtIn ? 2 : 4))}
             aria-label="Use maximum amount"
           >
-            Balance {formatAmount(balance.data.value, BNB_DECIMALS, 4)} · Max
+            Balance{" "}
+            {formatAmount(
+              usdtIn ? (usdtBal.data ?? 0n) : (balance.data?.value ?? 0n),
+              BNB_DECIMALS,
+              usdtIn ? 2 : 4,
+            )}{" "}
+            · Max
           </button>
         ) : undefined
       }
     >
       <input
-        aria-label="BNB amount"
+        aria-label={`${side === "From" ? inUnit : "BNB"} amount`}
         inputMode="decimal"
         value={amount}
         onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
         className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none"
       />
-      <Unit>BNB</Unit>
+      {side === "From" && usdtOffered ? (
+        <div role="group" aria-label="Pay with" className="flex shrink-0 gap-1">
+          {(["BNB", "USDT"] as const).map((tk) => (
+            <button
+              key={tk}
+              type="button"
+              aria-pressed={(tk === "USDT") === payUsdt}
+              onClick={() => {
+                if ((tk === "USDT") === payUsdt) return;
+                setPayUsdt(tk === "USDT");
+                setAmount(tk === "USDT" ? "25" : "0.05");
+              }}
+              className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.7rem] tracking-wider transition-colors ${(tk === "USDT") === payUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+            >
+              {tk}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Unit>BNB</Unit>
+      )}
     </Panel>
   );
   const zecPanel = (side: "From" | "To") => (
@@ -459,7 +517,17 @@ function Bridge() {
           <dl className="space-y-2 px-3 pt-4 pb-1 text-sm">
             {dir === "out" ? (
               <>
-                <Line k="Relayer fee" v={feeBps === null ? "—" : `${(feeBps / 100).toFixed(2)}%`} />
+                <Line
+                  k="Relayer fee"
+                  v={
+                    usdtIn
+                      ? "~0.25% in ppUSDT"
+                      : feeBps === null
+                        ? "—"
+                        : `${(feeBps / 100).toFixed(2)}%`
+                  }
+                />
+                {usdtIn && <Line k="Pool" v="ppUSDT · earns Aave yield while it waits" />}
                 <Line
                   k="Release"
                   v={
@@ -543,7 +611,9 @@ function Bridge() {
           )}
           {distinctive && !err && (
             <p className="px-3 pt-3 text-center text-xs text-faint">
-              Round amounts (like 0.05 or 0.1) are harder to pair with their withdrawal.
+              {usdtIn
+                ? "Whole-dollar amounts (like 25 or 100) are harder to pair with their withdrawal."
+                : "Round amounts (like 0.05 or 0.1) are harder to pair with their withdrawal."}
             </p>
           )}
           {(err ?? s.error ?? quoteErr) && (
@@ -608,7 +678,7 @@ function ActivityPanel({
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm">
                     {t.direction === "out"
-                      ? `${fmtBnb(t.facts.amountIn)} → ZEC`
+                      ? `${fmtOutIn(t.facts)} → ZEC`
                       : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
                   </span>
                   <StepBadge t={t} />
@@ -647,7 +717,7 @@ function Progress({
         <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
           <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">
-              {out ? `${fmtBnb(t.facts.amountIn)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+              {out ? `${fmtOutIn(t.facts)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
             </h1>
             <StepBadge t={t} />
           </div>

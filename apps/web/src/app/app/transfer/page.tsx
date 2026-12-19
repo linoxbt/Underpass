@@ -9,7 +9,7 @@ import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
 import { TransferActions as Actions } from "@/components/app/transfer-actions";
 import { evidenceMarkdown, evidenceRows } from "@/lib/evidence";
-import { fmtBnb, fmtZec, short } from "@/lib/format";
+import { fmtBnb, fmtZec, short, fmtOutIn, fmtNoteUnits } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export default function TransferPage() {
@@ -40,7 +40,7 @@ function TransferView() {
   return (
     <>
       <PageHead
-        title={out ? `${fmtBnb(t.facts.amountIn)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+        title={out ? `${fmtOutIn(t.facts)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
         aside={<StepBadge t={t} />}
       />
       <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
@@ -157,7 +157,7 @@ function Facts({ t }: { t: Transfer }) {
       {!f.exitTx && f.exitedAt !== undefined && (
         <Row k="Private exit" v={`done, to ${short(f.exitRecipient)}`} />
       )}
-      {f.relayerFee && <Row k="Relayer fee" v={fmtBnb(f.relayerFee)} />}
+      {f.relayerFee && <Row k="Relayer fee" v={fmtNoteUnits(f, f.relayerFee)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />
       {!isTerminal(t) && <p className="mt-3 text-xs text-faint">Keep this tab open.</p>}
     </Card>

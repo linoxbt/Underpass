@@ -10,6 +10,7 @@ import { getAddress, type Address, type Hex } from "viem";
 import type { OneTimeKey } from "../keys";
 import { loadOneTimeKey, loadTransfers, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
+import { usdtBalance, usdtTransfer } from "../yield";
 import { exitKnown } from "./exit";
 import {
   broadcast,
@@ -64,8 +65,12 @@ export async function sweepOneTime(
       return finish(vault, t);
     case "replaced": {
       // An earlier signing of this sweep was mined under another hash.
-      const left = await publicClient.getBalance({ address: key.address });
-      if (left <= (await transferGasReserve())) return finish(vault, t);
+      if (t.facts.payToken === "USDT") {
+        if ((await usdtBalance(key.address)) === 0n) return finish(vault, t);
+      } else {
+        const left = await publicClient.getBalance({ address: key.address });
+        if (left <= (await transferGasReserve())) return finish(vault, t);
+      }
       const cleared = clearSweep(t);
       await saveTransfer(vault, cleared);
       return { transfer: cleared, status: "pending" };
@@ -100,21 +105,10 @@ async function send(
   if (nonce === undefined && (await hasPendingTx(key.address))) {
     throw new Error("A transaction from the one-time address is still pending. Try again shortly.");
   }
-  const [balance, gasPrice, gas] = await Promise.all([
-    publicClient.getBalance({ address: key.address }),
-    publicClient.getGasPrice(),
-    // A contract recipient can need more than a plain transfer's 21,000.
-    publicClient.estimateGas({ account: key.address, to, value: 1n }),
-  ]);
-  // Everything but the gas, at a price set now: a legacy send costs exactly that.
-  const value = balance - gasPrice * gas;
-  if (value <= 0n) throw new Error("Nothing left on the one-time address after gas.");
-  // Sign, save, then send: a reload after this point finds the bytes and the hash.
-  const signed = await signTransfer(key, to, value, undefined, {
-    gasPrice,
-    gas,
-    ...(nonce === undefined ? {} : { nonce }),
-  });
+  const signed =
+    t.facts.payToken === "USDT" && (await usdtBalance(key.address)) > 0n
+      ? await signUsdtSweep(key, to, nonce)
+      : await signBnbSweep(key, to, nonce);
   const recorded: Transfer = {
     ...t,
     facts: { ...t.facts, sweepTx: signed.hash, sweepRawTx: signed.raw, sweepRecipient: to },
@@ -127,6 +121,49 @@ async function send(
   return finish(vault, recorded);
 }
 
+/** All the BNB on the one-time address but the gas, at a price set now. */
+async function signBnbSweep(key: OneTimeKey, to: Address, nonce?: number) {
+  const [balance, gasPrice, gas] = await Promise.all([
+    publicClient.getBalance({ address: key.address }),
+    publicClient.getGasPrice(),
+    // A contract recipient can need more than a plain transfer's 21,000.
+    publicClient.estimateGas({ account: key.address, to, value: 1n }),
+  ]);
+  // Everything but the gas, at a price set now: a legacy send costs exactly that.
+  const value = balance - gasPrice * gas;
+  if (value <= 0n) throw new Error("Nothing left on the one-time address after gas.");
+  // Sign, save, then send: a reload after this point finds the bytes and the hash.
+  return signTransfer(key, to, value, undefined, {
+    gasPrice,
+    gas,
+    ...(nonce === undefined ? {} : { nonce }),
+  });
+}
+
+/**
+ * All the USDT on the one-time address (a refunded or stranded USDT bridge out), paid for with
+ * the BNB the relayer topped it up with. Any BNB dust stays behind.
+ */
+async function signUsdtSweep(key: OneTimeKey, to: Address, nonce?: number) {
+  const amount = await usdtBalance(key.address);
+  const call = usdtTransfer(to, amount);
+  const [balance, gasPrice, gas] = await Promise.all([
+    publicClient.getBalance({ address: key.address }),
+    publicClient.getGasPrice(),
+    publicClient.estimateGas({ account: key.address, to: call.token, data: call.data }),
+  ]);
+  if (balance < gasPrice * gas) {
+    throw new Error(
+      "The one-time address has no BNB left for gas. Send it a little BNB (0.0001 is plenty), then recover again.",
+    );
+  }
+  return signTransfer(key, call.token, 0n, call.data, {
+    gasPrice,
+    gas,
+    ...(nonce === undefined ? {} : { nonce }),
+  });
+}
+
 /** Forgets a signed sweep but keeps the recipient, so the next attempt pays the same place. */
 function clearSweep(t: Transfer): Transfer {
   const facts = { ...t.facts };
@@ -137,7 +174,7 @@ function clearSweep(t: Transfer): Transfer {
 
 async function finish(vault: Vault, t: Transfer): Promise<SweepResult> {
   const next = applyEvent(t, "swept", Date.now(), {
-    note: "BNB recovered from the one-time address.",
+    note: `${t.facts.payToken ?? "BNB"} recovered from the one-time address.`,
   });
   await saveTransfer(vault, next);
   return { transfer: next, status: "swept" };

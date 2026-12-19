@@ -16,6 +16,9 @@ import {
 } from "@underpass/core";
 import {
   bytesToHex,
+  decodeFunctionData,
+  encodeFunctionData,
+  erc20Abi,
   hexToBytes,
   numberToHex,
   recoverMessageAddress,
@@ -35,6 +38,15 @@ const SWAP_IN = NOTE - RELAYER_FEE - GAS_RESERVE;
 /** The estimate the user saw: the fake 1Click's rate. */
 const EST = { zecOut: 650_000n, swapIn: SWAP_IN };
 const HOUR = 3_600_000;
+const USDT = "0x55d398326f99059fF775485246999027B3197955" as Address;
+const PPUSDT = "0x6C17bE9c864254CA4b2d36223f31AdE94B4d64c2";
+/** A 25 USDT bridge out: the note is shares, the unwrap pays a little less than went in. */
+const USDT_IN = 25n * 10n ** 18n;
+const SHARES = 24_800_000_000_000_000_000n;
+const USDT_OUT_MIN = 24_900_000_000_000_000_000n;
+const SHARE_FEE = 50_000_000_000_000_000n;
+/** BNB the relayer tops a USDT withdrawal's recipient up with, for the token transfer's gas. */
+const TOP_UP = 30_000_000_000_000n;
 
 type Status = { status: string; amountOut?: bigint; payoutTxHash?: string };
 
@@ -46,6 +58,9 @@ const world = {
   notes: new Map<string, { commitment: Hex; value: Hex; status: string }>(),
   deposits: [] as { commitment: Hex; asset: string; timestamp: number; txHash: Hex }[],
   balances: new Map<string, bigint>(),
+  usdt: new Map<string, bigint>(),
+  /** USDT withdrawals the relayer made: recipient and whether it topped up gas. */
+  usdtRelayed: [] as { recipient: Address; extraGas: boolean }[],
   forwarded: new Map<string, bigint>(),
   oneClick: new Map<string, Status>(),
   quotes: [] as QuoteBody[],
@@ -118,6 +133,20 @@ vi.mock("../deposit", () => {
       await v.put(`deposit/${id}`, rec);
       return rec;
     },
+    prepareUsdtDepositRecord: async (v: Store, id: string, _p: unknown, budget: bigint) => {
+      const existing = await load(v, id);
+      if (existing) return existing;
+      const rec = {
+        pendingNote: { commitment: hex(++seq), label: 7n, value: numberToHex(SHARES) },
+        tx: { to: "0x9929Ad2Edc2E0B5D59C3f5b2910812D0c8b84E16", value: "0x0", data: "0xdeposit" },
+        usdt: {
+          approvals: [{ to: USDT, value: "0x0", data: "0xapprove" }],
+          maxIn: budget.toString(),
+        },
+      };
+      await v.put(`deposit/${id}`, rec);
+      return rec;
+    },
     recordDepositSent: async (v: Store, id: string, rec: Rec, txHash: Hex) => {
       const next = { ...rec, txHash };
       await v.put(`deposit/${id}`, next);
@@ -156,6 +185,43 @@ vi.mock("../withdraw", () => ({
     }),
   stillRelayable: (p: { expiresAt: number }) => Date.now() < p.expiresAt,
   failedBeforeRelay: (e: unknown) => e instanceof NotSent,
+}));
+vi.mock("../yield", () => ({
+  prepareRelayedUsdtWithdraw: (
+    _: unknown,
+    note: { value: Hex },
+    recipient: Address,
+    opts: { extraGas: boolean },
+  ) =>
+    Promise.resolve({
+      relayParams: { recipient, extraGas: opts.extraGas },
+      changePendingNotes: [],
+      fee: SHARE_FEE,
+      minUsdtOut: USDT_OUT_MIN,
+      quotedUsdtOut: USDT_OUT_MIN + 10n ** 16n,
+      expiresAt: Date.now() + 60_000,
+      noteValue: BigInt(note.value),
+    }),
+  yieldStillRelayable: (p: { expiresAt: number }) => Date.now() < p.expiresAt,
+  relayUsdtWithdraw: (
+    _: unknown,
+    p: { relayParams: { recipient: Address; extraGas: boolean }; quotedUsdtOut: bigint },
+  ) => {
+    const active = [...world.notes.values()].find((n) => n.status === "ACTIVE");
+    if (!active) return Promise.reject(new Error("no active note"));
+    active.status = "SPENT";
+    const to = p.relayParams.recipient.toLowerCase();
+    world.usdt.set(to, (world.usdt.get(to) ?? 0n) + p.quotedUsdtOut);
+    if (p.relayParams.extraGas) world.balances.set(to, (world.balances.get(to) ?? 0n) + TOP_UP);
+    world.usdtRelayed.push(p.relayParams);
+    return Promise.resolve({ status: true, txHash: hex(8000 + world.usdtRelayed.length) });
+  },
+  usdtBalance: (a: Address) => Promise.resolve(world.usdt.get(a.toLowerCase()) ?? 0n),
+  usdtAllowance: () => Promise.resolve(0n),
+  usdtTransfer: (to: Address, amount: bigint) => ({
+    token: USDT,
+    data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] }),
+  }),
 }));
 vi.mock("../oneclick", () => {
   class OneClickError extends Error {
@@ -223,7 +289,7 @@ vi.mock("./common", async (orig) => {
   const client = {
     getBalance: ({ address }: { address: Address }) =>
       Promise.resolve(world.balances.get(address.toLowerCase()) ?? 0n),
-    waitForTransactionReceipt: () => Promise.resolve(null),
+    waitForTransactionReceipt: () => Promise.resolve({ status: "success" }),
     // The reserve is two plain transfers at today's price (see transferGasReserve).
     getGasPrice: () => Promise.resolve(GAS_RESERVE / 2n / 21_000n),
     getTransactionReceipt: ({ hash }: { hash: Hex }) => {
@@ -240,8 +306,8 @@ vi.mock("./common", async (orig) => {
     publicClient: client,
     walletPublicClient: client,
     transferGasReserve: () => Promise.resolve(GAS_RESERVE),
-    signTransfer: (key: { address: Address }, to: Address, value: bigint) => {
-      const raw = `0x${JSON.stringify({ from: key.address, to, value: value.toString() })
+    signTransfer: (key: { address: Address }, to: Address, value: bigint, data?: Hex) => {
+      const raw = `0x${JSON.stringify({ from: key.address, to, value: value.toString(), data })
         .split("")
         .map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
         .join("")}` as Hex;
@@ -253,9 +319,19 @@ vi.mock("./common", async (orig) => {
         from: string;
         to: string;
         value: string;
+        data?: Hex;
       };
       const from = tx.from.toLowerCase();
       const v = BigInt(tx.value);
+      if (tx.data) {
+        // A token transfer: USDT moves, and only gas comes out of the BNB.
+        const { args } = decodeFunctionData({ abi: erc20Abi, data: tx.data });
+        const [dest, amount] = args as [Address, bigint];
+        world.usdt.set(from, (world.usdt.get(from) ?? 0n) - amount);
+        world.usdt.set(dest.toLowerCase(), (world.usdt.get(dest.toLowerCase()) ?? 0n) + amount);
+        world.balances.set(from, (world.balances.get(from) ?? 0n) - GAS_RESERVE / 20n);
+        return Promise.resolve();
+      }
       world.balances.set(from, (world.balances.get(from) ?? 0n) - v - GAS_RESERVE / 2n);
       world.forwarded.set(
         tx.to.toLowerCase(),
@@ -376,6 +452,8 @@ beforeEach(() => {
   world.notes.clear();
   world.deposits = [];
   world.balances.clear();
+  world.usdt.clear();
+  world.usdtRelayed = [];
   world.forwarded.clear();
   world.oneClick.clear();
   world.quotes = [];
@@ -1119,5 +1197,171 @@ describe("bridge out, end to end", () => {
     ).rejects.toThrow();
     expect(send).not.toHaveBeenCalled();
     expect(await vault.list("transfer/")).toEqual([]);
+  });
+  it("bridges USDT: approves, deposits as ppUSDT, unwraps to a topped-up one-time address and forwards the USDT", async () => {
+    world.usdt.set(OWNER.toLowerCase(), 100n * 10n ** 18n);
+    const sent: { to: string }[] = [];
+    const send = vi.fn((tx: { to: string; value: Hex }) => {
+      sent.push(tx);
+      expect(BigInt(tx.value)).toBe(0n);
+      const h = hex(1000 + sent.length + seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: USDT_IN,
+        zcashRecipient: ua.full,
+        payToken: "USDT",
+        estimate: { zecOut: 290_000n, swapIn: USDT_IN },
+      },
+      send,
+    );
+    // The approval goes first, then the router deposit.
+    expect(sent.map((x) => x.to)).toEqual([USDT, "0x9929Ad2Edc2E0B5D59C3f5b2910812D0c8b84E16"]);
+    expect(t.step).toBe("awaiting_asp");
+    expect(t.facts.payToken).toBe("USDT");
+    expect(t.facts.usdtIn).toBe(USDT_IN.toString());
+    expect(t.facts.noteValue).toBe(SHARES.toString());
+
+    const commitment = t.facts.noteCommitment as Hex;
+    world.deposits.push({
+      commitment,
+      asset: PPUSDT,
+      timestamp: Math.floor(Date.now() / 1000) - 25 * 3600,
+      txHash: t.facts.depositTx as Hex,
+    });
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    // The gate counts later ppUSDT deposits, not BNB ones.
+    for (let i = 0; i < 5; i++) {
+      world.deposits.push({
+        commitment: hex(300_000 + i),
+        asset: PPUSDT,
+        timestamp: Math.floor(Date.now() / 1000) - 24 * 3600 + i,
+        txHash: hex(400_000 + i),
+      });
+    }
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    const key = (await loadOneTimeKey(vault, t.id))!;
+    expect(world.usdtRelayed).toEqual([{ recipient: key.address, extraGas: true }]);
+    expect(world.relayed).toEqual([]);
+    // 1Click is quoted for USDT, for the least the unwrap pays.
+    const q = world.quotes.at(-1)!;
+    expect(q.originAsset).toBe(ONE_CLICK_ASSETS.usdtBsc);
+    expect(q.amount).toBe(USDT_OUT_MIN.toString());
+    expect(r.transfer.facts.amountIn).toBe(USDT_OUT_MIN.toString());
+
+    // The forward is a USDT transfer of exactly the quoted amount, paid with the top-up.
+    r = await tick(t.id);
+    const deposit = r.transfer.facts.oneClickDepositAddress!.toLowerCase();
+    expect(world.usdt.get(deposit)).toBe(USDT_OUT_MIN);
+    expect(world.usdt.get(key.address.toLowerCase())).toBe(10n ** 16n);
+    expect(world.balances.get(key.address.toLowerCase())).toBeGreaterThan(0n);
+
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+    world.oneClick.set(deposit, { status: "SUCCESS", payoutTxHash: "zec-tx" });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("delivered");
+  });
+
+  it("waits for the withdrawal's gas top-up before forwarding USDT", async () => {
+    world.usdt.set(OWNER.toLowerCase(), 100n * 10n ** 18n);
+    const send = vi.fn(() => {
+      const h = hex(1000 + ++seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: USDT_IN,
+        zcashRecipient: ua.full,
+        payToken: "USDT",
+        fast: true,
+        estimate: { zecOut: 290_000n, swapIn: USDT_IN },
+      },
+      send,
+    );
+    world.notes.get((t.facts.noteCommitment as Hex).toLowerCase())!.status = "ACTIVE";
+    world.deposits.push({
+      commitment: t.facts.noteCommitment as Hex,
+      asset: PPUSDT,
+      timestamp: Math.floor(Date.now() / 1000),
+      txHash: t.facts.depositTx as Hex,
+    });
+    await tick(t.id);
+    await tick(t.id);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    const key = (await loadOneTimeKey(vault, t.id))!;
+    // No BNB on the address (the top-up never came): nothing is signed.
+    world.balances.set(key.address.toLowerCase(), 0n);
+    r = await tick(t.id);
+    expect(r.detail).toMatch(/lacks BNB for gas/);
+    expect(r.transfer.facts.forwardTx).toBeUndefined();
+  });
+
+  it("refuses a USDT bridge out larger than the wallet's USDT before anything is signed", async () => {
+    world.usdt.set(OWNER.toLowerCase(), 5n * 10n ** 18n);
+    const send = vi.fn();
+    await expect(
+      startBridgeOut(
+        ctx(),
+        {
+          amountWei: USDT_IN,
+          zcashRecipient: ua.full,
+          payToken: "USDT",
+          estimate: { zecOut: 290_000n, swapIn: USDT_IN },
+        },
+        send,
+      ),
+    ).rejects.toThrow(/less USDT/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("withdraws a USDT bridge out to another wallet as USDT, without a gas top-up", async () => {
+    world.usdt.set(OWNER.toLowerCase(), 100n * 10n ** 18n);
+    const send = vi.fn(() => {
+      const h = hex(1000 + ++seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: USDT_IN,
+        zcashRecipient: ua.full,
+        payToken: "USDT",
+        estimate: { zecOut: 290_000n, swapIn: USDT_IN },
+      },
+      send,
+    );
+    world.notes.get((t.facts.noteCommitment as Hex).toLowerCase())!.status = "ACTIVE";
+    world.deposits.push({
+      commitment: t.facts.noteCommitment as Hex,
+      asset: PPUSDT,
+      timestamp: Math.floor(Date.now() / 1000) - 25 * 3600,
+      txHash: t.facts.depositTx as Hex,
+    });
+    await tick(t.id);
+    const elsewhere = "0x00000000000000000000000000000000000000e1" as Address;
+    const done = await withdrawOutTo(
+      ctx(),
+      (await loadTransfer(vault, t.id)) as OutTransfer,
+      elsewhere,
+      { force: true },
+    );
+    expect(done.step).toBe("withdrawn");
+    expect(done.facts.exitToken).toBe("USDT");
+    expect(done.facts.exitMinOut).toBe(USDT_OUT_MIN.toString());
+    expect(world.usdtRelayed).toEqual([{ recipient: elsewhere, extraGas: false }]);
+    expect(world.usdt.get(elsewhere.toLowerCase())).toBeGreaterThan(0n);
   });
 });

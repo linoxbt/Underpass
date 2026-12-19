@@ -43,12 +43,22 @@ import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick
 import {
   loadDepositRecord,
   prepareDeposit,
+  prepareUsdtDepositRecord,
   recordDepositSent,
   restoreDepositSecret,
   settleDeposit,
   type DepositRecord,
 } from "../deposit";
 import { findNote, savePool, type PoolSession } from "../pools";
+import {
+  prepareRelayedUsdtWithdraw,
+  relayUsdtWithdraw,
+  usdtAllowance,
+  usdtBalance,
+  usdtTransfer,
+  yieldStillRelayable,
+  type PreparedYieldRelay,
+} from "../yield";
 import {
   archiveDraft,
   discardTransfer,
@@ -135,9 +145,12 @@ export async function startBridgeOut(
     fast?: boolean;
     /** The estimate the user saw: its ZEC out for its BNB in sets the rate floor. */
     estimate?: { zecOut: bigint; swapIn: bigint };
+    /** Pay in USDT: `amountWei` is then the most USDT to spend, in its 18-decimal unit. */
+    payToken?: "USDT";
   },
   sendTx: SendTx,
 ): Promise<OutTransfer> {
+  const usdt = input.payToken === "USDT";
   // Payouts go to shielded receivers only, whatever the caller passed.
   const zcashRecipient = shieldedPayoutAddress(input.zcashRecipient, network.network);
   const floor = input.estimate && rateFloor(input.estimate.zecOut, input.estimate.swapIn);
@@ -150,12 +163,18 @@ export async function startBridgeOut(
     minZecPerBnb: floor.toString(),
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
     ...(input.fast ? { fastMode: true } : {}),
+    ...(usdt ? { payToken: "USDT" as const, usdtIn: input.amountWei.toString() } : {}),
   });
+  if (usdt && (await usdtBalance(ctx.owner, walletPublicClient)) < input.amountWei) {
+    throw new Error("Your wallet holds less USDT than that.");
+  }
   await saveTransfer(ctx.vault, t);
 
   // Builds the deposit proof (in the proving worker) and saves the note before sending.
   const record = await pooled(ctx, async () => {
-    const r = await prepareDeposit(ctx.vault, t.id, ctx.pool, input.amountWei);
+    const r = usdt
+      ? await prepareUsdtDepositRecord(ctx.vault, t.id, ctx.pool, input.amountWei)
+      : await prepareDeposit(ctx.vault, t.id, ctx.pool, input.amountWei);
     // Save the account now, so a deposit from another tab starts after this note's index.
     await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
     return r;
@@ -166,7 +185,7 @@ export async function startBridgeOut(
       ...t.facts,
       noteCommitment: record.pendingNote.commitment,
       poolLabel: record.pendingNote.label.toString(),
-      noteValue: input.amountWei.toString(),
+      noteValue: BigInt(record.pendingNote.value).toString(),
     },
     updatedAt: Date.now(),
   };
@@ -174,11 +193,13 @@ export async function startBridgeOut(
 
   let hash: Hex;
   try {
-    hash = await sendTx(record.tx);
+    hash = await sendDeposit(ctx, record, sendTx);
   } catch (e) {
     if (declined(e)) {
       await discardTransfer(ctx.vault, t.id);
-      throw new Error("You declined the deposit in your wallet. Nothing was sent.");
+      throw new Error(
+        `You declined the ${usdt ? "USDT approval or deposit" : "deposit"} in your wallet. No funds went into the pool.`,
+      );
     }
     // The wallet may or may not have sent it; the transfer page checks the chain.
     throw e;
@@ -191,6 +212,25 @@ export async function startBridgeOut(
   // Settling records the note in the pool account, so it takes the account's lock.
   const settled = await pooled(ctx, () => settleOutDeposit(ctx, t, sent));
   return settled.transfer;
+}
+
+/**
+ * Sends a prepared deposit from the user's wallet. A USDT deposit first approves the router
+ * for the USDT, if the allowance doesn't already cover it, and waits for each approval.
+ */
+async function sendDeposit(ctx: OutContext, record: DepositRecord, sendTx: SendTx): Promise<Hex> {
+  if (record.usdt) {
+    const allowance = await usdtAllowance(ctx.owner, walletPublicClient);
+    if (allowance < BigInt(record.usdt.maxIn)) {
+      for (const approval of record.usdt.approvals) {
+        const hash = await sendTx(approval);
+        const r = await walletPublicClient.waitForTransactionReceipt({ hash, timeout: 180_000 });
+        if (r.status !== "success")
+          throw new Error("The USDT approval reverted. Nothing was deposited.");
+      }
+    }
+  }
+  return sendTx(record.tx);
 }
 
 /**
@@ -212,7 +252,7 @@ export async function resumeDraftDeposit(
     const onChain = findDeposit(activity, record.pendingNote.commitment as Hex);
     // Sent again only when nothing suggests the first one is still on its way.
     if (!onChain) await assertNoDepositInFlight(ctx.owner, t, "send it again");
-    const hash = onChain ? onChain.txHash : await sendTx(record.tx);
+    const hash = onChain ? onChain.txHash : await sendDeposit(ctx, record, sendTx);
     sent = await recordDepositSent(ctx.vault, t.id, record, hash);
   }
   const next = applyEvent(t, "deposit_sent", Date.now(), {
@@ -505,7 +545,11 @@ async function advanceBridgeOutStep(
             : undefined;
         });
         const addr = t.facts.oneTimeBscAddress as Address | undefined;
-        const oneTimeBalance = addr ? await publicClient.getBalance({ address: addr }) : 0n;
+        const oneTimeBalance = !addr
+          ? 0n
+          : t.facts.payToken === "USDT"
+            ? await usdtBalance(addr)
+            : await publicClient.getBalance({ address: addr });
         const quotedAt =
           [...t.history].reverse().find((h) => h.event === "quote_accepted")?.at ?? t.updatedAt;
         switch (
@@ -713,18 +757,34 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
 
   // The relayer's fee commitment lives about 60 s and the 1Click quote has to fit inside it.
   // If the 1Click quote took too long, prepare again; nothing has been sent yet.
-  let prepared: PreparedRelay | undefined;
+  // A USDT note is ppUSDT shares: the relayer unwraps them to USDT for the one-time address
+  // and tops it up with a little BNB, the gas for the USDT transfer into 1Click.
+  const usdt = t.facts.payToken === "USDT";
+  let prepared: PreparedRelay | PreparedYieldRelay | undefined;
   let q: Awaited<ReturnType<typeof getQuote>> | undefined;
   let swapIn = 0n;
   let holdAccount: string | undefined;
-  for (let attempt = 1; attempt <= 2 && !(prepared && q && stillRelayable(prepared)); attempt++) {
-    prepared = await prepareRelayedWithdraw(
-      ctx.pool,
-      note,
-      key.address,
-      MIN_QUOTE_LIFE_TO_PREPARE_MS,
-    );
-    swapIn = prepared.amount - (await transferGasReserve());
+  const live = (p: PreparedRelay | PreparedYieldRelay) =>
+    "relayParams" in p ? yieldStillRelayable(p) : stillRelayable(p);
+  for (let attempt = 1; attempt <= 2 && !(prepared && q && live(prepared)); attempt++) {
+    if (usdt) {
+      const p = await prepareRelayedUsdtWithdraw(ctx.pool, note, key.address, {
+        minLifeMs: MIN_QUOTE_LIFE_TO_PREPARE_MS,
+        extraGas: true,
+      });
+      prepared = p;
+      // The least the router pays out; anything above it stays on the one-time address.
+      swapIn = p.minUsdtOut;
+    } else {
+      const p = await prepareRelayedWithdraw(
+        ctx.pool,
+        note,
+        key.address,
+        MIN_QUOTE_LIFE_TO_PREPARE_MS,
+      );
+      prepared = p;
+      swapIn = p.amount - (await transferGasReserve());
+    }
     if (swapIn <= 0n) throw new Error("The note is too small to cover the relayer fee and gas.");
 
     // With the hold, ZEC lands in the one-time key's own Confidential Intents account.
@@ -738,10 +798,11 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
         zcashRecipient: recipient,
         refundTo: key.address,
         ...(holdAccount ? { hold: { nearAccount: holdAccount } } : {}),
+        ...(usdt ? { origin: "USDT" as const } : {}),
       }),
     );
   }
-  if (!prepared || !q || !stillRelayable(prepared)) {
+  if (!prepared || !q || !live(prepared)) {
     throw new RelayerQuoteError("The relayer's quote expired while quoting 1Click.", true);
   }
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
@@ -767,7 +828,10 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   await saveTransfer(ctx.vault, next);
 
   try {
-    const receipt = await ctx.pool.relayWithdraw(prepared.option);
+    const receipt =
+      "relayParams" in prepared
+        ? await relayUsdtWithdraw(ctx.pool, prepared)
+        : await ctx.pool.relayWithdraw(prepared.option);
     if (!receipt.status) throw new Error("The relayed withdrawal reverted.");
     next = applyEvent(next, "withdraw_confirmed", Date.now(), {
       facts: { withdrawTx: receipt.txHash },
@@ -843,19 +907,29 @@ async function forwardAndTrack(
       // or 1Click sees an incomplete deposit and refunds. Gas comes out of what is left over.
       const value = BigInt(t.facts.amountIn ?? "0");
       if (value <= 0n) throw new Error("This transfer has no quoted amount to forward.");
-      const [balance, gasPrice] = await Promise.all([
+      const usdt = t.facts.payToken === "USDT";
+      // USDT goes as a token transfer; its gas is the BNB the relayer topped the address up with.
+      const call = usdt ? usdtTransfer(deposit as Address, value) : undefined;
+      const [balance, tokenBalance, gasPrice] = await Promise.all([
         publicClient.getBalance({ address: key.address }),
+        usdt ? usdtBalance(key.address) : Promise.resolve(0n),
         publicClient.getGasPrice(),
       ]);
-      if (balance === 0n) {
+      if ((usdt ? tokenBalance : balance) === 0n) {
         return { transfer: t, waitMs: 15 * SECOND, detail: "Waiting for the withdrawal to arrive" };
       }
-      if (balance < value + gasPrice * 21_000n) {
+      if (usdt && tokenBalance < value) {
+        throw new Error("The one-time address holds less USDT than the quote; recover it below.");
+      }
+      const gas = call ? USDT_TRANSFER_GAS : 21_000n;
+      if (balance < (usdt ? 0n : value) + gasPrice * gas) {
         // Gas rose so far since the quote that the left-over no longer pays for the forward.
         return {
           transfer: t,
           waitMs: MINUTE,
-          detail: "Gas is above what the quote left for it; waiting for it to fall",
+          detail: usdt
+            ? "The one-time address lacks BNB for gas; waiting for gas to fall"
+            : "Gas is above what the quote left for it; waiting for it to fall",
         };
       }
       // A deposit address past (or close to) its deadline would refund; quote again first,
@@ -869,10 +943,16 @@ async function forwardAndTrack(
       }
       // Sign, save, then send: a reload after this point finds the bytes and the hash.
       // At the price just checked against the balance, so the forward pays for itself.
-      const signed = await signTransfer(key, deposit as Address, value, undefined, {
-        gasPrice,
-        ...(pinnedNonce === undefined ? {} : { nonce: pinnedNonce }),
-      });
+      const signed = call
+        ? await signTransfer(key, call.token, 0n, call.data, {
+            gasPrice,
+            gas,
+            ...(pinnedNonce === undefined ? {} : { nonce: pinnedNonce }),
+          })
+        : await signTransfer(key, deposit as Address, value, undefined, {
+            gasPrice,
+            ...(pinnedNonce === undefined ? {} : { nonce: pinnedNonce }),
+          });
       const recorded: OutTransfer = {
         ...t,
         facts: { ...t.facts, forwardTx: signed.hash, forwardRawTx: signed.raw },
@@ -906,7 +986,9 @@ async function forwardAndTrack(
     case "wait":
       return { transfer: t, waitMs: 15 * SECOND, detail: "Forward pending on BNB Chain" };
     case "reverted":
-      throw new Error("The forward to 1Click reverted; the BNB is still on the one-time address.");
+      throw new Error(
+        `The forward to 1Click reverted; the ${t.facts.payToken ?? "BNB"} is still on the one-time address.`,
+      );
     case "track":
       break;
     case "replaced": {
@@ -965,6 +1047,12 @@ async function forwardAndTrack(
   }
 }
 
+/**
+ * Gas limit for the USDT transfer into 1Click: BSC-USD's transfer uses about 35,000 to a fresh
+ * holder; the relayer's top-up covers several times this at today's price.
+ */
+const USDT_TRANSFER_GAS = 60_000n;
+
 /** A deposit address must have at least this long left when the forward is signed. */
 const FORWARD_MIN_QUOTE_LIFE_MS = 5 * MINUTE;
 
@@ -1009,6 +1097,7 @@ async function requoteForward(
       zcashRecipient: recipient,
       refundTo: key.address,
       ...(t.facts.holdAccount ? { hold: { nearAccount: t.facts.holdAccount } } : {}),
+      ...(t.facts.payToken === "USDT" ? { origin: "USDT" as const } : {}),
     }),
   );
   if (!q.depositAddress || !q.deadline) throw new Error("1Click returned no deposit address.");
@@ -1215,17 +1304,22 @@ async function withdrawOutToLocked(
     throw new Error("Few deposits have come in since yours. Confirm to withdraw anyway.");
   }
 
-  const prepared = await prepareRelayedWithdraw(
-    ctx.pool,
-    note,
-    recipient,
-    MIN_QUOTE_LIFE_TO_RELAY_MS,
-  );
+  // A USDT note pays the wallet USDT: the router unwraps the shares on the way out.
+  const usdt = t.facts.payToken === "USDT";
+  const prepared = usdt
+    ? await prepareRelayedUsdtWithdraw(ctx.pool, note, recipient, {
+        minLifeMs: MIN_QUOTE_LIFE_TO_RELAY_MS,
+        extraGas: false,
+      })
+    : await prepareRelayedWithdraw(ctx.pool, note, recipient, MIN_QUOTE_LIFE_TO_RELAY_MS);
   cur = applyEvent(cur, "exit_sent", Date.now(), {
     facts: {
       exitStartedAt: Date.now(),
       exitRecipient: recipient,
       relayerFee: prepared.fee.toString(),
+      ...("relayParams" in prepared
+        ? { exitToken: "USDT" as const, exitMinOut: prepared.minUsdtOut.toString() }
+        : {}),
       ...(gate
         ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
         : {}),
@@ -1234,7 +1328,10 @@ async function withdrawOutToLocked(
   await saveTransfer(ctx.vault, cur);
   let receipt;
   try {
-    receipt = await ctx.pool.relayWithdraw(prepared.option);
+    receipt =
+      "relayParams" in prepared
+        ? await relayUsdtWithdraw(ctx.pool, prepared)
+        : await ctx.pool.relayWithdraw(prepared.option);
   } catch (e) {
     // Certainly not sent: back to waiting, so it can simply be tried again. Any other error
     // leaves the transfer in `exiting` for the runner to settle.
@@ -1255,7 +1352,10 @@ async function withdrawOutToLocked(
 
 /** A withdrawal that certainly spent nothing: back to waiting, without the in-flight mark. */
 function outExitFailed(t: OutTransfer, error: string): OutTransfer {
-  return applyEvent(t, "exit_failed", Date.now(), { error, unset: ["exitStartedAt"] });
+  return applyEvent(t, "exit_failed", Date.now(), {
+    error,
+    unset: ["exitStartedAt", "exitToken", "exitMinOut"],
+  });
 }
 
 /**

@@ -29,7 +29,7 @@ const guides: DefaultTheme.SidebarItem[] = [
   {
     text: "Move funds",
     items: [
-      { text: "Bridge BNB to shielded ZEC", link: "/guides/bridge-out" },
+      { text: "Bridge BNB or USDT to ZEC", link: "/guides/bridge-out" },
       { text: "Bridge shielded ZEC to BNB", link: "/guides/bridge-in" },
       { text: "Private exit", link: "/guides/private-exit" },
     ],

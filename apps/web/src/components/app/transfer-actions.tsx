@@ -170,6 +170,9 @@ export function TransferActions({ t }: { t: Transfer }) {
       Go once the ASP approves →
     </button>
   );
+  /** What this transfer moves on BNB Chain: BNB, or USDT for a bridge out paid in USDT. */
+  const token = t.facts.payToken ?? "BNB";
+
   const stopOut = (
     <div className="mt-5">
       {confirmBack ? (
@@ -196,7 +199,10 @@ export function TransferActions({ t }: { t: Transfer }) {
             ))}
           </div>
           {stopMode === "back" ? (
-            <Notice tone="warn">Public: anyone can link it to your deposit.</Notice>
+            <Notice tone="warn">
+              Public: anyone can link it to your deposit.
+              {token === "USDT" ? " It comes back as ppUSDT, the pool's USDT share." : ""}
+            </Notice>
           ) : t.step !== "gated" ? (
             <Notice tone="warn">Available once the ASP approves your deposit.</Notice>
           ) : (
@@ -233,7 +239,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           )}
           <div className="flex gap-3">
             <button type="button" className="btn btn-ghost" disabled={stopBlocked} onClick={doStop}>
-              Withdraw BNB
+              Withdraw {token}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
               Keep waiting
@@ -246,7 +252,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
           onClick={() => setConfirmBack(true)}
         >
-          Don&apos;t want to bridge anymore? Withdraw your BNB
+          Don&apos;t want to bridge anymore? Withdraw your {token}
         </button>
       )}
     </div>
@@ -310,7 +316,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     </details>
   );
 
-  /** Moving BNB left on a one-time address to an address the user picks. */
+  /** Moving BNB (or USDT) left on a one-time address to an address the user picks. */
   const sweepPanel = (lead: ReactNode) => {
     const pending = Boolean(t.facts.sweepTx);
     return (
@@ -355,7 +361,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             })
           }
         >
-          {pending ? "Check recovery" : "Recover BNB"}
+          {pending ? "Check recovery" : `Recover ${token}`}
         </button>
         {/* A way out that doesn't depend on Underpass: import the key into any wallet. */}
         {keyReveal(
@@ -423,7 +429,9 @@ export function TransferActions({ t }: { t: Transfer }) {
           : null}
         {needsSweep(t) && (
           <div className="mt-6">
-            {sweepPanel("BNB is still on this transfer's one-time address. You can move it out.")}
+            {sweepPanel(
+              `${token} is still on this transfer's one-time address. You can move it out.`,
+            )}
           </div>
         )}
       </>

@@ -72,7 +72,7 @@ export type OpenPoolOptions = {
 export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
   const pools = network.privacyPools;
   if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
-  const [{ info }, seeds] = await Promise.all([loadRelayer(), leafSeeds()]);
+  const [{ info, details }, seeds] = await Promise.all([loadRelayer(), leafSeeds()]);
   const config = {
     chainId: network.bsc.id,
     rpcUrl: opts.ownAccount ? poolAccountRpcUrl : bscRpcUrl,
@@ -105,7 +105,10 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
   const rpc = new ViemRPCInteractor({ publicClient });
   const builder = PoolSessionBuilder.fromConfig(config)
     .withRpcInteractor(rpc)
-    .withGroth16Prover(sharedProver());
+    .withGroth16Prover(sharedProver())
+    // The relayer's own details name the ppUSDT router its yield withdrawals go through, so
+    // `session.yieldFor(ppUSDT)` is set up from them; lib/yield.ts checks it is the pinned one.
+    .withRelayerDetails(details);
   const lifi = lifiApiUrl();
   // Withdraw-and-swap quotes come from LI.FI through this site's /api/lifi, so LI.FI sees
   // the server, not the user's IP, next to the recipient and amount.

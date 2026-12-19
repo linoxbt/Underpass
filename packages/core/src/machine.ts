@@ -273,6 +273,14 @@ export type TransferFacts = {
   exitMinOut?: string;
   /** Note value in wei, so the UI can show it without opening the pool. */
   noteValue?: string;
+  /**
+   * Bridge out paid in USDT: the deposit is USDT wrapped as ppUSDT (Privacy Pools' yield
+   * share), the note is in shares, and `amountIn` is the USDT the one-time address forwards.
+   * Unset means BNB.
+   */
+  payToken?: "USDT";
+  /** Bridge out in USDT: the USDT the user put in, in its smallest unit (18 decimals). */
+  usdtIn?: string;
   /** Bridge out with the hold: the user asked for it when starting the transfer. */
   holdRequested?: boolean;
   /**
