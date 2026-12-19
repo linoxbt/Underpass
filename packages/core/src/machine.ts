@@ -23,6 +23,9 @@ export const OUT_STEPS = [
   "holding",
   "paying_out",
   "delivered",
+  // The user stopped the bridge and withdrew the BNB privately to a wallet they named.
+  "exiting",
+  "withdrawn",
   "rejected",
   "ragequitting",
   "exited",
@@ -67,6 +70,9 @@ export type OutEvent =
   | "payout_sent"
   | "payout_succeeded"
   | "payout_refunded"
+  | "exit_sent"
+  | "exit_confirmed"
+  | "exit_failed"
   | "ragequit_sent"
   | "ragequit_confirmed"
   | "swept"
@@ -100,8 +106,15 @@ const OUT: Table<OutStep, OutEvent> = {
   // The depositor can always take a note back publicly (ragequit), approved or not, without
   // waiting out the review or the gate.
   awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
-  // The ASP can withdraw an approval while the note waits for the gate.
-  gated: { gate_passed: "quoting", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
+  // The ASP can withdraw an approval while the note waits for the gate. The user can also
+  // stop the bridge: a private withdrawal to a wallet they name (exit), or a ragequit.
+  gated: {
+    gate_passed: "quoting",
+    asp_rejected: "rejected",
+    exit_sent: "exiting",
+    ragequit_sent: "ragequitting",
+  },
+  exiting: { exit_confirmed: "withdrawn", exit_failed: "gated" },
   quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
   withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
   swapping: { swap_succeeded: "delivered", swap_to_hold: "holding", swap_refunded: "refunded" },
@@ -141,7 +154,13 @@ const IN: Table<InStep, InEvent> = {
  * bridge but leave BNB on the one-time address until the user sweeps it. A bridge-in note
  * `in_pool` is not over (it still has to exit), but nothing moves it on its own either.
  */
-export const OUT_TERMINAL: readonly OutStep[] = ["delivered", "exited", "refunded", "swept"];
+export const OUT_TERMINAL: readonly OutStep[] = [
+  "delivered",
+  "withdrawn",
+  "exited",
+  "refunded",
+  "swept",
+];
 export const IN_TERMINAL: readonly InStep[] = ["withdrawn", "exited", "refunded", "swept"];
 
 /** Steps that wait for the user, not for the background runner. */

@@ -32,9 +32,21 @@ export function pathFor(t: Transfer): string[] {
   if (out && (t.facts.holdRequested || has("holding") || has("paying_out")))
     base.push("holding", "paying_out");
 
+  // Taken back with a ragequit: after a rejection, or because the user stopped waiting.
   if (has("rejected") || has("ragequitting")) {
-    const upTo = base.slice(0, base.indexOf("awaiting_asp") + 1);
-    return [...upTo, "rejected", "ragequitting", "exited", ...(has("swept") ? ["swept"] : [])];
+    const waited = ["in_pool", "gated", "awaiting_asp"].find((s) => has(s) && base.includes(s));
+    const upTo = base.slice(0, base.indexOf(waited ?? "awaiting_asp") + 1);
+    return [
+      ...upTo,
+      ...(has("rejected") ? ["rejected"] : []),
+      "ragequitting",
+      "exited",
+      ...(has("swept") ? ["swept"] : []),
+    ];
+  }
+  // A bridge out the user stopped, withdrawing the BNB privately to a wallet.
+  if (out && (has("exiting") || has("withdrawn"))) {
+    return [...base.slice(0, base.indexOf("gated") + 1), "exiting", "withdrawn"];
   }
   if (has("refunded")) {
     const last = has("paying_out") ? "paying_out" : "swapping";

@@ -46,7 +46,20 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 - **Come back to finish.** Your keys stay in your browser, so the next stage only starts while an Underpass tab is open.
 - **Don't clear this site's data.** That would delete the vault. Keep the [backup](/guides/recovery#back-up-your-vault).
 - **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Finish your open deposit** until it does. **Discard** and **Check deposit** on a draft wait 10 minutes after it was prepared and refuse while your wallet has a transaction pending, so a deposit still on its way isn't sent twice or forgotten. A discarded draft whose deposit lands later comes back on its own.
-- **Changed your mind?** While the deposit waits for review or for the crowd, **Don't want to wait? Take it back publicly** ragequits it to your wallet. It is public and links the two, so it ends the privacy of this transfer.
+- **Changed your mind?** See [Stop a bridge out](#stop-a-bridge-out).
+
+## Stop a bridge out
+
+While the deposit waits for ASP review or for the crowd, **Don't want to bridge anymore? Withdraw your BNB** on the transfer offers two ways out:
+
+| Withdraw to                 | How it works                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Wallet I deposited from** | A ragequit. Available at any point while it waits. Public: anyone can link the withdrawal to your deposit.                                       |
+| **Another wallet**          | Paste a BNB Chain address. The relayer withdraws to it privately, like the normal bridge, minus the relayer fee. Needs the ASP's approval first. |
+
+A withdrawal to another wallet refuses contracts, the pool's own addresses and your one-time addresses. Before 24 hours and 5 later deposits have passed, it asks you to confirm, because a small crowd makes the deposit and the withdrawal easier to pair. Nothing goes to 1Click: the transfer ends at **Withdrawn**, and its [privacy receipt](/privacy/receipt) records how many deposits it hid among.
+
+Sending to the wallet you bridged from through **Another wallet** links them as well, just less obviously. Use a fresh address if you want the two kept apart.
 
 ## The rate floor
 

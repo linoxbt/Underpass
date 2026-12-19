@@ -28,6 +28,7 @@ const NATIVE = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const OWNER = "0x00000000000000000000000000000000000000AA" as Address;
 const NOTE = 50_000_000_000_000_000n; // 0.05 BNB
 const RELAYER_FEE = 100_000_000_000_000n;
+const CONTRACT = "0x00000000000000000000000000000000000c0dE1" as Address;
 const GAS_RESERVE = 2_000_000_000_000n;
 const SWAP_IN = NOTE - RELAYER_FEE - GAS_RESERVE;
 /** The estimate the user saw: the fake 1Click's rate. */
@@ -230,6 +231,8 @@ vi.mock("./common", async (orig) => {
     },
     getTransactionCount: ({ blockTag }: { blockTag: string }) =>
       Promise.resolve(blockTag === "pending" && world.walletPending ? 8 : 7),
+    getCode: ({ address }: { address: Address }) =>
+      Promise.resolve(address.toLowerCase() === CONTRACT.toLowerCase() ? "0x6080" : undefined),
   };
   return {
     ...actual,
@@ -280,6 +283,7 @@ const {
   resumeDraftDeposit,
   reviveDiscardedDeposits,
   startBridgeOut,
+  withdrawOutTo,
 } = await import("./out");
 const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
@@ -787,6 +791,86 @@ describe("bridge out, end to end", () => {
     const late = { ...(back as OutTransfer), step: "swapping" as const };
     await expect(ragequitOut(ctx(), late)).rejects.toThrow(/no transition/);
     expect(pool.rageQuit).toHaveBeenCalledTimes(1);
+  });
+
+  it("withdraws privately to another wallet once approved, warning first while the crowd is small", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    const elsewhere = "0x00000000000000000000000000000000000FE11a" as Address;
+
+    // Before the ASP approves, only the depositing wallet can take it back.
+    await expect(
+      withdrawOutTo(ctx(), (await loadTransfer(vault, t.id)) as OutTransfer, elsewhere),
+    ).rejects.toThrow(/hasn't approved/);
+    expect(pool.relayWithdraw).not.toHaveBeenCalled();
+
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    addLaterDeposits(2, nowSec - 20 * 3600);
+
+    // A contract can't be paid, and a small crowd needs the user's say-so.
+    await expect(withdrawOutTo(ctx(), r.transfer, CONTRACT)).rejects.toThrow(/contract/);
+    await expect(withdrawOutTo(ctx(), r.transfer, elsewhere)).rejects.toThrow(/Few deposits/);
+    expect(pool.relayWithdraw).not.toHaveBeenCalled();
+
+    const done = await withdrawOutTo(ctx(), r.transfer, elsewhere, { force: true });
+    expect(done.step).toBe("withdrawn");
+    expect(done.facts.exitRecipient).toBe(elsewhere);
+    expect(done.facts.exitTx).toBe(hex(7001));
+    expect(done.facts.laterDepositsAtSpend).toBe(2);
+    expect(world.relayed).toEqual([elsewhere]);
+    expect(world.balances.get(elsewhere.toLowerCase())).toBe(NOTE - RELAYER_FEE);
+    // Nothing was quoted or sent to 1Click, and the runner leaves it alone.
+    expect(world.quotes).toHaveLength(0);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("withdrawn");
+    expect(pool.relayWithdraw).toHaveBeenCalledTimes(1);
+  });
+
+  it("settles a withdrawal to another wallet whose relayer call failed after it landed", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    const gated = (await tick(t.id)).transfer;
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    const elsewhere = "0x00000000000000000000000000000000000FE11a" as Address;
+    world.relayError = new Error("socket hang up");
+    await expect(withdrawOutTo(ctx(), gated, elsewhere)).rejects.toThrow(/socket/);
+    let saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(saved.step).toBe("exiting");
+
+    // The runner finds the note spent and records the withdrawal, without paying again.
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("withdrawn");
+    expect(pool.relayWithdraw).toHaveBeenCalledTimes(1);
+    saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(saved.facts.exitRecipient).toBe(elsewhere);
+  });
+
+  it("goes back to waiting when a withdrawal to another wallet never reached the relayer", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    const note = world.notes.get(commitment.toLowerCase())!;
+    note.status = "ACTIVE";
+    const gated = (await tick(t.id)).transfer;
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    pool.relayWithdraw.mockImplementationOnce(() => Promise.reject(new NotSent("quote expired")));
+    const elsewhere = "0x00000000000000000000000000000000000FE11a" as Address;
+    await expect(withdrawOutTo(ctx(), gated, elsewhere)).rejects.toThrow(/quote expired/);
+    const saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(saved.step).toBe("gated");
+    expect(saved.facts.exitStartedAt).toBeUndefined();
+    expect(note.status).toBe("ACTIVE");
+  });
+
+  it("marks the transfer rejected when the ASP declined before a withdrawal to another wallet", async () => {
+    const { t, commitment } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "REJECTED";
+    const elsewhere = "0x00000000000000000000000000000000000FE11a" as Address;
+    await expect(
+      withdrawOutTo(ctx(), (await loadTransfer(vault, t.id)) as OutTransfer, elsewhere),
+    ).rejects.toThrow(/declined/);
+    const saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(saved.step).toBe("rejected");
+    expect(pool.relayWithdraw).not.toHaveBeenCalled();
   });
 
   it("resumes a transfer that failed while only waiting for the ASP", async () => {

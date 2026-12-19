@@ -34,6 +34,31 @@ describe("privacyReceipt", () => {
     expect(r.summary).toBe("Nothing links your BSC and Zcash wallets.");
   });
 
+  it("lists a stopped bridge out's withdrawal to the user's own wallet", () => {
+    const r = privacyReceipt(
+      make(
+        "out",
+        {
+          depositTx: "0x1",
+          exitTx: "0x2",
+          noteValue: "20000000000000000",
+          laterDepositsAtSpend: 6,
+        },
+        "withdrawn",
+      ),
+    );
+    expect(r.rows.map((x) => x.event)).toEqual(["Your deposit", "Withdrawal to your wallet"]);
+    expect(r.rows[1]?.pairsWith).toBe("any of 6 later deposits");
+    expect(r.weak).toBe(false);
+    expect(r.summary).toBe("Nothing links your deposit to the wallet you withdrew to.");
+
+    const early = privacyReceipt(
+      make("out", { depositTx: "0x1", exitTx: "0x2", laterDepositsAtSpend: 1 }, "withdrawn"),
+    );
+    expect(early.weak).toBe(true);
+    expect(early.rows[1]?.weak).toBe(true);
+  });
+
   it("widens the payout's pairing when the hold ran", () => {
     const r = privacyReceipt(make("out", { holdAccount: "0xa", holdAmount: "1", zcashTx: "z" }));
     expect(r.rows.map((x) => x.event)).toEqual(["Private hold", "ZEC payout"]);

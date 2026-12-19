@@ -29,9 +29,13 @@ import {
   acceptedFloor,
   minOutAt,
   rateFloor,
+  checkExitRecipient,
+  isDelegatedEoaCode,
+  MIN_QUOTE_LIFE_TO_RELAY_MS,
+  WITHDRAW_GRACE_MS,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
-import { TransactionNotFoundError, type Address, type Hex } from "viem";
+import { getAddress, TransactionNotFoundError, type Address, type Hex } from "viem";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { env } from "../env";
 import { duration, fmtZec } from "../format";
@@ -68,6 +72,7 @@ import {
 } from "../transfers";
 import { withPoolAccount } from "../locks";
 import { draftMayHaveDeposited } from "./draft";
+import { exitKnown, gateFor } from "./exit";
 
 export { draftMayHaveDeposited };
 import type { Vault } from "../vault";
@@ -614,6 +619,9 @@ async function advanceBridgeOutStep(
       case "paying_out":
         return await trackPayout(t, save);
 
+      case "exiting":
+        return save(...(await pooled(ctx, () => settleOutExit(ctx, t))));
+
       default:
         return { transfer: t };
     }
@@ -1148,6 +1156,136 @@ async function ragequitOutLocked(ctx: OutContext, t: OutTransfer): Promise<OutTr
   next = applyEvent(next, "ragequit_confirmed", Date.now());
   await saveTransfer(ctx.vault, next);
   return next;
+}
+
+/**
+ * Stops a bridge out and withdraws the BNB privately to a wallet the user names: the relayer
+ * pays it out of the pool, so nothing on-chain links that wallet to the deposit except
+ * timing. Needs the ASP's approval (only the depositing wallet can take an unapproved note
+ * back, by ragequit). Refused while the anonymity gate is closed unless `force`, because a
+ * withdrawal soon after the deposit is easy to pair with it.
+ *
+ * Like the private exit of a bridge in, the transfer moves to `exiting` before the relay,
+ * so a reload or an unclear relayer error leaves it there for the runner to settle.
+ */
+export function withdrawOutTo(
+  ctx: OutContext,
+  t: OutTransfer,
+  to: string,
+  opts: { force?: boolean } = {},
+): Promise<OutTransfer> {
+  return pooled(ctx, () => withdrawOutToLocked(ctx, t, to, opts));
+}
+
+async function withdrawOutToLocked(
+  ctx: OutContext,
+  given: OutTransfer,
+  to: string,
+  opts: { force?: boolean },
+): Promise<OutTransfer> {
+  // The background runner may have moved the transfer on since the page read it.
+  const t = ((await loadTransfer(ctx.vault, given.id)) as OutTransfer | undefined) ?? given;
+  const commitment = t.facts.noteCommitment;
+  if (!commitment) throw new Error("This transfer has no note.");
+  if (t.step !== "gated" && t.step !== "awaiting_asp") {
+    throw new Error("This transfer can't be withdrawn to a wallet at this step.");
+  }
+  const transfers = await loadTransfers(ctx.vault);
+  const check = checkExitRecipient(to, exitKnown(transfers, ctx.owner));
+  if (!check.ok) throw new Error(check.reason);
+  const recipient = getAddress(to);
+  const code = await publicClient.getCode({ address: recipient });
+  if (code && code !== "0x" && !isDelegatedEoaCode(code)) {
+    throw new Error("That address is a contract. Withdraw to a plain wallet address.");
+  }
+
+  await ctx.pool.discoverNotes();
+  const record = await loadDepositRecord(ctx.vault, t.id);
+  if (record && (await restoreDepositSecret(ctx.pool, record.pendingNote))) {
+    await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+  }
+  const note = await findNote(ctx.pool, commitment);
+  if (note?.status === "REJECTED") {
+    await saveTransfer(ctx.vault, applyEvent(t, "asp_rejected", Date.now()));
+    throw new Error(
+      "The ASP declined this deposit. Take it back to the wallet you deposited from.",
+    );
+  }
+  if (note?.status !== "ACTIVE") {
+    throw new Error(
+      "The ASP hasn't approved this deposit yet. Until it does, only the wallet you deposited from can take it back.",
+    );
+  }
+  let cur = t.step === "awaiting_asp" ? applyEvent(t, "asp_approved", Date.now()) : t;
+
+  const gate = await gateFor(commitment, transfers);
+  if (!opts.force && !gate?.ready) {
+    throw new Error("Few deposits have come in since yours. Confirm to withdraw anyway.");
+  }
+
+  const prepared = await prepareRelayedWithdraw(
+    ctx.pool,
+    note,
+    recipient,
+    MIN_QUOTE_LIFE_TO_RELAY_MS,
+  );
+  cur = applyEvent(cur, "exit_sent", Date.now(), {
+    facts: {
+      exitStartedAt: Date.now(),
+      exitRecipient: recipient,
+      relayerFee: prepared.fee.toString(),
+      ...(gate
+        ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
+        : {}),
+    },
+  });
+  await saveTransfer(ctx.vault, cur);
+  let receipt;
+  try {
+    receipt = await ctx.pool.relayWithdraw(prepared.option);
+  } catch (e) {
+    // Certainly not sent: back to waiting, so it can simply be tried again. Any other error
+    // leaves the transfer in `exiting` for the runner to settle.
+    if (failedBeforeRelay(e)) await saveTransfer(ctx.vault, outExitFailed(cur, errorMessage(e)));
+    throw e;
+  }
+  if (!receipt.status) {
+    await saveTransfer(ctx.vault, outExitFailed(cur, "The relayed withdrawal reverted."));
+    throw new Error("The relayed withdrawal reverted. The deposit is untouched; try again.");
+  }
+  await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+  const done = applyEvent(cur, "exit_confirmed", Date.now(), {
+    facts: { exitTx: receipt.txHash, exitedAt: Date.now() },
+  });
+  await saveTransfer(ctx.vault, done);
+  return done;
+}
+
+/** A withdrawal that certainly spent nothing: back to waiting, without the in-flight mark. */
+function outExitFailed(t: OutTransfer, error: string): OutTransfer {
+  return applyEvent(t, "exit_failed", Date.now(), { error, unset: ["exitStartedAt"] });
+}
+
+/**
+ * Settles a withdrawal to a wallet whose relay result is unknown: a spent note means it
+ * landed; an unspent note past the grace window means it never will.
+ */
+async function settleOutExit(
+  ctx: OutContext,
+  t: OutTransfer,
+): Promise<[OutTransfer, Omit<Advance<OutTransfer>, "transfer">?]> {
+  if (!t.facts.noteCommitment) return [t];
+  await ctx.pool.discoverNotes();
+  const note = await findNote(ctx.pool, t.facts.noteCommitment);
+  if (note?.status === "SPENT") {
+    await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+    return [applyEvent(t, "exit_confirmed", Date.now(), { facts: { exitedAt: Date.now() } })];
+  }
+  const started = t.facts.exitStartedAt ?? t.updatedAt;
+  if (Date.now() - started > WITHDRAW_GRACE_MS) {
+    return [outExitFailed(t, "The relayer never sent the withdrawal; the deposit is unspent.")];
+  }
+  return [t, { waitMs: 30 * SECOND, detail: "Waiting for the relayed withdrawal" }];
 }
 
 /**

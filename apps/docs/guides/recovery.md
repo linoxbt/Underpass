@@ -38,15 +38,15 @@ Records already in this browser are kept; only missing ones are added.
 
 ## Ways back at each stage
 
-| Situation                         | How to recover                                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deposit rejected by the ASP       | **Ragequit** returns the BNB from the pool. Bridge out: to the wallet that deposited. Bridge in: to the one-time address.                                 |
-| Still waiting, and you want out   | **Take it back publicly** ragequits a note in review or behind the gate, the same way. A bridge-in note in the pool can also leave by **Exit privately**. |
-| 1Click refunded a bridge out      | The BNB is on the one-time address. **Recover BNB** sends it to an address you choose.                                                                    |
-| Ragequit of a bridge-in note      | The BNB is on the one-time address. **Recover BNB** sends it on.                                                                                          |
-| 1Click refunded a bridge in       | ZEC returns to your shielded refund address.                                                                                                              |
-| A step failed                     | **Try again from "…"** retries from the stage that failed, with everything saved so far.                                                                  |
-| You need to act outside Underpass | On the transfer page, open **One-time key** and **Show key**. Import the key into a wallet to move the funds yourself.                                    |
+| Situation                         | How to recover                                                                                                                                                                                           |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deposit rejected by the ASP       | **Ragequit** returns the BNB from the pool. Bridge out: to the wallet that deposited. Bridge in: to the one-time address.                                                                                |
+| Still waiting, and you want out   | Bridge out: **Withdraw your BNB** to the depositing wallet (ragequit, public) or, once approved, privately to another wallet. Bridge in: **Take it back publicly**, or **Exit privately** from the pool. |
+| 1Click refunded a bridge out      | The BNB is on the one-time address. **Recover BNB** sends it to an address you choose.                                                                                                                   |
+| Ragequit of a bridge-in note      | The BNB is on the one-time address. **Recover BNB** sends it on.                                                                                                                                         |
+| 1Click refunded a bridge in       | ZEC returns to your shielded refund address.                                                                                                                                                             |
+| A step failed                     | **Try again from "…"** retries from the stage that failed, with everything saved so far.                                                                                                                 |
+| You need to act outside Underpass | On the transfer page, open **One-time key** and **Show key**. Import the key into a wallet to move the funds yourself.                                                                                   |
 
 ::: warning Recovering to your own wallet links it
 Sending recovered BNB to the wallet you bridged from links the two publicly. Choose a fresh address unless you no longer need the privacy.

@@ -4,18 +4,20 @@
 
 ## Bridge out
 
-| Stage                         | Meaning                                                        |
-| ----------------------------- | -------------------------------------------------------------- |
-| Not started                   | A draft. The deposit was prepared but may not have been sent.  |
-| Depositing into the pool      | The deposit is sent and being confirmed.                       |
-| Waiting for ASP review        | The ASP hasn't approved the deposit yet.                       |
-| Waiting for the anonymity set | Approved. Waiting for 24 hours and 5 later deposits.           |
-| Getting a swap quote          | A one-time address is made and 1Click quotes the swap.         |
-| Relayer withdrawing           | The relayer is withdrawing the note to the one-time address.   |
-| Swapping through NEAR Intents | 1Click is swapping BNB for ZEC.                                |
-| Held on the private shard     | Optional delay: ZEC is held in a confidential account on NEAR. |
-| Paying out ZEC                | Optional delay: the held ZEC is being paid to your address.    |
-| Delivered                     | The ZEC is at your shielded address.                           |
+| Stage                         | Meaning                                                         |
+| ----------------------------- | --------------------------------------------------------------- |
+| Not started                   | A draft. The deposit was prepared but may not have been sent.   |
+| Depositing into the pool      | The deposit is sent and being confirmed.                        |
+| Waiting for ASP review        | The ASP hasn't approved the deposit yet.                        |
+| Waiting for the anonymity set | Approved. Waiting for 24 hours and 5 later deposits.            |
+| Getting a swap quote          | A one-time address is made and 1Click quotes the swap.          |
+| Relayer withdrawing           | The relayer is withdrawing the note to the one-time address.    |
+| Swapping through NEAR Intents | 1Click is swapping BNB for ZEC.                                 |
+| Held on the private shard     | Optional delay: ZEC is held in a confidential account on NEAR.  |
+| Paying out ZEC                | Optional delay: the held ZEC is being paid to your address.     |
+| Delivered                     | The ZEC is at your shielded address.                            |
+| Relayer withdrawing           | You stopped the bridge: the BNB is going to a wallet you named. |
+| Withdrawn                     | You stopped the bridge: the BNB is at the wallet you named.     |
 
 ## Bridge in
 

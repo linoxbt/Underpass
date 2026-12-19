@@ -1,5 +1,9 @@
 # Changelog
 
+## December 19, 2026 (later)
+
+- **Stop a bridge out and choose where the BNB goes.** **Don't want to bridge anymore? Withdraw your BNB** returns it to the wallet you deposited from (a public ragequit) or, once the ASP approves, withdraws it privately to an address you paste. A withdrawal before the gate opens asks for your OK first. See [Stop a bridge out](/guides/bridge-out#stop-a-bridge-out).
+
 ## December 19, 2026
 
 - **The 1Click partner key left the browser.** Calls to 1Click go through `/api/1click` on this site, which adds the key server-side and forwards only the calls the app makes.

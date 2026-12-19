@@ -10,9 +10,9 @@ import {
 } from "@underpass/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ExtLink, Notice } from "@/components/app/ui";
-import { exitKnown, hasExited } from "@/lib/flows/exit";
+import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
 import { bscTx, fmtZec, short } from "@/lib/format";
 import { fundBridgeIn, fundingInFlight, ragequitIn } from "@/lib/flows/in";
 import {
@@ -21,6 +21,7 @@ import {
   ragequitOut,
   resumeDraftDeposit,
   retryOut,
+  withdrawOutTo,
 } from "@/lib/flows/out";
 import { withTransferLock } from "@/lib/locks";
 import { sweepOneTime } from "@/lib/flows/sweep";
@@ -40,7 +41,31 @@ export function TransferActions({ t }: { t: Transfer }) {
   const [info, setInfo] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [confirmBack, setConfirmBack] = useState(false);
+  /** Stopping a bridge out: back to the depositing wallet, or privately to another one. */
+  const [stopMode, setStopMode] = useState<"back" | "other">("back");
+  const [stopTo, setStopTo] = useState("");
+  const [stopForce, setStopForce] = useState(false);
+  /** The pool crowd since this deposit, keyed by the commitment it was read for. */
+  const [gateRead, setGateRead] = useState<{ key: string; gate: GateView | null } | null>(null);
   const sweepCheck = sweepTo ? checkExitRecipient(sweepTo, exitKnown(s.transfers, s.owner)) : null;
+  const stopCheck = stopTo ? checkExitRecipient(stopTo, exitKnown(s.transfers, s.owner)) : null;
+  const commitment = t.facts.noteCommitment;
+  const wantsGate = confirmBack && stopMode === "other" && t.step === "gated" && !!commitment;
+  useEffect(() => {
+    if (!wantsGate || !commitment) return;
+    let live = true;
+    gateFor(commitment, s.transfers).then(
+      (g) => live && setGateRead({ key: commitment, gate: g }),
+      () => live && setGateRead({ key: commitment, gate: null }),
+    );
+    return () => {
+      live = false;
+    };
+    // The crowd is read once when the panel opens; the transfer list changing doesn't move it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsGate, commitment]);
+  /** undefined while loading; null if the pool couldn't be read. */
+  const stopGate = gateRead && gateRead.key === commitment ? gateRead.gate : undefined;
   const sendTx = useSendTx();
   const router = useRouter();
   /**
@@ -76,6 +101,113 @@ export function TransferActions({ t }: { t: Transfer }) {
         : ragequitIn({ vault }, t as InTransfer),
     );
   const ragequitBlocked = busy || (t.direction === "out" && (!s.pool || !s.owner));
+
+  /**
+   * Stopping a bridge out while it waits. Back to the depositing wallet is a ragequit:
+   * available any time, public. Another wallet is a private withdrawal through the relayer,
+   * which needs the ASP's approval and is easy to pair with the deposit while the crowd is
+   * small.
+   */
+  const gateOpen = stopGate?.ready ?? false;
+  const stopBlocked =
+    busy ||
+    !s.pool ||
+    !s.owner ||
+    (stopMode === "other" &&
+      (t.step !== "gated" ||
+        !stopCheck?.ok ||
+        stopGate === undefined ||
+        (!gateOpen && !stopForce)));
+  const doStop = () => {
+    if (stopMode === "back") {
+      doRagequit();
+      return;
+    }
+    if (!s.pool || !s.owner) return;
+    const ctx = { vault, pool: s.pool, owner: s.owner };
+    run(() => withdrawOutTo(ctx, t as OutTransfer, stopTo.trim(), { force: !gateOpen }));
+  };
+  const stopOut = (
+    <div className="mt-5">
+      {confirmBack ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Withdraw to">
+            {(
+              [
+                ["back", "Wallet I deposited from"],
+                ["other", "Another wallet"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={stopMode === mode}
+                className={`rounded-lg border px-3 py-2 text-sm ${
+                  stopMode === mode ? "border-ember-light text-fg" : "border-line text-dim"
+                }`}
+                onClick={() => setStopMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {stopMode === "back" ? (
+            <Notice tone="warn">Public: anyone can link it to your deposit.</Notice>
+          ) : t.step !== "gated" ? (
+            <Notice tone="warn">Available once the ASP approves your deposit.</Notice>
+          ) : (
+            <>
+              <input
+                className="field mt-2 text-sm"
+                placeholder="0x… BNB Chain address"
+                value={stopTo}
+                onChange={(e) => setStopTo(e.target.value)}
+                spellCheck={false}
+                autoComplete="off"
+              />
+              {stopCheck && !stopCheck.ok && <p className="text-sm text-bad">{stopCheck.reason}</p>}
+              {stopCheck?.ok && stopCheck.warning && (
+                <p className="text-sm text-dim">{stopCheck.warning}</p>
+              )}
+              <p className="text-sm text-dim">Private, through the relayer. Relayer fee applies.</p>
+              {stopGate === undefined ? (
+                <p className="text-sm text-dim">Checking the pool…</p>
+              ) : !gateOpen ? (
+                <label className="flex items-start gap-2 text-sm text-ember-light">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={stopForce}
+                    onChange={(e) => setStopForce(e.target.checked)}
+                  />
+                  {stopGate
+                    ? `Only ${String(stopGate.laterDeposits)} deposit${stopGate.laterDeposits === 1 ? "" : "s"} since yours. Someone watching the pool may pair the two. Withdraw anyway.`
+                    : "The crowd can't be checked right now; this may be easy to pair with your deposit. Withdraw anyway."}
+                </label>
+              ) : null}
+            </>
+          )}
+          <div className="flex gap-3">
+            <button type="button" className="btn btn-ghost" disabled={stopBlocked} onClick={doStop}>
+              Withdraw BNB
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
+              Keep waiting
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
+          onClick={() => setConfirmBack(true)}
+        >
+          Don&apos;t want to bridge anymore? Withdraw your BNB
+        </button>
+      )}
+    </div>
+  );
 
   /** Ragequit while waiting: public, so it asks once more in place. */
   const takeBack = (
@@ -373,8 +505,22 @@ export function TransferActions({ t }: { t: Transfer }) {
         {takeBack}
       </>
     );
-  } else if (t.step === "awaiting_asp" || (t.direction === "out" && t.step === "gated")) {
+  } else if (t.direction === "out" && (t.step === "awaiting_asp" || t.step === "gated")) {
+    body = stopOut;
+  } else if (t.step === "awaiting_asp") {
     body = takeBack;
+  } else if (t.direction === "out" && t.step === "withdrawn") {
+    body = (
+      <p className="text-sm text-dim">
+        Withdrawn to {short(t.facts.exitRecipient ?? "")}
+        {t.facts.exitTx ? (
+          <>
+            {" · "}
+            <ExtLink href={bscTx(t.facts.exitTx)}>transaction</ExtLink>
+          </>
+        ) : null}
+      </p>
+    );
   }
   if (!body) return null;
   return (

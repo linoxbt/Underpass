@@ -36,6 +36,13 @@ export function privacyReceipt(
         pairsWith: crowd(f.laterDepositsAtSpend),
         weak: small,
       });
+    // The user stopped the bridge and withdrew the BNB privately to a wallet they named.
+    if (f.exitTx || f.exitedAt !== undefined)
+      rows.push({
+        event: "Withdrawal to your wallet",
+        pairsWith: crowd(f.laterDepositsAtSpend),
+        weak: small,
+      });
     if (f.forwardTx)
       rows.push({ event: "Swap deposit", pairsWith: "the withdrawal (same address)" });
     if (f.holdAccount && (f.holdAmount || f.payoutIntentHash))
@@ -61,7 +68,11 @@ export function privacyReceipt(
   if (f.sweepTx) rows.push({ event: "Recovery", pairsWith: "the one-time address", weak: true });
 
   const ownSide =
-    t.direction === "out" ? "your BSC and Zcash wallets" : "your Zcash wallet to the note";
+    t.direction === "in"
+      ? "your Zcash wallet to the note"
+      : f.exitTx || f.exitedAt !== undefined
+        ? "your deposit to the wallet you withdrew to"
+        : "your BSC and Zcash wallets";
   const spent = Boolean(f.withdrawTx ?? f.exitTx ?? f.exitedAt);
   let summary: string;
   if (f.ragequitTx) {
