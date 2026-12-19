@@ -19,7 +19,7 @@ A few minutes of your time, then usually **3 to 6 days** of waiting while the po
 <li><strong>Connect and unlock.</strong> The main button walks you through whatever is missing: connect your BNB wallet, switch to BNB Chain, then unlock with two free signatures.</li>
 <li><strong>Enter an amount</strong> of at least 0.02 BNB. <em>Max</em> fills in your balance minus the gas reserve. The ZEC panel shows the estimated payout.</li>
 <li><strong>Set the recipient.</strong> With NoirWallet connected, its shielded address is used. Otherwise paste a <code>u1…</code> address. Transparent <code>t1…</code> addresses are refused.</li>
-<li><strong>Review the details</strong> under the panels: relayer fee, release rule and estimated swap time.</li>
+<li><strong>Review the details</strong> under the panels: relayer fee, release rule, <em>Ready in</em> (the likely wait at the pool's recent deposit rate) and estimated swap time.</li>
 <li><strong>Choose Bridge to Zcash</strong> and confirm in your wallet. Underpass first proves the deposit in your browser, which takes a few seconds, then asks your wallet to send it.</li>
 </ol>
 

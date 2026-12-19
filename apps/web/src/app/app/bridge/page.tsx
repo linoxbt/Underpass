@@ -29,6 +29,7 @@ import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flow
 import { ago, duration, fmtBnb, fmtZec, fmtOutIn } from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { network } from "@/lib/network";
+import { usePoolNumbers } from "@/lib/pool-stats";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
 import { useProving } from "@/lib/use-proving";
@@ -85,6 +86,7 @@ function Bridge() {
   const [recipient, setRecipient] = useState("");
   const [hold, setHold] = useState(false);
   const [fast, setFast] = useState(false);
+  const poolNumbers = usePoolNumbers();
   /** Bridge in without NoirWallet: refunds go to a pasted shielded address. */
   const [refundTo, setRefundTo] = useState("");
   /** Bridge in: exit the note privately to this address on its own. */
@@ -538,6 +540,10 @@ function Bridge() {
                     )
                   }
                 />
+                <Line
+                  k="Ready in"
+                  v={readyIn(fast, (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait)}
+                />
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
             ) : (
@@ -550,6 +556,9 @@ function Bridge() {
                       : "pool note"
                   }
                 />
+                {delivery.address && (
+                  <Line k="Ready in" v={readyIn(fast, poolNumbers?.bnb.gateWait)} />
+                )}
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
             )}
@@ -788,6 +797,16 @@ function Panel({
 
 function Unit({ children }: { children: ReactNode }) {
   return <span className="shrink-0 font-mono text-sm text-dim">{children}</span>;
+}
+
+/**
+ * The likely wait before the payout can go: the anonymity gate at the pool's recent deposit
+ * rate, or the ASP review alone in Fast mode. The ASP review runs alongside the gate.
+ */
+function readyIn(fast: boolean, gateWait: number | null | undefined): string {
+  if (fast) return "after ASP review";
+  if (gateWait === undefined) return "—";
+  return gateWait === null ? "quiet pool, no estimate" : `~${duration(gateWait)}`;
 }
 
 function Line({ k, v }: { k: string; v: ReactNode }) {

@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { DepositChart, type DayCount } from "@/components/app/deposit-chart";
 import { Card, Notice, PageHead, Stat } from "@/components/app/ui";
 import { loadPoolActivity, type PoolActivity } from "@/lib/asp";
-import { duration, fmtBnb } from "@/lib/format";
+import { duration, fmtBnb, fmtPpUsdt } from "@/lib/format";
 import { network } from "@/lib/network";
 
 export default function PoolPage() {
@@ -24,28 +24,51 @@ export default function PoolPage() {
     );
   }, []);
 
-  const asset = network.privacyPools?.nativeAsset.toLowerCase() ?? "";
+  const [token, setToken] = useState<"BNB" | "ppUSDT">("BNB");
+  const ppUsdt = network.privacyPools?.ppUsdt ?? null;
+  const asset = (
+    token === "ppUSDT" && ppUsdt ? ppUsdt : (network.privacyPools?.nativeAsset ?? "")
+  ).toLowerCase();
   const a = loaded?.a ?? null;
   const now = loaded?.now ?? 0;
-  const bnb = a?.deposits.filter((d) => d.asset.toLowerCase() === asset) ?? [];
+  const same = a?.deposits.filter((d) => d.asset.toLowerCase() === asset) ?? [];
   const rate = a ? depositRatePerDay(a.deposits, asset, now) : 0;
   const fresh = evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS);
   const wait = estimateGateWait(fresh, rate);
-  const total = bnb.reduce((s, d) => s + d.value, 0n);
+  const total = same.reduce((s, d) => s + d.value, 0n);
 
   const days: DayCount[] = Array.from({ length: 30 }, (_, i) => {
     const start = now - (29 - i) * 86_400;
     const day = new Date(start * 1000).toISOString().slice(0, 10);
     return {
       day,
-      count: bnb.filter((d) => new Date(d.timestamp * 1000).toISOString().slice(0, 10) === day)
+      count: same.filter((d) => new Date(d.timestamp * 1000).toISOString().slice(0, 10) === day)
         .length,
     };
   });
 
   return (
     <>
-      <PageHead title="Pool" />
+      <PageHead
+        title="Pool"
+        aside={
+          ppUsdt && (
+            <div role="group" aria-label="Asset" className="flex gap-1">
+              {(["BNB", "ppUSDT"] as const).map((tk) => (
+                <button
+                  key={tk}
+                  type="button"
+                  aria-pressed={tk === token}
+                  onClick={() => setToken(tk)}
+                  className={`rounded-full border px-3 py-1 font-mono text-[0.72rem] tracking-wider transition-colors ${tk === token ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+                >
+                  {tk}
+                </button>
+              ))}
+            </div>
+          )
+        }
+      />
       {!network.privacyPools ? (
         <Notice tone="warn">{network.unavailable.privacyPools}</Notice>
       ) : err ? (
@@ -56,8 +79,8 @@ export default function PoolPage() {
             <Card>
               <Stat
                 label="Deposits"
-                value={a ? bnb.length : "…"}
-                sub={a ? fmtBnb(total, 2) : undefined}
+                value={a ? same.length : "…"}
+                sub={a ? (token === "BNB" ? fmtBnb(total, 2) : fmtPpUsdt(total, 0)) : undefined}
               />
             </Card>
             <Card>

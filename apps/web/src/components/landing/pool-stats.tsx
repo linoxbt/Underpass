@@ -2,29 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { network } from "@/lib/network";
+import { usePoolNumbers, type AssetStats } from "@/lib/pool-stats";
 import { relayerFeeBps } from "@/lib/relayer-details";
 
-type Stats = { total: number; month: number; rate: number };
-
-function isStats(v: unknown): v is Stats {
-  const s = v as Partial<Stats> | null;
-  return typeof s?.total === "number" && typeof s.month === "number" && typeof s.rate === "number";
-}
-
-/**
- * Live pool numbers from this site's cached /api/pool/stats (built from the ASP's public
- * snapshot), so the landing page doesn't download the whole snapshot. Null until they load.
- */
-export function usePoolStats(): Stats | null {
-  const [stats, setStats] = useState<Stats | null>(null);
-  useEffect(() => {
-    if (!network.privacyPools) return;
-    fetch("/api/pool/stats", { signal: AbortSignal.timeout(30_000) })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((v: unknown) => isStats(v) && setStats(v))
-      .catch(() => undefined);
-  }, []);
-  return stats;
+/** The BNB pool's live numbers, for the landing page. Null until they load. */
+export function usePoolStats(): AssetStats | null {
+  return usePoolNumbers()?.bnb ?? null;
 }
 
 /** The relayer's live fee as a percentage string, or the given fallback until it loads. */

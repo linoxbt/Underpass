@@ -1,16 +1,20 @@
-import { loadDeposits, NATIVE_ASSET } from "../src/asp";
+import { loadDeposits, NATIVE_ASSET, PPUSDT_ASSET } from "../src/asp";
 import type { Config } from "../src/netlify";
-import { poolStats } from "../src/pool-stats";
+import { allPoolStats } from "../src/pool-stats";
 
 /**
- * The landing page's pool numbers. The ASP snapshot runs to about a megabyte; this sends a
+ * Public pool numbers for the landing page, the Bridge card's wait estimate and the Pool page. The ASP snapshot runs to about a megabyte; this sends a
  * few bytes, and Netlify's CDN keeps the answer for 15 minutes so the ASP is read rarely.
  * Public data only: the request carries nothing about the visitor.
  */
 export default async () => {
   try {
     const deposits = await loadDeposits(AbortSignal.timeout(60_000));
-    const stats = poolStats(deposits, NATIVE_ASSET, Math.floor(Date.now() / 1000));
+    const stats = allPoolStats(
+      deposits,
+      { bnb: NATIVE_ASSET, ppUsdt: PPUSDT_ASSET },
+      Math.floor(Date.now() / 1000),
+    );
     return Response.json(stats, {
       headers: {
         "cache-control": "public, max-age=300",

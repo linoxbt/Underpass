@@ -8,6 +8,7 @@ type Snapshot = {
 const mainnet = getNetworkConfig("mainnet");
 
 export const NATIVE_ASSET = mainnet.privacyPools?.nativeAsset ?? "";
+export const PPUSDT_ASSET = mainnet.privacyPools?.ppUsdt ?? null;
 
 /** Every BNB Chain pool deposit, from the ASP's public snapshot: the same data the app reads. */
 export async function loadDeposits(signal?: AbortSignal): Promise<PoolDepositEvent[]> {

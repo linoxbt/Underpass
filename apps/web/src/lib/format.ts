@@ -4,6 +4,10 @@ import { network } from "./network";
 export const fmtBnb = (wei: bigint | string | undefined, digits = 5) =>
   wei === undefined ? "—" : `${formatAmount(BigInt(wei), BNB_DECIMALS, digits)} BNB`;
 
+/** ppUSDT pool shares, 18 decimals like USDT on BNB Chain. */
+export const fmtPpUsdt = (shares: bigint | string | undefined, digits = 2) =>
+  shares === undefined ? "—" : `${formatAmount(BigInt(shares), BNB_DECIMALS, digits)} ppUSDT`;
+
 export const fmtUsdt = (units: bigint | string | undefined, digits = 2) =>
   units === undefined ? "—" : `${formatAmount(BigInt(units), BNB_DECIMALS, digits)} USDT`;
 
@@ -15,11 +19,7 @@ export const fmtOutIn = (f: PaidFacts) =>
 
 /** A note's value or fee: BNB, or ppUSDT shares (18 decimals) for a USDT bridge out. */
 export const fmtNoteUnits = (f: PaidFacts, value: string | undefined) =>
-  f.payToken === "USDT"
-    ? value === undefined
-      ? "—"
-      : `${formatAmount(BigInt(value), BNB_DECIMALS, 4)} ppUSDT`
-    : fmtBnb(value);
+  f.payToken === "USDT" ? fmtPpUsdt(value, 4) : fmtBnb(value);
 
 export const fmtZec = (zats: bigint | string | undefined, digits = 6) =>
   zats === undefined ? "—" : `${formatAmount(BigInt(zats), ZEC_DECIMALS, digits)} ZEC`;

@@ -5,12 +5,12 @@ A privacy bridge between BNB Chain and shielded Zcash. **Nobody can tell which B
 That a bridge happened is still public. Underpass hides who is on each side by joining three systems:
 
 1. **Privacy Pools v2** (0xbow) on BNB Chain breaks the link between your BSC wallet and the funds that leave it. Its ASP admits only approved deposits; anything declined can always leave by ragequit.
-2. **NEAR Intents 1Click** swaps BNB and ZEC with `confidentiality: "advanced"`, so the swap is not public on NEAR.
+2. **NEAR Intents 1Click** swaps BNB or USDT and ZEC with `confidentiality: "advanced"`, so the swap is not public on NEAR.
 3. **Zcash's shielded pool** receives bridge-out payouts directly (a dry 1Click quote to a shielded unified address passes) and funds bridge-in payments from NoirWallet's shielded balance.
 
-No Underpass server holds keys or funds. The app is a static site; everything signs in your browser. A few small Netlify functions sit beside it: **ready notifications** (optional, so a user can close the tab while a bridge waits), a **1Click proxy** that adds the partner key server-side, and a cached **pool-stats** endpoint for the landing page.
+No Underpass server holds keys or funds. The app is a static site; everything signs in your browser. A few small Netlify functions sit beside it: **ready notifications** (optional, so a user can close the tab while a bridge waits), a **1Click proxy** that adds the partner key server-side, and a **LI.FI proxy** for USDT exit quotes, and a cached **pool-stats** endpoint for pool numbers and wait estimates.
 
-**Live:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) (mainnet build) · **Docs:** [underpass.linoxbt.tech/docs](https://underpass.linoxbt.tech/docs/).
+**Live:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) (mainnet build) · **Docs:** [underpass.linoxbt.tech/docs](https://underpass.linoxbt.tech/docs/) · **Judges:** start with the [walkthrough](docs/judge-walkthrough.md).
 
 > Status: phases 0 to 13 are built. The full flows are code-complete but have not yet run end to end with real funds; see [What still needs funds](#what-still-needs-funds).
 
@@ -199,6 +199,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 - **Q4/Q5:** a 0.02 BNB deposit, to confirm the ASP approves a deposit and to measure how long it takes.
 - **Bridge out:** one small run to confirm the shielded payout actually arrives at the stripped address (Q3 only proved the quote).
 - **Bridge in:** one small run from NoirWallet, which also confirms the one-time pool account flow.
+- **USDT:** one 11+ USDT bridge out, to confirm the ppUSDT deposit, the unwrap with the relayer's gas top-up, and the USDT forward to 1Click; and one exit as USDT through withdraw-and-swap.
 - **Hold:** one bridge out with `NEXT_PUBLIC_ENABLE_HOLD=true`, to confirm a funded private account pays out. The ZEC payout fee is a flat 0.00064 ZEC, so use at least 0.05 ZEC worth.
 
 ## License
