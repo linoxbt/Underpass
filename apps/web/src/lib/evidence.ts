@@ -51,7 +51,7 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
     swap("1Click swap (confidential)", f.oneClickDepositAddress);
     swap("Private payout swap", f.payoutDepositAddress);
     zec("Shielded ZEC payout", f.zcashTx);
-    bsc("Private withdrawal", f.exitTx);
+    bsc(f.exitToken === "USDT" ? "Private withdrawal (as USDT)" : "Private withdrawal", f.exitTx);
     bsc("Ragequit", f.ragequitTx);
     bsc("Recovery", f.sweepTx);
   } else {
@@ -59,7 +59,7 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
     swap("1Click swap (confidential)", f.oneClickDepositAddress);
     swap("Private release swap", f.payoutDepositAddress);
     bsc("Pool deposit", f.depositTx);
-    bsc("Private exit", f.exitTx);
+    bsc(f.exitToken === "USDT" ? "Private exit (as USDT)" : "Private exit", f.exitTx);
     bsc("Ragequit", f.ragequitTx);
     bsc("Recovery", f.sweepTx);
   }

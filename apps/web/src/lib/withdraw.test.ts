@@ -8,9 +8,12 @@ const NOTE = 20_000_000_000_000_000n;
 const GAS = 61_000_000_000_000n; // 1.22M gas at 0.05 gwei, as quoted live on Dec 18
 const fee = (amount: bigint) => GAS + amount / 1000n; // + 10 bps
 
+const USDT = "0x55d398326f99059fF775485246999027B3197955";
 vi.mock("./network", () => ({
-  network: { privacyPools: { nativeAsset: NATIVE }, unavailable: {} },
+  network: { privacyPools: { nativeAsset: NATIVE, usdt: USDT }, unavailable: {} },
 }));
+let swapLimit: bigint | null = 400_000_000_000_000_000n;
+vi.mock("./relayer-details", () => ({ swapLimitWei: () => Promise.resolve(swapLimit) }));
 let gasBump = 0n;
 const estimateRelayerFee = vi.fn((amount: bigint) => {
   const f = fee(amount);
@@ -22,9 +25,13 @@ const estimateRelayerFee = vi.fn((amount: bigint) => {
     }),
   );
 });
-vi.mock("./relayer", () => ({ estimateRelayerFee }));
+vi.mock("./relayer", () => ({
+  estimateRelayerFee,
+  loadRelayer: () => Promise.resolve({ info: { chainId: 56 } }),
+}));
 
-const { failedBeforeRelay, prepareRelayedWithdraw, stillRelayable } = await import("./withdraw");
+const { failedBeforeRelay, prepareRelayedSwap, prepareRelayedWithdraw, stillRelayable } =
+  await import("./withdraw");
 
 function fakePool(life: () => number) {
   return {
@@ -111,5 +118,55 @@ describe("failedBeforeRelay", () => {
     expect(failedBeforeRelay(new FeeCommitmentExpired("x"))).toBe(true);
     expect(failedBeforeRelay(new RelayerQuoteError("x", true))).toBe(true);
     expect(failedBeforeRelay(new Error("socket hang up"))).toBe(false);
+  });
+});
+
+describe("prepareRelayedSwap", () => {
+  const SWAP_FEE = 120_000_000_000_000n;
+  const swapPool = (life = 60_000) => ({
+    prepareSwapQuote: vi.fn((p: { amount: string; recipientAddress: string }) =>
+      Promise.resolve({
+        selectedQuote: { quote: { feeCommitment: { expiration: Date.now() + life } } },
+        swapCalldata: "0xca11",
+        minOutputAmount: "0xa688906bd8b00000", // 12 USDT
+        feeAmount: SWAP_FEE.toString(),
+        netAmount: `0x${(BigInt(p.amount) - SWAP_FEE).toString(16)}`,
+        estimatedOutput: "12100000000000000000",
+        swapTarget: "0x1111111111111111111111111111111111111111",
+        approvalAddress: "0x2222222222222222222222222222222222222222",
+      }),
+    ),
+  });
+  const note = { commitment: "0x01" as const, value: `0x${NOTE.toString(16)}` as const };
+
+  beforeEach(() => {
+    swapLimit = 400_000_000_000_000_000n;
+  });
+
+  it("quotes the whole note and relays the net amount to USDT", async () => {
+    const pool = swapPool();
+    const p = await prepareRelayedSwap(pool as never, note, ME, 25_000);
+    const asked = pool.prepareSwapQuote.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(BigInt(asked.amount as string)).toBe(NOTE);
+    expect(asked.outputToken).toBe(USDT);
+    expect(asked.dustRecipient).toBe(ME);
+    expect(BigInt(p.params.amount)).toBe(NOTE - SWAP_FEE);
+    expect(p.params.outputToken).toBe(USDT);
+    expect(p.minOut).toBe(12_000_000_000_000_000_000n);
+    expect(p.fee).toBe(SWAP_FEE);
+  });
+
+  it("refuses a note over the relayer's swap limit", async () => {
+    swapLimit = 10_000_000_000_000_000n;
+    await expect(prepareRelayedSwap(swapPool() as never, note, ME, 25_000)).rejects.toThrow(
+      /up to 0.01 BNB/,
+    );
+  });
+
+  it("refuses when the relayer swaps nothing", async () => {
+    swapLimit = null;
+    await expect(prepareRelayedSwap(swapPool() as never, note, ME, 25_000)).rejects.toThrow(
+      /isn't swapping/,
+    );
   });
 });

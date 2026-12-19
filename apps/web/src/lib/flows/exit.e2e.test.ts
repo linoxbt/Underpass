@@ -29,6 +29,8 @@ const world = {
   ageSeconds: 2 * DAY,
   relayed: [] as Address[],
   relayOutcome: "success" as "success" | "reverted" | "unclear" | "not-sent",
+  swapped: [] as Address[],
+  swapRefused: false,
 };
 
 vi.mock("../network", async () => {
@@ -58,6 +60,16 @@ vi.mock("../pools", () => ({
 vi.mock("../withdraw", () => ({
   prepareRelayedWithdraw: (_: unknown, _note: unknown, recipient: Address) =>
     Promise.resolve({ option: { recipient }, amount: 1n, fee: 2n, expiresAt: Date.now() + 60_000 }),
+  prepareRelayedSwap: (_: unknown, _note: unknown, recipient: Address) =>
+    world.swapRefused
+      ? Promise.reject(new Error("The relayer swaps notes up to 0.4 BNB; exit this one as BNB."))
+      : Promise.resolve({
+          params: { recipientAddress: recipient },
+          fee: 3n,
+          minOut: 12_000_000_000_000_000_000n,
+          estimatedOut: 12_100_000_000_000_000_000n,
+          expiresAt: Date.now() + 60_000,
+        }),
   failedBeforeRelay: (e: unknown) => e instanceof NotSent,
 }));
 vi.mock("./in", () => ({
@@ -65,6 +77,11 @@ vi.mock("./in", () => ({
   openOneTimePool: () =>
     Promise.resolve({
       discoverNotes: () => Promise.resolve(),
+      relayWithdrawAndSwap: ({ recipientAddress }: { recipientAddress: Address }) => {
+        world.swapped.push(recipientAddress);
+        world.note.status = "SPENT";
+        return Promise.resolve({ status: true, txHash: "0x5a7" });
+      },
       relayWithdraw: ({ recipient }: { recipient: Address }) => {
         switch (world.relayOutcome) {
           case "not-sent":
@@ -113,6 +130,8 @@ beforeEach(async () => {
   world.ageSeconds = 2 * DAY;
   world.relayed = [];
   world.relayOutcome = "success";
+  world.swapped = [];
+  world.swapRefused = false;
   vault = memoryVault();
   const now = Date.now();
   let x = createTransfer("in", "mainnet", newTransferId(), now, { oneTimeBscAddress: ONE_TIME });
@@ -211,5 +230,27 @@ describe("private exit", () => {
     world.relayOutcome = "success";
     await exitNote(vault, after, FRESH);
     expect(world.relayed).toEqual([FRESH]);
+  });
+});
+
+describe("private exit as USDT", () => {
+  it("swaps the note to USDT in the relayed exit", async () => {
+    const done = await exitNote(vault, t, FRESH, { token: "USDT" });
+    expect(world.swapped).toEqual([FRESH]);
+    expect(world.relayed).toEqual([]);
+    expect(done.step).toBe("withdrawn");
+    expect(done.facts.exitToken).toBe("USDT");
+    expect(done.facts.exitMinOut).toBe("12000000000000000000");
+    expect(done.facts.relayerFee).toBe("3");
+    expect(done.facts.exitTx).toBe("0x5a7");
+  });
+
+  it("leaves the note untouched when the swap is refused", async () => {
+    world.swapRefused = true;
+    await expect(exitNote(vault, t, FRESH, { token: "USDT" })).rejects.toThrow(/up to 0.4 BNB/);
+    const saved = await reload();
+    expect(saved.step).toBe("in_pool");
+    expect(saved.facts.exitToken).toBeUndefined();
+    expect(world.swapped).toEqual([]);
   });
 });

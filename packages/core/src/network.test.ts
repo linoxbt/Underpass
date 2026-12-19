@@ -41,6 +41,7 @@ describe.each(NETWORKS)("%s", (network) => {
     ...pools.contracts,
     nativeAsset: pools.nativeAsset,
     ...(pools.ppUsdt ? { ppUsdt: pools.ppUsdt } : {}),
+    ...(pools.usdt ? { usdt: pools.usdt } : {}),
   };
 
   it.each(Object.entries(addresses))("%s is a checksummed address", (_name, address) => {

@@ -26,6 +26,10 @@ export type PrivacyPoolsDeployment = {
   nativeMaxRelayFeeWei: bigint;
   /** Privacy Pools USDT wrapper, if the deployment has one. */
   ppUsdt: Address | null;
+  /** Plain USDT on the chain, the token a withdraw-and-swap can pay out in, if any. */
+  usdt: Address | null;
+  /** Largest note the relayer will swap on withdraw, in wei of the native coin. */
+  maxSwapValueWei: bigint;
   /** Association Set Provider API. */
   aspUrl: string;
   /** 0xbow relayer API. */
@@ -81,6 +85,11 @@ const MAINNET: NetworkConfig = {
     nativeMinDepositWei: parseEther("0.02"),
     nativeMaxRelayFeeWei: parseEther("2"),
     ppUsdt: "0x6C17bE9c864254CA4b2d36223f31AdE94B4d64c2",
+    // BSC-USD (Binance-Peg USDT), 18 decimals; the relayer lists it as USDT.
+    usdt: "0x55d398326f99059fF775485246999027B3197955",
+    // The relayer's own maxSwapValueWei is the live limit; this is the floor used when it is
+    // missing from its details.
+    maxSwapValueWei: parseEther("0.4"),
     aspUrl: "https://api-v2.0xbow.io",
     relayerUrl: "https://relayer-v2-prod-149184580131.us-east1.run.app",
     relayerChainKey: "bsc",

@@ -81,6 +81,7 @@ function Bridge() {
   const [refundTo, setRefundTo] = useState("");
   /** Bridge in: exit the note privately to this address on its own. */
   const [deliverTo, setDeliverTo] = useState("");
+  const [asUsdt, setAsUsdt] = useState(false);
   const [quoted, setQuoted] = useState<{
     key: string;
     zec?: bigint;
@@ -260,7 +261,13 @@ function Bridge() {
                 ? z
                 : { shieldedAddress: refund.address, transparentAddress: null },
               hold,
-              ...(delivery.address ? { deliverTo: delivery.address, fast } : {}),
+              ...(delivery.address
+                ? {
+                    deliverTo: delivery.address,
+                    fast,
+                    ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
+                  }
+                : {}),
             });
             s.upsert(t);
             return t;
@@ -391,15 +398,30 @@ function Bridge() {
 
           {dir === "in" && (
             <div className="mt-2 space-y-2">
-              <div className="rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+              <div className="flex items-center gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
                 <input
                   aria-label="Deliver to"
                   spellCheck={false}
                   value={deliverTo}
                   onChange={(e) => setDeliverTo(e.target.value.trim())}
                   placeholder="Deliver to · 0x… (optional)"
-                  className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
+                  className={`min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
                 />
+                {delivery.address && network.privacyPools?.usdt && (
+                  <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
+                    {(["BNB", "USDT"] as const).map((tk) => (
+                      <button
+                        key={tk}
+                        type="button"
+                        aria-pressed={(tk === "USDT") === asUsdt}
+                        onClick={() => setAsUsdt(tk === "USDT")}
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+                      >
+                        {tk}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               {!z.isConnected && (
                 <div className="rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
@@ -456,9 +478,7 @@ function Bridge() {
                   k="Lands as"
                   v={
                     delivery.address
-                      ? fast
-                        ? "BNB at your address · after ASP review"
-                        : "BNB at your address · after the gate"
+                      ? `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after ASP review" : "after the gate"}`
                       : "pool note"
                   }
                 />
@@ -502,7 +522,13 @@ function Bridge() {
                           zcash: z,
                           hold,
                           allowTransparentRefund: true,
-                          ...(delivery.address ? { deliverTo: delivery.address, fast } : {}),
+                          ...(delivery.address
+                            ? {
+                                deliverTo: delivery.address,
+                                fast,
+                                ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
+                              }
+                            : {}),
                         },
                       );
                       s.upsert(t);

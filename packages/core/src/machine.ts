@@ -264,6 +264,13 @@ export type TransferFacts = {
   exitedAt?: number;
   /** The relayer's fee on the withdrawal, in wei. */
   relayerFee?: string;
+  /**
+   * Token a private exit pays out in. Unset means BNB; "USDT" swaps the note through the
+   * relayer's swap contract in the same transaction, so the recipient gets USDT.
+   */
+  exitToken?: "BNB" | "USDT";
+  /** With a USDT exit: the least USDT the swap may pay, in its smallest unit. */
+  exitMinOut?: string;
   /** Note value in wei, so the UI can show it without opening the pool. */
   noteValue?: string;
   /** Bridge out with the hold: the user asked for it when starting the transfer. */
@@ -278,6 +285,8 @@ export type TransferFacts = {
    * once the anonymity gate opens (or the ASP approves, in fast mode).
    */
   deliverTo?: string;
+  /** Bridge in with `deliverTo`: deliver as USDT (a relayed swap) instead of BNB. */
+  deliverToken?: "USDT";
   /** The Confidential Intents account the swap pays into (the one-time key's address). */
   holdAccount?: string;
   /** ZEC in zatoshis that reached the account; what the payout spends. */

@@ -1,5 +1,6 @@
 import {
   DEFAULT_CIRCUIT_MANIFEST,
+  LiFiSwapQuoteProvider,
   PoolSessionBuilder,
   ViemRPCInteractor,
   type ProtocolKeys,
@@ -44,6 +45,11 @@ export const CIRCUIT_MANIFEST: typeof DEFAULT_CIRCUIT_MANIFEST = Object.fromEntr
     ),
   ]),
 ) as typeof DEFAULT_CIRCUIT_MANIFEST;
+
+/** LI.FI through this site's proxy; none outside a browser page. */
+export function lifiApiUrl(origin = globalThis.location?.origin): string | null {
+  return origin ? `${origin}/api/lifi` : null;
+}
 
 /** First block with a pool deposit on BSC was 119,614,738; start scans just before it. */
 const BSC_DEPLOYMENT_BLOCK = 119_500_000;
@@ -97,10 +103,14 @@ export async function openPool(opts: OpenPoolOptions): Promise<PoolSession> {
     transport: opts.ownAccount ? poolAccountTransport : readTransport,
   }) as unknown as ConstructorParameters<typeof ViemRPCInteractor>[0]["publicClient"];
   const rpc = new ViemRPCInteractor({ publicClient });
-  const session = await PoolSessionBuilder.fromConfig(config)
+  const builder = PoolSessionBuilder.fromConfig(config)
     .withRpcInteractor(rpc)
-    .withGroth16Prover(sharedProver())
-    .create();
+    .withGroth16Prover(sharedProver());
+  const lifi = lifiApiUrl();
+  // Withdraw-and-swap quotes come from LI.FI through this site's /api/lifi, so LI.FI sees
+  // the server, not the user's IP, next to the recipient and amount.
+  if (lifi) builder.withSwapQuoteProvider(new LiFiSwapQuoteProvider({ apiUrl: lifi }));
+  const session = await builder.create();
   if (opts.vault) {
     const saved = await opts.vault.store.get<AccountExport>(opts.vault.name);
     if (saved) await session.importAccount(saved);

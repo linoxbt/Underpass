@@ -21,6 +21,15 @@ The Private exit page shows the gate's progress for each note: **Later deposits*
 
 The relayer's fee, 0.10% plus gas, comes out of the note. The rest arrives at the recipient, usually within a couple of minutes.
 
+## Receive USDT instead of BNB
+
+Pick **USDT** next to **To** and the same exit pays the recipient in USDT on BNB Chain. The relayer withdraws the note, swaps the BNB for USDT through the Privacy Pools swap contract, and pays the recipient, all in one transaction. Nothing touches your wallet, and the recipient never holds BNB.
+
+- **Price.** The swap quote comes from LI.FI with up to 1% slippage. The transaction reverts, and the note stays unspent, if the swap would pay less than the quoted minimum.
+- **Fee.** The relayer's fee plus a small gas buffer. Any BNB left over from the buffer goes to the recipient. Underpass refuses a quote whose fee is over 5% of the note.
+- **Size.** The relayer swaps notes up to its published limit (0.44 BNB on December 20, 2026). Exit a larger note as BNB.
+- **Privacy.** Underpass fetches the LI.FI quote through its own server, so LI.FI sees the recipient and amount but not your IP. Both are public on chain once the exit lands anyway.
+
 ## Recipients Underpass refuses
 
 Some addresses would publicly link the exit back to its deposit, or might lose the funds. Underpass refuses:

@@ -75,7 +75,11 @@ export function privacyReceipt(
       rows.push({ event: "Pool deposit", pairsWith: "the arrival (same address)" });
     }
     if (f.exitTx || f.exitedAt !== undefined)
-      rows.push({ event: "Private exit", pairsWith: crowd(f.laterDepositsAtSpend), weak: small });
+      rows.push({
+        event: f.exitToken === "USDT" ? "Private exit (as USDT)" : "Private exit",
+        pairsWith: crowd(f.laterDepositsAtSpend),
+        weak: small,
+      });
   }
   if (f.ragequitTx) rows.push({ event: "Ragequit", pairsWith: "the deposit, openly", weak: true });
   if (f.sweepTx) rows.push({ event: "Recovery", pairsWith: "the one-time address", weak: true });

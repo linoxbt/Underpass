@@ -20,7 +20,7 @@ import { network } from "../network";
 import { findNote, savePool } from "../pools";
 import { loadTransfers, saveTransfer } from "../transfers";
 import type { Vault } from "../vault";
-import { failedBeforeRelay, prepareRelayedWithdraw } from "../withdraw";
+import { failedBeforeRelay, prepareRelayedSwap, prepareRelayedWithdraw } from "../withdraw";
 import { errorMessage, publicClient } from "./common";
 import { openOneTimePool, poolName } from "./in";
 
@@ -81,8 +81,9 @@ export async function exitNote(
   vault: Vault,
   t: InTransfer,
   recipient: Address,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; token?: "BNB" | "USDT" } = {},
 ): Promise<InTransfer> {
+  const token = opts.token ?? "BNB";
   if (t.step !== "in_pool" || !t.facts.noteCommitment)
     throw new Error("This note is not ready to exit.");
 
@@ -117,12 +118,21 @@ export async function exitNote(
     if (!gate.ready) throw new Error("The anonymity gate is still closed for this note.");
   }
 
-  const prepared = await prepareRelayedWithdraw(pool, note, recipient, MIN_QUOTE_LIFE_TO_RELAY_MS);
+  // Quote first, so a refused swap (too large, no route) leaves the transfer untouched.
+  const swap =
+    token === "USDT"
+      ? await prepareRelayedSwap(pool, note, recipient, MIN_QUOTE_LIFE_TO_RELAY_MS)
+      : null;
+  const prepared = swap
+    ? null
+    : await prepareRelayedWithdraw(pool, note, recipient, MIN_QUOTE_LIFE_TO_RELAY_MS);
+  const fee = swap ? swap.fee : (prepared?.fee ?? 0n);
   const sent = applyEvent(t, "exit_sent", Date.now(), {
     facts: {
       exitStartedAt: Date.now(),
       exitRecipient: recipient,
-      relayerFee: prepared.fee.toString(),
+      relayerFee: fee.toString(),
+      ...(swap ? { exitToken: "USDT" as const, exitMinOut: swap.minOut.toString() } : {}),
       ...(gate
         ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
         : {}),
@@ -131,7 +141,9 @@ export async function exitNote(
   await saveTransfer(vault, sent);
   let receipt;
   try {
-    receipt = await pool.relayWithdraw(prepared.option);
+    receipt = swap
+      ? await pool.relayWithdrawAndSwap(swap.params)
+      : await pool.relayWithdraw((prepared as NonNullable<typeof prepared>).option);
   } catch (e) {
     // Certainly not sent: back to in_pool so the exit can simply be tried again. Any other
     // error leaves the transfer in `exiting` for the runner to settle.
@@ -155,6 +167,8 @@ function exitFailed(t: InTransfer, error: string): InTransfer {
   const next = applyEvent(t, "exit_failed", Date.now(), { error });
   const facts = { ...next.facts };
   delete facts.exitStartedAt;
+  delete facts.exitMinOut;
+  delete facts.exitToken;
   return { ...next, facts };
 }
 

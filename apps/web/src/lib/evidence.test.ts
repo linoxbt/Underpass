@@ -81,3 +81,16 @@ describe("evidenceMarkdown", () => {
     expect(md).toContain("0.02 BNB");
   });
 });
+
+describe("USDT exits", () => {
+  it("names the token on the exit row", () => {
+    const t = {
+      ...createTransfer("in", "mainnet", "t1" as TransferId, NOW, {
+        exitTx: H("ab"),
+        exitToken: "USDT",
+      }),
+      step: "withdrawn" as const,
+    };
+    expect(evidenceRows(t).map((r) => r.step)).toContain("Private exit (as USDT)");
+  });
+});

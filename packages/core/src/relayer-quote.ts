@@ -147,3 +147,38 @@ export function checkWithdrawQuote(
   }
   return { fee, received, sent, expiresAt: c.expiration };
 }
+
+/**
+ * Withdraw-and-swap: refuse a quote whose fee is more than this share of the note: 5%. The
+ * relayer adds a gas buffer for the swap, so this sits above the plain withdrawal's cap.
+ */
+export const MAX_SWAP_FEE_BPS = 500n;
+
+export type SwapQuoteExpectation = {
+  noteValue: bigint;
+  now: number;
+  minLifeMs: number;
+};
+
+export type CheckedSwapQuote = { fee: bigint; minOut: bigint; expiresAt: number };
+
+/**
+ * What the SDK leaves to the caller on a withdraw-and-swap quote (it already checks the
+ * signed routing pays our recipient in our output token and matches the swap calldata):
+ * the fee is sane, the swap promises a real minimum, and there is time left to use it.
+ */
+export function checkSwapQuote(
+  q: { feeAmount: string; minOutputAmount: string; expiration: number },
+  e: SwapQuoteExpectation,
+): CheckedSwapQuote {
+  const fee = BigInt(q.feeAmount);
+  const minOut = BigInt(q.minOutputAmount);
+  if (fee < 0n || fee * 10_000n > e.noteValue * MAX_SWAP_FEE_BPS) {
+    throw new RelayerQuoteError("The swap's fee is too high for this note.", false);
+  }
+  if (minOut <= 0n) throw new RelayerQuoteError("The swap promises no minimum output.", false);
+  if (q.expiration - e.now < e.minLifeMs) {
+    throw new RelayerQuoteError("The swap quote is about to expire; quoting again.", true);
+  }
+  return { fee, minOut, expiresAt: q.expiration };
+}

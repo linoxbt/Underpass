@@ -64,3 +64,21 @@ export async function relayerFeeBps(): Promise<number | null> {
   const bps = native?.feeBPS === undefined ? NaN : Number(native.feeBPS);
   return Number.isFinite(bps) ? bps : null;
 }
+
+/**
+ * The largest note the relayer swaps on withdraw, in wei, or null when it swaps nothing on
+ * this chain. Falls back to the network's floor when its details leave the limit out.
+ */
+export async function swapLimitWei(): Promise<bigint | null> {
+  const pools = network.privacyPools;
+  if (!pools?.usdt) return null;
+  const chain = (await relayerChain()) as { swapsSupported?: boolean; maxSwapValueWei?: string };
+  if (chain.swapsSupported === false) return null;
+  try {
+    return chain.maxSwapValueWei === undefined
+      ? pools.maxSwapValueWei
+      : BigInt(chain.maxSwapValueWei);
+  } catch {
+    return pools.maxSwapValueWei;
+  }
+}

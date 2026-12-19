@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkSwapQuote,
   checkWithdrawQuote,
   parseRelayerFeeQuote,
   RelayerQuoteError,
@@ -139,5 +140,42 @@ describe("checkWithdrawQuote", () => {
       { feeAmount: fee.toString(), amountSent: (AMOUNT + fee).toString() },
     );
     expect(() => checkWithdrawQuote(q, expect_)).toThrow(/rose/);
+  });
+});
+
+describe("checkSwapQuote", () => {
+  const e = { noteValue: 10n ** 17n, now: 1_000_000, minLifeMs: 25_000 };
+  const ok = {
+    feeAmount: "1000000000000000",
+    minOutputAmount: "50000000000000000000",
+    expiration: 1_060_000,
+  };
+
+  it("accepts a sane quote", () => {
+    expect(checkSwapQuote(ok, e)).toEqual({
+      fee: 10n ** 15n,
+      minOut: 5n * 10n ** 19n,
+      expiresAt: 1_060_000,
+    });
+  });
+
+  it("refuses a fee over 5% of the note", () => {
+    expect(() => checkSwapQuote({ ...ok, feeAmount: String(6n * 10n ** 15n) }, e)).toThrow(
+      /fee is too high/,
+    );
+  });
+
+  it("refuses a zero minimum", () => {
+    expect(() => checkSwapQuote({ ...ok, minOutputAmount: "0" }, e)).toThrow(/no minimum/);
+  });
+
+  it("asks again when the quote is about to expire", () => {
+    try {
+      checkSwapQuote({ ...ok, expiration: 1_010_000 }, e);
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toBeInstanceOf(RelayerQuoteError);
+      expect((err as RelayerQuoteError).retryable).toBe(true);
+    }
   });
 });

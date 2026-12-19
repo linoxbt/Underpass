@@ -37,19 +37,21 @@ The site is served with:
 
 ## What you trust
 
-| Party                    | Trusted to                   | If it misbehaves                                                                            |
-| ------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------- |
-| 0xbow ASP                | Review deposits fairly       | It can delay or decline; ragequit returns your BNB                                          |
-| 0xbow relayer            | Submit your withdrawal       | It can refuse; it can't redirect funds, the proof fixes the recipient                       |
-| NEAR Intents 1Click      | Complete the swap            | It can refund; it can't change a signed quote                                               |
-| Underpass's 1Click proxy | Pass calls through unchanged | It sees quote contents and your IP, as 1Click does; it can't change a signed quote either   |
-| BNB Chain RPCs           | Answer reads honestly        | They see your IP and what you query                                                         |
-| Netlify                  | Serve the site unmodified    | A changed site could steal keys; check the source on GitHub                                 |
-| Notification service     | Send the public pool tick    | It can stay silent or send a wrong tick; the app still checks the pool itself before acting |
+| Party                    | Trusted to                         | If it misbehaves                                                                                                         |
+| ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 0xbow ASP                | Review deposits fairly             | It can delay or decline; ragequit returns your BNB                                                                       |
+| 0xbow relayer            | Submit your withdrawal             | It can refuse; it can't redirect funds, the proof fixes the recipient                                                    |
+| NEAR Intents 1Click      | Complete the swap                  | It can refund; it can't change a signed quote                                                                            |
+| Underpass's 1Click proxy | Pass calls through unchanged       | It sees quote contents and your IP, as 1Click does; it can't change a signed quote either                                |
+| Underpass's LI.FI proxy  | Pass swap quotes through unchanged | It sees a USDT exit's recipient and amount and your IP; the SDK checks the signed routing, so it can't redirect the swap |
+| BNB Chain RPCs           | Answer reads honestly              | They see your IP and what you query                                                                                      |
+| Netlify                  | Serve the site unmodified          | A changed site could steal keys; check the source on GitHub                                                              |
+| Notification service     | Send the public pool tick          | It can stay silent or send a wrong tick; the app still checks the pool itself before acting                              |
 
 ## Known limits
 
 - **Unlock signatures aren't tied to the site's domain (accepted).** A phishing site that got you to sign the same two messages could open your vault and pool account. Binding them to the domain would change every derived key and lock existing users out of their notes, so Underpass keeps the messages as they are. Sign them only on underpass.linoxbt.tech.
+- **USDT exit quotes go through this site.** LI.FI quotes for withdraw-and-swap go through `/api/lifi`, which forwards only same-chain BNB Chain quote and status lookups, keeps your IP from LI.FI, and logs nothing. The Privacy Pools SDK checks that the relayer's signed routing pays your recipient in USDT and matches the swap calldata, and the transaction reverts if the swap pays less than the quoted minimum.
 - **1Click calls go through this site.** The partner key stays on the server (`/api/1click`), so it isn't in the site's code. The proxy forwards only the calls the app makes, refuses requests from other sites' pages and quotes that add app fees, and always answers as plain JSON. It logs nothing and stores nothing, but like 1Click it sees each quote's addresses and your IP. A script outside a browser can still call it the way the app does; the rate limit bounds that.
 - **RPC split.** One-time addresses and pool reads go to the read RPC (publicnode); your wallet's own reads go to BNB's dataseed, then dRPC, and never fall back to the read RPC. Your own pool account still reads through publicnode, because it is the only free BNB RPC that serves event queries. For a full split, set `NEXT_PUBLIC_BSC_WALLET_RPC_URL` to a wallet-side RPC that serves `eth_getLogs`, and add its host to the CSP.
 - **Device storage.** Ready-notification watches sit unencrypted in this browser so the service worker can read them while the vault is locked. They are filed under a random id kept in the vault, not under your wallet address. The vault's record names (not their contents) are readable on the device.

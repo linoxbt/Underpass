@@ -17,6 +17,7 @@ import {
 } from "@/lib/flows/exit";
 import { duration, fmtBnb, short } from "@/lib/format";
 import { withTransferLock } from "@/lib/locks";
+import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 
 export default function ExitPage() {
@@ -68,6 +69,7 @@ function ExitCard({ t }: { t: InTransfer }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [force, setForce] = useState(false);
+  const [asUsdt, setAsUsdt] = useState(false);
 
   useEffect(() => {
     const commitment = t.facts.noteCommitment;
@@ -79,7 +81,7 @@ function ExitCard({ t }: { t: InTransfer }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on the timer, not on every transfer save
   }, [t.facts.noteCommitment]);
 
-  const exit = (recipient: Address, opts: { force: boolean }) => {
+  const exit = (recipient: Address, opts: { force: boolean; token: "BNB" | "USDT" }) => {
     if (!s.vault) return;
     const vault = s.vault;
     setBusy(true);
@@ -96,7 +98,9 @@ function ExitCard({ t }: { t: InTransfer }) {
     return (
       <Card>
         <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
-        <Notice tone="ok">Exited to {short(t.facts.exitRecipient)}.</Notice>
+        <Notice tone="ok">
+          Exited{t.facts.exitToken === "USDT" ? " as USDT" : ""} to {short(t.facts.exitRecipient)}.
+        </Notice>
       </Card>
     );
   }
@@ -148,9 +152,26 @@ function ExitCard({ t }: { t: InTransfer }) {
           }
         />
       </div>
-      <label className="eyebrow mt-6 block" htmlFor={`to-${t.id}`}>
-        To
-      </label>
+      <div className="mt-6 flex items-center justify-between">
+        <label className="eyebrow block" htmlFor={`to-${t.id}`}>
+          To
+        </label>
+        {network.privacyPools?.usdt && (
+          <div role="group" aria-label="Receive as" className="flex gap-1">
+            {(["BNB", "USDT"] as const).map((tk) => (
+              <button
+                key={tk}
+                type="button"
+                aria-pressed={(tk === "USDT") === asUsdt}
+                onClick={() => setAsUsdt(tk === "USDT")}
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+              >
+                {tk}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <input
         id={`to-${t.id}`}
         className="field mt-2 text-sm"
@@ -182,7 +203,7 @@ function ExitCard({ t }: { t: InTransfer }) {
         type="button"
         className="btn btn-primary mt-5 w-full"
         disabled={!valid || busy || (!open && !force)}
-        onClick={() => exit(to as Address, { force })}
+        onClick={() => exit(to as Address, { force, token: asUsdt ? "USDT" : "BNB" })}
       >
         {busy ? "Proving…" : !open && force ? "Exit anyway" : "Exit"}
       </button>

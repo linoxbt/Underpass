@@ -17,7 +17,8 @@ import {
   nextStep,
   READ_ONLY_STEPS,
 } from "@underpass/core";
-import { getAddress, hexToBigInt, type Address, type Hex } from "viem";
+import { formatEther, getAddress, hexToBigInt, type Address, type Hex } from "viem";
+import { swapLimitWei } from "../relayer-details";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { exitKnown, exitNote, gateFor, trackExit } from "./exit";
 import { IN_FLIGHT, secureRandom01, sendHeldZec } from "./hold";
@@ -147,6 +148,8 @@ export async function startBridgeIn(
     deliverTo?: string;
     /** With deliverTo: go once the ASP approves, without the anonymity gate. */
     fast?: boolean;
+    /** With deliverTo: arrive as USDT, swapped by the relayer in the exit transaction. */
+    deliverToken?: "USDT";
     /** Hold the ZEC on NEAR's private shard for a few hours before it becomes BNB. */
     hold?: boolean;
   },
@@ -166,6 +169,13 @@ export async function startBridgeIn(
     );
     if (!check.ok) throw new Error(check.reason);
     deliverTo = getAddress(input.deliverTo);
+    if (input.deliverToken === "USDT") {
+      const limit = await swapLimitWei();
+      if (limit === null) throw new Error("The relayer isn't swapping to USDT right now.");
+      if (input.depositWei > limit) {
+        throw new Error(`USDT delivery takes up to ${formatEther(limit)} BNB; deliver as BNB.`);
+      }
+    }
   }
   const id = newTransferId();
   // The key is saved only once a quote exists, so a failed quote leaves nothing behind.
@@ -218,7 +228,13 @@ export async function startBridgeIn(
     noteValue: input.depositWei.toString(),
     amountOut: bnbOutWei.toString(),
     ...(holdAccount ? { holdRequested: true, holdAccount } : {}),
-    ...(deliverTo ? { deliverTo, ...(input.fast ? { fastMode: true } : {}) } : {}),
+    ...(deliverTo
+      ? {
+          deliverTo,
+          ...(input.fast ? { fastMode: true } : {}),
+          ...(input.deliverToken ? { deliverToken: input.deliverToken } : {}),
+        }
+      : {}),
   });
   t = applyEvent(t, "quote_accepted", Date.now(), {
     facts: {
@@ -725,6 +741,9 @@ async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTra
       detail: `Delivers once the gate opens: ${String(gate.laterDeposits)} of 5 deposits, ${eta}`,
     };
   }
-  const done = await exitNote(ctx.vault, t, to as Address, { force: !gate.ready });
+  const done = await exitNote(ctx.vault, t, to as Address, {
+    force: !gate.ready,
+    ...(t.facts.deliverToken ? { token: t.facts.deliverToken } : {}),
+  });
   return { transfer: done, waitMs: SECOND };
 }
