@@ -13,6 +13,7 @@ export const APP_PAGES = [
   { href: "/app/exit", label: "Private exit" },
   { href: "/app/pool", label: "Pool" },
   { href: "/app/privacy", label: "Privacy" },
+  { href: "/app/status", label: "Status" },
   { href: "/app/settings", label: "Settings" },
 ] as const;
 

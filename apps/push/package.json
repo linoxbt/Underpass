@@ -13,8 +13,10 @@
     "bundle": "node scripts/bundle.mjs"
   },
   "dependencies": {
+    "@defuse-protocol/one-click-sdk-typescript": "0.1.26",
     "@netlify/blobs": "8.2.0",
     "@underpass/core": "workspace:*",
+    "viem": "2.58.14",
     "web-push": "4.0.0"
   },
   "devDependencies": {
