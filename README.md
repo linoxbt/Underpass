@@ -14,6 +14,19 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 
 > Status: phases 0 to 13 are built. The full flows are code-complete but have not yet run end to end with real funds; see [What still needs funds](#what-still-needs-funds).
 
+## For NEAR Intents judges: verify in 3 minutes
+
+Underpass uses 1Click confidential intents in its main flow. Every quote asks for `advanced` confidentiality. With the delay on, a bridge out swaps BNB into a Confidential Intents account on NEAR's private shard. The ZEC leaves 2–12 hours later, in 2 or 3 parts of random size when the hold is large. Each part is paid by an ERC-191 intent that the transfer's one-time key signs after Underpass checks it.
+
+1. **Live:** [Status](https://underpass.linoxbt.tech/app/status) runs the confidential path against mainnet every hour: signed `advanced` quotes into and out of a private account, the private shard's salt from `intents.near`, and a private-account sign-in. The raw results are at [`/api/near/health`](https://underpass.linoxbt.tech/api/near/health).
+2. **On chain:** `docs/evidence/near-confidential-run.json` records a real BNB → private shard → shielded ZEC run. It has the BscScan, NEAR, intent and Zcash hashes, made by `pnpm -C packages/probes evidence:near`.
+3. **In code:**
+   - `packages/core/src/oneclick.ts`: the quote bodies.
+   - `apps/web/src/lib/oneclick.ts` and `packages/core/src/oneclick-response.ts`: the ed25519 signature and echo checks.
+   - `packages/core/src/hold.ts`: `checkPayoutIntent`, the sign-in and the split release.
+   - `apps/web/src/lib/flows/out.ts`: the flow.
+4. **Why it matters:** [NEAR Intents and confidentiality](https://underpass.linoxbt.tech/docs/reference/near-intents).
+
 ## How it works
 
 **Bridge out (BNB → shielded ZEC)**
@@ -200,7 +213,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 - **Bridge out:** one small run to confirm the shielded payout actually arrives at the stripped address (Q3 only proved the quote).
 - **Bridge in:** one small run from NoirWallet, which also confirms the one-time pool account flow.
 - **USDT:** one 11+ USDT bridge out, to confirm the ppUSDT deposit, the unwrap with the relayer's gas top-up, and the USDT forward to 1Click; and one exit as USDT through withdraw-and-swap.
-- **Hold:** one bridge out with `NEXT_PUBLIC_ENABLE_HOLD=true`, to confirm a funded private account pays out. The ZEC payout fee is a flat 0.00064 ZEC, so use at least 0.05 ZEC worth.
+- **Hold:** `pnpm -C packages/probes evidence:near` runs the private-account path with about 0.006 BNB and records it in `docs/evidence/`. A split release needs a hold of at least about 0.13 ZEC.
 
 ## License
 

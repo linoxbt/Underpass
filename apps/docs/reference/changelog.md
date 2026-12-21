@@ -1,5 +1,11 @@
 # Changelog
 
+## December 21, 2026
+
+- **Split release from the private shard.** A large held payout leaves NEAR's private shard in 2 or 3 parts of random size at random times, so no single payout matches the swap that funded it. See [Split release](/privacy/timing-and-amounts#the-optional-delay).
+- **Live checks of the confidential path.** Every hour, Underpass asks 1Click for signed `advanced` quotes into and out of a private account, reads the private shard's nonce salt from `intents.near`, and signs in to a new private account. Results and two weeks of history are on the [Status](https://underpass.linoxbt.tech/app/status) page and at `/api/near/health`. See [NEAR Intents and confidentiality](/reference/near-intents).
+- **A recorded mainnet run.** `pnpm evidence:near` runs the bridge-out path with real funds and writes every transaction hash to `docs/evidence/`.
+
 ## December 20, 2026 (later)
 
 - **A random wait after the gate.** The moment a deposit's gate opens can be worked out from public data, so a withdrawal at that moment paired itself with its deposit. Each transfer now waits a random 1 to 12 hours after its gate opens, drawn when it starts. Notifications wait for the same moment. See [A random wait after the gate opens](/privacy/anonymity-gate#a-random-wait-after-the-gate-opens).

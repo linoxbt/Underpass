@@ -67,6 +67,7 @@ const reference: DefaultTheme.SidebarItem[] = [
       { text: "Timings", link: "/reference/timings" },
       { text: "Transfer stages", link: "/reference/stages" },
       { text: "Contracts and services", link: "/reference/contracts" },
+      { text: "NEAR Intents and confidentiality", link: "/reference/near-intents" },
       { text: "Architecture", link: "/reference/architecture" },
       { text: "Security", link: "/reference/security" },
       { text: "Changelog", link: "/reference/changelog" },
