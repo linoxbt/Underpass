@@ -47,10 +47,15 @@ export function privacyReceipt(
       rows.push({ event: "Swap deposit", pairsWith: "the withdrawal (same address)" });
     if (f.holdAccount && (f.holdAmount || f.payoutIntentHash))
       rows.push({ event: "Private hold", pairsWith: "nothing public" });
-    if (f.zcashTx)
+    const parts = (f.payoutsDone?.length ?? 0) + (f.payoutParts?.length ?? 0);
+    if (f.zcashTx || (f.payoutsDone?.length ?? 0) > 0)
       rows.push({
-        event: "ZEC payout",
-        pairsWith: f.holdAccount ? "any swap in the 2–12 h window" : "the swap, by timing",
+        event: parts > 1 ? `ZEC payout, in ${String(parts)} parts` : "ZEC payout",
+        pairsWith: !f.holdAccount
+          ? "the swap, by timing"
+          : parts > 1
+            ? "nothing by amount: no part equals the deposit, and each has its own time"
+            : "any swap in the 2–12 h window",
       });
   } else {
     // The payment leaves the shielded pool to 1Click's address: its amount and time are

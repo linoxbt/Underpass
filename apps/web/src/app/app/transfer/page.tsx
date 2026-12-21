@@ -186,8 +186,17 @@ function Facts({ t }: { t: Transfer }) {
       )}
       {f.holdAccount && <Row k="Private account" v={short(f.holdAccount)} />}
       {f.holdAmount && <Row k="Held" v={fmtZec(f.holdAmount)} />}
-      {f.payoutAt !== undefined && !f.zcashTx && (
-        <Row k="Payout from" v={new Date(f.payoutAt).toLocaleString()} />
+      {f.payoutAt !== undefined && (f.payoutParts?.length ?? (f.zcashTx ? 0 : 1)) > 0 && (
+        <Row
+          k={f.payoutParts ? "Next part from" : "Payout from"}
+          v={new Date(f.payoutAt).toLocaleString()}
+        />
+      )}
+      {(f.payoutParts || f.payoutsDone) && (
+        <Row
+          k="Paid in parts"
+          v={`${String(f.payoutsDone?.length ?? 0)} of ${String((f.payoutsDone?.length ?? 0) + (f.payoutParts?.length ?? 0))}`}
+        />
       )}
       {f.payoutIntentHash && <Row k="Payout intent" v={short(f.payoutIntentHash)} />}
       {f.zcashRecipient && <Row k="Zcash recipient" v={short(f.zcashRecipient, 8, 6)} />}

@@ -15,7 +15,11 @@ import {
   evaluateGate,
   holdPayoutQuote,
   newTransferId,
+  nextPartAmount,
+  PART_GAP_MS,
   pickPayoutAt,
+  planPayoutParts,
+  type PaidPart,
   resumeSignedSend,
   resumeWithdrawing,
   shieldedPayoutAddress,
@@ -636,7 +640,7 @@ async function advanceBridgeOutStep(
           return {
             transfer: t,
             waitMs: Math.min(wait, 5 * MINUTE),
-            detail: `Held on NEAR's private shard; payout in about ${duration(wait / 1000)}`,
+            detail: `Held on NEAR's private shard; ${partLabel(t.facts)}in about ${duration(wait / 1000)}`,
           };
         }
         const { holdAccount: account } = t.facts;
@@ -691,7 +695,8 @@ async function advanceBridgeOutStep(
         }
         let paid: OutTransfer;
         try {
-          paid = await payOutHold(ctx, t, key, held);
+          const parts = t.facts.payoutParts;
+          paid = await payOutHold(ctx, t, key, parts ? nextPartAmount(held, parts) : held);
         } catch (e) {
           if (!(e instanceof HoldBelowFloor)) throw e;
           return {
@@ -1101,9 +1106,16 @@ async function forwardAndTrack(
       if (t.facts.holdAccount) {
         const held = amountOut ?? BigInt(t.facts.amountOut ?? "0");
         const now = Date.now();
+        // A large hold is released in parts of random size at random times (split release).
+        const parts = planPayoutParts(now, held, secureRandom01);
+        const first = parts[0]?.at ?? pickPayoutAt(now, secureRandom01());
         return save(
           applyEvent(t, "swap_to_hold", now, {
-            facts: { holdAmount: held.toString(), payoutAt: pickPayoutAt(now, secureRandom01()) },
+            facts: {
+              holdAmount: held.toString(),
+              payoutAt: first,
+              ...(parts.length > 1 ? { payoutParts: parts } : {}),
+            },
           }),
         );
       }
@@ -1265,14 +1277,24 @@ async function payOutHold(
       await saveTransfer(ctx.vault, pending);
     },
   });
+  // With a split release, amountOut is what all parts deliver: the paid parts plus this one.
+  const paidBefore = (t.facts.payoutsDone ?? []).reduce((a, p) => a + BigInt(p.amountOut), 0n);
   return applyEvent(pending, "payout_sent", Date.now(), {
     facts: {
       payoutDepositAddress: sent.depositAddress,
       payoutIntentHash: sent.intentHash,
       payoutAttempts: attempts + 1,
-      amountOut: sent.amountOut.toString(),
+      amountOut: (paidBefore + sent.amountOut).toString(),
     },
   });
+}
+
+/** "part 2 of 3, " for a split release still under way; empty for a single payout. */
+function partLabel(f: OutTransfer["facts"]): string {
+  const left = f.payoutParts?.length ?? 0;
+  if (left === 0) return "payout ";
+  const done = f.payoutsDone?.length ?? 0;
+  return `part ${String(done + 1)} of ${String(done + left)} `;
 }
 
 async function trackPayout(
@@ -1287,8 +1309,46 @@ async function trackPayout(
   const { status, payoutTxHash: zcashTx } = await getStatus(deposit);
   switch (swapOutcome(status)) {
     case "success": {
+      const parts = t.facts.payoutParts ?? [];
+      if (parts.length > 1) {
+        // A part of a split release landed. Record it, then wait for the next part's time.
+        const now = Date.now();
+        const rest = parts.slice(1);
+        const before = (t.facts.payoutsDone ?? []).reduce((a, p) => a + BigInt(p.amountOut), 0n);
+        const part: PaidPart = {
+          depositAddress: deposit,
+          amountOut: (BigInt(t.facts.amountOut ?? "0") - before).toString(),
+          ...(zcashTx ? { zcashTx } : {}),
+        };
+        return save(
+          applyEvent(t, "payout_part_paid", now, {
+            facts: {
+              payoutParts: rest,
+              payoutsDone: [...(t.facts.payoutsDone ?? []), part],
+              payoutAt: Math.max(rest[0]?.at ?? now, now + PART_GAP_MS),
+            },
+            unset: ["payoutDepositAddress", "payoutIntentHash", "payoutQuotedAt", "payoutAttempts"],
+            note: `Part ${String((t.facts.payoutsDone?.length ?? 0) + 1)} paid; ${String(rest.length)} to go.`,
+          }),
+          { waitMs: 15 * SECOND },
+        );
+      }
+      // The last part of a split release joins the paid parts, so they list every payout.
+      const done = t.facts.payoutsDone;
+      const before = (done ?? []).reduce((a, p) => a + BigInt(p.amountOut), 0n);
+      const last: PaidPart = {
+        depositAddress: deposit,
+        amountOut: (BigInt(t.facts.amountOut ?? "0") - before).toString(),
+        ...(zcashTx ? { zcashTx } : {}),
+      };
       return save(
-        applyEvent(t, "payout_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
+        applyEvent(t, "payout_succeeded", Date.now(), {
+          facts: {
+            ...(zcashTx ? { zcashTx } : {}),
+            ...(done ? { payoutsDone: [...done, last] } : {}),
+          },
+          unset: ["payoutParts"],
+        }),
       );
     }
     case "refunded":

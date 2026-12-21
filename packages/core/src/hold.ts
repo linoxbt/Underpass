@@ -1,6 +1,7 @@
 import { base58 } from "@scure/base";
 import { hexToBytes, type Address, type Hex } from "viem";
-import { ONE_CLICK_ASSETS } from "./oneclick";
+import { ONE_CLICK_ASSETS, ZEC_PAYOUT_FEE_ZAT } from "./oneclick";
+import type { PayoutPart } from "./machine";
 
 /**
  * The private-shard hold (Phase 10). Bridge out can stop the swap inside a Confidential
@@ -36,6 +37,82 @@ export function pickPayoutAt(
   if (!(random01 >= 0 && random01 < 1)) throw new RangeError("random01 must be in [0, 1)");
   if (window.maxHoldMs < window.minHoldMs) throw new RangeError("hold window is inverted");
   return now + window.minHoldMs + Math.floor(random01 * (window.maxHoldMs - window.minHoldMs));
+}
+
+/*
+ * Split release. A hold that pays out in one go still sends the user the whole amount at once,
+ * so the public payout (1Click's Zcash withdrawal) can be matched to the deposit by its size.
+ * A large enough hold is paid in two or three parts of random size, each at its own random
+ * time in the hold window. No public payout then equals the deposit, and none lines up with
+ * it in time. Each part pays 1Click's flat fee once more, so parts are only used when that
+ * fee stays under about 2% of the part.
+ */
+
+/** The smallest part worth paying separately: 50 flat payout fees, so a fee is ≤ 2% of it. */
+export const SPLIT_MIN_PART_ZAT = 50n * ZEC_PAYOUT_FEE_ZAT;
+
+/** At most this many parts. */
+export const MAX_PAYOUT_PARTS = 3;
+
+/** Parts are at least this far apart, so two payouts never go out back to back. */
+export const PART_GAP_MS = 20 * 60_000;
+
+/**
+ * The smallest share, in basis points, a plan of `parts` parts can give one part: weights are
+ * drawn in [0.5, 1.5), so a part gets at least 0.5 / (0.5 + 1.5 × (parts − 1)).
+ */
+function minShareBps(parts: number): bigint {
+  return BigInt(Math.floor((0.5 / (0.5 + 1.5 * (parts - 1))) * 10_000));
+}
+
+/** How many parts a hold of `amountZat` can be split into while every part stays above the minimum. */
+export function maxPayoutParts(amountZat: bigint): number {
+  for (let k = MAX_PAYOUT_PARTS; k >= 2; k--) {
+    if ((amountZat * minShareBps(k)) / 10_000n >= SPLIT_MIN_PART_ZAT) return k;
+  }
+  return 1;
+}
+
+/**
+ * Plans the release of a hold: one part for a small hold, otherwise two or three parts with
+ * random shares, each at an independent random time in the hold window, in time order and at
+ * least {@link PART_GAP_MS} apart. `rand` must give values in [0, 1); pass a cryptographic
+ * source in the app. Shares are basis points that sum to 10,000.
+ */
+export function planPayoutParts(
+  now: number,
+  amountZat: bigint,
+  rand: () => number,
+  window: { minHoldMs: number; maxHoldMs: number } = HOLD_DEFAULTS,
+): PayoutPart[] {
+  const most = maxPayoutParts(amountZat);
+  const count = most < 2 ? 1 : 2 + Math.floor(rand() * (most - 1));
+  const times = Array.from({ length: count }, () => pickPayoutAt(now, rand(), window)).sort(
+    (a, b) => a - b,
+  );
+  for (let i = 1; i < times.length; i++) {
+    times[i] = Math.max(times[i] ?? 0, (times[i - 1] ?? 0) + PART_GAP_MS);
+  }
+  if (count === 1) return [{ at: times[0] ?? now, shareBps: 10_000 }];
+  const weights = Array.from({ length: count }, () => 0.5 + rand());
+  const total = weights.reduce((a, b) => a + b, 0);
+  const shares = weights.map((w) => Math.floor((w / total) * 10_000));
+  shares[count - 1] = 10_000 - shares.slice(0, -1).reduce((a, b) => a + b, 0);
+  return times.map((at, i) => ({ at, shareBps: shares[i] ?? 0 }));
+}
+
+/**
+ * The ZEC the next part pays, out of what the account holds now: its share of the parts still
+ * to go. The last part, and a part that would leave less than a part's minimum behind, pays
+ * everything, so nothing is ever stranded as dust in the private account.
+ */
+export function nextPartAmount(held: bigint, remaining: readonly PayoutPart[]): bigint {
+  const [head] = remaining;
+  if (!head || remaining.length <= 1) return held;
+  const total = remaining.reduce((a, p) => a + BigInt(p.shareBps), 0n);
+  if (total <= 0n) return held;
+  const amount = (held * BigInt(head.shareBps)) / total;
+  return held - amount < SPLIT_MIN_PART_ZAT ? held : amount;
 }
 
 /**

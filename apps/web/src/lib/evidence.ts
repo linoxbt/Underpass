@@ -49,8 +49,19 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
     }
     bsc("Forward to 1Click", f.forwardTx);
     swap("1Click swap (confidential)", f.oneClickDepositAddress);
-    swap("Private payout swap", f.payoutDepositAddress);
-    zec("Shielded ZEC payout", f.zcashTx);
+    // A split release pays in parts; each part is its own public swap and Zcash payout.
+    const done = f.payoutsDone ?? [];
+    const total = done.length + (f.payoutParts?.length ?? 0);
+    const of = (i: number) => (total > 1 ? ` (part ${String(i)} of ${String(total)})` : "");
+    done.forEach((p, i) => {
+      swap(`Private payout swap${of(i + 1)}`, p.depositAddress);
+      zec(`Shielded ZEC payout${of(i + 1)}`, p.zcashTx);
+    });
+    // Once a split release is finished, its last part is in the list too.
+    if (done.length === 0 || (f.payoutParts?.length ?? 0) > 0) {
+      swap(`Private payout swap${of(done.length + 1)}`, f.payoutDepositAddress);
+      zec(`Shielded ZEC payout${of(done.length + 1)}`, f.zcashTx);
+    }
     bsc(f.exitToken === "USDT" ? "Private withdrawal (as USDT)" : "Private withdrawal", f.exitTx);
     bsc("Ragequit", f.ragequitTx);
     bsc("Recovery", f.sweepTx);

@@ -1,6 +1,19 @@
 import type { Direction, TransferId } from "./bridge";
 import type { Network } from "./network";
 
+/** One part of a split release: when it may go and its share of what is left, in basis points. */
+export type PayoutPart = { at: number; shareBps: number };
+
+/** A part of a split release that has been paid. */
+export type PaidPart = {
+  /** The part's 1Click payout deposit address (public on the NEAR Intents explorer). */
+  depositAddress: string;
+  /** ZEC (zatoshi) 1Click quoted for the part. */
+  amountOut: string;
+  /** The Zcash transaction that paid it, when 1Click reports one. */
+  zcashTx?: string;
+};
+
 /**
  * Every step a transfer can be in. The two directions share the pool steps (deposit, ASP
  * review, ragequit) and differ in where value enters and leaves.
@@ -71,6 +84,7 @@ export type OutEvent =
   | "swap_refunded"
   | "payout_sent"
   | "payout_succeeded"
+  | "payout_part_paid"
   | "payout_refunded"
   | "exit_sent"
   | "exit_confirmed"
@@ -125,7 +139,12 @@ const OUT: Table<OutStep, OutEvent> = {
   withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
   swapping: { swap_succeeded: "delivered", swap_to_hold: "holding", swap_refunded: "refunded" },
   holding: { payout_sent: "paying_out" },
-  paying_out: { payout_succeeded: "delivered", payout_refunded: "holding" },
+  // A split release: a part landed and more are planned, so the rest waits for the next one.
+  paying_out: {
+    payout_succeeded: "delivered",
+    payout_part_paid: "holding",
+    payout_refunded: "holding",
+  },
   rejected: { ragequit_sent: "ragequitting" },
   ragequitting: { ragequit_confirmed: "exited" },
   // 1Click refunds bridge out to the one-time address; the user sweeps it out.
@@ -339,6 +358,13 @@ export type TransferFacts = {
   payoutAttempts?: number;
   /** When the latest payout was quoted, before its intent went to 1Click. */
   payoutQuotedAt?: number;
+  /**
+   * Bridge out, split release: the parts still to pay, the current one first. Unset when the
+   * hold pays out in one go.
+   */
+  payoutParts?: PayoutPart[];
+  /** Split release: the parts already paid, in order, with their public references. */
+  payoutsDone?: PaidPart[];
   /** Bridge out: the least ZEC the user accepts, in zatoshi per 1 BNB (see rate.ts). */
   /** 1Click reported the swap FAILED: no payout will come, and any refund is sweepable. */
   oneClickFailed?: boolean;

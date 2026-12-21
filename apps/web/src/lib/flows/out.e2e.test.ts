@@ -13,6 +13,7 @@ import {
   privacyReceipt,
   type QuoteBody,
   CONFIDENTIAL_ZEC_MINTER,
+  SPLIT_MIN_PART_ZAT,
 } from "@underpass/core";
 import {
   bytesToHex,
@@ -237,7 +238,9 @@ vi.mock("../oneclick", () => {
     getQuote: (body: QuoteBody) => {
       world.quotes.push(body);
       const depositAddress = `0x${String(world.quotes.length).padStart(40, "d")}`;
-      const amountOut = body.originAsset === ONE_CLICK_ASSETS.zec ? 600_000n : 650_000n;
+      // A ZEC-to-ZEC payout loses 1Click's fee; 650,000 held pays 600,000, as on a live quote.
+      const amountOut =
+        body.originAsset === ONE_CLICK_ASSETS.zec ? BigInt(body.amount) - 50_000n : 650_000n;
       world.oneClick.set(depositAddress.toLowerCase(), { status: "PENDING_DEPOSIT" });
       return Promise.resolve({
         depositAddress,
@@ -594,6 +597,70 @@ describe("bridge out, end to end", () => {
     r = await tick(t.id);
     expect(r.transfer.step).toBe("delivered");
     expect(r.transfer.facts.zcashTx).toBe("zec-tx-2");
+  });
+
+  it("releases a large hold in parts of random size, each signed by the one-time key", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved(true);
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id); // gated
+    await tick(t.id); // quoting
+    let r = await tick(t.id); // withdraw
+    r = await tick(t.id); // forward
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+    const HELD = SPLIT_MIN_PART_ZAT * 30n;
+    world.oneClick.set(r.transfer.facts.oneClickDepositAddress!.toLowerCase(), {
+      status: "SUCCESS",
+      amountOut: HELD,
+    });
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("holding");
+    const plan = r.transfer.facts.payoutParts!;
+    expect(plan.length).toBeGreaterThanOrEqual(2);
+    expect(r.transfer.facts.payoutAt).toBe(plan[0]!.at);
+    expect((await tick(t.id)).detail).toMatch(/part 1 of [23] in about/);
+
+    world.held = HELD;
+    const paid: bigint[] = [];
+    for (let part = 0; part < plan.length; part++) {
+      vi.setSystemTime(r.transfer.facts.payoutAt! + 1000);
+      r = await tick(t.id);
+      expect(r.transfer.step).toBe("paying_out");
+      expect(world.intents).toHaveLength(part + 1);
+      const amount = BigInt(world.quotes.at(-1)!.amount);
+      paid.push(amount);
+      // No part is the whole hold until the last one, which takes all that is left.
+      if (part < plan.length - 1) expect(amount).toBeLessThan(world.held!);
+      else expect(amount).toBe(world.held);
+      world.held = world.held! - amount;
+      world.oneClick.set(r.transfer.facts.payoutDepositAddress!.toLowerCase(), {
+        status: "SUCCESS",
+        payoutTxHash: `zec-part-${String(part + 1)}`,
+      });
+      r = await tick(t.id);
+      if (part < plan.length - 1) {
+        expect(r.transfer.step).toBe("holding");
+        expect(r.transfer.facts.payoutsDone).toHaveLength(part + 1);
+        expect(r.transfer.facts.payoutDepositAddress).toBeUndefined();
+        expect(r.transfer.facts.payoutAt!).toBeGreaterThan(Date.now());
+      }
+    }
+    expect(r.transfer.step).toBe("delivered");
+    expect(paid.reduce((a, b) => a + b, 0n)).toBe(HELD);
+    expect(new Set(paid.map(String)).size).toBe(paid.length);
+    const done = r.transfer.facts.payoutsDone!;
+    expect(done.map((p) => p.zcashTx)).toEqual(plan.map((_, i) => `zec-part-${String(i + 1)}`));
+    expect(r.transfer.facts.payoutParts).toBeUndefined();
+    // Each part signed by the one-time key that owns the private account.
+    const key = (await loadOneTimeKey(vault, t.id))!;
+    for (const intent of world.intents) {
+      const signer = await recoverMessageAddress({
+        message: intent.payload,
+        signature: erc191ToHex(intent.signature),
+      });
+      expect(signer).toBe(key.address);
+    }
   });
 
   it("tracks a payout whose submit errored after 1Click took it, instead of signing again", async () => {
