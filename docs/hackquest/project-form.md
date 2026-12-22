@@ -143,19 +143,24 @@ Not raised. Self-funded and open to grants and ecosystem support from BNB Chain,
 
 ```
 Live app (BNB Chain mainnet): https://underpass.linoxbt.tech
+Contracts page in the docs: https://underpass.linoxbt.tech/docs/reference/contracts
 
 Underpass deploys no contracts of its own. It runs in the browser against the official Privacy Pools v2 contracts on BNB Chain mainnet:
-- Entrypoint: 0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3
-- PoolVault: 0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed
-- Keystore: 0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71
-- PrivacyPoolRelay: 0x01a8Fa4dbb60187aD8d3c3d08E7Fb8C14198A461
-- ppUSDT: 0x6C17bE9c864254CA4b2d36223f31AdE94B4d64c2 (router 0x9929Ad2Edc2E0B5D59C3f5b2910812D0c8b84E16)
-- ASP registry: 0x259C0BEa1d783c202509BD3b2688d23b8AEf58B0
+- Entrypoint: https://bscscan.com/address/0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3
+- PoolVault: https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed
+- Keystore: https://bscscan.com/address/0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71
+- PrivacyPoolRelay: https://bscscan.com/address/0x01a8Fa4dbb60187aD8d3c3d08E7Fb8C14198A461
+- ppUSDT: https://bscscan.com/address/0x6C17bE9c864254CA4b2d36223f31AdE94B4d64c2
+- ppUSDT router: https://bscscan.com/address/0x9929Ad2Edc2E0B5D59C3f5b2910812D0c8b84E16
+- ASP registry: https://bscscan.com/address/0x259C0BEa1d783c202509BD3b2688d23b8AEf58B0
 
 Swaps: NEAR Intents 1Click (confidentiality "advanced"). Payouts: Zcash mainnet, shielded only.
 
 Mainnet transactions made by Underpass:
 - Pool deposit from the app: https://bscscan.com/tx/0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334
 - Confidential run, BSC leg: https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276
-- Confidential run, shielded ZEC payout: 808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68
+- Confidential run, NEAR hold: https://nearblocks.io/txns/8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK and https://nearblocks.io/txns/FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw
+- Confidential run, NEAR release: https://nearblocks.io/txns/7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz and https://nearblocks.io/txns/HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a
+- Confidential run, 1Click status: https://1click.chaindefuser.com/v0/status?depositAddress=0x71C4053Ad45b95CBfC624444896c4873A3a00874
+- Confidential run, shielded ZEC payout: https://mainnet.zcashexplorer.app/transactions/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68
 ```
