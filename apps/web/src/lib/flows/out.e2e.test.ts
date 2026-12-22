@@ -104,8 +104,17 @@ vi.mock("../asp", () => ({
     a.deposits.find((d) => d.commitment.toLowerCase() === c.toLowerCase()),
 }));
 vi.mock("../pools", () => ({
-  findNote: (_: unknown, c: string) => Promise.resolve(world.notes.get(c.toLowerCase())),
-  savePool: () => Promise.resolve(),
+  // A pool with its own session copy of the notes (see sessionPool) answers from that copy.
+  findNote: (p: { sessionNote?: (c: string) => unknown }, c: string) =>
+    Promise.resolve(
+      p.sessionNote ? p.sessionNote(c.toLowerCase()) : world.notes.get(c.toLowerCase()),
+    ),
+  savePool: async (
+    p: { exportAccount?: () => Promise<unknown> },
+    v: { store: { put: (n: string, x: unknown) => Promise<void> }; name: string },
+  ) => {
+    if (p.exportAccount) await v.store.put(v.name, await p.exportAccount());
+  },
 }));
 vi.mock("../deposit", () => {
   type Rec = {
@@ -398,6 +407,28 @@ function fakePool() {
     }),
     rageQuit: vi.fn(() => Promise.resolve({ status: true, txHash: hex(990_099) })),
   };
+}
+
+type SessionNote = { commitment: Hex; value: Hex; status: string };
+
+/**
+ * A pool that, like the SDK, keeps its own copy of the notes: discovery copies what the ASP
+ * and the chain say (`world.notes`), and the vault holds whatever copy was last saved.
+ */
+function sessionPool() {
+  let session = new Map<string, SessionNote>();
+  return Object.assign(fakePool(), {
+    discoverNotes: vi.fn(() => {
+      session = new Map([...world.notes].map(([k, n]) => [k, { ...n }]));
+      return Promise.resolve();
+    }),
+    exportAccount: () => Promise.resolve({ notes: [...session.values()] }),
+    importAccount: (a: { notes: SessionNote[] }) => {
+      session = new Map(a.notes.map((n) => [n.commitment.toLowerCase(), { ...n }]));
+      return Promise.resolve();
+    },
+    sessionNote: (c: string) => session.get(c),
+  });
 }
 
 let vault: Vault;
@@ -975,6 +1006,46 @@ describe("bridge out, end to end", () => {
     r = await tick(t.id);
     expect(r.transfer.step).toBe("rejected");
     expect(world.quotes).toHaveLength(0);
+  });
+
+  it("spends a note the ASP approved although the vault's saved copy still says pending", async () => {
+    pool = sessionPool();
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    const note = world.notes.get(commitment.toLowerCase());
+    if (!note) throw new Error("no note");
+    // The copy saved at deposit time, before the approval.
+    await vault.put(`pool/${OWNER.toLowerCase()}`, { notes: [{ ...note, status: "PENDING" }] });
+    note.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    let r = await tick(t.id);
+    for (let i = 0; i < 6 && ["awaiting_asp", "gated", "quoting"].includes(r.transfer.step); i++) {
+      r = await tick(t.id);
+    }
+    expect(r.transfer.error).toBeUndefined();
+    expect(world.relayed).toHaveLength(1);
+    expect(r.transfer.step).not.toBe("quoting");
+  });
+
+  it("waits instead of failing when the note still reads as pending at the withdrawal", async () => {
+    pool = sessionPool();
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    const note = world.notes.get(commitment.toLowerCase());
+    if (!note) throw new Error("no note");
+    note.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    let r = await tick(t.id);
+    for (let i = 0; i < 6 && r.transfer.step !== "quoting"; i++) r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    // The ASP's list briefly loses the approval.
+    note.status = "PENDING";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    expect(r.transfer.error).toBeUndefined();
+    expect(r.detail).toMatch(/Confirming the ASP's approval/);
+    expect(world.relayed).toHaveLength(0);
+    note.status = "ACTIVE";
+    r = await tick(t.id);
+    expect(world.relayed).toHaveLength(1);
   });
 
   it("ragequits while still waiting for the ASP, and not once the withdrawal is under way", async () => {

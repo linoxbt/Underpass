@@ -138,6 +138,26 @@ function pooled<T>(ctx: OutContext, fn: () => Promise<T>): Promise<T> {
   );
 }
 
+/**
+ * Discovers the account's notes and saves the result. `pooled` reloads the account from the
+ * vault before every step, so a status discovery found (the ASP's approval, a spend) is lost
+ * to the next step unless it is saved. Discovery rebuilds notes without their deposit secret;
+ * every bridge out's secret is put back from its deposit record first, so ragequit stays
+ * possible for all of them.
+ */
+async function refreshPool(ctx: OutContext): Promise<void> {
+  await ctx.pool.discoverNotes();
+  for (const other of await loadTransfers(ctx.vault)) {
+    if (other.direction !== "out") continue;
+    const record = await loadDepositRecord(ctx.vault, other.id);
+    if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
+  }
+  await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+}
+
+/** The note is not spendable yet; the step waits and checks again rather than failing. */
+class NoteNotReady extends Error {}
+
 /** Whether this build offers the private-shard hold (NEXT_PUBLIC_ENABLE_HOLD). */
 export const holdAvailable = env.NEXT_PUBLIC_ENABLE_HOLD;
 
@@ -483,14 +503,7 @@ async function advanceBridgeOutStep(
       }
 
       case "awaiting_asp": {
-        await pooled(ctx, async () => {
-          await ctx.pool.discoverNotes();
-          // Discovery rebuilds notes without their deposit secret; put it back from the record.
-          const record = await loadDepositRecord(ctx.vault, t.id);
-          if (record && (await restoreDepositSecret(ctx.pool, record.pendingNote))) {
-            await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
-          }
-        });
+        await pooled(ctx, () => refreshPool(ctx));
         if (!t.facts.noteCommitment) {
           return { transfer: t, waitMs: MINUTE, detail: "Looking for the deposit's note" };
         }
@@ -535,7 +548,7 @@ async function advanceBridgeOutStep(
         if (gate.ready || t.facts.fastMode) {
           // The ASP can withdraw an approval during the wait; check before spending.
           const note = await pooled(ctx, async () => {
-            await ctx.pool.discoverNotes();
+            await refreshPool(ctx);
             return findNote(ctx.pool, commitment);
           });
           if (note?.status === "REJECTED") return save(applyEvent(t, "asp_rejected", Date.now()));
@@ -571,6 +584,10 @@ async function advanceBridgeOutStep(
         try {
           return save(await pooled(ctx, () => quoteAndWithdraw(ctx, t)));
         } catch (e) {
+          if (e instanceof NoteNotReady) {
+            // Nothing was sent. The ASP's list or the chain will catch up; check again soon.
+            return { transfer: t, waitMs: 2 * MINUTE, detail: e.message };
+          }
           if (!(e instanceof RateBelowFloor)) throw e;
           // Nothing was withdrawn. Show the user the rate on offer and keep checking.
           const low = {
@@ -813,6 +830,8 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   const commitment = t.facts.noteCommitment;
   const recipient = t.facts.zcashRecipient;
   if (!commitment || !recipient) throw new Error("This transfer is missing its note or recipient.");
+  // Read the note's status fresh: the vault's copy can predate the ASP's approval.
+  await refreshPool(ctx);
   const note = await findNote(ctx.pool, commitment);
   if (!note) throw new Error("The note is not in this pool account.");
   if (note.status === "SPENT") {
@@ -820,6 +839,9 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       "This note is already spent. If an earlier withdrawal for this transfer landed late, its " +
         "BNB is on the one-time address; check it before retrying.",
     );
+  }
+  if (note.status === "PENDING") {
+    throw new NoteNotReady("Confirming the ASP's approval before withdrawing");
   }
   if (note.status !== "ACTIVE") {
     throw new Error(`The note can't be spent while the ASP shows it as ${note.status}.`);
