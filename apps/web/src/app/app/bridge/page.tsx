@@ -13,6 +13,7 @@ import {
   maxSplitParts,
   splitProblem,
   parseAmount,
+  ZEC_DECIMALS,
   orchardRefundAddress,
   shieldedPayoutAddress,
   type Transfer,
@@ -55,6 +56,13 @@ type Dir = "out" | "in";
 /** Gas for a first keystore registration plus a pool deposit, rounded well up. */
 const GAS_BUDGET = 2_000_000n;
 const MIN_GAS_ROOM_WEI = 5n * 10n ** 14n;
+/** Kept back from a Max bridge in for the Zcash payment's own network fee. */
+const ZEC_FEE_ROOM = 20_000n;
+/** A wallet balance string cut to the 8 decimals ZEC has. */
+const trimZec = (b: string) => {
+  const [w = "0", f = ""] = b.trim().split(".");
+  return f ? `${w}.${f.slice(0, 8)}` : w;
+};
 const bigMax = (a: bigint, b: bigint) => (a > b ? a : b);
 /**
  * Least USDT a bridge out takes. The pool's minimum is 10 ppUSDT shares, and a share is worth
@@ -101,6 +109,10 @@ function Bridge() {
   const proving = useProving();
 
   const [amount, setAmount] = useState("0.05");
+  /** Bridge in: the ZEC the user typed, while it sets the BNB amount. */
+  const [zecText, setZecText] = useState<string | null>(null);
+  /** Bridge in: the ZEC cost of a known BNB amount, to turn typed ZEC into BNB. */
+  const [inRate, setInRate] = useState<{ zats: bigint; wei: bigint } | null>(null);
   const [recipient, setRecipient] = useState("");
   const [hold, setHold] = useState(false);
   const [fast, setFast] = useState(false);
@@ -241,9 +253,11 @@ function Bridge() {
               seconds: r.seconds,
             }))
           : estimateBridgeIn(wei).then((r) => ({ zec: r.zecIn, seconds: r.seconds }));
-      q.then((r) => live && setQuoted({ key: quoteKey, ...r, at: Date.now() })).catch(
-        (e: unknown) => live && setQuoted({ key: quoteKey, err: firstLine(e) }),
-      );
+      q.then((r) => {
+        if (!live) return;
+        setQuoted({ key: quoteKey, ...r, at: Date.now() });
+        if (dir === "in") setInRate({ zats: BigInt(r.zec), wei });
+      }).catch((e: unknown) => live && setQuoted({ key: quoteKey, err: firstLine(e) }));
     }, 450);
     return () => {
       live = false;
@@ -251,6 +265,40 @@ function Bridge() {
     };
   }, [dir, wei, amountOk, quoteKey, inUnit, refreshTick]);
   const quoteFresh = current?.at !== undefined && refreshTick - current.at < QUOTE_MAX_AGE_MS;
+
+  // Bridge in: a reference rate, so a ZEC amount can be typed before any BNB amount is quoted.
+  useEffect(() => {
+    if (dir !== "in" || inRate || !canBridge(network)) return;
+    let live = true;
+    const ref = 5n * 10n ** 16n;
+    estimateBridgeIn(ref)
+      .then((r) => live && setInRate({ zats: BigInt(r.zecIn), wei: ref }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [dir, inRate]);
+  const zecForWei = (w: bigint) =>
+    inRate && inRate.wei > 0n ? (w * inRate.zats) / inRate.wei : null;
+  // The BNB amount is what the pool sees, so typed ZEC becomes the round BNB amount it covers.
+  const typeZec = (raw: string) => {
+    const v = cleanAmountInput(raw);
+    setZecText(v);
+    setErr(null);
+    const zats = parseAmount(v, ZEC_DECIMALS);
+    if (zats === null) return setAmount(v === "" ? "" : "x");
+    if (!inRate || inRate.zats === 0n) return setAmount("");
+    const w = (zats * inRate.wei) / inRate.zats;
+    const r = w - (w % 10n ** 16n);
+    setAmount(r > 0n ? formatAmount(r, BNB_DECIMALS, 2) : "0");
+  };
+  const zecHave = zecBalance === null ? null : parseAmount(trimZec(zecBalance), ZEC_DECIMALS);
+  const zecShort =
+    dir === "in" &&
+    z.isConnected &&
+    zecHave !== null &&
+    quote !== null &&
+    BigInt(quote.zec) > zecHave;
 
   const go = (f: () => Promise<{ id: string } | null>) => {
     setBusy(true);
@@ -292,9 +340,18 @@ function Bridge() {
         : "Unlock",
       run: () => void s.unlock(),
     };
+  else if (dir === "in" && zecText && !amount && !inRate) action = { label: "Getting a rate…" };
   else if (wei === null) action = { label: amount ? "Enter a valid amount" : "Enter an amount" };
-  else if (!amountOk) action = { label: `Minimum ${formatAmount(min, BNB_DECIMALS)} ${inUnit}` };
-  else if (insufficient) action = { label: `Not enough ${inUnit}` };
+  else if (!amountOk) {
+    const minZec = dir === "in" ? zecForWei(min) : null;
+    action = {
+      label:
+        minZec !== null
+          ? `Minimum ≈ ${formatAmount(minZec, ZEC_DECIMALS, 4)} ZEC (${formatAmount(min, BNB_DECIMALS)} BNB)`
+          : `Minimum ${formatAmount(min, BNB_DECIMALS)} ${inUnit}`,
+    };
+  } else if (insufficient) action = { label: `Not enough ${inUnit}` };
+  else if (zecShort) action = { label: "Not enough shielded ZEC" };
   else if (noGas) action = { label: "Not enough BNB for gas" };
   else if (dir === "out" && distinctive)
     action = { label: usdtIn ? "Use a whole-dollar amount" : "Use a round amount (0.01 steps)" };
@@ -418,11 +475,13 @@ function Bridge() {
         aria-label={`${side === "From" ? inUnit : "BNB"} amount`}
         inputMode="decimal"
         value={amount}
+        placeholder="0.0"
         onChange={(e) => {
           setAmount(cleanAmountInput(e.target.value));
+          setZecText(null);
           setErr(null);
         }}
-        className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none"
+        className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none placeholder:text-faint"
       />
       {side === "From" && usdtOffered ? (
         <div role="group" aria-label="Pay with" className="flex shrink-0 gap-1">
@@ -459,20 +518,48 @@ function Bridge() {
       chain="Zcash"
       tag="shielded"
       aside={
-        side === "From" && zecBalance !== null
-          ? `Shielded ${zecBalance}`
-          : side === "To" && quote
-            ? quoteFresh
-              ? "Live rate"
-              : "Updating rate…"
-            : undefined
+        side === "From" && zecBalance !== null ? (
+          <button
+            type="button"
+            className="hover:text-fg"
+            aria-label="Use maximum amount"
+            onClick={() => {
+              // Leave room for the Zcash network fee of the payment itself.
+              const have = zecHave ?? 0n;
+              typeZec(
+                formatAmount(have > ZEC_FEE_ROOM ? have - ZEC_FEE_ROOM : 0n, ZEC_DECIMALS, 8),
+              );
+            }}
+          >
+            Shielded {zecBalance} · Max
+          </button>
+        ) : side === "To" && quote ? (
+          quoteFresh ? (
+            "Live rate"
+          ) : (
+            "Updating rate…"
+          )
+        ) : undefined
       }
     >
-      <span
-        className={`w-full truncate font-display text-4xl tracking-tight ${quote ? "" : "text-faint"}`}
-      >
-        {quote ? fmtZec(quote.zec, 5).replace(" ZEC", "") : "0.0"}
-      </span>
+      {side === "From" ? (
+        <input
+          aria-label="ZEC amount"
+          inputMode="decimal"
+          placeholder="0.0"
+          value={zecText ?? (quote ? formatAmount(BigInt(quote.zec), ZEC_DECIMALS, 5) : "")}
+          onChange={(e) => typeZec(e.target.value)}
+          // Once typed, show what the bridge will really take: the quote for the BNB amount.
+          onBlur={() => quote && setZecText(null)}
+          className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none placeholder:text-faint"
+        />
+      ) : (
+        <span
+          className={`w-full truncate font-display text-4xl tracking-tight ${quote ? "" : "text-faint"}`}
+        >
+          {quote ? fmtZec(quote.zec, 5).replace(" ZEC", "") : "0.0"}
+        </span>
+      )}
       <Unit>ZEC</Unit>
     </Panel>
   );
@@ -713,6 +800,24 @@ function Bridge() {
               </>
             ) : (
               <>
+                <Line
+                  k="You pay"
+                  v={
+                    wei !== null && !amountOk && zecForWei(min) !== null ? (
+                      <span className="text-ember-light">
+                        Minimum ≈ {formatAmount(zecForWei(min) ?? 0n, ZEC_DECIMALS, 4)} ZEC
+                      </span>
+                    ) : zecShort ? (
+                      <span className="text-ember-light">
+                        {quote ? fmtZec(quote.zec, 5) : "—"} · more than you hold
+                      </span>
+                    ) : quote ? (
+                      fmtZec(quote.zec, 5)
+                    ) : (
+                      "—"
+                    )
+                  }
+                />
                 <Line
                   k="Lands as"
                   v={
