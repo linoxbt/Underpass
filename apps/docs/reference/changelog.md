@@ -1,5 +1,9 @@
 # Changelog
 
+## December 22, 2026
+
+- **Split the payout.** A bridge out can leave the pool in 2 to 5 parts of random size, at random times 30 minutes to 4 hours apart, to up to 5 shielded Zcash addresses. Each part is a partial withdrawal through the relayer with its own one-time address and swap, so no withdrawal matches the deposit. See [Split the payout](/guides/bridge-out#split-the-payout).
+
 ## December 21, 2026
 
 - **Split release from the private shard.** A large held payout leaves NEAR's private shard in 2 or 3 parts of random size at random times, so no single payout matches the swap that funded it. See [Split release](/privacy/timing-and-amounts#the-optional-delay).

@@ -2,6 +2,8 @@
 
 import { ANONYMITY_GATE_DEFAULTS, attention, STEP_LABELS, type Transfer } from "@underpass/core";
 import { useEffect, useState } from "react";
+import { useSession } from "@/lib/session";
+import { groupAttention, partsOf } from "@/lib/split-view";
 
 const OUT_BASE = ["depositing", "awaiting_asp", "gated", "quoting", "withdrawing", "swapping"];
 const IN_BASE = ["funding", "swapping", "received", "depositing", "awaiting_asp", "in_pool"];
@@ -14,6 +16,7 @@ const EXPLAIN: Record<string, string> = {
   funding: "Send the ZEC below.",
   swapping: "Usually a few minutes.",
   quoting: "A moment.",
+  splitting: "Each part leaves at its own random time, 30 min to 4 h apart.",
   withdrawing: "The relayer pays the gas; usually under a minute.",
   exiting: "The relayer pays the gas; usually under a minute.",
 };
@@ -53,6 +56,20 @@ export function pathFor(t: Transfer): string[] {
   const steps = new Set<string>([...t.history.map((h): string => h.step), at]);
   const has = (s: string) => steps.has(s);
   const out = t.direction === "out";
+  // A part of a split starts where its parent left off: at the quote for its withdrawal.
+  if (out && t.facts.splitOf) {
+    const part = ["quoting", "withdrawing", "swapping"];
+    if (t.facts.holdRequested || has("holding") || has("paying_out")) {
+      part.push("holding", "paying_out");
+    }
+    if (has("refunded")) return [...part, "refunded", ...(has("swept") ? ["swept"] : [])];
+    return has("swept") ? [...part.filter((s) => steps.has(s)), "swept"] : [...part, "delivered"];
+  }
+  // A split withdrawal: the parent's own route ends once every part has left the pool.
+  if (out && t.facts.splitParts && !has("rejected") && !has("ragequitting") && !has("exiting")) {
+    const upTo = OUT_BASE.slice(0, OUT_BASE.indexOf("gated") + 1);
+    return [...(at === "draft" ? ["draft"] : []), ...upTo, "splitting", "split"];
+  }
   const base = out ? [...OUT_BASE] : [...IN_BASE];
   if (t.facts.holdRequested || has("holding") || has("paying_out")) {
     if (out) base.push("holding", "paying_out");
@@ -172,7 +189,8 @@ const ACTION_LABELS: Partial<Record<string, string>> = {
 };
 
 export function StepBadge({ t }: { t: Transfer }) {
-  const a = attention(t);
+  const s = useSession();
+  const a = groupAttention(t, s.transfers);
   const bad = t.step === "failed" || t.step === "rejected";
   const tone =
     a === "done"
@@ -185,9 +203,11 @@ export function StepBadge({ t }: { t: Transfer }) {
   const label =
     t.step === "in_pool" && t.facts.deliverTo
       ? "Delivering"
-      : a === "action"
-        ? (ACTION_LABELS[t.step] ?? STEP_LABELS[t.step])
-        : STEP_LABELS[t.step];
+      : t.step === "split" && a !== "done"
+        ? `Paying out ${String(partsOf(t, s.transfers).length)} parts`
+        : a === "action"
+          ? (ACTION_LABELS[t.step] ?? STEP_LABELS[t.step])
+          : STEP_LABELS[t.step];
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[0.68rem] tracking-wider uppercase ${tone}`}
@@ -202,9 +222,10 @@ export function StepBadge({ t }: { t: Transfer }) {
 
 /** The transfer's route as a row of segments, filled up to the current step. */
 export function StageBar({ t }: { t: Transfer }) {
+  const s = useSession();
   const path = pathFor(t);
   const idx = path.indexOf(effectiveStep(t));
-  const done = attention(t) === "done";
+  const done = groupAttention(t, s.transfers) === "done";
   const failed = t.step === "failed" || t.step === "rejected";
   return (
     <span

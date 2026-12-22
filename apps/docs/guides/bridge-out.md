@@ -58,6 +58,22 @@ Set **Privacy** to **Fast** on the Bridge card to send the payout as soon as the
 - The [privacy receipt](/privacy/receipt) says the crowd was small.
 - The ASP review still applies. Nothing skips it.
 
+## Split the payout
+
+Press **Split** on the Bridge card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
+
+- **Random sizes.** Each part is a random share of the note, at least 0.005 BNB. No single withdrawal matches your deposit's amount.
+- **Random times.** The first part leaves when the gate opens, after the usual random wait. Each later part leaves 30 minutes to 4 hours after the one before.
+- **Every address gets at least one part.** With fewer addresses than parts, the extra parts go to addresses picked at random.
+- **Each part is its own bridge.** It has its own one-time address, 1Click swap and Zcash payout. The private-shard delay, if on, applies to each part.
+- **More fees.** Each part pays its own relayer fee, gas and swap spread.
+- **Not faster.** Splitting doesn't shorten the ASP review or the gate. It makes the payout harder to pair, not quicker.
+- **BNB only.** Split isn't offered when you pay in USDT.
+
+The transfer shows **Sending in parts** and lists each part with its own stage. Open a part to see its swap and payout. Between parts, **Withdraw the rest to a wallet instead** sends what is left privately to a BNB Chain address and cancels the parts not yet sent. Once the first part has left, the rest can no longer be ragequit.
+
+The amount a smaller deposit can be split into is capped so every part stays above the minimum: 0.02 BNB splits into at most 3 parts, 0.03 BNB or more into 5.
+
 ## Pay in USDT
 
 **Pay with → USDT** on the Bridge card sends USDT instead of BNB. The minimum is 11 USDT.

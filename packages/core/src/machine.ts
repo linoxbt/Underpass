@@ -1,5 +1,6 @@
 import type { Direction, TransferId } from "./bridge";
 import type { Network } from "./network";
+import type { SplitPart } from "./split";
 
 /** One part of a split release: when it may go and its share of what is left, in basis points. */
 export type PayoutPart = { at: number; shareBps: number };
@@ -30,12 +31,16 @@ export const OUT_STEPS = [
   "depositing",
   "awaiting_asp",
   "gated",
+  // Split withdrawal: the note leaves in parts, each its own transfer (see split.ts).
+  "splitting",
   "quoting",
   "withdrawing",
   "swapping",
   "holding",
   "paying_out",
   "delivered",
+  // Every part of a split withdrawal has left the pool; each part tracks its own payout.
+  "split",
   // The user stopped the bridge and withdrew the BNB privately to a wallet they named.
   "exiting",
   "withdrawn",
@@ -75,6 +80,8 @@ export type OutEvent =
   | "asp_approved"
   | "asp_rejected"
   | "gate_passed"
+  | "split_started"
+  | "split_finished"
   | "quote_accepted"
   | "quote_expired"
   | "withdraw_confirmed"
@@ -130,10 +137,13 @@ const OUT: Table<OutStep, OutEvent> = {
   // stop the bridge: a private withdrawal to a wallet they name (exit), or a ragequit.
   gated: {
     gate_passed: "quoting",
+    split_started: "splitting",
     asp_rejected: "rejected",
     exit_sent: "exiting",
     ragequit_sent: "ragequitting",
   },
+  // The parts go one by one; the user can still take what is left to a wallet of theirs.
+  splitting: { split_finished: "split", exit_sent: "exiting" },
   exiting: { exit_confirmed: "withdrawn", exit_failed: "gated" },
   quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
   withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
@@ -185,6 +195,7 @@ const IN: Table<InStep, InEvent> = {
  */
 export const OUT_TERMINAL: readonly OutStep[] = [
   "delivered",
+  "split",
   "withdrawn",
   "exited",
   "refunded",
@@ -372,6 +383,24 @@ export type TransferFacts = {
   /** A live quote below that floor, waiting for the user's OK: zatoshi out and wei in. */
   lowQuoteOut?: string;
   lowQuoteIn?: string;
+  /**
+   * Bridge out, split withdrawal (the parent): how many parts, and the shielded addresses they
+   * go to. `zcashRecipient` is the first of them.
+   */
+  splitParts?: number;
+  splitRecipients?: string[];
+  /** The parts still to send, the next one first; planned when the gate opens. */
+  splitPlan?: SplitPart[];
+  /** The part transfers made so far, in order. */
+  splitChildren?: string[];
+  /** The note the next part spends: the change of the part before. Unset until a part left. */
+  splitNote?: string;
+  /** A part of a split withdrawal: its parent transfer, its number from 1, and of how many. */
+  splitOf?: string;
+  splitIndex?: number;
+  splitCount?: number;
+  /** A part: the wei it withdraws. Unset for the last part, which takes the whole note. */
+  splitAmount?: string;
 };
 
 export type HistoryEntry<S extends string> = { step: S; at: number; event: string; note?: string };
@@ -531,6 +560,8 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   depositing: "Depositing into the pool",
   awaiting_asp: "Waiting for ASP review",
   gated: "Waiting for more deposits",
+  splitting: "Sending in parts",
+  split: "Sent in parts",
   quoting: "Getting a swap quote",
   withdrawing: "Relayer withdrawing",
   swapping: "Swapping through NEAR Intents",

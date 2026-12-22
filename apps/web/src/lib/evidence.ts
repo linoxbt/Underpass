@@ -38,7 +38,12 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
 
   if (t.direction === "out") {
     bsc("Pool deposit", f.depositTx);
-    bsc("Relayed withdrawal", f.withdrawTx);
+    bsc(
+      f.splitIndex
+        ? `Relayed withdrawal (part ${String(f.splitIndex)} of ${String(f.splitCount ?? f.splitIndex)})`
+        : "Relayed withdrawal",
+      f.withdrawTx,
+    );
     if (f.oneTimeBscAddress && !f.forwardTx) {
       rows.push({
         step: "One-time address",

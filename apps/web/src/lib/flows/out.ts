@@ -16,10 +16,14 @@ import {
   holdPayoutQuote,
   newTransferId,
   nextPartAmount,
+  nextSplitAmount,
+  planSplit,
+  splitProblem,
   PART_GAP_MS,
   pickPayoutAt,
   planPayoutParts,
   type PaidPart,
+  type TransferId,
   resumeSignedSend,
   resumeWithdrawing,
   shieldedPayoutAddress,
@@ -56,7 +60,7 @@ import {
   settleDeposit,
   type DepositRecord,
 } from "../deposit";
-import { findNote, savePool, type PoolSession } from "../pools";
+import { findNote, poolNotes, savePool, type PoolNote, type PoolSession } from "../pools";
 import {
   prepareRelayedUsdtWithdraw,
   relayUsdtWithdraw,
@@ -185,6 +189,11 @@ export async function startBridgeOut(
     estimate?: { zecOut: bigint; swapIn: bigint };
     /** Pay in USDT: `amountWei` is then the most USDT to spend, in its 18-decimal unit. */
     payToken?: "USDT";
+    /**
+     * Split withdrawal: the note leaves the pool in `parts` parts of random size at random
+     * times, to these shielded addresses (1 to 5; `zcashRecipient` is ignored).
+     */
+    split?: { parts: number; recipients: string[] };
   },
   sendTx: SendTx,
 ): Promise<OutTransfer> {
@@ -199,7 +208,16 @@ export async function startBridgeOut(
     );
   }
   // Payouts go to shielded receivers only, whatever the caller passed.
-  const zcashRecipient = shieldedPayoutAddress(input.zcashRecipient, network.network);
+  const split = input.split;
+  let splitRecipients: string[] | undefined;
+  if (split) {
+    if (usdt) throw new Error("Split withdrawals are for BNB; pay in BNB to split.");
+    splitRecipients = split.recipients.map((r) => shieldedPayoutAddress(r, network.network));
+    const problem = splitProblem(input.amountWei, split.parts, splitRecipients);
+    if (problem) throw new Error(problem);
+  }
+  const zcashRecipient =
+    splitRecipients?.[0] ?? shieldedPayoutAddress(input.zcashRecipient, network.network);
   const floor = input.estimate && rateFloor(input.estimate.zecOut, input.estimate.swapIn);
   if (!floor) {
     throw new Error("No rate to hold the swap to yet. Wait for the estimate, then try again.");
@@ -212,6 +230,7 @@ export async function startBridgeOut(
     ...(input.fast ? { fastMode: true } : {}),
     releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
     ...(usdt ? { payToken: "USDT" as const, usdtIn: input.amountWei.toString() } : {}),
+    ...(split && splitRecipients ? { splitParts: split.parts, splitRecipients } : {}),
   });
   if (usdt && (await usdtBalance(ctx.owner, walletPublicClient)) < input.amountWei) {
     throw new Error("Your wallet holds less USDT than that.");
@@ -514,6 +533,12 @@ async function advanceBridgeOutStep(
       }
 
       case "gated": {
+        // A part of a split: its parent already passed the gate. Back here after an expired
+        // quote or a withdrawal that didn't go out, it simply quotes again.
+        if (t.facts.splitOf) return save(applyEvent(t, "gate_passed", Date.now()));
+        // A split whose parts already started (back here after a withdrawal to a wallet that
+        // didn't go out): the deposit's own note is spent, so it goes straight back to its parts.
+        if (t.facts.splitPlan) return save(applyEvent(t, "split_started", Date.now()));
         const commitment = t.facts.noteCommitment;
         if (!commitment) throw new Error("This transfer has no note to spend.");
         const activity = await loadPoolActivity();
@@ -555,6 +580,23 @@ async function advanceBridgeOutStep(
           if (note?.status !== "ACTIVE") {
             return { transfer: t, waitMs: 5 * MINUTE, detail: "Waiting for the ASP's approval" };
           }
+          if (t.facts.splitParts && t.facts.splitRecipients) {
+            return save(
+              applyEvent(t, "split_started", Date.now(), {
+                facts: {
+                  laterDepositsAtSpend: later,
+                  ageAtSpendSeconds: gate.ageSeconds,
+                  splitPlan: planSplit(
+                    Date.now(),
+                    t.facts.splitParts,
+                    t.facts.splitRecipients,
+                    secureRandom01,
+                  ),
+                },
+              }),
+              { waitMs: SECOND },
+            );
+          }
           return save(
             applyEvent(t, "gate_passed", Date.now(), {
               facts: { laterDepositsAtSpend: later, ageAtSpendSeconds: gate.ageSeconds },
@@ -579,6 +621,9 @@ async function advanceBridgeOutStep(
         parts.push(eta === null ? "quiet pool, no estimate" : `opens in ~${duration(eta)}`);
         return { transfer: t, waitMs: 5 * MINUTE, detail: parts.join(", ") };
       }
+
+      case "splitting":
+        return await advanceSplit(ctx, t, save);
 
       case "quoting":
         try {
@@ -763,6 +808,151 @@ async function advanceBridgeOutStep(
   }
 }
 
+/** Steps where a part of a split is still taking its note out of the pool. */
+const PART_ON_POOL: readonly OutTransfer["step"][] = ["quoting", "withdrawing", "gated"];
+
+function partOnPool(p: OutTransfer): boolean {
+  return (
+    PART_ON_POOL.includes(p.step) ||
+    (p.step === "failed" && p.resumeStep !== undefined && PART_ON_POOL.includes(p.resumeStep))
+  );
+}
+
+/** The parts a split transfer has made so far, in order. */
+export function splitPartsOf(parent: Transfer, all: readonly Transfer[]): OutTransfer[] {
+  return all
+    .filter((x): x is OutTransfer => x.direction === "out" && x.facts.splitOf === parent.id)
+    .sort((a, b) => (a.facts.splitIndex ?? 0) - (b.facts.splitIndex ?? 0));
+}
+
+/**
+ * What is left of a split deposit in the pool: the unspent note of its label. A partial
+ * withdrawal spends the note and leaves the change under a new commitment with the same label.
+ */
+function currentSplitNote(notes: readonly PoolNote[], t: OutTransfer): PoolNote | undefined {
+  const label = t.facts.poolLabel;
+  if (!label) return undefined;
+  const live = notes.filter(
+    (n) =>
+      BigInt(n.label) === BigInt(label) &&
+      n.status !== "SPENT" &&
+      n.status !== "EXITED" &&
+      BigInt(n.value) > 0n,
+  );
+  return live.sort((a, b) => (BigInt(b.value) > BigInt(a.value) ? 1 : -1))[0];
+}
+
+/**
+ * One step of a split withdrawal. The parts go one at a time, each once the one before has
+ * left the pool and its own time has come: a part is a transfer of its own, made at `quoting`
+ * with the note it spends, and from there the runner takes it like any bridge out. The part's
+ * id is fixed by its number, so a reload between saving the part and saving the parent finds
+ * the part instead of making it twice.
+ */
+async function advanceSplit(
+  ctx: OutContext,
+  t: OutTransfer,
+  save: (
+    n: OutTransfer,
+    extra?: Omit<Advance<OutTransfer>, "transfer">,
+  ) => Promise<Advance<OutTransfer>>,
+): Promise<Advance<OutTransfer>> {
+  const all = await loadTransfers(ctx.vault);
+  const parts = splitPartsOf(t, all);
+  const total = t.facts.splitParts ?? parts.length;
+  const leaving = parts.find(partOnPool);
+  if (leaving) {
+    const n = String(leaving.facts.splitIndex ?? "?");
+    return {
+      transfer: t,
+      waitMs: MINUTE,
+      detail:
+        leaving.step === "failed"
+          ? `Part ${n} needs your attention before the next part can leave`
+          : `Part ${n} of ${String(total)} is leaving the pool`,
+    };
+  }
+  const plan = t.facts.splitPlan ?? [];
+  const [head] = plan;
+  if (!head) return save(applyEvent(t, "split_finished", Date.now()));
+  const index = (t.facts.splitChildren?.length ?? 0) + 1;
+  const wait = head.at - Date.now();
+  if (wait > 0) {
+    return {
+      transfer: t,
+      waitMs: Math.min(wait, 5 * MINUTE),
+      detail: `Part ${String(index)} of ${String(total)} leaves at a random time, in about ${duration(wait / 1000)}`,
+    };
+  }
+
+  const id = `${t.id}-part${String(index)}` as TransferId;
+  let part = (await loadTransfer(ctx.vault, id)) as OutTransfer | undefined;
+  if (!part) {
+    const note = await pooled(ctx, async () => {
+      await refreshPool(ctx);
+      return currentSplitNote(await poolNotes(ctx.pool), t);
+    });
+    if (!note) {
+      return {
+        transfer: t,
+        waitMs: 2 * MINUTE,
+        detail: "Looking for the rest of the deposit in the pool",
+      };
+    }
+    if (note.status === "REJECTED") {
+      throw new Error(
+        "The ASP withdrew its approval of this deposit, so the rest can't leave the pool privately.",
+      );
+    }
+    if (note.status !== "ACTIVE") {
+      return { transfer: t, waitMs: 2 * MINUTE, detail: "Waiting for the pool to list the rest" };
+    }
+    const amount = nextSplitAmount(BigInt(note.value), plan);
+    const gate = t.facts.noteCommitment ? await gateFor(t.facts.noteCommitment, all) : null;
+    const now = Date.now();
+    const facts = {
+      noteCommitment: note.commitment,
+      noteValue: BigInt(note.value).toString(),
+      zcashRecipient: head.to,
+      splitOf: t.id,
+      splitIndex: index,
+      // A note too small to leave the later parts their minimum goes whole, as the last part.
+      splitCount: amount === null ? index : total,
+      ...(amount !== null ? { splitAmount: amount.toString() } : {}),
+      ...(t.facts.poolLabel ? { poolLabel: t.facts.poolLabel } : {}),
+      ...(t.facts.depositTx ? { depositTx: t.facts.depositTx } : {}),
+      ...(t.facts.minZecPerBnb ? { minZecPerBnb: t.facts.minZecPerBnb } : {}),
+      ...(t.facts.holdRequested ? { holdRequested: true } : {}),
+      ...(t.facts.fastMode ? { fastMode: true } : {}),
+      ...(gate
+        ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
+        : {}),
+    };
+    const created = createTransfer("out", network.network, id, now, facts);
+    part = {
+      ...created,
+      step: "quoting",
+      history: [{ step: "quoting", at: now, event: "split_part" }],
+    };
+    await saveTransfer(ctx.vault, part);
+  }
+  const whole = part.facts.splitAmount === undefined;
+  const next: OutTransfer = {
+    ...t,
+    facts: {
+      ...t.facts,
+      splitPlan: whole ? [] : plan.slice(1),
+      splitChildren: [...(t.facts.splitChildren ?? []), id],
+      ...(part.facts.noteCommitment ? { splitNote: part.facts.noteCommitment } : {}),
+    },
+    updatedAt: Date.now(),
+  };
+  return save(next, {
+    waitMs: MINUTE,
+    detail: `Part ${String(index)} of ${String(whole ? index : total)} is leaving the pool`,
+  });
+}
+
 /** A live quote under the user's rate floor; nothing was withdrawn. */
 export class RateBelowFloor extends Error {
   constructor(
@@ -783,7 +973,12 @@ const FAST_SWITCHABLE: readonly OutTransfer["step"][] = [
 ];
 
 export function canGoFast(t: Transfer): t is OutTransfer {
-  return t.direction === "out" && !t.facts.fastMode && FAST_SWITCHABLE.includes(t.step);
+  return (
+    t.direction === "out" &&
+    !t.facts.fastMode &&
+    !t.facts.splitOf &&
+    FAST_SWITCHABLE.includes(t.step)
+  );
 }
 
 /**
@@ -879,6 +1074,7 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
         note,
         key.address,
         MIN_QUOTE_LIFE_TO_PREPARE_MS,
+        t.facts.splitAmount ? BigInt(t.facts.splitAmount) : undefined,
       );
       prepared = p;
       swapIn = p.amount - (await transferGasReserve());
@@ -1456,12 +1652,17 @@ async function withdrawOutToLocked(
 ): Promise<OutTransfer> {
   // The background runner may have moved the transfer on since the page read it.
   const t = ((await loadTransfer(ctx.vault, given.id)) as OutTransfer | undefined) ?? given;
-  const commitment = t.facts.noteCommitment;
-  if (!commitment) throw new Error("This transfer has no note.");
-  if (t.step !== "gated" && t.step !== "awaiting_asp") {
+  const deposited = t.facts.noteCommitment;
+  if (!deposited) throw new Error("This transfer has no note.");
+  if (t.facts.splitOf) throw new Error("Withdraw the rest from the split transfer, not a part.");
+  const splitting = t.step === "splitting";
+  if (t.step !== "gated" && t.step !== "awaiting_asp" && !splitting) {
     throw new Error("This transfer can't be withdrawn to a wallet at this step.");
   }
   const transfers = await loadTransfers(ctx.vault);
+  if (splitting && splitPartsOf(t, transfers).some(partOnPool)) {
+    throw new Error("A part is leaving the pool right now. Try again once it has left.");
+  }
   const check = checkExitRecipient(to, exitKnown(transfers, ctx.owner));
   if (!check.ok) throw new Error(check.reason);
   const recipient = getAddress(to);
@@ -1475,8 +1676,16 @@ async function withdrawOutToLocked(
   if (record && (await restoreDepositSecret(ctx.pool, record.pendingNote))) {
     await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
   }
-  const note = await findNote(ctx.pool, commitment);
+  // Once parts have left, what is left is the change note of the last one.
+  const note = splitting
+    ? currentSplitNote(await poolNotes(ctx.pool), t)
+    : await findNote(ctx.pool, deposited);
+  if (splitting && !note) throw new Error("Nothing of this deposit is left in the pool.");
+  const commitment = note?.commitment ?? deposited;
   if (note?.status === "REJECTED") {
+    if (splitting) {
+      throw new Error("The ASP withdrew its approval; what is left can't leave privately.");
+    }
     await saveTransfer(ctx.vault, applyEvent(t, "asp_rejected", Date.now()));
     throw new Error(
       "The ASP declined this deposit. Take it back to the wallet you deposited from.",
@@ -1489,8 +1698,8 @@ async function withdrawOutToLocked(
   }
   let cur = t.step === "awaiting_asp" ? applyEvent(t, "asp_approved", Date.now()) : t;
 
-  const gate = await gateFor(commitment, transfers);
-  if (!opts.force && !gate?.ready) {
+  const gate = await gateFor(deposited, transfers);
+  if (!opts.force && !splitting && !gate?.ready) {
     throw new Error("Few deposits have come in since yours. Confirm to withdraw anyway.");
   }
 
@@ -1506,6 +1715,7 @@ async function withdrawOutToLocked(
     facts: {
       exitStartedAt: Date.now(),
       exitRecipient: recipient,
+      ...(splitting ? { splitNote: commitment } : {}),
       relayerFee: prepared.fee.toString(),
       ...("relayParams" in prepared
         ? { exitToken: "USDT" as const, exitMinOut: prepared.minUsdtOut.toString() }
@@ -1556,9 +1766,11 @@ async function settleOutExit(
   ctx: OutContext,
   t: OutTransfer,
 ): Promise<[OutTransfer, Omit<Advance<OutTransfer>, "transfer">?]> {
-  if (!t.facts.noteCommitment) return [t];
+  // A split's exit spends the change note it named; the deposit's own note is long spent.
+  const exited = t.facts.splitPlan ? t.facts.splitNote : t.facts.noteCommitment;
+  if (!exited) return [t];
   await ctx.pool.discoverNotes();
-  const note = await findNote(ctx.pool, t.facts.noteCommitment);
+  const note = await findNote(ctx.pool, exited);
   if (note?.status === "SPENT") {
     await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
     return [applyEvent(t, "exit_confirmed", Date.now(), { facts: { exitedAt: Date.now() } })];

@@ -3,12 +3,15 @@
 import {
   checkExitRecipient,
   ANONYMITY_GATE_DEFAULTS,
-  attention,
   BNB_DECIMALS,
   HOLD_DEFAULTS,
   canBridge,
   formatAmount,
   isTerminal,
+  MAX_SPLIT_PARTS,
+  MAX_SPLIT_RECIPIENTS,
+  maxSplitParts,
+  splitProblem,
   parseAmount,
   orchardRefundAddress,
   shieldedPayoutAddress,
@@ -36,6 +39,7 @@ import { network } from "@/lib/network";
 import { usePoolNumbers } from "@/lib/pool-stats";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
+import { groupAttention, listed } from "@/lib/split-view";
 import { useProving } from "@/lib/use-proving";
 import { useSendTx } from "@/lib/use-send-tx";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
@@ -100,6 +104,10 @@ function Bridge() {
   const [recipient, setRecipient] = useState("");
   const [hold, setHold] = useState(false);
   const [fast, setFast] = useState(false);
+  /** Bridge out in parts: how many, and the shielded addresses after the first. */
+  const [split, setSplit] = useState(false);
+  const [parts, setParts] = useState(3);
+  const [moreTo, setMoreTo] = useState<string[]>([]);
   const poolNumbers = usePoolNumbers();
   /** Bridge in without NoirWallet: refunds go to a pasted shielded address. */
   const [refundTo, setRefundTo] = useState("");
@@ -186,6 +194,17 @@ function Bridge() {
       return { address: null, bad: true };
     }
   }, [to]);
+  const splitMost = wei === null ? 1 : maxSplitParts(wei);
+  const splitOn = dir === "out" && split && !usdtIn;
+  const splitParts = Math.min(parts, Math.max(2, splitMost));
+  const splitTo = parseSplitTo(moreTo);
+  const splitErr = !splitOn
+    ? null
+    : splitTo.bad
+      ? "Shielded addresses only"
+      : !payout.address || !splitTo.addresses || wei === null
+        ? null
+        : splitProblem(wei, splitParts, [payout.address, ...splitTo.addresses]);
   const refund = useMemo(() => {
     if (!refundTo) return { address: null, bad: false };
     try {
@@ -281,6 +300,7 @@ function Bridge() {
     action = { label: usdtIn ? "Use a whole-dollar amount" : "Use a round amount (0.01 steps)" };
   else if (dir === "out" && !payout.address)
     action = { label: payout.bad ? "Shielded address only" : "Enter a Zcash address" };
+  else if (dir === "out" && splitErr) action = { label: splitErr };
   else if (dir === "out" && !s.pool && network.privacyPools)
     action = s.unlocking
       ? { label: "Sign in your wallet…" }
@@ -315,6 +335,14 @@ function Bridge() {
               hold,
               fast,
               ...(usdtIn ? { payToken: "USDT" as const } : {}),
+              ...(splitOn
+                ? {
+                    split: {
+                      parts: splitParts,
+                      recipients: [payout.address, ...(splitTo.addresses ?? [])],
+                    },
+                  }
+                : {}),
               // The rate the user saw sets the least ZEC the swap may give days later.
               ...(current?.zec !== undefined && current.swapIn !== undefined
                 ? { estimate: { zecOut: current.zec, swapIn: current.swapIn } }
@@ -470,6 +498,16 @@ function Bridge() {
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">Bridge</h1>
             <div className="flex gap-1.5">
+              {dir === "out" && !usdtIn && (
+                <button
+                  type="button"
+                  onClick={() => setSplit((x) => !x)}
+                  aria-pressed={split}
+                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${split ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                >
+                  Split
+                </button>
+              )}
               {holdAvailable && (
                 <button
                   type="button"
@@ -564,7 +602,9 @@ function Bridge() {
 
           {dir === "out" && (
             <label className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-              <span className="text-[0.7rem] text-faint">Zcash recipient</span>
+              <span className="text-[0.7rem] text-faint">
+                {splitOn ? "Zcash recipients" : "Zcash recipient"}
+              </span>
               <input
                 spellCheck={false}
                 autoComplete="off"
@@ -573,6 +613,45 @@ function Bridge() {
                 placeholder={z.shieldedAddress ?? "u1… shielded address"}
                 className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${payout.bad ? "text-bad" : ""}`}
               />
+              {splitOn &&
+                moreTo.map((a, i) => (
+                  <span key={i} className="flex items-center gap-2 border-t border-line pt-2">
+                    <input
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-label={`Zcash recipient ${String(i + 2)}`}
+                      value={a}
+                      onChange={(e) =>
+                        setMoreTo((m) => m.map((x, j) => (j === i ? e.target.value.trim() : x)))
+                      }
+                      placeholder="u1… shielded address"
+                      className="min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove recipient ${String(i + 2)}`}
+                      className="text-faint hover:text-fg"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setMoreTo((m) => m.filter((_, j) => j !== i));
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              {splitOn && moreTo.length + 1 < Math.min(MAX_SPLIT_RECIPIENTS, splitParts) && (
+                <button
+                  type="button"
+                  className="justify-self-start text-xs text-dim hover:text-fg"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setMoreTo((m) => [...m, ""]);
+                  }}
+                >
+                  + Add address
+                </button>
+              )}
             </label>
           )}
 
@@ -591,6 +670,31 @@ function Bridge() {
                 />
                 {usdtIn && <Line k="Pool" v="ppUSDT · earns Aave yield while it waits" />}
                 <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                {splitOn && (
+                  <Line
+                    k="Parts"
+                    v={
+                      splitMost < 2 ? (
+                        <span className="text-ember-light">Too small to split</span>
+                      ) : (
+                        <span role="group" aria-label="Parts" className="flex gap-1">
+                          {Array.from({ length: MAX_SPLIT_PARTS - 1 }, (_, i) => i + 2).map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              disabled={n > splitMost}
+                              aria-pressed={n === splitParts}
+                              onClick={() => setParts(n)}
+                              className={`rounded-full border px-2 py-0.5 font-mono text-[0.7rem] transition-colors disabled:opacity-30 ${n === splitParts ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </span>
+                      )
+                    }
+                  />
+                )}
                 <Line
                   k="Pays out after"
                   v={
@@ -631,6 +735,12 @@ function Bridge() {
               </>
             )}
           </dl>
+          {splitOn && splitMost >= 2 && (
+            <p className="mx-3 mt-2 text-xs leading-relaxed text-faint">
+              {splitParts} withdrawals of random size, 30 min–4 h apart. Each pays its own relayer
+              fee and swap.
+            </p>
+          )}
           {fast && (dir === "out" || delivery.address) && (
             <p className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light">
               Fast pays out once the ASP approves, among fewer deposits. An observer has a better
@@ -706,6 +816,20 @@ function Bridge() {
   );
 }
 
+/** The extra split recipients as shielded payout addresses; blank fields are left out. */
+function parseSplitTo(moreTo: readonly string[]): { addresses: string[] | null; bad: boolean } {
+  const out: string[] = [];
+  for (const a of moreTo) {
+    if (a.trim() === "") continue;
+    try {
+      out.push(shieldedPayoutAddress(a, network.network));
+    } catch {
+      return { addresses: null, bad: true };
+    }
+  }
+  return { addresses: out, bad: false };
+}
+
 /** The bridge card stays centred; activity sits in the free space beside it (below on phones). */
 function Layout({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
@@ -729,10 +853,12 @@ function ActivityPanel({
   const stored = useLockedTransferCount();
   const { openConnectModal } = useConnectModal();
   // Those waiting for the user first, then the moving ones, then the latest finished.
+  const shown = listed(s.transfers);
+  const att = (t: Transfer) => groupAttention(t, s.transfers);
   const list = [
-    ...s.transfers.filter((t) => attention(t) === "action"),
-    ...s.transfers.filter((t) => attention(t) === "moving"),
-    ...s.transfers.filter((t) => attention(t) === "done").slice(0, 4),
+    ...shown.filter((t) => att(t) === "action"),
+    ...shown.filter((t) => att(t) === "moving"),
+    ...shown.filter((t) => att(t) === "done").slice(0, 4),
   ];
   return (
     <section className="glass rounded-[1.5rem] p-2.5">
@@ -777,9 +903,11 @@ function ActivityPanel({
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm">
-                    {t.direction === "out"
-                      ? `${fmtOutIn(t.facts)} → ZEC`
-                      : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+                    {t.facts.splitIndex
+                      ? `Part ${String(t.facts.splitIndex)} of ${String(t.facts.splitCount ?? t.facts.splitIndex)} → ZEC`
+                      : t.direction === "out"
+                        ? `${fmtOutIn(t.facts)} → ZEC${t.facts.splitParts ? ` · ${String(t.facts.splitParts)} parts` : ""}`
+                        : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
                   </span>
                   <StepBadge t={t} />
                 </span>

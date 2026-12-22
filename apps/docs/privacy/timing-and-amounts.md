@@ -9,6 +9,7 @@ Amounts on BNB Chain are public. A deposit of 0.0731 BNB followed later by a wit
 - Prefer **common amounts** such as 0.02, 0.05 or 0.1 BNB.
 - Underpass warns you on the Bridge page when an amount looks distinctive.
 - Whole-note withdrawals leave only a tiny remainder (dust) in the pool.
+- **Split the payout** to break the amount link entirely: the note leaves in 2 to 5 parts of random size, at random times, so no withdrawal equals your deposit. See [Split the payout](/guides/bridge-out#split-the-payout).
 
 ## Timing
 
@@ -41,6 +42,7 @@ This is built but **off on the live app** until a funded test has run. When enab
 ## What you can do
 
 - Use common amounts.
+- Split the payout into parts, to one or several shielded addresses.
 - Use a fresh BNB address for a private exit.
 - Don't bridge out and then immediately move the ZEC in a way that reveals the amount.
 - Wait longer than the gate if you can; it only helps.

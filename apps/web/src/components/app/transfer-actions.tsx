@@ -35,6 +35,7 @@ import {
 import { withTransferLock } from "@/lib/locks";
 import { sweepOneTime } from "@/lib/flows/sweep";
 import { loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
+import { SplitParts } from "@/components/app/split-parts";
 import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
@@ -263,6 +264,66 @@ export function TransferActions({ t }: { t: Transfer }) {
           onClick={() => setConfirmBack(true)}
         >
           Don&apos;t want to bridge anymore? Withdraw your {token}
+        </button>
+      )}
+    </div>
+  );
+
+  /** A split with parts still to go: what is left can go privately to a wallet instead. */
+  const restOut = (
+    <div className="mt-5">
+      {confirmBack ? (
+        <div className="space-y-3">
+          <input
+            className="field text-sm"
+            placeholder="0x… BNB Chain address"
+            value={stopTo}
+            onChange={(e) => setStopTo(e.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          {stopCheck && !stopCheck.ok && <p className="text-sm text-bad">{stopCheck.reason}</p>}
+          {stopCheck?.ok && stopCheck.warning && (
+            <p className="text-sm text-dim">{stopCheck.warning}</p>
+          )}
+          <p className="text-sm text-dim">
+            Private, through the relayer. The parts not sent yet are cancelled.
+          </p>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy || !s.pool || !s.owner || !stopCheck?.ok}
+              onClick={() =>
+                s.pool &&
+                s.owner &&
+                run(() =>
+                  withdrawOutTo(
+                    {
+                      vault,
+                      pool: s.pool as NonNullable<typeof s.pool>,
+                      owner: s.owner as NonNullable<typeof s.owner>,
+                    },
+                    t as OutTransfer,
+                    stopTo.trim(),
+                  ),
+                )
+              }
+            >
+              Withdraw the rest
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
+              Keep sending
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
+          onClick={() => setConfirmBack(true)}
+        >
+          Withdraw the rest to a wallet instead
         </button>
       )}
     </div>
@@ -701,7 +762,18 @@ export function TransferActions({ t }: { t: Transfer }) {
         {takeBack}
       </>
     );
-  } else if (t.direction === "out" && (t.step === "awaiting_asp" || t.step === "gated")) {
+  } else if (t.direction === "out" && (t.step === "splitting" || t.step === "split")) {
+    body = (
+      <>
+        <SplitParts t={t} />
+        {t.step === "splitting" && (t.facts.splitPlan?.length ?? 0) > 0 && restOut}
+      </>
+    );
+  } else if (
+    t.direction === "out" &&
+    !t.facts.splitOf &&
+    (t.step === "awaiting_asp" || t.step === "gated")
+  ) {
     body = (
       <>
         {fastOut}

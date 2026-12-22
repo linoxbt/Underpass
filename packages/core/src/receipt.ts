@@ -26,13 +26,25 @@ export function privacyReceipt(
   const soon = f.ageAtSpendSeconds !== undefined && f.ageAtSpendSeconds < minAgeSeconds;
   const small = few || soon;
   // The amount survives the pool: a distinctive one pairs a deposit with its withdrawal.
-  const distinctive = f.noteValue !== undefined && BigInt(f.noteValue) % ROUND_WEI !== 0n;
+  // A part of a split spends a change note, whose value is never round; that says nothing
+  // about the deposit, so it doesn't count against the part.
+  const distinctive =
+    !f.splitOf && f.noteValue !== undefined && BigInt(f.noteValue) % ROUND_WEI !== 0n;
 
   if (t.direction === "out") {
     if (f.depositTx) rows.push({ event: "Your deposit", pairsWith: "nothing past the pool" });
+    if (f.splitPlan) {
+      const n = f.splitChildren?.length ?? 0;
+      rows.push({
+        event: `Split withdrawal, ${String(n)} of ${String(f.splitParts ?? n)} parts sent`,
+        pairsWith: "nothing by amount: no part equals the deposit, and the parts leave hours apart",
+      });
+    }
     if (f.withdrawTx)
       rows.push({
-        event: "Relayed withdrawal",
+        event: f.splitIndex
+          ? `Relayed withdrawal, part ${String(f.splitIndex)} of ${String(f.splitCount ?? f.splitIndex)}`
+          : "Relayed withdrawal",
         pairsWith: crowd(f.laterDepositsAtSpend),
         weak: small,
       });

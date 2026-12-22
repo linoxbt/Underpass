@@ -16,6 +16,8 @@
 | Held on the private shard        | Optional delay: ZEC is held in a confidential account on NEAR.  |
 | Releasing from the private shard | Optional delay: the held ZEC is being paid to your address.     |
 | Delivered                        | The ZEC is at your shielded address.                            |
+| Sending in parts                 | Split payout: the parts leave the pool one by one.              |
+| Sent in parts                    | Split payout: every part has left; each part tracks its own.    |
 | Relayer withdrawing              | You stopped the bridge: the BNB is going to a wallet you named. |
 | Withdrawn                        | You stopped the bridge: the BNB is at the wallet you named.     |
 

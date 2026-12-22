@@ -14,6 +14,8 @@ import {
   type QuoteBody,
   CONFIDENTIAL_ZEC_MINTER,
   SPLIT_MIN_PART_ZAT,
+  SPLIT_MIN_PART_WEI,
+  shieldedPayoutAddress,
 } from "@underpass/core";
 import {
   bytesToHex,
@@ -28,6 +30,7 @@ import {
 } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ua from "../../../../../packages/core/src/fixtures/zcash-keys-ua-pair.json";
+import zip316 from "../../../../../packages/core/src/fixtures/zip316-unified-address.json";
 
 const NATIVE = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const OWNER = "0x00000000000000000000000000000000000000AA" as Address;
@@ -56,7 +59,7 @@ const world = {
   /** The wallet RPC fails every receipt read. */
   rpcDown: false,
   receipts: new Map<Hex, "success" | "reverted">(),
-  notes: new Map<string, { commitment: Hex; value: Hex; status: string }>(),
+  notes: new Map<string, { commitment: Hex; value: Hex; status: string; label?: string }>(),
   deposits: [] as { commitment: Hex; asset: string; timestamp: number; txHash: Hex }[],
   balances: new Map<string, bigint>(),
   usdt: new Map<string, bigint>(),
@@ -109,6 +112,10 @@ vi.mock("../pools", () => ({
     Promise.resolve(
       p.sessionNote ? p.sessionNote(c.toLowerCase()) : world.notes.get(c.toLowerCase()),
     ),
+  poolNotes: (p: { exportAccount?: () => Promise<{ notes: unknown[] }> }) =>
+    p.exportAccount
+      ? p.exportAccount().then((a) => a.notes)
+      : Promise.resolve([...world.notes.values()]),
   savePool: async (
     p: { exportAccount?: () => Promise<unknown> },
     v: { store: { put: (n: string, x: unknown) => Promise<void> }; name: string },
@@ -186,10 +193,16 @@ vi.mock("../deposit", () => {
   };
 });
 vi.mock("../withdraw", () => ({
-  prepareRelayedWithdraw: (_: unknown, note: { value: Hex }, recipient: Address) =>
+  prepareRelayedWithdraw: (
+    _: unknown,
+    note: { commitment: Hex; value: Hex },
+    recipient: Address,
+    _life: number,
+    partAmount?: bigint,
+  ) =>
     Promise.resolve({
-      option: { recipient },
-      amount: BigInt(note.value) - RELAYER_FEE,
+      option: { recipient, commitment: note.commitment, partAmount },
+      amount: partAmount ?? BigInt(note.value) - RELAYER_FEE,
       fee: RELAYER_FEE,
       expiresAt: Date.now() + 60_000,
     }),
@@ -394,17 +407,33 @@ function memoryVault(): Vault {
 function fakePool() {
   return {
     discoverNotes: vi.fn(() => Promise.resolve()),
-    relayWithdraw: vi.fn((option: { recipient: Address }) => {
-      const active = [...world.notes.values()].find((n) => n.status === "ACTIVE");
-      if (!active) return Promise.reject(new Error("no active note"));
-      // The relayer may land the withdrawal and still fail to answer.
-      active.status = "SPENT";
-      const to = option.recipient.toLowerCase();
-      world.balances.set(to, (world.balances.get(to) ?? 0n) + BigInt(active.value) - RELAYER_FEE);
-      world.relayed.push(option.recipient);
-      if (world.relayError) return Promise.reject(world.relayError);
-      return Promise.resolve({ status: true, txHash: hex(7000 + world.relayed.length) });
-    }),
+    relayWithdraw: vi.fn(
+      (option: { recipient: Address; commitment?: Hex; partAmount?: bigint }) => {
+        const active = option.commitment
+          ? world.notes.get(option.commitment.toLowerCase())
+          : [...world.notes.values()].find((n) => n.status === "ACTIVE");
+        if (active?.status !== "ACTIVE") return Promise.reject(new Error("no active note"));
+        // The relayer may land the withdrawal and still fail to answer.
+        active.status = "SPENT";
+        const to = option.recipient.toLowerCase();
+        const paid = option.partAmount ?? BigInt(active.value) - RELAYER_FEE;
+        world.balances.set(to, (world.balances.get(to) ?? 0n) + paid);
+        // A partial withdrawal leaves the rest in the pool as a change note of the same label.
+        const change = BigInt(active.value) - paid - RELAYER_FEE;
+        if (option.partAmount !== undefined && change > 0n) {
+          const c = hex(600_000 + world.relayed.length);
+          world.notes.set(c.toLowerCase(), {
+            commitment: c,
+            value: numberToHex(change),
+            status: "ACTIVE",
+            ...(active.label ? { label: active.label } : {}),
+          });
+        }
+        world.relayed.push(option.recipient);
+        if (world.relayError) return Promise.reject(world.relayError);
+        return Promise.resolve({ status: true, txHash: hex(7000 + world.relayed.length) });
+      },
+    ),
     rageQuit: vi.fn(() => Promise.resolve({ status: true, txHash: hex(990_099) })),
   };
 }
@@ -505,6 +534,209 @@ afterEach(() => {
 });
 
 describe("bridge out, end to end", () => {
+  it("splits the withdrawal into parts of random size, each its own swap, to several addresses", async () => {
+    const shielded = zip316.vectors
+      .filter((v) => v.orchard_raw_addr !== null || v.sapling_raw_addr !== null)
+      .map((v) => {
+        try {
+          return shieldedPayoutAddress(v.unified_addr, "mainnet");
+        } catch {
+          return null;
+        }
+      })
+      .filter((a): a is string => a !== null);
+    const to = [...new Set(shielded)].slice(0, 2);
+    expect(to).toHaveLength(2);
+    const send = vi.fn(() => {
+      const h = hex(1000 + seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: NOTE,
+        zcashRecipient: "",
+        estimate: EST,
+        split: { parts: 3, recipients: to },
+      },
+      send,
+    );
+    expect(t.facts.splitParts).toBe(3);
+    const commitment = t.facts.noteCommitment as Hex;
+    world.notes.get(commitment.toLowerCase())!.label = "7";
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    const nowSec = Math.floor(Date.now() / 1000);
+    world.deposits.push({
+      commitment,
+      asset: NATIVE,
+      timestamp: nowSec - 40 * 3600,
+      txHash: t.facts.depositTx as Hex,
+    });
+    addLaterDeposits(5, nowSec - 30 * 3600);
+    await saveTransfer(vault, {
+      ...(await loadTransfer(vault, t.id))!,
+      facts: { ...t.facts, releaseDelaySeconds: 60 },
+    } as OutTransfer);
+
+    let r = await tick(t.id); // awaiting_asp -> gated
+    expect(r.transfer.step).toBe("gated");
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("splitting");
+    const plan = r.transfer.facts.splitPlan!;
+    expect(plan).toHaveLength(3);
+    for (const a of to) expect(plan.some((p) => p.to === a)).toBe(true);
+    // No part may leave yet while ragequit is gone and the plan is in place.
+    expect(canGoFast(r.transfer)).toBe(false);
+
+    const runPart = async (index: number) => {
+      // The parent makes the part, at its time.
+      const parent = (await loadTransfer(vault, t.id)) as OutTransfer;
+      await saveTransfer(vault, {
+        ...parent,
+        facts: {
+          ...parent.facts,
+          splitPlan: parent.facts.splitPlan!.map((p, i) =>
+            i === 0 ? { ...p, at: Date.now() - 1 } : p,
+          ),
+        },
+      });
+      r = await tick(t.id);
+      const id = `${t.id}-part${String(index)}`;
+      expect(r.transfer.facts.splitChildren).toContain(id);
+      // While the part is on the pool the next one waits.
+      r = await tick(t.id);
+      expect(r.detail).toMatch(new RegExp(`Part ${String(index)} of 3 is leaving the pool`));
+      let p = await tick(id); // quoting -> swapping
+      expect(p.transfer.step).toBe("swapping");
+      p = await tick(id); // forward
+      const deposit = p.transfer.facts.oneClickDepositAddress!.toLowerCase();
+      world.receipts.set(p.transfer.facts.forwardTx as Hex, "success");
+      world.oneClick.set(deposit, { status: "SUCCESS", payoutTxHash: `zec-part-${String(index)}` });
+      p = await tick(id);
+      expect(p.transfer.step).toBe("delivered");
+      return p.transfer;
+    };
+    const parts = [await runPart(1), await runPart(2), await runPart(3)];
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("split");
+
+    // Every part went to its own one-time address, paid a planned address, and no withdrawal
+    // matched the deposit.
+    expect(new Set(world.relayed.map((a) => a.toLowerCase())).size).toBe(3);
+    for (const p of parts) {
+      expect(to).toContain(p.facts.zcashRecipient);
+      expect(p.facts.splitOf).toBe(t.id);
+    }
+    expect(parts[0]!.facts.splitAmount).toBeDefined();
+    expect(parts[1]!.facts.splitAmount).toBeDefined();
+    expect(parts[2]!.facts.splitAmount).toBeUndefined();
+    for (const p of parts.slice(0, 2)) {
+      expect(BigInt(p.facts.splitAmount!)).toBeGreaterThanOrEqual(SPLIT_MIN_PART_WEI);
+    }
+    const out = [...world.forwarded.values()];
+    expect(out).toHaveLength(3);
+    for (const v of out) expect(v).not.toBe(NOTE - RELAYER_FEE - GAS_RESERVE);
+    // What left the pool adds up to the note less three relayer fees.
+    const withdrawn = out.reduce((a, b) => a + b, 0n) + 3n * GAS_RESERVE;
+    expect(withdrawn).toBe(NOTE - 3n * RELAYER_FEE);
+    expect(privacyReceipt(parts[1]!).rows.map((x) => x.event)).toContain(
+      "Relayed withdrawal, part 2 of 3",
+    );
+  });
+
+  it("refuses a split the amount can't carry, or for USDT, before anything is signed", async () => {
+    const send = vi.fn(() => Promise.resolve(hex(1)));
+    await expect(
+      startBridgeOut(
+        ctx(),
+        {
+          amountWei: 2n * 10n ** 16n,
+          zcashRecipient: "",
+          estimate: EST,
+          split: { parts: 5, recipients: [ua.full] },
+        },
+        send,
+      ),
+    ).rejects.toThrow(/at most 3 parts/);
+    await expect(
+      startBridgeOut(
+        ctx(),
+        {
+          amountWei: NOTE,
+          zcashRecipient: "",
+          estimate: EST,
+          split: { parts: 2, recipients: [ua.full, ua.shieldedOnly] },
+        },
+        send,
+      ),
+    ).rejects.toThrow(/only once/);
+    await expect(
+      startBridgeOut(
+        ctx(),
+        {
+          amountWei: USDT_IN,
+          zcashRecipient: "",
+          estimate: EST,
+          payToken: "USDT",
+          split: { parts: 2, recipients: [ua.full] },
+        },
+        send,
+      ),
+    ).rejects.toThrow(/for BNB/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("withdraws what is left of a split to a wallet between parts", async () => {
+    const send = vi.fn(() => {
+      const h = hex(1000 + seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: NOTE,
+        zcashRecipient: "",
+        estimate: EST,
+        split: { parts: 2, recipients: [ua.full] },
+      },
+      send,
+    );
+    const commitment = t.facts.noteCommitment as Hex;
+    world.notes.get(commitment.toLowerCase())!.label = "7";
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    const nowSec = Math.floor(Date.now() / 1000);
+    world.deposits.push({
+      commitment,
+      asset: NATIVE,
+      timestamp: nowSec - 40 * 3600,
+      txHash: t.facts.depositTx as Hex,
+    });
+    addLaterDeposits(5, nowSec - 30 * 3600);
+    await saveTransfer(vault, {
+      ...(await loadTransfer(vault, t.id))!,
+      facts: { ...t.facts, releaseDelaySeconds: 60 },
+    } as OutTransfer);
+    await tick(t.id);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("splitting");
+    r = await tick(t.id); // part 1 made (its time is now)
+    const part = `${t.id}-part1`;
+    // A part on the pool blocks the withdrawal.
+    await expect(withdrawOutTo(ctx(), r.transfer, OWNER)).rejects.toThrow(/leaving the pool/);
+    await tick(part); // part 1 leaves the pool
+    const wallet = "0x00000000000000000000000000000000000000bb" as Address;
+    const done = await withdrawOutTo(
+      ctx(),
+      (await loadTransfer(vault, t.id)) as OutTransfer,
+      wallet,
+    );
+    expect(done.step).toBe("withdrawn");
+    expect(world.relayed.at(-1)).toBe(wallet);
+    // The change note went, not the deposit's own (already spent) note.
+    expect(done.facts.splitNote).not.toBe(commitment);
+  });
   it("goes from a wallet deposit to shielded ZEC, with only the user's first signature", async () => {
     const { t, commitment, nowSec } = await depositedAndApproved();
     expect(t.facts.zcashRecipient).toBe(ua.shieldedOnly);

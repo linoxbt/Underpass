@@ -3,6 +3,7 @@ export * from "./bridge";
 export * from "./env";
 export * from "./gate";
 export * from "./hold";
+export * from "./split";
 export * from "./intents";
 export * from "./machine";
 export * from "./rate";

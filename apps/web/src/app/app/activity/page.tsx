@@ -4,7 +4,7 @@ import Link from "next/link";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, PageHead } from "@/components/app/ui";
 import { StepBadge } from "@/components/app/timeline";
-import { attention } from "@underpass/core";
+import { groupAttention, listed } from "@/lib/split-view";
 import { ago, fmtBnb, fmtOutIn } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
@@ -33,7 +33,9 @@ function ActivityList() {
   }
   // Transfers that wait for the user first, then the ones still moving, then the finished.
   const rank = { action: 0, moving: 1, done: 2 } as const;
-  const list = [...s.transfers].sort((a, b) => rank[attention(a)] - rank[attention(b)]);
+  const list = listed(s.transfers).sort(
+    (a, b) => rank[groupAttention(a, s.transfers)] - rank[groupAttention(b, s.transfers)],
+  );
   return (
     <Card className="p-0 sm:p-0">
       <ul className="divide-y divide-line">
@@ -50,11 +52,13 @@ function ActivityList() {
               </span>
               <span className="min-w-0">
                 <span className="block font-display tracking-tight">
-                  {t.direction === "out"
-                    ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → shielded ZEC`
-                    : t.facts.deliverTo
-                      ? `ZEC → ${t.facts.deliverToken === "USDT" ? "USDT" : "BNB"}`
-                      : "ZEC → pool note"}
+                  {t.facts.splitIndex
+                    ? `Part ${String(t.facts.splitIndex)} of ${String(t.facts.splitCount ?? t.facts.splitIndex)} → shielded ZEC`
+                    : t.direction === "out"
+                      ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → shielded ZEC${t.facts.splitParts ? `, in ${String(t.facts.splitParts)} parts` : ""}`
+                      : t.facts.deliverTo
+                        ? `ZEC → ${t.facts.deliverToken === "USDT" ? "USDT" : "BNB"}`
+                        : "ZEC → pool note"}
                 </span>
                 <span className="block text-sm text-dim">
                   {t.direction === "out" ? fmtOutIn(t.facts) : fmtBnb(t.facts.noteValue)} ·{" "}

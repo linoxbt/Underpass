@@ -34,19 +34,27 @@ const ATTEMPTS = 3;
  * of the amount asked for, so the amount is the note minus a fee estimate; the signed quote
  * is then checked to fit in the note, to pay `recipient`, and to have `minLifeMs` left.
  * A gas move or a slow proof is retried with a fresh quote.
+ *
+ * With `partAmount` (a part of a split withdrawal), the recipient gets exactly that; the fee
+ * comes on top and the rest of the note stays in the pool as a change note.
  */
 export async function prepareRelayedWithdraw(
   pool: PoolSession,
   note: { commitment: Hex; value: Hex },
   recipient: Address,
   minLifeMs: number,
+  partAmount?: bigint,
 ): Promise<PreparedRelay> {
   const pools = network.privacyPools;
   if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
   const noteValue = BigInt(note.value);
   for (let attempt = 1; ; attempt++) {
     try {
-      const amount = withdrawAmountFor(noteValue, await estimateRelayerFee(noteValue, recipient));
+      const amount =
+        partAmount ?? withdrawAmountFor(noteValue, await estimateRelayerFee(noteValue, recipient));
+      if (amount <= 0n || amount >= noteValue) {
+        throw new RelayerQuoteError("This part is larger than what is left in the note.", false);
+      }
       const prepared = await pool.prepareWithdraw({
         inputCommitments: [note.commitment],
         amount: numberToHex(amount),
