@@ -280,8 +280,9 @@ export default function Landing() {
           <div className="relative mx-auto grid size-24 place-items-center rounded-[1.6rem] border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] shadow-[0_0_80px_-10px_rgb(255_122_46/0.55)]">
             <LogoMark size={52} />
           </div>
-          <h2 className="lp-h mx-auto mt-10 max-w-xl text-4xl text-balance sm:text-5xl">
-            The ultimate privacy bridge. To and from Zcash.
+          <h2 className="lp-h mx-auto mt-10 max-w-2xl text-4xl sm:text-5xl">
+            <span className="block">The ultimate privacy bridge.</span>
+            <span className="block">To and from Zcash.</span>
           </h2>
           <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
             {network.network === "mainnet"
@@ -543,7 +544,7 @@ function Fan() {
         ["Deposit", "0.1 BNB"],
         ["From", "0x3f…a91c"],
       ],
-      rot: "-rotate-[9deg] -translate-x-[58%] translate-y-6",
+      rot: "lg:left-[19%] lg:-rotate-[7deg] lg:translate-y-6",
     },
     {
       chain: "NEAR Intents",
@@ -551,7 +552,7 @@ function Fan() {
         ["Swap", "BNB → ZEC"],
         ["From", "one-time address"],
       ],
-      rot: "-translate-x-1/2 -translate-y-2",
+      rot: "lg:left-1/2 lg:z-10 lg:-translate-y-2",
     },
     {
       chain: "Zcash",
@@ -559,16 +560,16 @@ function Fan() {
         ["Note", "shielded"],
         ["To", "hidden"],
       ],
-      rot: "rotate-[9deg] -translate-x-[42%] translate-y-6",
+      rot: "lg:left-[81%] lg:rotate-[7deg] lg:translate-y-6",
     },
   ];
   return (
-    <div className="relative mx-auto h-72 max-w-3xl sm:h-80">
-      {cards.map((c, i) => (
+    // Stacked on phones, side by side on tablets, fanned on wide screens with room to spare.
+    <div className="mx-auto grid max-w-xs gap-4 md:max-w-4xl md:grid-cols-3 lg:relative lg:block lg:h-80">
+      {cards.map((c) => (
         <div
           key={c.chain}
-          className={`absolute top-0 left-1/2 w-[11.5rem] rounded-2xl border border-white/10 bg-gradient-to-br from-[#1b1410] via-[#0b0908] to-black p-5 shadow-2xl shadow-black transition-transform duration-500 hover:-translate-y-4 sm:w-[18rem] ${c.rot}`}
-          style={{ zIndex: i === 1 ? 3 : 1, left: `${String(28 + i * 22)}%` }}
+          className={`rounded-2xl border border-white/10 bg-gradient-to-br from-[#1b1410] via-[#0b0908] to-black p-5 shadow-2xl shadow-black lg:absolute lg:top-0 lg:w-[16.5rem] lg:-translate-x-1/2 ${c.rot}`}
         >
           <div className="flex items-center justify-between">
             <span className="text-sm">{c.chain}</span>

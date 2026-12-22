@@ -278,6 +278,7 @@ body {
   font-weight: 400;
   letter-spacing: -0.045em;
   line-height: 1.04;
+  text-wrap: balance;
 }
 .lp-label {
   display: inline-flex;
