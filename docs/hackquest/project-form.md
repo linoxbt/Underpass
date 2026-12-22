@@ -164,3 +164,24 @@ Mainnet transactions made by Underpass:
 - Confidential run, 1Click status: https://1click.chaindefuser.com/v0/status?depositAddress=0x71C4053Ad45b95CBfC624444896c4873A3a00874
 - Confidential run, shielded ZEC payout: https://mainnet.zcashexplorer.app/transactions/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68
 ```
+
+## Deployment Details: second entry (Zcash)
+
+Add this as its own entry if the form allows more than one. If it allows only one, keep BNB Chain.
+
+- **Ecosystem Deployed:** Zcash
+- **Testnet/Mainnet:** Mainnet
+
+```
+Zcash mainnet integration (no contracts: Zcash has no smart contracts; Underpass pays into and out of the shielded pool directly).
+
+Live app: https://underpass.linoxbt.tech
+Zcash docs: https://underpass.linoxbt.tech/docs/guides/bridge-in and https://underpass.linoxbt.tech/docs/guides/bridge-out
+
+What runs on Zcash mainnet:
+- Bridge out (BNB Chain → Zcash): ZEC is paid straight into a shielded unified address. Underpass decodes the address (ZIP 316, all 60 test vectors pass), drops any transparent receiver and refuses transparent addresses, so a payout can never land in public.
+- Bridge in (Zcash → BNB Chain): ZEC is paid from NoirWallet's shielded balance through the NoirWallet adapter (@rhea-finance/zcash-wallet-adapter), or from any Zcash wallet through a ZIP-321 payment QR, with a shielded refund address.
+
+Mainnet proof:
+- Shielded ZEC payout from a BNB Chain deposit, Dec 22, 2026, block 3,703,049: https://mainnet.zcashexplorer.app/transactions/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68
+```
