@@ -334,3 +334,8 @@ h4,
   color: var(--up-ember-light);
   border-color: rgb(244 156 67 / 0.45);
 }
+
+/* Hero headline: break each phrase evenly, never leave one word alone on a line. */
+.VPHero .text {
+  text-wrap: balance;
+}

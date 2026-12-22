@@ -56,11 +56,10 @@ export default function Landing() {
       {/* hero */}
       <section className="relative flex min-h-[100svh] flex-col items-center justify-end px-5 pb-[12vh]">
         <Beam className="absolute inset-0" />
-        <div className="relative max-w-3xl text-center">
+        <div className="relative max-w-5xl text-center">
           <h1 className="lp-h lp-rise text-[clamp(2.5rem,6.2vw,4.6rem)] [animation-delay:200ms]">
-            Cross to Zcash.
-            <br />
-            Leave no trail behind.
+            <span className="block text-balance">The ultimate privacy bridge.</span>
+            <span className="block">To and from Zcash.</span>
           </h1>
           <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
             Underpass is the privacy bridge between BNB Chain and shielded Zcash. Nobody can tell
@@ -81,9 +80,9 @@ export default function Landing() {
       <section className="mx-auto max-w-4xl px-5 pt-16 pb-36">
         <Reveal>
           <p className="lp-sub text-center text-sm leading-relaxed">
-            Cross to Zcash.
+            The ultimate privacy bridge.
             <br />
-            Leave no trail behind.
+            To and from Zcash.
           </p>
         </Reveal>
         <Reveal className="mt-14" delay={120}>
@@ -281,8 +280,8 @@ export default function Landing() {
           <div className="relative mx-auto grid size-24 place-items-center rounded-[1.6rem] border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] shadow-[0_0_80px_-10px_rgb(255_122_46/0.55)]">
             <LogoMark size={52} />
           </div>
-          <h2 className="lp-h mx-auto mt-10 max-w-xl text-4xl sm:text-5xl">
-            Cross to Zcash. Leave no trail behind.
+          <h2 className="lp-h mx-auto mt-10 max-w-xl text-4xl text-balance sm:text-5xl">
+            The ultimate privacy bridge. To and from Zcash.
           </h2>
           <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
             {network.network === "mainnet"

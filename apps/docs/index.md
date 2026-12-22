@@ -5,7 +5,7 @@ titleTemplate: false
 
 hero:
   name: Underpass Docs
-  text: Cross to Zcash. Leave no trail.
+  text: "The ultimate privacy bridge.<br>To and from Zcash."
   tagline: Everything you need to move funds between BNB Chain and shielded Zcash without linking your wallets, and to understand exactly what stays private.
   image:
     src: /logo.svg
