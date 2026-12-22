@@ -1,0 +1,105 @@
+{
+  "what": "Underpass bridge-out path on mainnet: BNB into a NEAR Confidential Intents account, then a signed release to shielded ZEC",
+  "note": "This run releases as soon as the swap lands, to record the path end to end. The app waits a random 2-12 hours first, and splits a large hold into parts.",
+  "oneTimeAddress": "0x2755a5e67b33c0bE98e38B59585E9A776dfE7d9F",
+  "confidentialAccount": "0x2755a5e67b33c0be98e38b59585e9a776dfe7d9f",
+  "holdQuote": {
+    "dry": false,
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 100,
+    "originAsset": "nep141:bnb.omdep.near",
+    "depositType": "ORIGIN_CHAIN",
+    "destinationAsset": "nep141:zec.omft.near",
+    "amount": "14976650000000000",
+    "refundTo": "0x2755a5e67b33c0bE98e38B59585E9A776dfE7d9F",
+    "refundType": "ORIGIN_CHAIN",
+    "recipient": "0x2755a5e67b33c0be98e38b59585e9a776dfe7d9f",
+    "recipientType": "CONFIDENTIAL_INTENTS",
+    "deadline": "2026-12-22T09:06:51.169Z",
+    "confidentiality": "advanced"
+  },
+  "releaseQuote": {
+    "dry": false,
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 100,
+    "originAsset": "nep141:zec.omft.near",
+    "depositType": "CONFIDENTIAL_INTENTS",
+    "destinationAsset": "nep141:zec.omft.near",
+    "amount": "1092171",
+    "refundTo": "0x2755a5e67b33c0be98e38b59585e9a776dfe7d9f",
+    "refundType": "CONFIDENTIAL_INTENTS",
+    "recipient": "<shielded Zcash address>",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-12-22T09:07:51.867Z",
+    "confidentiality": "advanced"
+  },
+  "steps": [
+    {
+      "at": "2026-12-22T08:36:53.147Z",
+      "what": "signed confidential quote",
+      "depositAddress": "0x71C4053Ad45b95CBfC624444896c4873A3a00874",
+      "zecOut": "1092847"
+    },
+    {
+      "at": "2026-12-22T08:36:53.276Z",
+      "what": "BNB sent",
+      "bscTx": "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
+      "bnb": "0.01497665"
+    },
+    {
+      "at": "2026-12-22T08:37:47.144Z",
+      "what": "held on the private shard",
+      "intentHashes": ["Fq7JUmhE9QCEFaeGUxzKdAmchJJTqsyQWqcVrPAKbQfo"],
+      "nearTxHashes": [
+        "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
+        "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw"
+      ],
+      "originTx": ["0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276"],
+      "destinationTx": []
+    },
+    {
+      "at": "2026-12-22T08:37:51.866Z",
+      "what": "private balance read by signed-in one-time key",
+      "zatoshis": "1092171"
+    },
+    {
+      "at": "2026-12-22T08:37:52.493Z",
+      "what": "signed confidential release quote",
+      "depositAddress": "ac0bdf0366de3dc80599b7f561790c28082353fe1de5b67c8998538e5dfc4b2c",
+      "zecOut": "1028171"
+    },
+    {
+      "at": "2026-12-22T08:37:52.668Z",
+      "what": "release intent checked: one transfer, to the quote, from this account, within the hold"
+    },
+    {
+      "at": "2026-12-22T08:37:52.982Z",
+      "what": "release intent submitted",
+      "intentHash": "FQc4mWxZzcQCsVJ2x6jE1jYAfBSxgj9LB2wx4cQmTkhv"
+    },
+    {
+      "at": "2026-12-22T08:39:28.645Z",
+      "what": "shielded ZEC delivered",
+      "nearTxHashes": [
+        "7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz",
+        "HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a"
+      ],
+      "zcashTx": ["808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68"],
+      "zecOut": "0.01028171"
+    }
+  ],
+  "verify": {
+    "bsc": "https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
+    "oneClickHold": "https://1click.chaindefuser.com/v0/status?depositAddress=0x71C4053Ad45b95CBfC624444896c4873A3a00874",
+    "oneClickRelease": "https://1click.chaindefuser.com/v0/status?depositAddress=ac0bdf0366de3dc80599b7f561790c28082353fe1de5b67c8998538e5dfc4b2c",
+    "near": [
+      "https://nearblocks.io/txns/8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
+      "https://nearblocks.io/txns/FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw",
+      "https://nearblocks.io/txns/7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz",
+      "https://nearblocks.io/txns/HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a"
+    ],
+    "zcash": [
+      "https://mainnet.zcashexplorer.app/transactions/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68"
+    ]
+  }
+}

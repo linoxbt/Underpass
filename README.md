@@ -19,7 +19,7 @@ No Underpass server holds keys or funds. The app is a static site; everything si
 Underpass uses 1Click confidential intents in its main flow. Every quote asks for `advanced` confidentiality. With the delay on, a bridge out swaps BNB into a Confidential Intents account on NEAR's private shard. The ZEC leaves 2–12 hours later, in 2 or 3 parts of random size when the hold is large. Each part is paid by an ERC-191 intent that the transfer's one-time key signs after Underpass checks it.
 
 1. **Live:** [Status](https://underpass.linoxbt.tech/app/status) runs the confidential path against mainnet every hour: signed `advanced` quotes into and out of a private account, the private shard's salt from `intents.near`, and a private-account sign-in. The raw results are at [`/api/near/health`](https://underpass.linoxbt.tech/api/near/health).
-2. **On chain:** `docs/evidence/near-confidential-run.json` records a real BNB → private shard → shielded ZEC run. It has the BscScan, NEAR, intent and Zcash hashes, made by `pnpm -C packages/probes evidence:near`.
+2. **On chain:** `docs/evidence/near-confidential-run.json` records a real BNB → private shard → shielded ZEC run from December 22, 2026. It has the BscScan, NEAR, intent and Zcash hashes, made by `pnpm -C packages/probes evidence:near`.
 3. **In code:**
    - `packages/core/src/oneclick.ts`: the quote bodies.
    - `apps/web/src/lib/oneclick.ts` and `packages/core/src/oneclick-response.ts`: the ed25519 signature and echo checks.
@@ -213,7 +213,7 @@ This runs formatting, typecheck, lint, tests and the static build, the same as C
 - **Bridge out:** one small run to confirm the shielded payout actually arrives at the stripped address (Q3 only proved the quote).
 - **Bridge in:** one small run from NoirWallet, which also confirms the one-time pool account flow.
 - **USDT:** one 11+ USDT bridge out, to confirm the ppUSDT deposit, the unwrap with the relayer's gas top-up, and the USDT forward to 1Click; and one exit as USDT through withdraw-and-swap.
-- **Hold:** `pnpm -C packages/probes evidence:near` runs the private-account path with about 0.006 BNB and records it in `docs/evidence/`. A split release needs a hold of at least about 0.13 ZEC.
+- **Hold:** done on December 22, 2026: BNB into a Confidential Intents account, a signed release, and shielded ZEC delivered, all recorded in `docs/evidence/near-confidential-run.json`. A split release, which needs a hold of at least about 0.13 ZEC, has not been run with funds yet.
 
 ## License
 

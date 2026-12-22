@@ -357,8 +357,11 @@ async function writeEvidence(s: State): Promise<void> {
       ...q,
       recipient: q.recipientType === "DESTINATION_CHAIN" ? "<shielded Zcash address>" : q.recipient,
     };
+  const hashes = (key: string) =>
+    s.log.flatMap((l) => (Array.isArray(l[key]) ? (l[key] as string[]) : []));
   const record = {
     what: "Underpass bridge-out path on mainnet: BNB into a NEAR Confidential Intents account, then a signed release to shielded ZEC",
+    note: "This run releases as soon as the swap lands, to record the path end to end. The app waits a random 2-12 hours first, and splits a large hold into parts.",
     oneTimeAddress: s.address,
     confidentialAccount: s.account,
     holdQuote: scrub(s.deposit?.quote),
@@ -368,6 +371,8 @@ async function writeEvidence(s: State): Promise<void> {
       bsc: s.deposit?.txHash && `https://bscscan.com/tx/${s.deposit.txHash}`,
       oneClickHold: s.deposit && `${PUBLIC_STATUS}${s.deposit.depositAddress}`,
       oneClickRelease: s.release && `${PUBLIC_STATUS}${s.release.depositAddress}`,
+      near: hashes("nearTxHashes").map((h) => `https://nearblocks.io/txns/${h}`),
+      zcash: hashes("zcashTx").map((h) => `https://mainnet.zcashexplorer.app/transactions/${h}`),
     },
   };
   await mkdir(dirname(EVIDENCE_FILE), { recursive: true });
@@ -399,7 +404,22 @@ async function sweep(to: string | undefined): Promise<void> {
 }
 
 const [cmd, arg] = process.argv.slice(2);
-const main = cmd === "init" ? init() : cmd === "run" ? run() : cmd === "sweep" ? sweep(arg) : null;
+async function rewrite(): Promise<void> {
+  const s = await load();
+  if (!s) throw new Error("No run to write up");
+  await writeEvidence(s);
+}
+
+const main =
+  cmd === "init"
+    ? init()
+    : cmd === "run"
+      ? run()
+      : cmd === "sweep"
+        ? sweep(arg)
+        : cmd === "evidence"
+          ? rewrite()
+          : null;
 if (!main) {
   console.log("Usage: pnpm evidence:near init | run | sweep 0xAddress");
   process.exitCode = 1;

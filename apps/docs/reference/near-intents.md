@@ -56,6 +56,20 @@ Every quote is dry and every account is new, so a run moves nothing and carries 
 
 `run` can be stopped and started again; it picks up where it left off. `sweep` sends the leftover gas back.
 
+### The run of December 22, 2026
+
+| Step                                             | Result                                                                                                                                                                                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Signed `advanced` quote into the private account | 0.01497665 BNB quoted to 0.01092847 ZEC                                                                                                                                                                                    |
+| BNB deposit on BNB Chain                         | [0x3722a919…e276](https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276)                                                                                                               |
+| Swap into the private account                    | NEAR [8g3VXeGp…PqQK](https://nearblocks.io/txns/8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK), [FXsJw1bj…xpiw](https://nearblocks.io/txns/FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw); no public destination transaction |
+| Private balance, read by the one-time key        | 0.01092171 ZEC                                                                                                                                                                                                             |
+| Release intent, checked and signed               | intent `FQc4mWxZzcQCsVJ2x6jE1jYAfBSxgj9LB2wx4cQmTkhv`                                                                                                                                                                      |
+| Release settled on NEAR                          | [7okiX5yP…6iFz](https://nearblocks.io/txns/7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz), [HGu9oYqz…EN7a](https://nearblocks.io/txns/HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a)                                         |
+| Shielded ZEC delivered                           | 0.01028171 ZEC, [808acd4e…6d68](https://mainnet.zcashexplorer.app/transactions/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68)                                                                           |
+
+The deposit to the shielded payout took about two minutes, because this run releases as soon as the swap lands. The app waits a random 2–12 hours first.
+
 ## Verify in 3 minutes
 
 1. Open [Status](https://underpass.linoxbt.tech/app/status): five checks, run hourly against mainnet.
