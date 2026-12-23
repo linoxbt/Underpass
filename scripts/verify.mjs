@@ -196,6 +196,47 @@ const CHECKS = {
       throw new Error(`1Click took ${took.join(", ") || "nothing"}, not ${rec.oneClick.zcashTx}`);
     return at(st, c.check.field);
   },
+  // Token payouts on BNB Chain: each recorded transaction succeeded and moved exactly the recorded
+  // amount of the token to the recorded payee. Returns the amounts, in order.
+  "bep20-transfers": async (c) => {
+    const rec = readJson(c.file);
+    const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+    const out = [];
+    for (const p of rec.payouts) {
+      const rc = await bsc("eth_getTransactionReceipt", [p.hash]);
+      if (!rc || rc.status !== "0x1") throw new Error(`${p.hash} did not succeed`);
+      if (parseInt(rc.blockNumber, 16) !== p.block)
+        throw new Error(
+          `${p.hash} block: chain says ${parseInt(rc.blockNumber, 16)}, file says ${p.block}`,
+        );
+      const hit = rc.logs.find(
+        (l) =>
+          lc(l.address) === lc(rec.token) &&
+          l.topics[0] === TRANSFER &&
+          lc("0x" + l.topics[2].slice(26)) === lc(p.to) &&
+          BigInt(l.data).toString() === p.amountWei,
+      );
+      if (!hit) throw new Error(`${p.hash} has no transfer of ${p.amountWei} to ${p.to}`);
+      out.push((Number(BigInt(p.amountWei) / 10n ** 16n) / 100).toFixed(2));
+    }
+    return out.join(", ");
+  },
+  // Whole minutes between a Zcash payment (Blockchair's time) and the first payout's BNB Chain block.
+  "gap-minutes": async (c) => {
+    const rec = readJson(c.file);
+    const r = await fetch(
+      `https://api.blockchair.com/zcash/dashboards/transaction/${rec.fill.txid}`,
+      {
+        signal: AbortSignal.timeout(30000),
+      },
+    );
+    if (!r.ok) throw new Error(`Blockchair HTTP ${r.status}`);
+    const t = (await r.json()).data?.[rec.fill.txid]?.transaction;
+    if (!t) throw new Error(`Zcash transaction ${rec.fill.txid} not found`);
+    const b = await bsc("eth_getBlockByNumber", ["0x" + rec.payouts[0].block.toString(16), false]);
+    const zec = Date.parse(t.time.replace(" ", "T") + "Z") / 1000;
+    return Math.floor((parseInt(b.timestamp, 16) - zec) / 60);
+  },
   // Public links between the deposit wallet and the payout path. Reads the chain: the withdrawal's
   // sender, the address its receipt pays (the pool's Withdrawn log), and the forward's sender and
   // receiver. The recipient must have no contract code and no transaction but the forward. Returns
@@ -289,6 +330,8 @@ const NETWORK = new Set([
   "pool-window",
   "oneclick-status",
   "oneclick-deposit",
+  "bep20-transfers",
+  "gap-minutes",
   "shared-addresses",
   "http",
   "near-txs",

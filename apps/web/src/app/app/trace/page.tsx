@@ -446,30 +446,33 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
 /** Funded runs pressed in a browser on the live site, with their public transactions. */
 function LiveRuns() {
   return (
-    <Card className="mt-6">
-      <p className="eyebrow">Live browser runs</p>
-      <p className="mt-1 text-sm text-dim">
-        Pressed on this site, paid from NoirWallet. Throwaway test wallets.
-      </p>
-      <ul className="mt-4 grid gap-3" data-testid="live-runs">
-        {LIVE_RUNS.map((r) => (
-          <li key={r.title} className="rounded-xl border border-line p-3 text-sm">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-medium">{r.title}</span>
-              <span className="font-mono text-xs text-faint">{r.at}</span>
-            </div>
-            <p className="mt-1 text-dim">{r.stage}</p>
-            <p className="mt-1 text-xs text-faint">{r.note}</p>
-            <p className="mt-2 flex flex-wrap gap-3 text-xs">
-              {r.links.map((l) => (
-                <ExtLink key={l.label} href={l.href}>
-                  {l.label}
-                </ExtLink>
-              ))}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <>
+      <div id="live-runs" className="scroll-mt-24" />
+      <Card className="mt-6">
+        <p className="eyebrow">Live browser runs</p>
+        <p className="mt-1 text-sm text-dim">
+          Pressed on this site, paid from NoirWallet. Throwaway test wallets.
+        </p>
+        <ul className="mt-4 grid gap-3" data-testid="live-runs">
+          {LIVE_RUNS.map((r) => (
+            <li key={r.title} className="rounded-xl border border-line p-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-medium">{r.title}</span>
+                <span className="font-mono text-xs text-faint">{r.at}</span>
+              </div>
+              <p className="mt-1 text-dim">{r.stage}</p>
+              <p className="mt-1 text-xs text-faint">{r.note}</p>
+              <p className="mt-2 flex flex-wrap gap-3 text-xs">
+                {r.links.map((l) => (
+                  <ExtLink key={l.label} href={l.href}>
+                    {l.label}
+                  </ExtLink>
+                ))}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </>
   );
 }

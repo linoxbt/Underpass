@@ -31,9 +31,30 @@ const SHIELD_ZEC = "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e
 const BROWSER_DEPOSIT = "0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87";
 const BROWSER_RUN = "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json";
 const SCREENS = "evidence/chain/browser-2026-12-23/screens/";
+const PAYOUTS = [
+  "0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae",
+  "0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07",
+  "0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7",
+];
+const PAY_RECORD = "evidence/chain/pay-people/payouts.json";
 
 // [claim id, date of the event, result text, value text, proof]
 const ROWS = [
+  [
+    "group_paid",
+    "Dec 23",
+    "Paid from a Pocket in a browser on the live site: USDT three people on BNB Chain received, from one NoirWallet payment",
+    (c) => c.value,
+    (c) =>
+      `${PAYOUTS.map((h, i) => link(`payout ${String(i + 1)}`, bsc(h))).join(" · ")} · ${rec(c.file)}`,
+  ],
+  [
+    "pocket_wait_minutes",
+    "Dec 23",
+    "Minutes the ZEC sat on NEAR's private shard between the NoirWallet payment and the first payout",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
   [
     "browser_pocket_paid",
     "Dec 23",
@@ -230,13 +251,26 @@ export function renderUnverified(claims) {
 // The first screen: the bridge, what it delivered, the baseline, and the limit on its crowd.
 const HEADLINE = [
   [
-    "browser_pocket_paid",
+    "group_paid",
     "Dec 23",
-    "Paid in a browser on the live site, one NoirWallet approval each, from shielded ZEC: a Pocket on NEAR's private shard and a held bridge in. Transparent inputs an explorer shows as the payer",
-    (c, C) =>
-      `${n(C.browser_pocket_transparent_inputs.value + C.browser_hold_in_transparent_inputs.value)} across ${zats(c.value)} and ${zats(C.browser_hold_in_paid.value)}`,
+    "Spent from shielded ZEC with one NoirWallet approval, held on NEAR's private shard, then paid to three people on BNB Chain in a browser on the live site: USDT each received",
+    (c) => c.value,
     () =>
-      `${link("Pocket", zec(POCKET_ZEC))} · ${link("bridge in", zec(HOLD_ZEC))} · ${link("run", BROWSER_RUN)} · ${link("screens", SCREENS)}`,
+      `${link("Zcash payment", zec(POCKET_ZEC))} · ${PAYOUTS.map((h, i) => link(`payout ${String(i + 1)}`, bsc(h))).join(" · ")} · ${link("record", PAY_RECORD)}`,
+  ],
+  [
+    "browser_pocket_transparent_inputs",
+    "Dec 23",
+    "Transparent inputs of that Zcash payment, which an explorer would show as the payer",
+    (c) => n(c.value),
+    () => `${link("Zcash transaction", zec(POCKET_ZEC))} · ${link("screens", SCREENS)}`,
+  ],
+  [
+    "pocket_wait_minutes",
+    "Dec 23",
+    "Minutes the ZEC sat on NEAR's private shard before the first payout",
+    (c) => n(c.value),
+    () => link("trace it yourself", "https://underpass.linoxbt.tech/app/trace#live-runs"),
   ],
   [
     "bridge_out_unlinked",
@@ -292,11 +326,11 @@ export function render(claims) {
   if (C.bridge_out_confidential.value !== "advanced")
     throw new Error("the lead line assumes a confidential swap");
   const lead =
-    `0.02 BNB left a public BNB Chain wallet on Dec 18, 2026 and arrived as ` +
-    `${zats(C.bridge_out_delivered.value)} shielded on Dec 22. None of the 4 addresses that ` +
-    `carried it out is that wallet, and the withdrawal could have spent any of ` +
-    `${n(C.bridge_out_same_size.value)} deposits of that exact size. The same swap without the pool traces to ` +
-    `${n(C.baseline_sender_candidates.value)} wallet.`;
+    `On Dec 23, 2026 one approval in NoirWallet spent shielded ZEC into a Pocket on NEAR's private shard. ` +
+    `${n(C.pocket_wait_minutes.value)} minutes later it paid three people on BNB Chain exactly ${C.group_paid.value.replace(/, (?=[^,]*$)/, " and ")} USDT. ` +
+    `The Zcash payment has ${n(C.browser_pocket_transparent_inputs.value)} transparent inputs, so no explorer names who paid. ` +
+    `Before that, on Dec 18, 0.02 BNB left a public wallet and arrived on Dec 22 as ${zats(C.bridge_out_delivered.value)} shielded, ` +
+    `through 4 addresses, none of them that wallet.`;
   return [
     START,
     "",

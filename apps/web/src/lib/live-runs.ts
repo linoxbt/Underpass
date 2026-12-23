@@ -18,17 +18,28 @@ const REPO = "https://github.com/linoxbt/Underpass/blob/main/";
 
 export const LIVE_RUNS: LiveRun[] = [
   {
-    title: "Pocket · 0.015 ZEC",
-    at: "Dec 23, 18:58 UTC",
-    stage: "Held on NEAR's private shard; three USDT payments to come",
+    title: "Pocket · 0.015 ZEC → three people",
+    at: "Dec 23, 18:58–20:09 UTC",
+    stage: "Held 62 min on NEAR's private shard, then paid 1, 2 and 3 USDT on BNB Chain",
     note: "Paid from the shielded pool: the Zcash transaction has no transparent input.",
     links: [
       {
         label: "Zcash",
         href: zecTx("143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0"),
       },
-      { label: "NEAR", href: `${NEAR}4hXXvJaJ4V2Q9DsT6YFRppCp99xok9eQbhMQseGmSu2y` },
-      { label: "Record", href: `${REPO}evidence/chain/browser-2026-12-23/2-pocket.json` },
+      {
+        label: "1 USDT",
+        href: bscTx("0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae"),
+      },
+      {
+        label: "2 USDT",
+        href: bscTx("0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07"),
+      },
+      {
+        label: "3 USDT",
+        href: bscTx("0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7"),
+      },
+      { label: "Record", href: `${REPO}evidence/chain/pay-people/payouts.json` },
     ],
   },
   {

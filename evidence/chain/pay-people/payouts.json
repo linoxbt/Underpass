@@ -1,0 +1,51 @@
+{
+  "what": "Bridge and pay from a Pocket: shielded ZEC paid once from NoirWallet sat on NEAR's private shard, then paid three people exact USDT amounts on BNB Chain, one spend at a time, each pressed in a browser on the live site.",
+  "proves": "Each payee received the exact USDT amount from NEAR Intents' contract on BNB Chain. No transaction on the path is sent by, or pays from, a wallet of the payer: the ZEC came from the shielded pool with no transparent input.",
+  "payees": "the owner's own throwaway test accounts, made for this run; their USDT is being returned to the owner",
+  "fill": {
+    "file": "evidence/chain/browser-2026-12-23/2-pocket.json",
+    "txid": "143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0",
+    "time": "2026-12-23T18:58:40Z"
+  },
+  "token": "0x55d398326f99059ff775485246999027b3197955",
+  "tokenName": "USDT (BEP-20, 18 decimals)",
+  "paidBy": "0x073c8a225c8cf9d3f9157f5c1a1dbe02407f5720",
+  "paidByRole": "NEAR Intents contract on BNB Chain",
+  "relayer": "0xae6118f695e078da03d7c59ad84a6a810d37b707",
+  "payouts": [
+    {
+      "hash": "0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae",
+      "explorer": "https://bscscan.com/tx/0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae",
+      "block": 141085109,
+      "time": "2026-12-23T20:01:21Z",
+      "to": "0xe6026fab49486a38811aa222060b1fb34bb17263",
+      "toRole": "throwaway payee",
+      "amountWei": "1000000000000000000",
+      "amount": "1.00 USDT"
+    },
+    {
+      "hash": "0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07",
+      "explorer": "https://bscscan.com/tx/0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07",
+      "block": 141085682,
+      "time": "2026-12-23T20:05:39Z",
+      "to": "0x72d8693a95c63b26218c6cd18a79289459896cda",
+      "toRole": "throwaway payee",
+      "amountWei": "2000000000000000000",
+      "amount": "2.00 USDT"
+    },
+    {
+      "hash": "0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7",
+      "explorer": "https://bscscan.com/tx/0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7",
+      "block": 141086141,
+      "time": "2026-12-23T20:09:06Z",
+      "to": "0xb3368b8820a7b0a88a98a67076fd9ee21139b7cc",
+      "toRole": "throwaway payee",
+      "amountWei": "3000000000000000000",
+      "amount": "3.00 USDT"
+    }
+  ],
+  "pocketLeft": "0.006602 ZEC, shown on the Pocket after the third payment",
+  "run": "evidence/runs/2026-12-23T20-12Z-pay-people-PASS.json",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension and the throwaway BNB Chain test wallet 0x761bC7Ad577f38b14d77a3C64927330364cA117C",
+  "screen": "evidence/chain/browser-2026-12-23/screens/8-pocket-paid-three-people.png"
+}

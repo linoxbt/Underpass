@@ -13,11 +13,13 @@ For a freelancer paid in BNB who doesn't want that wallet to become their Zcash 
 <!-- prettier-ignore-start -->
 <!-- proof:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
 
-**0.02 BNB left a public BNB Chain wallet on Dec 18, 2026 and arrived as 0.01415297 ZEC shielded on Dec 22. None of the 4 addresses that carried it out is that wallet, and the withdrawal could have spent any of 40 deposits of that exact size. The same swap without the pool traces to 1 wallet.**
+**On Dec 23, 2026 one approval in NoirWallet spent shielded ZEC into a Pocket on NEAR's private shard. 62 minutes later it paid three people on BNB Chain exactly 1.00, 2.00 and 3.00 USDT. The Zcash payment has 0 transparent inputs, so no explorer names who paid. Before that, on Dec 18, 0.02 BNB left a public wallet and arrived on Dec 22 as 0.01415297 ZEC shielded, through 4 addresses, none of them that wallet.**
 
 | Date | Result | Value | Proof |
 | --- | --- | --- | --- |
-| Dec 23 | Paid in a browser on the live site, one NoirWallet approval each, from shielded ZEC: a Pocket on NEAR's private shard and a held bridge in. Transparent inputs an explorer shows as the payer | 0 across 0.01500000 ZEC and 0.01329954 ZEC | [Pocket](https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0) · [bridge in](https://blockchair.com/zcash/transaction/fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce) · [run](evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json) · [screens](evidence/chain/browser-2026-12-23/screens/) |
+| Dec 23 | Spent from shielded ZEC with one NoirWallet approval, held on NEAR's private shard, then paid to three people on BNB Chain in a browser on the live site: USDT each received | 1.00, 2.00, 3.00 | [Zcash payment](https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0) · [payout 1](https://bscscan.com/tx/0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae) · [payout 2](https://bscscan.com/tx/0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07) · [payout 3](https://bscscan.com/tx/0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7) · [record](evidence/chain/pay-people/payouts.json) |
+| Dec 23 | Transparent inputs of that Zcash payment, which an explorer would show as the payer | 0 | [Zcash transaction](https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0) · [screens](evidence/chain/browser-2026-12-23/screens/) |
+| Dec 23 | Minutes the ZEC sat on NEAR's private shard before the first payout | 62 | [trace it yourself](https://underpass.linoxbt.tech/app/trace#live-runs) |
 | Dec 18–22 | A bridge out in the live app, BNB Chain → Privacy Pools v2 → confidential NEAR Intents swap → shielded ZEC: addresses on its payout path that are the depositing wallet | 0 of 4 | [deposit](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167) · [withdrawal](https://bscscan.com/tx/0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7) · [forward](https://bscscan.com/tx/0x4b03f18e1cdaec8bd43ad30aefdde7209f3dc8e9063c769cd2508efda0dfb29c) · [record](evidence/runs/bridge-out.json) |
 | Dec 22 | Shielded ZEC 1Click delivered for its 0.02 BNB, with confidentiality `advanced` | 0.01415297 ZEC | [Zcash transaction](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644) · [NEAR transaction](https://nearblocks.io/txns/4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF) |
 | Dec 22 | Baseline: the same swap without the pool, wallets it traces to | 1 | [BscScan](https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276) · [observer baseline](evidence/baseline/observer.md) |
@@ -32,13 +34,14 @@ Each row is a VERIFIED claim in [the claims file](evidence/claims.json); every c
 
 No install, no key, no wallet.
 
-1. **The shielded ZEC it delivered.** [Zcash transaction 53ee577e…](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644): 1Click's transparent address pays into the shielded pool on Dec 22. No explorer shows the recipient.
-2. **The BNB it started as.** [BNB Chain transaction 0x1ecccc…](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167): a public wallet deposits 0.02 BNB into the Privacy Pools v2 entrypoint on Dec 18.
-3. **It runs live.** [The status section](https://underpass.linoxbt.tech/app/trace#status) checks the NEAR Intents confidential path against mainnet every hour and shows every result, outages included.
-4. **Try to link them.** [Trace](https://underpass.linoxbt.tech/app/trace) starts from that wallet and that Zcash transaction and reads only public data. It finds no event that names both and a payout that names no recipient. The closest it gets is a withdrawal just before the payout, which could have spent any of 40 deposits of its size.
+1. **The shielded payment.** [Zcash transaction 143ef944…](https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0): NoirWallet pays 1Click's deposit address from the shielded pool on Dec 23. It has no transparent input, so no explorer shows who paid.
+2. **What landed on BNB Chain.** [BNB Chain transaction 0x146ca6…](https://bscscan.com/tx/0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae): NEAR Intents' contract pays a person exactly 1.00 USDT about an hour later. The other two payments are in [the record](evidence/chain/pay-people/payouts.json).
+3. **The other direction.** [Zcash transaction 53ee577e…](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644): BNB that entered Privacy Pools v2 from a public wallet on Dec 18 arrives as shielded ZEC on Dec 22. No explorer shows the recipient.
+4. **Try to link them.** [Trace](https://underpass.linoxbt.tech/app/trace#live-runs) lists this payment's public transactions and traces the Dec 18 bridge from public data only.
 
 ## Limits
 
+- **The three payees are the owner's own throwaway test accounts.** They were made for the Dec 23 run, and their USDT goes back to the owner. No second person has used Underpass yet.
 - **This bridge is public on purpose.** It was made from the project owner's own wallet, and this README publishes its deposit and its payout side by side. A user's transfer has no such page.
 - **The crowd is a count, not a proof of anonymity.** 119 earlier BNB deposits could have funded the withdrawal, but 40 of them were the same 0.02 BNB, and ragequits and already-spent notes are not subtracted. Matching amounts and timing leaves fewer candidates.
 - **The pool is quiet.** It took 32 BNB deposits in the 30 days to Dec 23, about 1 a day, so the 5 later deposits the wait asks for take 3 to 5 days. It is not a same-day crowd. Fast mode skips the wait, and its receipt says the crowd was smaller.
@@ -52,9 +55,8 @@ No install, no key, no wallet.
 <!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
 - **Not shown yet:** the throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet: its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.
 - **Not shown yet:** a pay link paid in shielded ZEC from NoirWallet lands as a fresh Privacy Pools note on BNB Chain: pay links are built and unit-tested, but no link has been paid with real funds yet.
-- **Not shown yet:** one shielded ZEC payment from NoirWallet pays three people exact USDT amounts on BNB Chain from NEAR's private shard: the Pocket that pays them was filled from NoirWallet in a browser on Dec 23 (Zcash transaction 143ef944…a8b0); the three USDT spends to throwaway payees have not run yet.
 - **Not shown yet:** one shielded ZEC payment from NoirWallet pays two freelancers' pay links, and each lands as that freelancer's own Privacy Pools note on BNB Chain: invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet.
-- **Not shown yet:** a Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends part into the Privacy Pool and part to a person on BNB Chain: a Pocket was filled from NoirWallet in a browser on Dec 23 and is held on NEAR's private shard; it has not been spent yet.
+- **Not shown yet:** a Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends part into the Privacy Pool and part to a person on BNB Chain: a Pocket held ZEC on NEAR's private shard for 62 minutes and paid three people on BNB Chain on Dec 23; it has not held for two hours or spent into the pool yet.
 <!-- unverified:end -->
 <!-- prettier-ignore-end -->
 
@@ -88,6 +90,8 @@ Each criterion, and where a judge can check it: a link, the function that does t
 
 | Date | Result | Value | Proof |
 | --- | --- | --- | --- |
+| Dec 23 | Paid from a Pocket in a browser on the live site: USDT three people on BNB Chain received, from one NoirWallet payment | 1.00, 2.00, 3.00 | [payout 1](https://bscscan.com/tx/0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae) · [payout 2](https://bscscan.com/tx/0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07) · [payout 3](https://bscscan.com/tx/0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7) · [record](evidence/chain/pay-people/payouts.json) |
+| Dec 23 | Minutes the ZEC sat on NEAR's private shard between the NoirWallet payment and the first payout | 62 | [record](evidence/chain/pay-people/payouts.json) |
 | Dec 23 | Paid in a browser on the live site with one NoirWallet approval: ZEC 1Click took into a Pocket on NEAR's private shard | 0.01500000 ZEC | [Zcash transaction](https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0) · [record](evidence/chain/browser-2026-12-23/2-pocket.json) · [screens](evidence/chain/browser-2026-12-23/screens/) |
 | Dec 23 | Transparent inputs of that payment, which an explorer would show as the payer | 0 | [Zcash transaction](https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0) · [record](evidence/chain/browser-2026-12-23/2-pocket.json) |
 | Dec 23 | Paid the same way: ZEC 1Click took for a bridge in held on NEAR's private shard, released later as 0.02 BNB into the pool | 0.01329954 ZEC | [Zcash transaction](https://blockchair.com/zcash/transaction/fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce) · [record](evidence/chain/browser-2026-12-23/3-hold-in.json) |

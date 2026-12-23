@@ -1,0 +1,38 @@
+{
+  "label": "PAY_PEOPLE",
+  "date": "2026-12-23",
+  "status": "PASS",
+  "record": "evidence/chain/pay-people/payouts.json",
+  "what": "On the Pocket's page in the browser: To a person, USDT, the payee's address and amount, Spend. Three times, one after the other.",
+  "steps": [
+    {
+      "at": "2026-12-23T18:58:40Z",
+      "step": "Pocket filled: 0.015 ZEC from NoirWallet's shielded balance, one approval",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-23T19:47:53Z",
+      "step": "First spend attempt: the harness opened the Pocket's saved link with a full page load, which locks the vault, so the Pocket did not show and nothing was paid",
+      "result": "FAIL"
+    },
+    {
+      "at": "2026-12-23T20:00:54Z",
+      "step": "Spend 1 USDT to 0xE602\u20267263",
+      "result": "PASS",
+      "paid": "2026-12-23T20:01:21Z"
+    },
+    {
+      "at": "2026-12-23T20:05:11Z",
+      "step": "Spend 2 USDT to 0x72D8\u20266cda",
+      "result": "PASS",
+      "paid": "2026-12-23T20:05:39Z"
+    },
+    {
+      "at": "2026-12-23T20:08:39Z",
+      "step": "Spend 3 USDT to 0xb336\u2026b7CC",
+      "result": "PASS",
+      "paid": "2026-12-23T20:09:06Z"
+    }
+  ],
+  "claims": ["group_paid", "pocket_wait_minutes"]
+}

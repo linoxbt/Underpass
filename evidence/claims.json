@@ -411,14 +411,16 @@
     },
     "group_paid": {
       "text": "One shielded ZEC payment from NoirWallet pays three people exact USDT amounts on BNB Chain from NEAR's private shard",
-      "value": null,
-      "unit": "",
-      "file": "apps/web/src/lib/flows/group.ts",
+      "value": "1.00, 2.00, 3.00",
+      "unit": "USDT, to three people, from one NoirWallet payment",
+      "file": "evidence/chain/pay-people/payouts.json",
       "command": "pnpm verify",
-      "date": null,
-      "status": "UNVERIFIED",
-      "why": "the Pocket that pays them was filled from NoirWallet in a browser on Dec 23 (Zcash transaction 143ef944…a8b0); the three USDT spends to throwaway payees have not run yet",
-      "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "tracks": ["Zcash × NoirWallet", "NEAR Intents"],
+      "check": {
+        "type": "bep20-transfers"
+      }
     },
     "invoices_paid": {
       "text": "One shielded ZEC payment from NoirWallet pays two freelancers' pay links, and each lands as that freelancer's own Privacy Pools note on BNB Chain",
@@ -439,7 +441,7 @@
       "command": "pnpm verify",
       "date": null,
       "status": "UNVERIFIED",
-      "why": "a Pocket was filled from NoirWallet in a browser on Dec 23 and is held on NEAR's private shard; it has not been spent yet",
+      "why": "a Pocket held ZEC on NEAR's private shard for 62 minutes and paid three people on BNB Chain on Dec 23; it has not held for two hours or spent into the pool yet",
       "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
     },
     "browser_pocket_transparent_inputs": {
@@ -524,6 +526,19 @@
         "field": "valueWei"
       },
       "tracks": ["Privacy Pools"]
+    },
+    "pocket_wait_minutes": {
+      "text": "Minutes the ZEC sat on NEAR's private shard between the NoirWallet payment and the first payout",
+      "value": 62,
+      "unit": "minutes",
+      "file": "evidence/chain/pay-people/payouts.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "gap-minutes"
+      },
+      "tracks": ["NEAR Intents"]
     }
   },
   "gates": {
