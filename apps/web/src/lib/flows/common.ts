@@ -20,6 +20,8 @@ export type Advance<T extends Transfer> = {
   waitMs?: number;
   /** Short status for the tracker while waiting, such as "3 of 5 later deposits". */
   detail?: string;
+  /** Transfers this step created, such as the next part of a split, for the runner to pick up. */
+  created?: Transfer[];
 };
 
 export const publicClient: PublicClient = createPublicClient({
@@ -184,6 +186,27 @@ export function readRetryDelay(id: string): number {
   const n = (readFailures.get(id) ?? 0) + 1;
   readFailures.set(id, n);
   return Math.min(2 * MINUTE * 2 ** (n - 1), 30 * MINUTE);
+}
+
+/**
+ * True for an error that says only that a node or service couldn't be reached in time: no
+ * answer, a dropped connection, a rate limit. Every step is written to be run again after a
+ * reload, so such a step is retried in place instead of failing the transfer.
+ */
+export function transientNetworkError(e: unknown): boolean {
+  const transient = new Set([
+    "HttpRequestError",
+    "TimeoutError",
+    "AbortError",
+    "LimitExceededRpcError",
+  ]);
+  let cur: unknown = e;
+  for (let depth = 0; depth < 6 && cur instanceof Error; depth++) {
+    if (transient.has(cur.name)) return true;
+    if (cur.name === "TypeError" && /fetch|network|load failed/i.test(cur.message)) return true;
+    cur = cur.cause;
+  }
+  return false;
 }
 
 /** Runs a step; one that got through without a read error ends the run of errors. */

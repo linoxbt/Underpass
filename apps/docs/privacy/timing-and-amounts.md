@@ -32,12 +32,12 @@ Underpass can add a random 2 to 12 hour delay by holding the ZEC in a confidenti
 **Bridge in:**
 
 1. Your ZEC goes into the confidential account instead of being swapped at once. Underpass asks for 2% more ZEC than today's swap needs, so a move in the rate during the wait is covered.
-2. After a random wait between 2 and 12 hours, all the held ZEC is swapped to BNB on the one-time address, with one intent the one-time key signs.
+2. After a random wait between 2 and 12 hours, all the held ZEC is swapped to BNB on the one-time address, with one intent the one-time key signs. If the rate would give more than 3% less BNB than agreed, it waits up to a day for the rate to recover, then accepts up to 15% less, and never lower.
 3. The pool deposit takes whatever BNB arrived, rounded down to 0.001 BNB.
 
 Without the delay, the ZEC payment and the BNB arrival pair by amount and time. With it, the BNB arrival pairs with any swap in the 2–12 hour window, and its amount follows the rate, not your payment.
 
-This is built but **off on the live app** until a funded test has run. When enabled, a **Delay 2–12 h** button appears on the Bridge card.
+Turn it on with the **Delay 2–12 h** button on the Bridge card, under From Zcash.
 
 ## What you can do
 

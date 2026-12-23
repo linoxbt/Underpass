@@ -15,8 +15,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorNotice, ExtLink, Notice } from "@/components/app/ui";
 import { ZecPay } from "@/components/app/zec-pay";
 import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
-import { bscTx, fmtZec, short } from "@/lib/format";
+import { bscTx, fmtBnb, fmtZec, short } from "@/lib/format";
 import {
+  cancelPayLink,
   fundBridgeIn,
   fundingInFlight,
   markFundingSent,
@@ -33,8 +34,8 @@ import {
   withdrawOutTo,
 } from "@/lib/flows/out";
 import { withTransferLock } from "@/lib/locks";
-import { sweepOneTime } from "@/lib/flows/sweep";
-import { loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
+import { extraOnOneTime, sweepExtra, sweepOneTime } from "@/lib/flows/sweep";
+import { archiveDraft, loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { SplitParts } from "@/components/app/split-parts";
 import { GroupPayees } from "@/components/app/group-payees";
 import { PocketPanel } from "@/components/app/pocket";
@@ -62,6 +63,24 @@ export function TransferActions({ t }: { t: Transfer }) {
   const [confirmFast, setConfirmFast] = useState(false);
   const [payAnyWallet, setPayAnyWallet] = useState(false);
   const [newTo, setNewTo] = useState<string | null>(null);
+  /** BNB beyond what a bridge in's note needs, still on its one-time address. */
+  const [extra, setExtra] = useState<bigint>(0n);
+  const [extraTo, setExtraTo] = useState("");
+  const depositTx = t.facts.depositTx;
+  const extraSent = t.facts.extraSweepTx;
+  useEffect(() => {
+    if (t.direction !== "in" || !depositTx || extraSent) return;
+    let live = true;
+    extraOnOneTime(t).then(
+      (x) => live && setExtra(x),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+    // Read once per deposit: the extra only changes if someone pays the link again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.id, depositTx, extraSent]);
   const provingSecs = useProvingSeconds();
   /** Stopping a bridge out: back to the depositing wallet, or privately to another one. */
   const [stopMode, setStopMode] = useState<"back" | "other">("back");
@@ -485,6 +504,17 @@ export function TransferActions({ t }: { t: Transfer }) {
         >
           Try again
         </button>
+        {t.resumeStep === "pocket" || t.resumeStep === "paying_group"
+          ? keyReveal(
+              <>
+                The ZEC still in the private account {short(t.facts.holdAccount ?? "")} is
+                controlled by this key. Cancel a payment below, or try again; if paying keeps
+                failing, the key lets you withdraw it in any NEAR Intents app that accepts an EVM
+                wallet.
+              </>,
+            )
+          : null}
+        {t.direction === "out" && t.resumeStep === "splitting" && takeBack}
         {t.resumeStep === "holding" || t.resumeStep === "paying_out"
           ? keyReveal(
               <>
@@ -547,8 +577,69 @@ export function TransferActions({ t }: { t: Transfer }) {
         </div>
       </>
     );
+  } else if (t.direction === "in" && t.step === "draft") {
+    body = (
+      <>
+        <Notice tone="warn">The quote expired before any ZEC arrived. Nothing was sent.</Notice>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link className="btn btn-primary" href="/app/bridge?dir=in">
+            Start again
+          </Link>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setErr(null);
+              withTransferLock(t.id, () => archiveDraft(vault, t))
+                .then(async () => {
+                  await s.refresh();
+                  router.push("/app/activity");
+                })
+                .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            Discard
+          </button>
+        </div>
+      </>
+    );
+  } else if (t.direction === "in" && t.step === "paid" && t.facts.groupLeft) {
+    body = keyReveal(
+      <>
+        {fmtZec(t.facts.groupLeft, 8)} ZEC stayed in the private account{" "}
+        {short(t.facts.holdAccount ?? "")}: too little to send back. This key withdraws it in any
+        NEAR Intents app that accepts an EVM wallet.
+      </>,
+    );
+  } else if (t.direction === "in" && t.step === "requested" && t.facts.pocketOf) {
+    body = (
+      <p className="text-sm text-dim">
+        Your Pocket pays this into the pool.{" "}
+        <Link
+          className="underline underline-offset-4 hover:text-fg"
+          href={`/app/transfer?id=${t.facts.pocketOf}`}
+        >
+          Open the Pocket
+        </Link>
+      </p>
+    );
   } else if (t.direction === "in" && t.step === "requested") {
-    body = <PayLinkShare t={t as InTransfer} />;
+    body = (
+      <>
+        <PayLinkShare t={t as InTransfer} />
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy}
+          onClick={() => run(() => cancelPayLink({ vault }, t.id))}
+        >
+          Cancel link
+        </button>
+      </>
+    );
   } else if (t.direction === "in" && t.step === "funding") {
     const deadline = t.facts.oneClickDeadline ? new Date(t.facts.oneClickDeadline) : null;
     body = (
@@ -677,9 +768,13 @@ export function TransferActions({ t }: { t: Transfer }) {
     );
   } else if (needsSweep(t)) {
     body = sweepPanel(
-      <>
-        {t.direction === "out" ? "Swap refunded." : "Ragequit done."} Send it to a fresh address.
-      </>,
+      t.step === "cancelled" ? (
+        <>Link cancelled. If someone pays it anyway, the BNB lands here and you can move it out.</>
+      ) : (
+        <>
+          {t.direction === "out" ? "Swap refunded." : "Ragequit done."} Send it to a fresh address.
+        </>
+      ),
     );
   } else if (
     t.direction === "in" &&
@@ -764,7 +859,12 @@ export function TransferActions({ t }: { t: Transfer }) {
     body = (
       <>
         <SplitParts t={t} />
-        {t.step === "splitting" && (t.facts.splitPlan?.length ?? 0) > 0 && restOut}
+        {t.step === "splitting" && (t.facts.splitPlan?.length ?? 0) > 0 && (
+          <>
+            {restOut}
+            {takeBack}
+          </>
+        )}
       </>
     );
   } else if (
@@ -805,14 +905,54 @@ export function TransferActions({ t }: { t: Transfer }) {
     t.direction === "in" && t.facts.pocket ? (
       <PocketPanel t={t as InTransfer} vault={vault} onChange={s.upsert} />
     ) : t.direction === "in" && t.facts.group ? (
-      <GroupPayees t={t as InTransfer} />
+      <GroupPayees t={t as InTransfer} vault={vault} onChange={s.upsert} />
     ) : null;
-  if (!body && !provingNote && !payees) return null;
+  const extraCheck = extraTo ? checkExitRecipient(extraTo, exitKnown(s.transfers, s.owner)) : null;
+  const extraPanel =
+    extra > 0n || extraSent ? (
+      <div className="mt-6">
+        <Notice tone="warn">
+          {extraSent ? (
+            <>
+              Extra BNB sent to {short(t.facts.sweepRecipient ?? "")}.{" "}
+              <ExtLink href={bscTx(extraSent)}>View transaction</ExtLink>
+            </>
+          ) : (
+            <>{fmtBnb(extra, 6)} more than the note needs is on the one-time address.</>
+          )}
+        </Notice>
+        {!extraSent && (
+          <>
+            <input
+              aria-label="Send the extra BNB to"
+              value={extraTo}
+              onChange={(e) => setExtraTo(e.target.value.trim())}
+              placeholder="0x… a BNB Chain address"
+              spellCheck={false}
+              className="mt-3 w-full rounded-xl border border-line bg-transparent px-4 py-3 font-mono text-sm outline-none focus:border-line-strong"
+            />
+            {extraCheck && !extraCheck.ok && (
+              <p className="mt-2 text-sm text-bad">{extraCheck.reason}</p>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost mt-3"
+              disabled={busy || !extraCheck?.ok}
+              onClick={() => run(() => sweepExtra(vault, t, extraTo))}
+            >
+              Move the extra BNB
+            </button>
+          </>
+        )}
+      </div>
+    ) : null;
+  if (!body && !provingNote && !payees && !extraPanel) return null;
   return (
     <div className="mt-8 border-t border-line pt-6">
       {provingNote}
       {body}
       {payees}
+      {extraPanel}
       {info && <p className="mt-3 text-sm text-dim">{info}</p>}
       {err && (
         <div className="mt-3">

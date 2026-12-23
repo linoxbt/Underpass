@@ -13,11 +13,18 @@ export type GateStatus = {
 };
 
 /** A pool deposit as the ASP event snapshot reports it. Timestamps are unix seconds. */
-export type PoolDepositEvent = { asset: string; timestamp: number; commitment?: bigint };
+export type PoolDepositEvent = {
+  asset: string;
+  timestamp: number;
+  commitment?: bigint;
+  /** Value the note holds, in the asset's smallest unit, when the source reports it. */
+  value?: bigint;
+};
 
 /**
  * Counts deposits of the same asset made after a note. Privacy Pools v2 has no fixed
- * denominations, so every later deposit of the asset counts toward the anonymity set.
+ * denominations, so a deposit hides a withdrawal only if it holds at least as much: with
+ * `minValue`, smaller deposits are left out, since none of them could have paid it.
  * Deposits whose commitment is in `own` are the user's own and are left out: they hide the
  * user from no one, so counting them would open the gate on a crowd of one.
  */
@@ -26,8 +33,9 @@ export function countLaterDeposits(
   asset: string,
   after: number,
   own: ReadonlySet<bigint> = new Set(),
+  minValue?: bigint,
 ): number {
-  return laterDepositTimes(deposits, asset, after, own).length;
+  return laterDepositTimes(deposits, asset, after, own, minValue).length;
 }
 
 /** The times of the deposits {@link countLaterDeposits} counts, oldest first. */
@@ -36,6 +44,7 @@ export function laterDepositTimes(
   asset: string,
   after: number,
   own: ReadonlySet<bigint> = new Set(),
+  minValue?: bigint,
 ): number[] {
   const a = asset.toLowerCase();
   return deposits
@@ -43,7 +52,8 @@ export function laterDepositTimes(
       (d) =>
         d.asset.toLowerCase() === a &&
         d.timestamp > after &&
-        !(d.commitment !== undefined && own.has(d.commitment)),
+        !(d.commitment !== undefined && own.has(d.commitment)) &&
+        !(minValue !== undefined && d.value !== undefined && d.value < minValue),
     )
     .map((d) => d.timestamp)
     .sort((x, y) => x - y);
@@ -137,9 +147,10 @@ export function depositRatePerDay(
   asset: string,
   now: number,
   windowDays = 30,
+  minValue?: bigint,
 ): number {
   const since = now - windowDays * 86_400;
-  return countLaterDeposits(deposits, asset, since) / windowDays;
+  return countLaterDeposits(deposits, asset, since, new Set(), minValue) / windowDays;
 }
 
 /**

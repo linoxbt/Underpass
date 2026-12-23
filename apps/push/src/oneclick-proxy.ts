@@ -9,6 +9,8 @@
  * and the partner terms bound what that gets.
  */
 
+import { ONE_CLICK_ASSETS } from "@underpass/core";
+
 export const ONE_CLICK_UPSTREAM = "https://1click.chaindefuser.com";
 export const PROXY_PREFIX = "/api/1click";
 const MAX_BODY = 64 * 1024;
@@ -24,6 +26,12 @@ const ALLOWED: Record<string, readonly string[]> = {
   "/v0/auth/authenticate": ["POST"],
   "/v0/account/balances": ["GET"],
 };
+
+/**
+ * The only assets Underpass swaps: BNB and USDT on BNB Chain, and ZEC. A quote for anything
+ * else isn't from the app, and isn't quoted on Underpass's partner key.
+ */
+export const QUOTE_ASSETS: ReadonlySet<string> = new Set(Object.values(ONE_CLICK_ASSETS));
 
 /** Status query parameters 1Click reads; others are dropped. */
 const ALLOWED_QUERY = new Set(["depositAddress", "depositMemo"]);
@@ -89,9 +97,16 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
     } catch {
       return deny(400, "Expected JSON");
     }
-    // Underpass charges no app fee; a quote asking for one isn't from the app.
-    if (path === "/v0/quote" && parsed && typeof parsed === "object" && "appFees" in parsed) {
-      return deny(400, "App fees aren't allowed");
+    if (path === "/v0/quote") {
+      const q = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
+      // Underpass charges no app fee; a quote asking for one isn't from the app.
+      if ("appFees" in q) return deny(400, "App fees aren't allowed");
+      for (const side of ["originAsset", "destinationAsset"] as const) {
+        const asset = q[side];
+        if (typeof asset !== "string" || !QUOTE_ASSETS.has(asset)) {
+          return deny(400, "Underpass quotes only BNB, USDT on BNB Chain and ZEC");
+        }
+      }
     }
     headers.set("content-type", "application/json");
   }

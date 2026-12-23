@@ -20,9 +20,13 @@ function deny(status: number, message: string): Response {
   return Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
 }
 
+/**
+ * True unless the request shows it comes from one of Underpass's own pages: browsers send
+ * `Sec-Fetch-Site: same-origin` on every same-origin fetch. A request without it (a bare
+ * script, or a page typed into the address bar) is refused, as the 1Click proxy does.
+ */
 function crossSite(req: Request, url: URL): boolean {
-  const site = req.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") return true;
+  if (req.headers.get("sec-fetch-site") !== "same-origin") return true;
   const origin = req.headers.get("origin");
   if (!origin) return false;
   try {
@@ -41,6 +45,9 @@ export async function proxyLiFi(req: Request, deps: LiFiProxyDeps = {}): Promise
   if (!ALLOWED.has(path)) return deny(404, "Not a LI.FI endpoint Underpass uses");
   if (url.search.length > MAX_QUERY) return deny(414, "Too long");
   const q = url.searchParams;
+  // A repeated parameter could pass the check below with one value and reach LI.FI with another.
+  const keys = [...q.keys()];
+  if (new Set(keys).size !== keys.length) return deny(400, "Each parameter once");
   if (path === "/quote" && (q.get("fromChain") !== CHAIN || q.get("toChain") !== CHAIN)) {
     return deny(400, "Only same-chain BNB Chain swaps");
   }

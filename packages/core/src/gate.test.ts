@@ -26,6 +26,19 @@ describe("anonymity gate", () => {
     expect(countLaterDeposits(deposits, BNB, 100)).toBe(1);
   });
 
+  it("counts only later deposits large enough to have paid the withdrawal", () => {
+    const deposits = [
+      { asset: BNB, timestamp: 200, value: 10n ** 15n },
+      { asset: BNB, timestamp: 300, value: 2n * 10n ** 16n },
+      { asset: BNB, timestamp: 400, value: 5n * 10n ** 16n },
+      { asset: BNB, timestamp: 500 }, // a source with no value can't be ruled out
+    ];
+    const min = 2n * 10n ** 16n;
+    expect(countLaterDeposits(deposits, BNB, 100)).toBe(4);
+    expect(laterDepositTimes(deposits, BNB, 100, new Set(), min)).toEqual([300, 400, 500]);
+    expect(depositRatePerDay(deposits, BNB, 1000, 1, min)).toBe(3);
+  });
+
   it("leaves the user's own later deposits out of the crowd", () => {
     const deposits = [
       { asset: BNB, timestamp: 200, commitment: 11n },

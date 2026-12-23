@@ -604,6 +604,8 @@ describe("bridge out, end to end", () => {
       r = await tick(t.id);
       const id = `${t.id}-part${String(index)}`;
       expect(r.transfer.facts.splitChildren).toContain(id);
+      // The runner only advances transfers it knows: the step hands it the new part.
+      expect(r.created?.map((c) => c.id)).toEqual([id]);
       // While the part is on the pool the next one waits.
       r = await tick(t.id);
       expect(r.detail).toMatch(new RegExp(`Part ${String(index)} of 3 is leaving the pool`));
@@ -736,6 +738,51 @@ describe("bridge out, end to end", () => {
     expect(world.relayed.at(-1)).toBe(wallet);
     // The change note went, not the deposit's own (already spent) note.
     expect(done.facts.splitNote).not.toBe(commitment);
+  });
+
+  it("takes the rest of a split back publicly, once no part is on its way out", async () => {
+    const send = vi.fn(() => {
+      const h = hex(2000 + seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: NOTE,
+        zcashRecipient: "",
+        estimate: EST,
+        split: { parts: 2, recipients: [ua.full] },
+      },
+      send,
+    );
+    const commitment = t.facts.noteCommitment as Hex;
+    world.notes.get(commitment.toLowerCase())!.label = "7";
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    const nowSec = Math.floor(Date.now() / 1000);
+    world.deposits.push({
+      commitment,
+      asset: NATIVE,
+      timestamp: nowSec - 40 * 3600,
+      txHash: t.facts.depositTx as Hex,
+    });
+    addLaterDeposits(5, nowSec - 30 * 3600);
+    await saveTransfer(vault, {
+      ...(await loadTransfer(vault, t.id))!,
+      facts: { ...t.facts, releaseDelaySeconds: 60 },
+    } as OutTransfer);
+    await tick(t.id);
+    await tick(t.id);
+    const r = await tick(t.id); // part 1 made
+    expect(r.transfer.step).toBe("splitting");
+    // A part on the pool blocks taking the rest back.
+    await expect(ragequitOut(ctx(), r.transfer)).rejects.toThrow(/leaving the pool/);
+    await tick(`${t.id}-part1`);
+    const back = await ragequitOut(ctx(), (await loadTransfer(vault, t.id)) as OutTransfer);
+    expect(back.step).toBe("exited");
+    // The change note went back, not the deposit's own (already spent) note.
+    const calls = vi.mocked(pool.rageQuit).mock.calls as unknown as [{ commitment: string }][];
+    expect(calls.at(-1)?.[0].commitment.toLowerCase()).not.toBe(commitment.toLowerCase());
   });
   it("goes from a wallet deposit to shielded ZEC, with only the user's first signature", async () => {
     const { t, commitment, nowSec } = await depositedAndApproved();

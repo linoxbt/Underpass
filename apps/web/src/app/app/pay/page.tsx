@@ -66,10 +66,15 @@ export default function PayPage() {
 
   const refresh = useCallback(async () => {
     if (!link) return;
-    setState(await linkState(link.to));
+    setState(await linkState(link.to, link.wei));
     const p = loadPayment(link.to);
     setPayment(p);
-    if (p && paymentInFlight(p)) setProgress(await paymentProgress(p));
+    if (p && paymentInFlight(p)) {
+      const progress = await paymentProgress(p);
+      setProgress(progress);
+      // Delivered: this browser no longer needs to remember which Zcash payment it was.
+      if (progress.state === "delivered") forgetPayment(link.to);
+    }
   }, [link]);
 
   useEffect(() => {

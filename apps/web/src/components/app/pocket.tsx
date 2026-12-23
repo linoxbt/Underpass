@@ -13,7 +13,14 @@ import { useEffect, useState } from "react";
 import { ErrorNotice, ExtLink } from "@/components/app/ui";
 import { readHeldZec } from "@/lib/confidential";
 import { poolGasReserve } from "@/lib/flows/common";
-import { addPocketSpend, closePocket, quoteGroup, type PocketSpend } from "@/lib/flows/group";
+import {
+  addPocketSpend,
+  canCancelPayment,
+  cancelPayment,
+  closePocket,
+  quoteGroup,
+  type PocketSpend,
+} from "@/lib/flows/group";
 import { cleanAmountInput, duration, fmtBnb, fmtUsdt, fmtZec, bscTx, short } from "@/lib/format";
 import { network } from "@/lib/network";
 import { loadOneTimeKey } from "@/lib/transfers";
@@ -32,7 +39,7 @@ const PRICE_RECIPIENT = "0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74";
 function spendLabel(p: GroupPayee): string {
   if (p.pool) return `Into the pool · ${fmtBnb(p.amount, 4)}`;
   if (p.token === "ZEC") return `To Zcash · ${fmtZec(p.amount, 6)}`;
-  const amount = p.token === "USDT" ? fmtUsdt(BigInt(p.amount) / 10n ** 12n) : fmtBnb(p.amount, 6);
+  const amount = p.token === "USDT" ? fmtUsdt(p.amount) : fmtBnb(p.amount, 6);
   return `To ${short(p.to)} · ${amount}`;
 }
 
@@ -44,7 +51,9 @@ function spendStatus(p: GroupPayee) {
       <span className="text-shield-light">paid</span>
     );
   }
-  if (p.status === "skipped") return <span className="text-faint">skipped</span>;
+  if (p.status === "skipped") {
+    return <span className="text-faint">{p.cancelled ? "cancelled" : "skipped"}</span>;
+  }
   if (p.status === "sent") return <span className="text-dim">sending</span>;
   return <span className="text-faint">waiting</span>;
 }
@@ -63,6 +72,8 @@ export function PocketPanel({
   onChange: (t: Transfer) => void;
 }) {
   const open = t.step === "pocket" && !t.facts.pocketClosing;
+  // A Pocket that failed while paying can still be emptied, or have a spend cancelled.
+  const live = (t.step === "pocket" || t.resumeStep === "pocket") && !t.facts.pocketClosing;
   const spends = t.facts.group ?? [];
   const busySpend = spends.some((p) => p.status !== "paid" && p.status !== "skipped");
   const [held, setHeld] = useState<bigint | null | undefined>(undefined);
@@ -79,7 +90,7 @@ export function PocketPanel({
   // The balance, read from the private account itself.
   const account = t.facts.holdAccount;
   useEffect(() => {
-    if (t.step !== "pocket" || !account) return;
+    if ((t.step !== "pocket" && t.resumeStep !== "pocket") || !account) return;
     let live = true;
     const read = () =>
       void loadOneTimeKey(vault, t.id)
@@ -96,7 +107,7 @@ export function PocketPanel({
       live = false;
       clearInterval(id);
     };
-  }, [vault, t.id, t.step, account, t.updatedAt]);
+  }, [vault, t.id, t.step, t.resumeStep, account, t.updatedAt]);
 
   // A spend into the pool pays the deposit plus the gas to make it, as a pay link does.
   useEffect(() => {
@@ -141,7 +152,8 @@ export function PocketPanel({
     problem = kind === "zcash" ? "Add a u1… address" : "Add an address";
   else if (zat === undefined) problem = "Getting a price…";
   else if (zat === null) problem = "No price right now";
-  else if (held != null && zat > held) problem = "More than the Pocket holds";
+  else if (held === null) problem = "Can't read the Pocket right now";
+  else if (held !== undefined && zat > held) problem = "More than the Pocket holds";
 
   const spend = () => {
     if (!value) return;
@@ -154,11 +166,21 @@ export function PocketPanel({
     setBusy(true);
     setErr(null);
     addPocketSpend({ vault }, t.id, s)
-      .then((n) => {
-        onChange(n);
+      .then(({ pocket, link }) => {
+        onChange(pocket);
+        // A spend into the pool made a pay link of the user's own: the runner watches it too.
+        if (link) onChange(link);
         setAmount("");
         setTo("");
       })
+      .catch((e: unknown) => setErr(e))
+      .finally(() => setBusy(false));
+  };
+  const cancel = (i: number) => {
+    setBusy(true);
+    setErr(null);
+    cancelPayment({ vault }, t.id, i)
+      .then(onChange)
       .catch((e: unknown) => setErr(e))
       .finally(() => setBusy(false));
   };
@@ -200,7 +222,19 @@ export function PocketPanel({
           {spends.map((p, i) => (
             <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
               <span className="font-mono text-dim">{spendLabel(p)}</span>
-              <span className="text-xs">{spendStatus(p)}</span>
+              <span className="flex items-center gap-3 text-xs">
+                {spendStatus(p)}
+                {live && canCancelPayment(p) && (
+                  <button
+                    type="button"
+                    className="text-faint underline-offset-4 hover:text-fg hover:underline"
+                    disabled={busy}
+                    onClick={() => cancel(i)}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </span>
             </li>
           ))}
         </ul>
@@ -280,7 +314,7 @@ export function PocketPanel({
             {kind === "pool"
               ? "Becomes a new Privacy Pools note of yours on BNB Chain."
               : kind === "zcash"
-                ? "Paid to a shielded address from the private shard."
+                ? "Sent to a shielded address from the private shard; the fee comes out of it."
                 : "Paid an exact amount by a 1Click solver, not by you."}
             {zat && kind !== "zcash" ? ` Costs ≈ ${formatAmount(zat, ZEC_DECIMALS, 6)} ZEC.` : ""}
           </p>
@@ -296,7 +330,7 @@ export function PocketPanel({
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={busy || busySpend || !t.facts.groupRestTo}
+              disabled={busy || !t.facts.groupRestTo}
               onClick={empty}
               title="Send what is left back to your shielded address"
             >
@@ -304,6 +338,16 @@ export function PocketPanel({
             </button>
           </div>
         </div>
+      )}
+      {!open && live && (
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy || !t.facts.groupRestTo}
+          onClick={empty}
+        >
+          Empty to Zcash
+        </button>
       )}
       {t.facts.pocketClosing && t.step === "pocket" && (
         <p className="mt-3 text-sm text-dim">Sending what is left back to your shielded address.</p>

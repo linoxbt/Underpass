@@ -26,6 +26,8 @@ const world = {
   submitted: 0,
   perPayout: 500_000n,
   linkStates: new Map<string, "open" | "paid" | "collected">(),
+  /** When set, 1Click's intent asks for this much ZEC whatever the quote said. */
+  greedy: undefined as bigint | undefined,
 };
 
 vi.mock("../env", async (orig) => {
@@ -83,7 +85,11 @@ vi.mock("../oneclick", async (orig) => {
               intent: "transfer",
               receiver_id: depositAddress,
               tokens: {
-                [ONE_CLICK_ASSETS.zec]: (world.intentAmount.get(depositAddress) ?? 0n).toString(),
+                [ONE_CLICK_ASSETS.zec]: (
+                  world.greedy ??
+                  world.intentAmount.get(depositAddress) ??
+                  0n
+                ).toString(),
               },
             },
           ],
@@ -96,7 +102,7 @@ vi.mock("../oneclick", async (orig) => {
   };
 });
 
-const { startGroupPay, quoteGroup, startPocket, addPocketSpend, closePocket } =
+const { startGroupPay, quoteGroup, startPocket, addPocketSpend, closePocket, cancelPayment } =
   await import("./group");
 const { advanceBridgeIn } = await import("./in");
 const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
@@ -123,6 +129,7 @@ beforeEach(() => {
   world.submitted = 0;
   world.perPayout = 500_000n;
   world.linkStates = new Map();
+  world.greedy = undefined;
 });
 
 const zcash = { shieldedAddress: ua.full, transparentAddress: null };
@@ -266,6 +273,73 @@ describe("pay a group", () => {
     expect(world.submitted).toBe(2);
   });
 
+  it("refuses an intent that would move more than the payment costs", async () => {
+    let t = await funded();
+    world.greedy = world.held; // a faulty 1Click asks for the whole account
+    t = await run(t);
+    // Nothing is signed or sent: the transfer stops with the ZEC still in the account.
+    expect(world.submitted).toBe(0);
+    expect(t.step).toBe("failed");
+    expect(t.facts.group?.[0]?.intentHash).toBeUndefined();
+  });
+
+  it("refuses paying one of this browser's own one-time addresses", async () => {
+    const { createPayLink } = await import("./in");
+    const l = await createPayLink({ vault }, { depositWei: 2n * 10n ** 16n });
+    await expect(
+      startGroupPay(
+        { vault },
+        { payees: [{ to: l.facts.oneTimeBscAddress as string, amount: E17 }], token: "BNB", zcash },
+      ),
+    ).rejects.toThrow(/one-time addresses/);
+  });
+
+  it("skips a person nothing was signed for, and pays the rest", async () => {
+    let t = await funded();
+    world.held = world.perPayout - 1n; // the first payment waits for the rate
+    t = await run(t);
+    expect(t.facts.group?.[0]?.status).toBe("pending");
+    t = await cancelPayment({ vault }, t.id, 0);
+    expect(t.facts.group?.[0]).toMatchObject({ status: "skipped", cancelled: true });
+    world.held = 2n * world.perPayout;
+    t = await run(t);
+    expect(t.facts.group?.[1]?.status).toBe("sent");
+    // A payment on its way can't be cancelled.
+    await expect(cancelPayment({ vault }, t.id, 1)).rejects.toThrow(/on its way/);
+  });
+
+  it("quotes a refunded leftover return again, then stops with the ZEC kept", async () => {
+    let t = await funded();
+    const everyonePaid = (t.facts.group ?? []).map((p) => ({ ...p, status: "paid" as const }));
+    t = { ...t, facts: { ...t.facts, group: everyonePaid } };
+    await saveTransfer(vault, t);
+    world.held = 1_000_000n;
+    for (let i = 1; i < 3; i++) {
+      t = await run(t);
+      expect(t.facts.groupRest?.status).toBe("sent");
+      world.status.set(t.facts.groupRest?.depositAddress ?? "", "REFUNDED");
+      t = await run(t);
+      expect(t.step).toBe("paying_group");
+      expect(t.facts.groupRestAttempts).toBe(i);
+    }
+    t = await run(t);
+    world.status.set(t.facts.groupRest?.depositAddress ?? "", "REFUNDED");
+    t = await run(t);
+    expect(t.step).toBe("failed");
+    expect(t.error).toMatch(/still in the private account/);
+  });
+
+  it("records ZEC too small to send back, so its key can recover it", async () => {
+    let t = await funded();
+    const everyonePaid = (t.facts.group ?? []).map((p) => ({ ...p, status: "paid" as const }));
+    t = { ...t, facts: { ...t.facts, group: everyonePaid } };
+    await saveTransfer(vault, t);
+    world.held = 50_000n;
+    t = await run(t);
+    expect(t.step).toBe("paid");
+    expect(t.facts.groupLeft).toBe("50000");
+  });
+
   it("waits, signing nothing, when the account can't cover the next payment", async () => {
     let t = await funded();
     world.held = world.perPayout - 1n;
@@ -348,6 +422,10 @@ describe("Pocket", () => {
 
   it("refuses a Pocket below the minimum or without a shielded address", async () => {
     await expect(startPocket({ vault }, { amountZec: 1_000n, zcash })).rejects.toThrow(/at least/);
+    // Below the least leftover Underpass sends back, an unspent Pocket couldn't be emptied.
+    await expect(startPocket({ vault }, { amountZec: 150_000n, zcash })).rejects.toThrow(
+      /at least/,
+    );
     await expect(
       startPocket(
         { vault },
@@ -407,10 +485,11 @@ describe("Pocket", () => {
 
   it("spends into the pool by paying the user's own new pay link", async () => {
     const t = await filled();
-    const after = await addPocketSpend({ vault }, t.id, {
+    const { pocket: after, link: made } = await addPocketSpend({ vault }, t.id, {
       kind: "pool",
       depositWei: 2n * 10n ** 16n,
     });
+    expect(made?.facts.pocketOf).toBe(t.id);
     const spend = after.facts.group?.[0];
     expect(spend).toMatchObject({
       pool: true,
@@ -429,6 +508,31 @@ describe("Pocket", () => {
       amount: "20225000000000000",
       recipient: spend?.to,
     });
+  });
+
+  it("empties while a spend waits for the rate: the waiting spend is cancelled", async () => {
+    let t = await filled();
+    await addPocketSpend({ vault }, t.id, { kind: "person", to: A, amount: E17, token: "BNB" });
+    world.perPayout = 2_000_000n; // costs more than the Pocket holds
+    t = await run(await reload(t));
+    expect(t.facts.group?.[0]?.status).toBe("pending");
+    expect(world.submitted).toBe(0);
+    t = await closePocket({ vault }, t.id);
+    expect(t.facts.group?.[0]).toMatchObject({ status: "skipped", cancelled: true });
+    t = await run(t);
+    expect(world.quotes.at(-1)).toMatchObject({ destinationAsset: ONE_CLICK_ASSETS.zec });
+    expect(t.facts.groupRest?.status).toBe("sent");
+  });
+
+  it("cancels the pay link of a pool spend that is cancelled", async () => {
+    const t = await filled();
+    const { link } = await addPocketSpend({ vault }, t.id, {
+      kind: "pool",
+      depositWei: 2n * 10n ** 16n,
+    });
+    await cancelPayment({ vault }, t.id, 0);
+    const after = await loadTransfer(vault, link?.id ?? "");
+    expect(after?.step).toBe("cancelled");
   });
 
   it("empties what is left back to the shielded address, then ends", async () => {

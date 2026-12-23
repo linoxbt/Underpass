@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+import { ONE_CLICK_ASSETS } from "@underpass/core";
 import { proxyOneClick } from "./oneclick-proxy";
+
+/** A quote body as the app sends one: BNB on BNB Chain to ZEC. */
+const QUOTE = {
+  dry: true,
+  originAsset: ONE_CLICK_ASSETS.bnb,
+  destinationAsset: ONE_CLICK_ASSETS.zec,
+};
 
 const base = "https://underpass.example/api/1click";
 const SAME = { "sec-fetch-site": "same-origin" };
@@ -29,7 +37,7 @@ describe("proxyOneClick", () => {
     const res = await proxyOneClick(
       req(`${base}/v0/quote`, {
         method: "POST",
-        body: JSON.stringify({ dry: true }),
+        body: JSON.stringify(QUOTE),
         headers: {
           cookie: "c=1",
           "x-api-key": "client-key",
@@ -46,7 +54,7 @@ describe("proxyOneClick", () => {
     expect(h.get("x-api-key")).toBe("server-key");
     expect(h.get("cookie")).toBeNull();
     expect(h.get("origin")).toBeNull();
-    expect(init.body).toBe('{"dry":true}');
+    expect(init.body).toBe(JSON.stringify(QUOTE));
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(res.headers.get("x-internal")).toBeNull();
     expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
@@ -66,9 +74,14 @@ describe("proxyOneClick", () => {
     // A bare request with no browser headers is refused.
     expect((await quote("{}", {})).status).toBe(403);
     expect((await quote("{}", { "sec-fetch-site": "none" })).status).toBe(403);
+    // A quote for anything but BNB, USDT on BNB Chain and ZEC isn't from the app.
+    expect((await quote("{}")).status).toBe(400);
+    const other = { ...QUOTE, destinationAsset: "nep141:wrap.near" };
+    expect((await quote(JSON.stringify(other))).status).toBe(400);
     expect(f).not.toHaveBeenCalled();
-    expect((await quote("{}")).status).toBe(200);
-    expect((await quote("{}", { origin: base.replace(/\/api.*$/, "") })).status).toBe(200);
+    const ok = JSON.stringify(QUOTE);
+    expect((await quote(ok)).status).toBe(200);
+    expect((await quote(ok, { origin: base.replace(/\/api.*$/, "") })).status).toBe(200);
   });
 
   it("serves an upstream HTML error page as inert JSON", async () => {
@@ -133,7 +146,7 @@ describe("proxyOneClick", () => {
     expect(r.status).toBe(502);
 
     const passthrough = await proxyOneClick(
-      req(`${base}/v0/quote`, { method: "POST", body: "{}" }),
+      req(`${base}/v0/quote`, { method: "POST", body: JSON.stringify(QUOTE) }),
       { key: "k", fetch: upstream(401, { message: "bad key" }) },
     );
     expect(passthrough.status).toBe(401);

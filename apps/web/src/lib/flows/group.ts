@@ -34,7 +34,14 @@ import {
   submitPayoutIntent,
 } from "../oneclick";
 import { withTransferLock } from "../locks";
-import { loadOneTimeKey, loadTransfer, saveOneTimeKey, saveTransfer } from "../transfers";
+import {
+  loadOneTimeKey,
+  loadTransfer,
+  loadTransfers,
+  saveOneTimeKey,
+  saveTransfer,
+} from "../transfers";
+import { exitKnown } from "./exit";
 import { errorMessage, MINUTE, SECOND, type Advance } from "./common";
 import { IN_FLIGHT, MAX_PAYOUT_ATTEMPTS, payoutMaySettle } from "./hold";
 import { createPayLink, TransparentRefundNeeded, type InContext, type ZcashSender } from "./in";
@@ -52,6 +59,29 @@ export type GroupInput = {
   zcash: Pick<ZcashSender, "shieldedAddress" | "transparentAddress">;
   allowTransparentRefund?: boolean;
 };
+
+/**
+ * Refuses paying an address that would link the payment to this browser's other transfers:
+ * one of its own one-time addresses, or a Privacy Pools contract. Invoices are other people's
+ * one-time addresses, so they pass.
+ */
+async function refuseLinkedRecipients(
+  ctx: InContext,
+  payees: readonly { to: string; invoice?: boolean | true }[],
+): Promise<void> {
+  const known = exitKnown(await loadTransfers(ctx.vault));
+  const own = new Set(known.oneTimeAddresses.map((a) => a.toLowerCase()));
+  const contracts = new Set(known.contracts.map((a) => a.toLowerCase()));
+  for (const p of payees) {
+    const to = p.to.toLowerCase();
+    if (contracts.has(to)) throw new GroupError("That is a Privacy Pools contract, not a wallet.");
+    if (!p.invoice && own.has(to)) {
+      throw new GroupError(
+        "That is one of this browser's one-time addresses. Paying it links this payment to that transfer.",
+      );
+    }
+  }
+}
 
 /**
  * What a group costs today, in zatoshis: each person's exact payout, quoted from a
@@ -89,7 +119,7 @@ async function checkInvoices(group: readonly GroupPayee[], token: GroupToken): P
   const invoices = group.map((p, i) => ({ p, n: i + 1 })).filter(({ p }) => p.invoice);
   if (invoices.length === 0) return;
   if (token !== "BNB") throw new GroupError("Invoices are paid in BNB.");
-  const states = await Promise.all(invoices.map(({ p }) => linkState(p.to)));
+  const states = await Promise.all(invoices.map(({ p }) => linkState(p.to, BigInt(p.amount))));
   states.forEach((s, j) => {
     if (s !== "open") throw new GroupError(`Invoice ${String(invoices[j]?.n)} is already paid.`);
   });
@@ -103,6 +133,7 @@ async function checkInvoices(group: readonly GroupPayee[], token: GroupToken): P
 export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<InTransfer> {
   if (!groupPayAvailable) throw new Error("Paying a group needs NEAR's private shard.");
   const group = checkGroup(input.payees);
+  await refuseLinkedRecipients(ctx, group);
   await checkInvoices(group, input.token);
   const refunds = refundAddresses(input);
   const { total } = await quoteGroup(input);
@@ -178,8 +209,11 @@ async function fundPrivateAccount(
   return t;
 }
 
-/** Smallest Pocket: enough to cover a few payout fees and still spend something. */
-export const POCKET_MIN_ZAT = 100_000n;
+/**
+ * Smallest Pocket: more than the least leftover Underpass sends back, so an unspent Pocket
+ * can always be emptied to Zcash.
+ */
+export const POCKET_MIN_ZAT = 200_000n;
 
 /**
  * Fills a Pocket: one shielded payment of `amountZec` zatoshis into a private-shard account
@@ -217,7 +251,7 @@ export async function addPocketSpend(
   ctx: InContext,
   id: string,
   spend: PocketSpend,
-): Promise<InTransfer> {
+): Promise<{ pocket: InTransfer; link?: InTransfer }> {
   return withTransferLock(id, async () => {
     const t = await loadTransfer(ctx.vault, id);
     if (t?.direction !== "in" || !t.facts.pocket || t.step !== "pocket") {
@@ -229,8 +263,9 @@ export async function addPocketSpend(
       throw new GroupError("Wait for the last spend to finish.");
     }
     let next: GroupPayee;
+    let link: InTransfer | undefined;
     if (spend.kind === "pool") {
-      const link = await createPayLink(ctx, { depositWei: spend.depositWei });
+      link = await createPayLink(ctx, { depositWei: spend.depositWei, pocketOf: id });
       next = {
         to: link.facts.oneTimeBscAddress as string,
         amount: link.facts.amountOut as string,
@@ -246,6 +281,7 @@ export async function addPocketSpend(
     } else {
       const [checked] = checkGroup([{ to: spend.to, amount: spend.amount }]);
       if (!checked) throw new GroupError("Add someone to pay.");
+      await refuseLinkedRecipients(ctx, [checked]);
       next = { ...checked, token: spend.token };
     }
     const saved: InTransfer = {
@@ -254,23 +290,107 @@ export async function addPocketSpend(
       updatedAt: Date.now(),
     };
     await saveTransfer(ctx.vault, saved);
+    return link ? { pocket: saved, link } : { pocket: saved };
+  });
+}
+
+/**
+ * Whether a payment can be cancelled: nothing was signed for it, and no quote of it could
+ * still settle. Once its intent is out, 1Click either pays it or refunds it.
+ */
+export function canCancelPayment(p: GroupPayee, now = Date.now()): boolean {
+  return (
+    p.status === "pending" &&
+    !p.intentHash &&
+    (!p.depositAddress || !payoutMaySettle(p.quotedAt, now))
+  );
+}
+
+/** Marks every payment `pick` names, and that can be cancelled, as cancelled. */
+function cancelled(group: readonly GroupPayee[], pick: (i: number) => boolean): GroupPayee[] {
+  return group.map((p, i) =>
+    pick(i) && canCancelPayment(p) ? { ...identity(p), status: "skipped", cancelled: true } : p,
+  );
+}
+
+/**
+ * Cancels the pay links of pool spends that were just cancelled, so they don't sit waiting.
+ * Returns the links it changed, for the caller to show.
+ */
+async function cancelPoolLinks(
+  ctx: InContext,
+  before: readonly GroupPayee[],
+  after: readonly GroupPayee[],
+): Promise<InTransfer[]> {
+  const gone = after.filter((p, i) => p.pool && p.cancelled && !before[i]?.cancelled);
+  if (gone.length === 0) return [];
+  const links = (await loadTransfers(ctx.vault)).filter(
+    (x): x is InTransfer =>
+      x.direction === "in" &&
+      x.step === "requested" &&
+      gone.some((p) => p.to.toLowerCase() === x.facts.oneTimeBscAddress?.toLowerCase()),
+  );
+  const done: InTransfer[] = [];
+  for (const l of links) {
+    const next = applyEvent(l, "link_cancelled", Date.now(), {
+      note: "Its Pocket spend was cancelled.",
+    });
+    await saveTransfer(ctx.vault, next);
+    done.push(next);
+  }
+  return done;
+}
+
+/** A Pocket, or a group payment in progress or failed there: the steps a payment waits in. */
+function holdsPayments(t: InTransfer): boolean {
+  const step = t.step === "failed" ? t.resumeStep : t.step;
+  return step === "pocket" || step === "paying_group";
+}
+
+/**
+ * Cancels one payment of a group or Pocket before anything is signed for it, such as a
+ * spend waiting for the rate or a person 1Click won't pay. The ZEC stays in the account.
+ */
+export async function cancelPayment(
+  ctx: InContext,
+  id: string,
+  index: number,
+): Promise<InTransfer> {
+  return withTransferLock(id, async () => {
+    const t = await loadTransfer(ctx.vault, id);
+    if (t?.direction !== "in" || !t.facts.group || !holdsPayments(t)) {
+      throw new Error("This payment can't be cancelled now.");
+    }
+    const p = t.facts.group[index];
+    if (!p || !canCancelPayment(p)) {
+      throw new GroupError("This payment is already on its way; wait for it to finish.");
+    }
+    const group = cancelled(t.facts.group, (i) => i === index);
+    const saved: InTransfer = { ...t, facts: { ...t.facts, group }, updatedAt: Date.now() };
+    await saveTransfer(ctx.vault, saved);
+    await cancelPoolLinks(ctx, t.facts.group, group);
     return saved;
   });
 }
 
-/** Empties a Pocket: what is left goes back to the shielded address it was filled from. */
+/**
+ * Empties a Pocket: what is left goes back to the shielded address it was filled from. A
+ * spend nothing was signed for is cancelled first; one already on its way finishes.
+ */
 export async function closePocket(ctx: InContext, id: string): Promise<InTransfer> {
   return withTransferLock(id, async () => {
     const t = await loadTransfer(ctx.vault, id);
-    if (t?.direction !== "in" || !t.facts.pocket || t.step !== "pocket") {
+    if (t?.direction !== "in" || !t.facts.pocket || !holdsPayments(t)) {
       throw new Error("This Pocket isn't open.");
     }
+    const group = cancelled(t.facts.group ?? [], () => true);
     const saved: InTransfer = {
       ...t,
-      facts: { ...t.facts, pocketClosing: true },
+      facts: { ...t.facts, pocketClosing: true, group },
       updatedAt: Date.now(),
     };
     await saveTransfer(ctx.vault, saved);
+    await cancelPoolLinks(ctx, t.facts.group ?? [], group);
     return saved;
   });
 }
@@ -406,7 +526,7 @@ export async function payGroup(
   }
 
   // An invoice paid by someone else since the start: skip it, so it isn't paid twice.
-  if (p.invoice && !p.depositAddress && (await linkState(p.to)) !== "open") {
+  if (p.invoice && !p.depositAddress && (await linkState(p.to, BigInt(p.amount))) !== "open") {
     return save(set({ status: "skipped" }), {
       waitMs: SECOND,
       detail: `Invoice ${String(i + 1)} was already paid; skipped`,
@@ -471,7 +591,9 @@ export async function payGroup(
   };
   const quoted = withPayee(t, group, i, fresh);
   await saveTransfer(ctx.vault, quoted);
-  const intentHash = await fundFromAccount(key, account, q.depositAddress, held);
+  // The intent may move only what this payment costs, never the rest of the account.
+  const cap = spendToken === "ZEC" ? BigInt(p.amount) : q.amountIn;
+  const intentHash = await fundFromAccount(key, account, q.depositAddress, cap);
   const sent = withPayee(quoted, quoted.facts.group ?? group, i, {
     ...fresh,
     status: "sent",
@@ -509,8 +631,20 @@ async function finishGroup(
       if (outcome === "pending") {
         return { transfer: t, waitMs: 15 * SECOND, detail: "Returning the leftover ZEC" };
       }
-      // Returned once and refunded: the ZEC stays in the account rather than loop.
-      return done(`Everyone is paid; the leftover ZEC stays in the private account ${account}.`);
+      // Refunded back into the account: quote the return again, a few times at most.
+      const attempts = (rest.attempts ?? 0) + 1;
+      if (attempts >= MAX_PAYOUT_ATTEMPTS) {
+        throw new Error(
+          `Returning the leftover ZEC was refunded ${String(attempts)} times. It is still in the private account; try again later.`,
+        );
+      }
+      const again: InTransfer = { ...t, facts: { ...t.facts }, updatedAt: Date.now() };
+      delete again.facts.groupRest;
+      again.facts.groupRestAttempts = attempts;
+      return save(again, {
+        waitMs: 30 * SECOND,
+        detail: "1Click returned the leftover ZEC; trying again",
+      });
     }
     // Quoted before a reload, with the intent maybe sent and the answer lost.
     if (IN_FLIGHT.has(s.status)) {
@@ -539,10 +673,13 @@ async function finishGroup(
   }
   const to = t.facts.groupRestTo;
   if (!to || held <= REST_MIN_ZAT) {
-    return done(
-      held > 0n
-        ? `Everyone is paid; ${zatsToZecString(held)} ZEC stays in the private account.`
-        : "Everyone is paid.",
+    if (held === 0n) return done("Everyone is paid.");
+    // Too little to send back, or nowhere shielded to send it: the one-time key recovers it.
+    return save(
+      applyEvent(t, "group_paid", Date.now(), {
+        facts: { groupLeft: held.toString() },
+        note: `Everyone is paid; ${zatsToZecString(held)} ZEC stays in the private account.`,
+      }),
     );
   }
   const q = await getQuote(
@@ -554,6 +691,7 @@ async function finishGroup(
     depositAddress: q.depositAddress,
     quotedAt: Date.now(),
     status: "pending",
+    ...(t.facts.groupRestAttempts ? { attempts: t.facts.groupRestAttempts } : {}),
   };
   const quoted: InTransfer = {
     ...t,

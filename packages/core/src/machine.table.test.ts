@@ -36,7 +36,7 @@ const OUT_TABLE: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
     exit_sent: "exiting",
     ragequit_sent: "ragequitting",
   },
-  splitting: { split_finished: "split", exit_sent: "exiting" },
+  splitting: { split_finished: "split", exit_sent: "exiting", ragequit_sent: "ragequitting" },
   quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
   withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
   swapping: { swap_succeeded: "delivered", swap_to_hold: "holding", swap_refunded: "refunded" },
@@ -60,7 +60,7 @@ const OUT_TABLE: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
 
 const IN_TABLE: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   draft: { quote_accepted: "funding", link_created: "requested" },
-  requested: { payment_received: "received" },
+  requested: { payment_received: "received", link_cancelled: "cancelled" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
   swapping: {
     swap_succeeded: "received",
@@ -89,6 +89,7 @@ const IN_TABLE: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   exited: { swept: "swept" },
   refunded: {},
   swept: {},
+  cancelled: { swept: "swept" },
   failed: { swept: "swept" },
 };
 
@@ -118,6 +119,7 @@ const OUT_EVENTS: readonly OutEvent[] = [
 
 const IN_EVENTS: readonly InEvent[] = [
   "link_created",
+  "link_cancelled",
   "group_funded",
   "pocket_funded",
   "group_paid",
@@ -301,6 +303,24 @@ describe("refund paths", () => {
     const swept = applyEvent(t, "swept", 50, { facts: { sweepTx: "0x1", sweepRecipient: "0x2" } });
     expect(swept.step).toBe("swept");
     expect(needsSweep(swept)).toBe(false);
+  });
+
+  it("a failed bridge in with a note in the pool offers no sweep: the note must stay tracked", () => {
+    const failed = (facts: Record<string, string>) => {
+      const t = applyEvent(inAt("in_pool"), "fail", 60, { error: "x" });
+      return { ...t, facts: { ...t.facts, oneTimeBscAddress: "0x1", ...facts } };
+    };
+    expect(needsSweep(failed({}))).toBe(true);
+    expect(needsSweep(failed({ depositTx: "0x2" }))).toBe(false);
+    expect(needsSweep(failed({ noteCommitment: "0x3" }))).toBe(false);
+  });
+
+  it("a cancelled pay link ends, and BNB sent to it anyway can be swept", () => {
+    const t = applyEvent(inAt("requested"), "link_cancelled", 50);
+    expect(t.step).toBe("cancelled");
+    expect(isTerminal(t)).toBe(true);
+    expect(needsSweep(t)).toBe(true);
+    expect(applyEvent(t, "swept", 60).step).toBe("swept");
   });
 
   it("a ragequit bridge in needs a sweep; a ragequit bridge out does not", () => {

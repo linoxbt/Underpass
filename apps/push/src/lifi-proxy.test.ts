@@ -49,6 +49,10 @@ describe("proxyLiFi", () => {
         headers: { "sec-fetch-site": "cross-site", origin: "https://evil.example" },
       }),
     ).toBe(403);
+    // A bare request with no browser headers is refused.
+    expect(await at(`${base}/status?txHash=0x1`, {})).toBe(403);
+    // A second fromChain could reach LI.FI in place of the one checked.
+    expect(await at(`${base}/quote?fromChain=56&toChain=56&fromChain=1`)).toBe(400);
     expect(f).not.toHaveBeenCalled();
   });
 

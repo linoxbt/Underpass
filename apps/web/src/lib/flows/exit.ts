@@ -49,9 +49,11 @@ export async function gateFor(
     dep.asset,
     dep.timestamp,
     ownCommitments(own),
+    // Only deposits as large as this note could have paid its withdrawal.
+    dep.value,
   );
   const status = evaluateGate(dep.timestamp, laterTimes.length, now, ANONYMITY_GATE_DEFAULTS);
-  const ratePerDay = depositRatePerDay(activity.deposits, dep.asset, now);
+  const ratePerDay = depositRatePerDay(activity.deposits, dep.asset, now, 30, dep.value);
   return {
     ...status,
     ratePerDay,

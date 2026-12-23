@@ -1,6 +1,7 @@
 import {
   ANONYMITY_GATE_DEFAULTS,
   applyEvent,
+  retryTransfer,
   bridgeOutQuote,
   confidentialAccountId,
   laterDepositTimes,
@@ -86,6 +87,7 @@ import { draftMayHaveDeposited } from "./draft";
 import {
   HoldBelowFloor,
   holdFloorApplies,
+  HOLD_LATE_FLOOR_BPS,
   IN_FLIGHT,
   payoutMaySettle,
   secureRandom01,
@@ -113,6 +115,7 @@ import {
   errorMessage,
   hasPendingTx,
   readRetryDelay,
+  transientNetworkError,
   withReadBackoff,
   publicClient,
   walletPublicClient,
@@ -546,7 +549,14 @@ async function advanceBridgeOutStep(
         if (!dep) return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP snapshot" };
         const nowSec = Math.floor(Date.now() / 1000);
         const own = ownCommitments(await loadTransfers(ctx.vault));
-        const times = laterDepositTimes(activity.deposits, dep.asset, dep.timestamp, own);
+        // Only deposits as large as this note could have paid its withdrawal.
+        const times = laterDepositTimes(
+          activity.deposits,
+          dep.asset,
+          dep.timestamp,
+          own,
+          dep.value,
+        );
         const later = times.length;
         const gate = evaluateGate(dep.timestamp, later, nowSec, ANONYMITY_GATE_DEFAULTS);
         if (gate.ready && !t.facts.fastMode) {
@@ -804,6 +814,15 @@ async function advanceBridgeOutStep(
         detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in ${duration(waitMs / 1000)}.`,
       };
     }
+    // A node that didn't answer in time: the step is run again, as after a reload.
+    if (transientNetworkError(e)) {
+      const waitMs = readRetryDelay(latest.id);
+      return {
+        transfer: latest,
+        waitMs,
+        detail: `Couldn't reach the network (${errorMessage(e)}). Trying again in ${duration(waitMs / 1000)}.`,
+      };
+    }
     return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
   }
 }
@@ -950,6 +969,7 @@ async function advanceSplit(
   return save(next, {
     waitMs: MINUTE,
     detail: `Part ${String(index)} of ${String(whole ? index : total)} is leaving the pool`,
+    created: [part],
   });
 }
 
@@ -1454,8 +1474,8 @@ async function requoteForward(
 export const HOLD_OUT_FLOOR_BPS = 100n;
 
 /** The least ZEC a held payout may deliver: the held amount, less two flat fees and 1%. */
-export function holdOutFloor(held: bigint): bigint {
-  const floor = held - 2n * ZEC_PAYOUT_FEE_ZAT - (held * HOLD_OUT_FLOOR_BPS) / 10_000n;
+export function holdOutFloor(held: bigint, bps: bigint = HOLD_OUT_FLOOR_BPS): bigint {
+  const floor = held - 2n * ZEC_PAYOUT_FEE_ZAT - (held * bps) / 10_000n;
   return floor > 0n ? floor : 0n;
 }
 
@@ -1476,7 +1496,9 @@ async function payOutHold(
     account,
     amount,
     attempts,
-    minOut: holdFloorApplies(t.facts.payoutAt) ? holdOutFloor(amount) : undefined,
+    minOut: holdFloorApplies(t.facts.payoutAt)
+      ? holdOutFloor(amount)
+      : holdOutFloor(amount, HOLD_LATE_FLOOR_BPS),
     quote: holdPayoutQuote({
       dry: false,
       now: Date.now(),
@@ -1596,14 +1618,30 @@ export function ragequitOut(ctx: OutContext, t: OutTransfer): Promise<OutTransfe
 }
 
 async function ragequitOutLocked(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
-  if (!t.facts.noteCommitment) throw new Error("This transfer has no note.");
+  const deposited = t.facts.noteCommitment;
+  if (!deposited) throw new Error("This transfer has no note.");
+  // A split that failed part-way (the ASP withdrew its approval, say) goes back to splitting,
+  // the step its rest is taken back from.
+  if (t.step === "failed" && t.resumeStep === "splitting") t = retryTransfer(t);
   // Only from a step that may ragequit: checked before anything is sent.
   nextStep("out", t.step, "ragequit_sent");
   // Ragequit proves the deposit secret; make sure discovery hasn't left the note without it.
   await ctx.pool.discoverNotes();
+  let commitment = deposited;
+  if (t.step === "splitting") {
+    // The rest of a split is the change note its last part left, not the deposit's own note.
+    const last = t.facts.splitChildren?.at(-1);
+    const part = last ? await loadTransfer(ctx.vault, last) : undefined;
+    if (part && (part.step === "quoting" || part.step === "withdrawing")) {
+      throw new Error("A part is leaving the pool now. Take the rest back once it has left.");
+    }
+    const rest = currentSplitNote(await poolNotes(ctx.pool), t);
+    if (!rest) throw new Error("No rest of this deposit is left in the pool.");
+    commitment = rest.commitment;
+  }
   // A ragequit that went through before the page heard back (a reload, a closed tab) shows as
   // an exited note: record it instead of sending one that would revert.
-  if ((await findNote(ctx.pool, t.facts.noteCommitment))?.status === "EXITED") {
+  if ((await findNote(ctx.pool, commitment))?.status === "EXITED") {
     const done = applyEvent(
       applyEvent(t, "ragequit_sent", Date.now()),
       "ragequit_confirmed",
@@ -1614,7 +1652,7 @@ async function ragequitOutLocked(ctx: OutContext, t: OutTransfer): Promise<OutTr
   }
   const record = await loadDepositRecord(ctx.vault, t.id);
   if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
-  const receipt = await ctx.pool.rageQuit({ commitment: t.facts.noteCommitment as Hex });
+  const receipt = await ctx.pool.rageQuit({ commitment: commitment as Hex });
   if (!receipt.status) {
     // Nothing left the pool; the note can still be ragequit, so stay where we are.
     throw new Error(`The ragequit reverted (${receipt.txHash}). The note is untouched; try again.`);

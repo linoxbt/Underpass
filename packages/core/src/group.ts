@@ -41,6 +41,8 @@ export type GroupPayee = {
   attempts?: number;
   /** The payout transaction on BNB Chain, once 1Click reports it. */
   payoutTx?: string;
+  /** Set when the user cancelled this payment before anything was signed (status "skipped"). */
+  cancelled?: true;
 };
 
 /** The leftover ZEC going back to the payer's shielded address, tracked like a payee. */
@@ -50,6 +52,8 @@ export type GroupRest = {
   quotedAt?: number;
   intentHash?: string;
   status: GroupPayeeStatus;
+  /** Returns 1Click refunded; the return is quoted again up to a limit. */
+  attempts?: number;
 };
 
 export const MAX_GROUP_PAYEES = 5;

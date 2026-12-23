@@ -151,7 +151,15 @@ describe("the payer's side", () => {
 
   it("refuses a link whose address already holds BNB or has sent a transaction", async () => {
     const l = await link();
+    // A few wei sent by anyone don't make the link look paid.
     world.balance = 1n;
+    await quoteLink(
+      l,
+      payer(() => Promise.resolve("")),
+    );
+    store.clear();
+    world.quotes = [];
+    world.balance = l.wei;
     await expect(
       quoteLink(
         l,

@@ -12,7 +12,7 @@ const BUILT_ON = [
   ["Privacy Pools v2", "0xbow", "The shielded pool on BNB Chain your deposit joins."],
   ["Relayer", "0xbow", "Withdraws for you, so your wallet never signs the exit."],
   ["1Click", "NEAR Intents", "Swaps BNB and ZEC confidentially, across chains."],
-  ["Shielded pool", "Zcash", "Hides the amount and the recipient on arrival."],
+  ["Shielded pool", "Zcash", "Hides who receives the ZEC on arrival."],
   ["NoirWallet", "Zcash wallet", "Holds and sends shielded ZEC from your browser."],
   ["Association Set", "0xbow ASP", "Keeps illicit funds out, so the pool stays usable."],
 ] as const;
@@ -87,7 +87,8 @@ export default function Landing() {
             >
               shielded ZEC
             </a>{" "}
-            on Dec 22. <span className="text-white/80">0</span> addresses link the two ends.
+            on Dec 22. <span className="text-white/80">0 of 4</span> addresses in between link the
+            two ends.
           </p>
           <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
             <Link href="/app/bridge" className="lp-pill">
@@ -118,7 +119,7 @@ export default function Landing() {
       <Section
         id="what"
         label="What Underpass does"
-        title="One bridge. Three guarantees."
+        title="One bridge. Three steps."
         sub="Break the link between your BNB Chain wallet and your Zcash wallet, without trusting a server."
         align="left"
       >
@@ -126,7 +127,7 @@ export default function Landing() {
           <Feature
             icon={<IconLink />}
             label="Break the link"
-            body="Your BNB goes into Privacy Pools. What comes out can't be traced to your wallet."
+            body="Your BNB goes into Privacy Pools. No transaction links what comes out to your wallet."
             delay={0}
           >
             <BrokenLink />
@@ -142,7 +143,7 @@ export default function Landing() {
           <Feature
             icon={<IconShield />}
             label="Arrive shielded"
-            body="ZEC lands in your shielded address. Amount and recipient stay hidden on Zcash."
+            body="ZEC lands in your shielded address. Zcash doesn't show who received it."
             delay={240}
           >
             <Payout />
@@ -207,7 +208,7 @@ export default function Landing() {
             A swap from a one-time address. The quote is confidential.
           </Point>
           <Point icon={<IconShield />} title="Zcash">
-            A shielded note. No sender, no recipient and no amount in public.
+            A payout into a shielded address. The recipient isn&apos;t public.
           </Point>
         </div>
       </Section>
@@ -256,13 +257,14 @@ export default function Landing() {
           <div className="mt-14 grid gap-8 sm:grid-cols-3">
             <Disclosure
               title="Hidden"
-              items={["Which BNB wallet funds which Zcash wallet", "Your Zcash amount and address"]}
+              items={["Which BNB wallet funds which Zcash wallet", "Your Zcash address"]}
             />
             <Disclosure
               title="Public"
               items={[
                 "Your deposit and its amount on BNB Chain",
                 "The relayer's withdrawal to a one-time address",
+                "1Click's payout into the Zcash shielded pool, and its amount",
               ]}
             />
             <Disclosure

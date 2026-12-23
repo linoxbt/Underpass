@@ -274,6 +274,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 return;
               }
               upsert(r.value.transfer);
+              // A step can start other transfers (the next part of a split): run those too.
+              for (const c of r.value.created ?? []) upsert(c);
               if (isTerminal(r.value.transfer)) return;
               // A step that names no wait still pauses briefly, so a step that keeps returning
               // without progress can't spin.

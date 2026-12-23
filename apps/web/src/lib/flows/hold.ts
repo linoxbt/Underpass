@@ -35,10 +35,19 @@ export class HoldBelowFloor extends Error {
 }
 
 /**
- * How long a release waits for the rate to come back above the floor. After that it goes
- * at the market rate, so the funds never sit in the private account indefinitely.
+ * How long a release waits for the rate to come back above the floor. After that it takes
+ * a wider floor, so a small dip can't keep the funds in the private account for good, but a
+ * broken quote still can't take most of them.
  */
 export const HOLD_FLOOR_PATIENCE_MS = 24 * 3600_000;
+
+/** How far below the agreed amount a release may land once the patience has run out. */
+export const HOLD_LATE_FLOOR_BPS = 1500n;
+
+/** The least a release may deliver after the patience: the agreed amount, less 15%. */
+export function holdLateFloor(agreed: bigint): bigint {
+  return agreed - (agreed * HOLD_LATE_FLOOR_BPS) / 10_000n;
+}
 
 /** Whether a release that came in below the floor should still wait for a better rate. */
 export function holdFloorApplies(payoutAt: number | undefined, now = Date.now()): boolean {

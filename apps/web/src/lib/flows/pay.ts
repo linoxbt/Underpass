@@ -7,6 +7,7 @@ import {
 import type { Address } from "viem";
 import { network } from "../network";
 import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
+import { withTransferLock } from "../locks";
 import { publicClient } from "./common";
 import { sendShieldedZec, TransparentRefundNeeded, type ZcashSender } from "./in";
 
@@ -31,10 +32,29 @@ export type LinkPayment = {
 
 const storeKey = (to: string) => `underpass/pay/${network.network}/${to.toLowerCase()}`;
 
+/** Whether stored JSON has the shape of a payment; anything else is ignored. */
+function isPayment(x: unknown): x is LinkPayment {
+  if (!x || typeof x !== "object") return false;
+  const p = x as Record<string, unknown>;
+  return (
+    typeof p.to === "string" &&
+    typeof p.wei === "string" &&
+    /^\d+$/.test(p.wei) &&
+    typeof p.depositAddress === "string" &&
+    typeof p.amountIn === "string" &&
+    /^\d+$/.test(p.amountIn) &&
+    typeof p.quotedAt === "number" &&
+    (p.askedAt === undefined || typeof p.askedAt === "number") &&
+    (p.zcashTx === undefined || typeof p.zcashTx === "string") &&
+    (p.deadline === undefined || typeof p.deadline === "string")
+  );
+}
+
 export function loadPayment(to: string): LinkPayment | null {
   try {
     const raw = localStorage.getItem(storeKey(to));
-    return raw ? (JSON.parse(raw) as LinkPayment) : null;
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return isPayment(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -64,17 +84,18 @@ export function quoteLive(p: LinkPayment, now = Date.now()): boolean {
 }
 
 /**
- * Where the link stands on BNB Chain: `open` while its address is untouched; `paid` once BNB
- * sits there; `collected` once the receiver's device has moved it into the pool.
+ * Where the link stands on BNB Chain: `open` until most of what it asks for sits on its
+ * address; `paid` once it does; `collected` once the receiver's device has moved it into the
+ * pool. A few wei sent by anyone don't make a link look paid.
  */
-export async function linkState(to: string): Promise<"open" | "paid" | "collected"> {
+export async function linkState(to: string, wei: bigint): Promise<"open" | "paid" | "collected"> {
   const address = to as Address;
   const [nonce, balance] = await Promise.all([
     publicClient.getTransactionCount({ address }),
     publicClient.getBalance({ address }),
   ]);
   if (nonce > 0) return "collected";
-  return balance > 0n ? "paid" : "open";
+  return balance * 2n >= wei ? "paid" : "open";
 }
 
 /** A fresh quote for the link, refunds to the payer's Zcash address. */
@@ -88,7 +109,9 @@ export async function quoteLink(
   const before = loadPayment(link.to);
   if (before && paymentInFlight(before))
     throw new Error("You already paid this link from this browser. Don't pay it again.");
-  if ((await linkState(link.to)) !== "open") throw new Error("This link has already been paid.");
+  if ((await linkState(link.to, link.wei)) !== "open") {
+    throw new Error("This link has already been paid.");
+  }
   const transparent = refund.transparentAddress;
   const shielded = refund.shieldedAddress
     ? transparent
@@ -127,10 +150,24 @@ export async function quoteLink(
   });
 }
 
-/** One approval in NoirWallet pays the quote from the shielded balance. */
+/**
+ * One approval in NoirWallet pays the quote from the shielded balance. One tab at a time per
+ * link, and only if neither this browser nor anyone else has paid it already.
+ */
 export async function payWithWallet(p: LinkPayment, zcash: ZcashSender): Promise<LinkPayment> {
-  if (paymentInFlight(p)) throw new Error("This payment was already sent. Don't pay it again.");
+  return withTransferLock(`pay:${p.to.toLowerCase()}`, () => payOnce(p, zcash));
+}
+
+async function payOnce(p: LinkPayment, zcash: ZcashSender): Promise<LinkPayment> {
+  // Another tab may have paid since this page loaded: the stored copy is the one to trust.
+  const saved = loadPayment(p.to);
+  if (paymentInFlight(p) || (saved && paymentInFlight(saved))) {
+    throw new Error("This payment was already sent. Don't pay it again.");
+  }
   if (!quoteLive(p)) throw new Error("This quote is about to expire. Get a new one.");
+  if ((await linkState(p.to, BigInt(p.wei))) !== "open") {
+    throw new Error("This link has already been paid.");
+  }
   let asked = p;
   const txid = await sendShieldedZec(zcash, p.depositAddress, BigInt(p.amountIn), {
     mark: async () => {

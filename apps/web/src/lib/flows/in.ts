@@ -18,6 +18,7 @@ import {
   parseAmount,
   ZEC_DECIMALS,
   encodePayLink,
+  PAY_LINK_MAX_WEI,
   type InTransfer,
   canAutoRetry,
   isTerminal,
@@ -32,6 +33,7 @@ import { payGroup } from "./group";
 import {
   HoldBelowFloor,
   holdFloorApplies,
+  holdLateFloor,
   IN_FLIGHT,
   payoutMaySettle,
   secureRandom01,
@@ -60,6 +62,7 @@ import {
   saveTransfer,
 } from "../transfers";
 import type { Vault } from "../vault";
+import { withTransferLock } from "../locks";
 import {
   MINUTE,
   NOT_SIGNED,
@@ -76,6 +79,7 @@ import {
   publicClient,
   type Advance,
   readRetryDelay,
+  transientNetworkError,
   withReadBackoff,
 } from "./common";
 
@@ -202,17 +206,25 @@ function deliveryFacts(deliverTo: Address | undefined, input: Delivery) {
  * deposit plus pool gas). The payer quotes and pays on their own device, refunds going to
  * their own Zcash address, and this transfer deposits the BNB into the pool once it lands.
  */
-export async function createPayLink(ctx: InContext, input: Delivery): Promise<InTransfer> {
+export async function createPayLink(
+  ctx: InContext,
+  input: Delivery & { pocketOf?: string },
+): Promise<InTransfer> {
   const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
   if (input.depositWei < min) throw new Error(`The pool takes at least ${formatEther(min)} BNB.`);
   const deliverTo = await checkDelivery(ctx, input);
   const id = newTransferId();
   const key: OneTimeKey = newOneTimeKey();
   const bnbOutWei = input.depositWei + (await poolGasReserve());
+  // A payer's page refuses links above this, so a bigger one could never be paid.
+  if (bnbOutWei > PAY_LINK_MAX_WEI) {
+    throw new Error(`A pay link asks for at most ${formatEther(PAY_LINK_MAX_WEI)} BNB with gas.`);
+  }
   await saveOneTimeKey(ctx.vault, id, key);
   const t = applyEvent(
     createTransfer("in", network.network, id, Date.now(), {
       payLink: true,
+      ...(input.pocketOf ? { pocketOf: input.pocketOf } : {}),
       oneTimeBscAddress: key.address,
       noteValue: input.depositWei.toString(),
       amountOut: bnbOutWei.toString(),
@@ -223,6 +235,26 @@ export async function createPayLink(ctx: InContext, input: Delivery): Promise<In
   );
   await saveTransfer(ctx.vault, t);
   return t;
+}
+
+/**
+ * Cancels a pay link nobody has paid yet. It can't be withdrawn from people who have it, so
+ * BNB sent to it anyway lands on its one-time address, which this vault can still sweep.
+ */
+export async function cancelPayLink(ctx: InContext, id: string): Promise<InTransfer> {
+  return withTransferLock(id, async () => {
+    const t = await loadTransfer(ctx.vault, id);
+    if (t?.direction !== "in" || !t.facts.payLink || t.step !== "requested") {
+      throw new Error("Only a pay link that is still waiting can be cancelled.");
+    }
+    const to = t.facts.oneTimeBscAddress as Address | undefined;
+    if (to && (await publicClient.getBalance({ address: to })) > 0n) {
+      throw new Error("BNB has already arrived for this link; it goes into the pool instead.");
+    }
+    const next = applyEvent(t, "link_cancelled", Date.now(), { note: "Pay link cancelled." });
+    await saveTransfer(ctx.vault, next);
+    return next;
+  });
 }
 
 /** The link a receiver shares, on this site. */
@@ -634,6 +666,15 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         detail: `Couldn't read the pool (${errorMessage(e)}). Trying again in ${duration(waitMs / 1000)}.`,
       };
     }
+    // A node that didn't answer in time: the step is run again, as after a reload.
+    if (transientNetworkError(e)) {
+      const waitMs = readRetryDelay(latest.id);
+      return {
+        transfer: latest,
+        waitMs,
+        detail: `Couldn't reach the network (${errorMessage(e)}). Trying again in ${duration(waitMs / 1000)}.`,
+      };
+    }
     return save(applyEvent(latest, "fail", Date.now(), { error: errorMessage(e) }));
   }
 }
@@ -866,9 +907,16 @@ async function releaseHold(
   }
   const attempts = t.facts.payoutAttempts ?? 0;
   let pending: InTransfer = t;
-  const agreed = t.facts.amountOut ? BigInt(t.facts.amountOut) : 0n;
+  // The amount agreed at the start, kept apart from each release's own quote, so a refunded
+  // release can't lower the floor for the next one.
+  const agreedText = t.facts.agreedOut ?? t.facts.amountOut;
+  const agreed = agreedText ? BigInt(agreedText) : 0n;
   const minOut =
-    agreed > 0n && holdFloorApplies(t.facts.payoutAt) ? holdInFloor(agreed) : undefined;
+    agreed > 0n
+      ? holdFloorApplies(t.facts.payoutAt)
+        ? holdInFloor(agreed)
+        : holdLateFloor(agreed)
+      : undefined;
   let sent;
   try {
     sent = await sendHeldZec({
@@ -909,6 +957,7 @@ async function releaseHold(
         payoutIntentHash: sent.intentHash,
         payoutAttempts: attempts + 1,
         amountOut: sent.amountOut.toString(),
+        ...(agreed > 0n ? { agreedOut: agreed.toString() } : {}),
       },
     }),
     { waitMs: 15 * SECOND, detail: "Release sent" },

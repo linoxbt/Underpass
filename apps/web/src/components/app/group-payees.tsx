@@ -1,11 +1,36 @@
 "use client";
 
-import type { InTransfer } from "@underpass/core";
-import { ExtLink } from "@/components/app/ui";
+import type { InTransfer, Transfer } from "@underpass/core";
+import { useState } from "react";
+import { ErrorNotice, ExtLink } from "@/components/app/ui";
+import { canCancelPayment, cancelPayment } from "@/lib/flows/group";
 import { bscTx, fmtBnb, fmtZec, short } from "@/lib/format";
+import type { Vault } from "@/lib/vault";
 
-/** Who a group payment pays, and how far each payment has got. */
-export function GroupPayees({ t }: { t: InTransfer }) {
+/**
+ * Who a group payment pays, and how far each payment has got. A person nothing was signed for
+ * yet can be skipped, so one payment 1Click won't make doesn't hold up the rest.
+ */
+export function GroupPayees({
+  t,
+  vault,
+  onChange,
+}: {
+  t: InTransfer;
+  vault: Vault;
+  onChange: (t: Transfer) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const live = t.step === "paying_group" || t.resumeStep === "paying_group";
+  const skip = (i: number) => {
+    setBusy(true);
+    setErr(null);
+    cancelPayment({ vault }, t.id, i)
+      .then(onChange)
+      .catch((e: unknown) => setErr(e))
+      .finally(() => setBusy(false));
+  };
   const group = t.facts.group ?? [];
   const usdt = t.facts.groupToken === "USDT";
   const amount = (wei: string) =>
@@ -33,11 +58,23 @@ export function GroupPayees({ t }: { t: InTransfer }) {
                   <span className="text-shield-light">paid</span>
                 )
               ) : p.status === "skipped" ? (
-                <span className="text-faint">paid by someone else</span>
+                <span className="text-faint">
+                  {p.cancelled ? "skipped" : "paid by someone else"}
+                </span>
               ) : p.status === "sent" ? (
                 <span className="text-dim">sending</span>
               ) : (
                 <span className="text-faint">waiting</span>
+              )}
+              {live && canCancelPayment(p) && (
+                <button
+                  type="button"
+                  className="ml-3 text-faint underline-offset-4 hover:text-fg hover:underline"
+                  disabled={busy}
+                  onClick={() => skip(i)}
+                >
+                  Skip
+                </button>
               )}
             </span>
           </li>
@@ -47,6 +84,11 @@ export function GroupPayees({ t }: { t: InTransfer }) {
         <p className="mt-2 text-xs text-dim">
           {fmtZec(t.facts.groupRest.amount, 8)} left over went back to your shielded address.
         </p>
+      )}
+      {err !== null && (
+        <div className="mt-2">
+          <ErrorNotice error={err} />
+        </div>
       )}
       <p className="mt-2 text-xs text-faint">
         Paid from NEAR&apos;s private shard.

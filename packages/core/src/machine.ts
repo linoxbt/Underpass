@@ -82,6 +82,8 @@ export const IN_STEPS = [
   "exited",
   "refunded",
   "swept",
+  // A pay link the receiver cancelled before it was paid. BNB sent to it anyway can be swept.
+  "cancelled",
   "failed",
 ] as const;
 export type InStep = (typeof IN_STEPS)[number];
@@ -116,6 +118,7 @@ export type OutEvent =
 
 export type InEvent =
   | "link_created"
+  | "link_cancelled"
   | "group_funded"
   | "pocket_funded"
   | "group_paid"
@@ -159,8 +162,9 @@ const OUT: Table<OutStep, OutEvent> = {
     exit_sent: "exiting",
     ragequit_sent: "ragequitting",
   },
-  // The parts go one by one; the user can still take what is left to a wallet of theirs.
-  splitting: { split_finished: "split", exit_sent: "exiting" },
+  // The parts go one by one; the user can still take what is left to a wallet of theirs, or
+  // back publicly (a ragequit of the rest), for example after the ASP withdraws its approval.
+  splitting: { split_finished: "split", exit_sent: "exiting", ragequit_sent: "ragequitting" },
   exiting: { exit_confirmed: "withdrawn", exit_failed: "gated" },
   quoting: { quote_accepted: "withdrawing", quote_expired: "gated" },
   withdrawing: { withdraw_confirmed: "swapping", withdraw_failed: "gated" },
@@ -184,7 +188,7 @@ const OUT: Table<OutStep, OutEvent> = {
 const IN: Table<InStep, InEvent> = {
   draft: { quote_accepted: "funding", link_created: "requested" },
   // The payer's quote and payment happen on their device; this side only sees the BNB land.
-  requested: { payment_received: "received" },
+  requested: { payment_received: "received", link_cancelled: "cancelled" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
   // With the hold, the ZEC waits in a private-shard account; a signed intent later swaps it
   // to BNB on the one-time address. A refunded release lands back in the account.
@@ -214,6 +218,7 @@ const IN: Table<InStep, InEvent> = {
   ragequitting: { ragequit_confirmed: "exited" },
   // A bridge-in ragequit can only return BNB to the one-time address; the user sweeps it out.
   exited: { swept: "swept" },
+  cancelled: { swept: "swept" },
   failed: { swept: "swept" },
 };
 
@@ -230,7 +235,14 @@ export const OUT_TERMINAL: readonly OutStep[] = [
   "refunded",
   "swept",
 ];
-export const IN_TERMINAL: readonly InStep[] = ["withdrawn", "paid", "exited", "refunded", "swept"];
+export const IN_TERMINAL: readonly InStep[] = [
+  "withdrawn",
+  "paid",
+  "exited",
+  "refunded",
+  "swept",
+  "cancelled",
+];
 
 /** Steps that wait for the user, not for the background runner. */
 export const WAITS_FOR_USER: readonly (OutStep | InStep)[] = [
@@ -270,6 +282,9 @@ export function needsSweep(t: Transfer): boolean {
   if (t.step === "failed") {
     return (
       Boolean(t.facts.oneTimeBscAddress) &&
+      // A bridge in that reached the pool has a note there: sweeping would end the transfer
+      // and lose track of it. Its one-time address keeps only gas for a later ragequit.
+      !(t.direction === "in" && (t.facts.depositTx || t.facts.noteCommitment)) &&
       t.resumeStep !== "holding" &&
       t.resumeStep !== "paying_out" &&
       t.resumeStep !== "paying_group" &&
@@ -287,7 +302,9 @@ export function needsSweep(t: Transfer): boolean {
       )
     );
   }
-  return t.direction === "out" ? t.step === "refunded" : t.step === "exited";
+  return t.direction === "out"
+    ? t.step === "refunded"
+    : t.step === "exited" || t.step === "cancelled";
 }
 
 /**
@@ -322,6 +339,15 @@ export type TransferFacts = {
   pocketClosing?: boolean;
   /** Pay a group: the leftover ZEC's return, once everyone is paid. */
   groupRest?: GroupRest;
+  /**
+   * ZEC left in the private account when a group or Pocket ended: too little to send back
+   * economically, or a return that kept being refunded. The one-time key recovers it.
+   */
+  groupLeft?: string;
+  /** How many times 1Click refunded the leftover return; the next quote carries it on. */
+  groupRestAttempts?: number;
+  /** Extra BNB moved off a bridge in's one-time address after its deposit (see sweepExtra). */
+  extraSweepTx?: string;
   amountIn?: string;
   amountOut?: string;
   poolLabel?: string;
@@ -335,6 +361,10 @@ export type TransferFacts = {
   zcashTx?: string;
   /** Bridge in made as a pay link: someone else pays the ZEC through the link. */
   payLink?: boolean;
+  /** A held bridge in: the BNB agreed at the start, which every release's floor is taken from. */
+  agreedOut?: string;
+  /** A pay link a Pocket made to pay itself into the pool: the id of that Pocket. */
+  pocketOf?: string;
   /** Bridge in: epoch ms the wallet was asked to pay, saved first so a reload can't pay twice. */
   fundingRequestedAt?: number;
   /** 1Click saw less ZEC than quoted; it refunds that after the deadline. */
@@ -635,5 +665,6 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   exited: "Exited the pool",
   refunded: "Refunded",
   swept: "Recovered from the one-time address",
+  cancelled: "Pay link cancelled",
   failed: "Needs attention",
 };
