@@ -67,13 +67,13 @@ const ROWS = [
     "browser_pocket_transparent_inputs",
     "Dec 23",
     "Transparent inputs of that payment, which an explorer would show as the payer",
-    (c) => n(c.value),
+    (c) => `${n(c.value)}: paid from the shielded pool`,
     (c) => `${link("Zcash transaction", zec(POCKET_ZEC))} · ${rec(c.file)}`,
   ],
   [
     "browser_hold_in_paid",
     "Dec 23",
-    "Paid the same way: ZEC 1Click took for a bridge in held on NEAR's private shard, released later as 0.02 BNB into the pool",
+    "Paid the same way: ZEC 1Click took for a bridge in (ZEC → BNB), held on NEAR's private shard for a random 2–12 h before it pays 0.02 BNB into the pool",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(HOLD_ZEC))} · ${rec(c.file)}`,
   ],
@@ -81,7 +81,7 @@ const ROWS = [
     "browser_hold_in_transparent_inputs",
     "Dec 23",
     "Transparent inputs of that payment",
-    (c) => n(c.value),
+    (c) => `${n(c.value)}: paid from the shielded pool`,
     (c) => `${link("Zcash transaction", zec(HOLD_ZEC))} · ${rec(c.file)}`,
   ],
   [
@@ -262,7 +262,7 @@ const HEADLINE = [
     "browser_pocket_transparent_inputs",
     "Dec 23",
     "Transparent inputs of that Zcash payment, which an explorer would show as the payer",
-    (c) => n(c.value),
+    (c) => `${n(c.value)}: paid from the shielded pool`,
     () => `${link("Zcash transaction", zec(POCKET_ZEC))} · ${link("screens", SCREENS)}`,
   ],
   [

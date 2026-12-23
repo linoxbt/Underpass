@@ -118,7 +118,7 @@ export default function Landing() {
       <Section
         id="what"
         label="What Underpass does"
-        title="One bridge. Three steps."
+        title="One pass. Three steps."
         sub="Break the link between your BNB Chain wallet and your Zcash wallet, without trusting a server."
         align="left"
       >

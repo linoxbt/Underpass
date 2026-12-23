@@ -125,33 +125,22 @@ function Bridge() {
   const [inRate, setInRate] = useState<{ zats: bigint; wei: bigint } | null>(null);
   const [recipient, setRecipient] = useState("");
   const [hold, setHold] = useState(false);
-  const [fast, setFast] = useState(false);
+  // Fast privacy and split payouts stay in the flows but are not offered on the card.
+  const [fast] = useState(false);
   /** Bridge out in parts: how many, and the shielded addresses after the first. */
-  const [split, setSplit] = useState(false);
+  const [split] = useState(false);
   // Bridge in by pay link: someone else pays the ZEC, so this side needs no Zcash wallet.
   const [byLinkChoice, setByLink] = useState(false);
   // Bridge in to a Pocket: the ZEC stays on NEAR's private shard until the user spends it.
   const [pocketChoice, setPocket] = useState(false);
   const [parts, setParts] = useState(3);
-  /** Pay links, splits, the delay and Fast privacy sit behind this; closing it turns them off. */
-  const [advancedChoice, setAdvanced] = useState(false);
-  const advanced = advancedChoice || split || byLinkChoice || hold || fast;
-  const toggleAdvanced = () => {
-    if (advanced) {
-      setAdvanced(false);
-      setSplit(false);
-      setByLink(false);
-      setHold(false);
-      setFast(false);
-    } else setAdvanced(true);
-  };
   const [moreTo, setMoreTo] = useState<string[]>([]);
   const poolNumbers = usePoolNumbers();
   /** Bridge in without NoirWallet: refunds go to a pasted shielded address. */
   const [refundTo, setRefundTo] = useState("");
   /** Bridge in: exit the note privately to this address on its own. */
   const [deliverTo, setDeliverTo] = useState("");
-  const [asUsdt, setAsUsdt] = useState(false);
+  const [asUsdt] = useState(false);
   /** Bridge out paid in USDT instead of BNB. */
   const [payUsdt, setPayUsdt] = useState(false);
   const usdtBal = useReadContract({
@@ -571,7 +560,7 @@ function Bridge() {
         }}
         className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none placeholder:text-faint"
       />
-      {side === "From" && usdtOffered ? (
+      {side === "From" && usdtOffered && (payUsdt || (usdtBal.data ?? 0n) > 0n) ? (
         <div role="group" aria-label="Pay with" className="flex shrink-0 gap-1">
           {(["BNB", "USDT"] as const).map((tk) => (
             <button
@@ -703,29 +692,6 @@ function Bridge() {
                   Pocket
                 </button>
               )}
-              <button
-                type="button"
-                onClick={toggleAdvanced}
-                aria-expanded={advanced}
-                className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${advanced ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
-              >
-                Advanced
-              </button>
-            </div>
-          </div>
-          {advanced && (
-            <div className="flex flex-wrap gap-1.5 px-3 pb-3" role="group" aria-label="Advanced">
-              {dir === "out" && !usdtIn && (
-                <button
-                  type="button"
-                  onClick={() => setSplit((x) => !x)}
-                  aria-pressed={split}
-                  title="Pay out in parts to up to five of your shielded addresses"
-                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${split ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
-                >
-                  Split
-                </button>
-              )}
               {dir === "in" && (
                 <button
                   type="button"
@@ -753,7 +719,7 @@ function Bridge() {
                 </button>
               )}
             </div>
-          )}
+          </div>
 
           {dir === "out" ? bnbPanel("From") : zecPanel("From")}
 
@@ -802,21 +768,6 @@ function Bridge() {
                       className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
                     />
                   </label>
-                  {network.privacyPools?.usdt && (
-                    <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
-                      {(["BNB", "USDT"] as const).map((tk) => (
-                        <button
-                          key={tk}
-                          type="button"
-                          aria-pressed={(tk === "USDT") === asUsdt}
-                          onClick={() => setAsUsdt(tk === "USDT")}
-                          className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
-                        >
-                          {tk}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
               {byLink && (
@@ -916,10 +867,7 @@ function Bridge() {
                   }
                 />
                 {usdtIn && <Line k="Pool" v="ppUSDT · earns Aave yield while it waits" />}
-                <Line
-                  k="Privacy"
-                  v={advanced ? <PrivacyChoice fast={fast} onChange={setFast} /> : "Full"}
-                />
+                <Line k="Privacy" v="Full" />
                 {splitOn && (
                   <Line
                     k="Parts"
@@ -1016,10 +964,7 @@ function Bridge() {
                 />
                 {delivery.address && (
                   <>
-                    <Line
-                      k="Privacy"
-                      v={advanced ? <PrivacyChoice fast={fast} onChange={setFast} /> : "Full"}
-                    />
+                    <Line k="Privacy" v="Full" />
                     <Line k="Ready in" v={readyIn(fast, poolNumbers?.bnb.gateWait)} />
                   </>
                 )}
@@ -1357,50 +1302,6 @@ function readyIn(fast: boolean, gateWait: number | null | undefined): string {
   if (fast) return "after the pool check";
   if (gateWait === undefined) return "—";
   return gateWait === null ? "quiet pool, no estimate" : `~${duration(gateWait)}`;
-}
-
-/** Full privacy (wait for the crowd) or Fast (go once the ASP approves). */
-function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolean) => void }) {
-  const opt = (on: boolean, label: string, title: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={fast === on}
-      tabIndex={fast === on ? 0 : -1}
-      title={title}
-      onClick={() => onChange(on)}
-      className={`rounded-full px-2.5 py-0.5 transition-colors ${
-        fast === on
-          ? on
-            ? "bg-ember/20 text-ember-light"
-            : "bg-shield/20 text-shield-light"
-          : "text-faint hover:text-dim"
-      }`}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <span
-      role="radiogroup"
-      aria-label="Privacy"
-      className="inline-flex rounded-full border border-line p-0.5 text-xs"
-      onKeyDown={(e) => {
-        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-        e.preventDefault();
-        onChange(!fast);
-        const radios = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-        radios[fast ? 0 : 1]?.focus();
-      }}
-    >
-      {opt(
-        false,
-        "Full",
-        "Wait for more deposits and 24 hours, so the payout hides in a bigger crowd",
-      )}
-      {opt(true, "Fast", "Go once the pool check passes; fewer deposits to hide among")}
-    </span>
-  );
 }
 
 function Line({ k, v }: { k: string; v: ReactNode }) {
