@@ -49,6 +49,7 @@ No install, no key, no wallet.
 <!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
 - **Not shown yet:** the throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet: its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.
 - **Not shown yet:** a pay link paid in shielded ZEC from NoirWallet lands as a fresh Privacy Pools note on BNB Chain: pay links are built and unit-tested, but no link has been paid with real funds yet.
+- **Not shown yet:** one shielded ZEC payment from NoirWallet pays three people exact USDT amounts on BNB Chain from NEAR's private shard: Pay people is built and unit-tested; the funded run with three throwaway payees has not happened yet.
 <!-- unverified:end -->
 <!-- prettier-ignore-end -->
 
@@ -108,6 +109,13 @@ The full list is in [docs/limits.md](docs/limits.md).
 2. NoirWallet pays the quote from its shielded balance. The app records the request before the wallet opens, so if the page reloads mid-payment it looks for the ZEC at 1Click instead of offering to pay again. A payment it didn't see, made before a reload or from another wallet, is picked up the same way.
 3. The one-time key derives a one-time Privacy Pools account and deposits the BNB into the pool. If gas has risen since the quote, it deposits slightly less rather than fail, and never less than the pool minimum.
 4. After the ASP approves it, **Private exit** has the relayer withdraw the note to any address you name, once the same anonymity wait is over.
+
+**Pay people (one shielded payment, several exact payouts)**
+
+1. 1Click quotes each person's exact payout (`EXACT_OUTPUT`, BNB or USDT on BNB Chain) from a Confidential Intents account owned by a fresh one-time key, and the app adds 3% for the rate to move.
+2. NoirWallet pays that sum once, from the shielded balance, into the account on NEAR's private shard.
+3. For each person, the one-time key signs one intent that funds their payout; the browser checks the intent moves at most the held ZEC, only to that quote. Each person is paid by a 1Click solver, so none sees the payer or the others.
+4. Leftover ZEC goes back to the payer's shielded address.
 
 **Pay link (someone else pays the ZEC)**
 

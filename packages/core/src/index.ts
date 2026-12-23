@@ -19,3 +19,4 @@ export * from "./exit-recipient";
 export * from "./receipt";
 export * from "./notify";
 export * from "./paylink";
+export * from "./group";

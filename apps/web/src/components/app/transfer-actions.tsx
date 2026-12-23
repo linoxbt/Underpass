@@ -36,6 +36,7 @@ import { withTransferLock } from "@/lib/locks";
 import { sweepOneTime } from "@/lib/flows/sweep";
 import { loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { SplitParts } from "@/components/app/split-parts";
+import { GroupPayees } from "@/components/app/group-payees";
 import { PayLinkShare } from "@/components/app/pay-link";
 import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
@@ -806,11 +807,13 @@ export function TransferActions({ t }: { t: Transfer }) {
         Proving… {provingSecs}s · usually under a minute
       </p>
     ) : null;
-  if (!body && !provingNote) return null;
+  const payees = t.direction === "in" && t.facts.group ? <GroupPayees t={t as InTransfer} /> : null;
+  if (!body && !provingNote && !payees) return null;
   return (
     <div className="mt-8 border-t border-line pt-6">
       {provingNote}
       {body}
+      {payees}
       {info && <p className="mt-3 text-sm text-dim">{info}</p>}
       {err && (
         <div className="mt-3">

@@ -1,3 +1,4 @@
+import type { GroupPayee, GroupRest, GroupToken } from "./group";
 import type { Direction, TransferId } from "./bridge";
 import type { Network } from "./network";
 import type { SplitPart } from "./split";
@@ -64,12 +65,15 @@ export const IN_STEPS = [
   "swapping",
   "holding",
   "paying_out",
+  // Pay a group: the ZEC waits in a private-shard account and pays each person from there.
+  "paying_group",
   "received",
   "depositing",
   "awaiting_asp",
   "in_pool",
   "exiting",
   "withdrawn",
+  "paid",
   "rejected",
   "ragequitting",
   "exited",
@@ -109,6 +113,8 @@ export type OutEvent =
 
 export type InEvent =
   | "link_created"
+  | "group_funded"
+  | "group_paid"
   | "payment_received"
   | "quote_accepted"
   | "quote_expired"
@@ -178,9 +184,16 @@ const IN: Table<InStep, InEvent> = {
   funding: { zec_sent: "swapping", quote_expired: "draft" },
   // With the hold, the ZEC waits in a private-shard account; a signed intent later swaps it
   // to BNB on the one-time address. A refunded release lands back in the account.
-  swapping: { swap_succeeded: "received", swap_to_hold: "holding", swap_refunded: "refunded" },
+  swapping: {
+    swap_succeeded: "received",
+    swap_to_hold: "holding",
+    group_funded: "paying_group",
+    swap_refunded: "refunded",
+  },
   holding: { payout_sent: "paying_out" },
   paying_out: { payout_succeeded: "received", payout_refunded: "holding" },
+  // Each person is paid by a signed intent from the private account; the facts track who.
+  paying_group: { group_paid: "paid" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: {
@@ -210,7 +223,7 @@ export const OUT_TERMINAL: readonly OutStep[] = [
   "refunded",
   "swept",
 ];
-export const IN_TERMINAL: readonly InStep[] = ["withdrawn", "exited", "refunded", "swept"];
+export const IN_TERMINAL: readonly InStep[] = ["withdrawn", "paid", "exited", "refunded", "swept"];
 
 /** Steps that wait for the user, not for the background runner. */
 export const WAITS_FOR_USER: readonly (OutStep | InStep)[] = [
@@ -252,6 +265,7 @@ export function needsSweep(t: Transfer): boolean {
       Boolean(t.facts.oneTimeBscAddress) &&
       t.resumeStep !== "holding" &&
       t.resumeStep !== "paying_out" &&
+      t.resumeStep !== "paying_group" &&
       // The forward went out and 1Click may still pay or refund: sweeping would end the
       // transfer and nobody would watch for that refund. Retrying tracks it; a refund then
       // offers the sweep.
@@ -288,6 +302,14 @@ export function attention(t: Transfer): Attention {
 
 /** Hashes, addresses and amounts gathered along the way. Amounts are base-unit strings. */
 export type TransferFacts = {
+  /** Pay a group: each person, in order, and how far their payment has got. */
+  group?: GroupPayee[];
+  /** Pay a group: what they are paid in. */
+  groupToken?: GroupToken;
+  /** Pay a group: the payer's shielded address, where ZEC left over goes back. */
+  groupRestTo?: string;
+  /** Pay a group: the leftover ZEC's return, once everyone is paid. */
+  groupRest?: GroupRest;
   amountIn?: string;
   amountOut?: string;
   poolLabel?: string;
@@ -480,6 +502,14 @@ export function createTransfer<D extends Direction>(
  */
 export function retryTransfer<T extends Transfer>(t: T, now = Date.now()): T {
   const next = applyEvent<Transfer>(t, "retry", now) as T;
+  if (next.step === "paying_group" && next.facts.group) {
+    const group = next.facts.group.map((p) => {
+      const fresh = { ...p };
+      delete fresh.attempts;
+      return fresh;
+    });
+    return { ...next, facts: { ...next.facts, group } };
+  }
   if (next.step !== "holding" && next.step !== "paying_out") return next;
   const facts = { ...next.facts };
   delete facts.payoutAttempts;
@@ -578,6 +608,8 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   swapping: "Swapping through NEAR Intents",
   holding: "Held on the private shard",
   paying_out: "Releasing from the private shard",
+  paying_group: "Paying people from the private shard",
+  paid: "Paid",
   delivered: "Delivered",
   funding: "Waiting for your ZEC",
   requested: "Waiting for payment",

@@ -62,9 +62,15 @@ const IN_TABLE: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   draft: { quote_accepted: "funding", link_created: "requested" },
   requested: { payment_received: "received" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
-  swapping: { swap_succeeded: "received", swap_to_hold: "holding", swap_refunded: "refunded" },
+  swapping: {
+    swap_succeeded: "received",
+    swap_to_hold: "holding",
+    group_funded: "paying_group",
+    swap_refunded: "refunded",
+  },
   holding: { payout_sent: "paying_out" },
   paying_out: { payout_succeeded: "received", payout_refunded: "holding" },
+  paying_group: { group_paid: "paid" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: {
@@ -75,6 +81,7 @@ const IN_TABLE: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   in_pool: { exit_sent: "exiting", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
   exiting: { exit_confirmed: "withdrawn", exit_failed: "in_pool" },
   withdrawn: {},
+  paid: {},
   rejected: { ragequit_sent: "ragequitting" },
   ragequitting: { ragequit_confirmed: "exited" },
   exited: { swept: "swept" },
@@ -109,6 +116,8 @@ const OUT_EVENTS: readonly OutEvent[] = [
 
 const IN_EVENTS: readonly InEvent[] = [
   "link_created",
+  "group_funded",
+  "group_paid",
   "payment_received",
   "quote_accepted",
   "quote_expired",

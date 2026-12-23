@@ -28,6 +28,7 @@ import { formatEther, getAddress, hexToBigInt, type Address, type Hex } from "vi
 import { swapLimitWei } from "../relayer-details";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { exitKnown, exitNote, gateFor, trackExit } from "./exit";
+import { payGroup } from "./group";
 import {
   HoldBelowFloor,
   holdFloorApplies,
@@ -537,6 +538,14 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         switch (swapOutcome(status)) {
           case "success": {
             if (!t.facts.holdAccount) return save(applyEvent(t, "swap_succeeded", Date.now()));
+            // Pay a group: no wait, everyone is paid from the account straight away.
+            if (t.facts.group) {
+              return save(
+                applyEvent(t, "group_funded", Date.now(), {
+                  note: "The ZEC is in the private account; paying everyone.",
+                }),
+              );
+            }
             const now = Date.now();
             return save(
               applyEvent(t, "swap_to_hold", now, {
@@ -564,6 +573,9 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
 
       case "paying_out":
         return await trackRelease(t, save);
+
+      case "paying_group":
+        return await payGroup(ctx, t, save);
 
       case "received":
       case "depositing":

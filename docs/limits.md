@@ -10,7 +10,7 @@ What Underpass has not shown, what is simulated, and what it does not claim. Eve
 - **The payout amount on Zcash.** Blockchair shows 1427297 zats entering the shielded pool in the payout transaction; 1Click reports 1415297 delivered. The difference stays inside the shielded part, which no explorer can read.
 - **The Dec 22 NEAR and Zcash records show that the transactions exist, not what is hidden inside them.** `pnpm verify` confirms the four NEAR transactions succeeded and that the Zcash payout moved 0.01040171 ZEC into the shielded pool. The amounts inside a confidential intent and the Zcash recipient are not public, so no explorer can confirm them. The run had first recorded 0.01028171 ZEC, which was the quote's estimate, not the amount paid.
 - **That run skipped the pool.** It sent BNB from a one-time wallet straight into 1Click, so it proves the NEAR and Zcash legs, not the unlinking. It is the baseline in `evidence/baseline/`.
-- **Bridge in (ZEC → BNB) with funds,** pay links, USDT pay-in and payout, split withdrawals and private exit: built and unit-tested, never run with real funds.
+- **Bridge in (ZEC → BNB) with funds,** pay links, Pay people, USDT pay-in and payout, split withdrawals and private exit: built and unit-tested, never run with real funds.
 - **The chain test on a mainnet fork** (`tests/chain/fork-deposit-ragequit.cjs`) did not pass in this round: on Dec 23, 2026, NEAR Intents' 1Click service was not quoting any pair, so the app never reached the deposit step (`evidence/runs/*-chain-fork-FAIL.json`). 1Click was quoting again by 10:19 UTC, but the test has not been rerun: it needs anvil to fork BNB Chain, which this build environment lacks.
 
 ## Simulated or mocked

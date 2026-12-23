@@ -633,6 +633,15 @@ function Bridge() {
                   Pay link
                 </button>
               )}
+              {dir === "in" && (
+                <Link
+                  href="/app/send"
+                  title="Pay up to 5 people on BNB Chain from shielded ZEC"
+                  className="rounded-full border border-line px-3 py-1 font-mono text-[0.68rem] tracking-wider text-faint uppercase transition-colors hover:text-dim"
+                >
+                  Pay people
+                </Link>
+              )}
               {holdAvailable && !byLink && (
                 <button
                   type="button"

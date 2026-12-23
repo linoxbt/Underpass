@@ -164,6 +164,31 @@ export function holdPayoutQuote(
 }
 
 /**
+ * Pay a group: pay one person exactly `amountOut` (BNB or USDT, 18 decimals) on BNB Chain
+ * from ZEC already in the payer's Confidential Intents account. EXACT_OUTPUT, so the payee
+ * gets the amount asked; a refund lands back in the account and the payment can be retried.
+ */
+export function groupPayoutQuote(
+  p: Common & { amountOut: bigint; token: "BNB" | "USDT"; account: string; recipient: string },
+): QuoteBody {
+  return {
+    dry: p.dry,
+    swapType: "EXACT_OUTPUT",
+    slippageTolerance: p.slippageBps ?? DEFAULT_SLIPPAGE_BPS,
+    originAsset: ONE_CLICK_ASSETS.zec,
+    depositType: "CONFIDENTIAL_INTENTS",
+    destinationAsset: p.token === "USDT" ? ONE_CLICK_ASSETS.usdtBsc : ONE_CLICK_ASSETS.bnb,
+    amount: p.amountOut.toString(),
+    refundTo: p.account,
+    refundType: "CONFIDENTIAL_INTENTS",
+    recipient: p.recipient,
+    recipientType: "DESTINATION_CHAIN",
+    deadline: new Date(p.now + QUOTE_DEADLINE_MS).toISOString(),
+    confidentiality: DEFAULT_CONFIDENTIALITY,
+  };
+}
+
+/**
  * The floor a held payout must clear, in zatoshis: 1Click's ZEC withdrawal fee. The recorded
  * quote fixture shows 32,000 zat (`withdrawFee`); the larger 64,000 (0.00064 ZEC) is kept as
  * a margin, since the fee is quoted live and can change.

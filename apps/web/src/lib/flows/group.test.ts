@@ -1,0 +1,277 @@
+/**
+ * Pay a group: one shielded payment into a private-shard account, then each person is paid
+ * an exact amount on BNB Chain from it, one signed intent each, and the leftover ZEC goes
+ * back to the payer's shielded address.
+ */
+import {
+  ONE_CLICK_ASSETS,
+  confidentialAccountId,
+  groupFundAmount,
+  type InTransfer,
+} from "@underpass/core";
+import type { Address } from "viem";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import ua from "../../../../../packages/core/src/fixtures/zcash-keys-ua-pair.json";
+
+const OWNER = "0x00000000000000000000000000000000000000aa" as Address;
+const A = "0x45871699c502aAcde4B3F83B51023c364cB7B07F";
+const B = "0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74";
+const E17 = 10n ** 17n;
+
+const world = {
+  quotes: [] as Record<string, string | boolean>[],
+  status: new Map<string, string>(),
+  intentAmount: new Map<string, bigint>(),
+  held: 0n,
+  submitted: 0,
+  perPayout: 500_000n,
+};
+
+vi.mock("../env", async (orig) => {
+  const actual = await orig<typeof import("../env")>();
+  return { env: { ...actual.env, NEXT_PUBLIC_ENABLE_HOLD: true } };
+});
+vi.mock("../network", async () => {
+  const { getNetworkConfig } = await import("@underpass/core");
+  return { network: getNetworkConfig("mainnet") };
+});
+vi.mock("../confidential", () => ({ readHeldZec: () => Promise.resolve(world.held) }));
+vi.mock("../oneclick", async (orig) => {
+  const actual = await orig<typeof import("../oneclick")>();
+  return {
+    ...actual,
+    getQuote: (body: Record<string, string | boolean>) => {
+      world.quotes.push(body);
+      const depositAddress = `deposit-${String(world.quotes.length)}`;
+      const amountIn =
+        body.swapType === "EXACT_OUTPUT" ? world.perPayout : BigInt(body.amount as string);
+      world.intentAmount.set(depositAddress, amountIn);
+      return Promise.resolve({
+        depositAddress,
+        amountIn,
+        amountOut: BigInt(body.amount as string),
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+        seconds: 60,
+      });
+    },
+    getStatus: (deposit: string) =>
+      Promise.resolve({
+        status: world.status.get(deposit) ?? "PENDING_DEPOSIT",
+        payoutTxHash: world.status.get(deposit) === "SUCCESS" ? `0xpaid-${deposit}` : undefined,
+      }),
+    generatePayoutIntent: (depositAddress: string, account: string) =>
+      Promise.resolve(
+        JSON.stringify({
+          verifying_contract: "intents.far",
+          signer_id: account,
+          deadline: new Date(Date.now() + 600_000).toISOString(),
+          nonce: "n",
+          intents: [
+            {
+              intent: "transfer",
+              receiver_id: depositAddress,
+              tokens: {
+                [ONE_CLICK_ASSETS.zec]: (world.intentAmount.get(depositAddress) ?? 0n).toString(),
+              },
+            },
+          ],
+        }),
+      ),
+    submitPayoutIntent: () => {
+      world.submitted++;
+      return Promise.resolve(`intent-${String(world.submitted)}`);
+    },
+  };
+});
+
+const { startGroupPay, quoteGroup } = await import("./group");
+const { advanceBridgeIn } = await import("./in");
+const { loadOneTimeKey, saveTransfer } = await import("../transfers");
+type Vault = import("../vault").Vault;
+
+function memoryVault(): Vault {
+  const m = new Map<string, unknown>();
+  return {
+    owner: OWNER,
+    put: (n: string, v: unknown) => Promise.resolve(void m.set(n, structuredClone(v))),
+    get: (n: string) => Promise.resolve(structuredClone(m.get(n))),
+    list: (p: string) => Promise.resolve([...m.keys()].filter((k) => k.startsWith(p))),
+    delete: (n: string) => Promise.resolve(void m.delete(n)),
+  } as unknown as Vault;
+}
+
+let vault: Vault;
+beforeEach(() => {
+  vault = memoryVault();
+  world.quotes = [];
+  world.status = new Map();
+  world.intentAmount = new Map();
+  world.held = 0n;
+  world.submitted = 0;
+  world.perPayout = 500_000n;
+});
+
+const zcash = { shieldedAddress: ua.full, transparentAddress: null };
+const payees = [
+  { to: A, amount: 3n * E17 },
+  { to: B.toLowerCase(), amount: 35n * 10n ** 16n },
+];
+
+async function run(t: InTransfer, times = 1): Promise<InTransfer> {
+  let cur = t;
+  for (let i = 0; i < times; i++) cur = (await advanceBridgeIn({ vault }, cur)).transfer;
+  return cur;
+}
+
+/** Starts a group of two and takes it to paying_group with the ZEC in the account. */
+async function funded(): Promise<InTransfer> {
+  const t0 = await startGroupPay({ vault }, { payees, token: "USDT", zcash });
+  world.status.set(t0.facts.oneClickDepositAddress ?? "", "PROCESSING");
+  let t = await run(t0); // funding → swapping
+  world.status.set(t0.facts.oneClickDepositAddress ?? "", "SUCCESS");
+  t = await run(t); // swapping → paying_group
+  world.held = groupFundAmount(2n * world.perPayout);
+  return t;
+}
+
+describe("pay a group", () => {
+  it("quotes each exact payout from a private account and funds the sum plus 3%", async () => {
+    const { perPerson, total } = await quoteGroup({ payees, token: "USDT" });
+    expect(perPerson).toEqual([500_000n, 500_000n]);
+    expect(total).toBe(groupFundAmount(1_000_000n));
+    for (const q of world.quotes) {
+      expect(q).toMatchObject({
+        dry: true,
+        swapType: "EXACT_OUTPUT",
+        depositType: "CONFIDENTIAL_INTENTS",
+        destinationAsset: ONE_CLICK_ASSETS.usdtBsc,
+      });
+    }
+  });
+
+  it("starts with one shielded payment into the one-time key's private account", async () => {
+    const t = await startGroupPay({ vault }, { payees, token: "USDT", zcash });
+    const key = await loadOneTimeKey(vault, t.id);
+    const fund = world.quotes.at(-1);
+    expect(fund).toMatchObject({
+      dry: false,
+      originAsset: ONE_CLICK_ASSETS.zec,
+      destinationAsset: ONE_CLICK_ASSETS.zec,
+      recipientType: "CONFIDENTIAL_INTENTS",
+      recipient: confidentialAccountId(key?.address as Address),
+      amount: groupFundAmount(1_000_000n).toString(),
+    });
+    expect(t.step).toBe("funding");
+    expect(t.facts.group?.map((p) => [p.to, p.amount, p.status])).toEqual([
+      [A, "300000000000000000", "pending"],
+      [B, "350000000000000000", "pending"],
+    ]);
+    expect(t.facts.groupToken).toBe("USDT");
+    expect(t.facts.groupRestTo).toBeTruthy();
+    expect(t.facts.oneTimeBscAddress).toBeUndefined();
+  });
+
+  it("refuses a bad group before quoting anything", async () => {
+    await expect(
+      startGroupPay(
+        { vault },
+        {
+          payees: [
+            { to: A, amount: 1n },
+            { to: A, amount: 2n },
+          ],
+          token: "BNB",
+          zcash,
+        },
+      ),
+    ).rejects.toThrow(/already in the list/);
+    expect(world.quotes).toHaveLength(0);
+  });
+
+  it("pays each person exactly, one intent each, then returns the rest and finishes", async () => {
+    let t = await funded();
+    expect(t.step).toBe("paying_group");
+
+    t = await run(t); // person 1: quote, sign, submit
+    expect(t.facts.group?.[0]?.status).toBe("sent");
+    expect(world.submitted).toBe(1);
+    const payout1 = world.quotes.at(-1);
+    expect(payout1).toMatchObject({
+      dry: false,
+      swapType: "EXACT_OUTPUT",
+      amount: "300000000000000000",
+      recipient: A,
+      refundType: "CONFIDENTIAL_INTENTS",
+    });
+    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    expect(t.facts.group?.[0]?.status).toBe("paid");
+    expect(t.facts.group?.[0]?.payoutTx).toMatch(/^0xpaid-/);
+
+    world.held -= world.perPayout;
+    t = await run(t); // person 2
+    expect(world.submitted).toBe(2);
+    world.status.set(t.facts.group?.[1]?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    expect(t.facts.group?.[1]?.status).toBe("paid");
+
+    world.held -= world.perPayout; // the margin is left: 30,000 zat, below the return floor
+    t = await run(t);
+    expect(t.step).toBe("paid");
+    expect(t.history.at(-1)?.note).toMatch(/stays in the private account/);
+  });
+
+  it("sends a worthwhile leftover back to the payer's shielded address", async () => {
+    let t = await funded();
+    const everyonePaid = (t.facts.group ?? []).map((p) => ({ ...p, status: "paid" as const }));
+    t = { ...t, facts: { ...t.facts, group: everyonePaid } };
+    await saveTransfer(vault, t);
+    world.held = 1_000_000n;
+    t = await run(t);
+    expect(t.facts.groupRest?.status).toBe("sent");
+    expect(world.quotes.at(-1)).toMatchObject({
+      destinationAsset: ONE_CLICK_ASSETS.zec,
+      amount: "1000000",
+      recipient: t.facts.groupRestTo,
+    });
+    world.status.set(t.facts.groupRest?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    expect(t.step).toBe("paid");
+    expect(t.facts.groupRest?.status).toBe("paid");
+  });
+
+  it("re-quotes a refunded payment, counting the attempt", async () => {
+    let t = await funded();
+    t = await run(t);
+    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "REFUNDED");
+    t = await run(t);
+    expect(t.facts.group?.[0]).toMatchObject({ status: "pending", attempts: 1 });
+    expect(t.facts.group?.[0]?.depositAddress).toBeUndefined();
+    t = await run(t);
+    expect(t.facts.group?.[0]?.status).toBe("sent");
+    expect(world.submitted).toBe(2);
+  });
+
+  it("waits, signing nothing, when the account can't cover the next payment", async () => {
+    let t = await funded();
+    world.held = world.perPayout - 1n;
+    const r = await advanceBridgeIn({ vault }, t);
+    t = r.transfer;
+    expect(world.submitted).toBe(0);
+    expect(t.facts.group?.[0]?.status).toBe("pending");
+    expect(r.detail).toMatch(/Waiting for the rate/);
+  });
+
+  it("after a reload, tracks a quoted payment already in flight instead of paying twice", async () => {
+    let t = await funded();
+    const group = (t.facts.group ?? []).map((p, i) =>
+      i === 0 ? { ...p, depositAddress: "deposit-lost", quotedAt: Date.now() } : p,
+    );
+    t = { ...t, facts: { ...t.facts, group } };
+    await saveTransfer(vault, t);
+    world.status.set("deposit-lost", "PROCESSING");
+    t = await run(t);
+    expect(t.facts.group?.[0]?.status).toBe("sent");
+    expect(world.submitted).toBe(0);
+  });
+});
