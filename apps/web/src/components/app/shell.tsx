@@ -9,6 +9,7 @@ import { WalletButtons } from "./wallets";
 
 export const APP_PAGES = [
   { href: "/app/bridge", label: "Keep" },
+  { href: "/app/send", label: "Spend" },
   { href: "/app/activity", label: "Activity" },
   { href: "/app/trace", label: "Check the trail" },
   { href: "/app/settings", label: "Settings" },
