@@ -181,9 +181,9 @@ export default function SendPage() {
 
   return (
     <>
-      <PageHead title="Pay people" />
+      <PageHead title="Pay" />
       <p className="mb-6 max-w-xl text-dim">
-        Up to {String(MAX_GROUP_PAYEES)} people on BNB Chain, one NoirWallet approval.
+        Up to {String(MAX_GROUP_PAYEES)} people or invoices on BNB Chain, one NoirWallet approval.
       </p>
 
       <Card>

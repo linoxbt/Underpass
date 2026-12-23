@@ -9,7 +9,7 @@ Someone who holds shielded ZEC and owes people on BNB Chain: a team paid in USDT
 ## Pay
 
 <ol class="steps">
-<li>Choose the <strong>Pay people</strong> chip on the Bridge page when it reads <em>From Zcash</em>.</li>
+<li>Open <strong>Pay</strong> from the menu.</li>
 <li>Choose <strong>USDT</strong> or <strong>BNB</strong>, and add up to five addresses with the exact amount each gets. Or paste a freelancer's <a href="#pay-invoices">pay link</a> in place of an address.</li>
 <li>Connect NoirWallet, or paste a shielded <code>u1…</code> refund address to pay from another wallet.</li>
 <li>Connect your BNB wallet and unlock. It signs free messages and sends nothing.</li>
