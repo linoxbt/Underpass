@@ -2,6 +2,7 @@
 
 ## December 23, 2026
 
+- **Pay is now Bridge and pay.** The page that pays people and invoices on BNB Chain from shielded ZEC is a bridge, so its name says so. Its address, /app/send, is unchanged.
 - **Keep ZEC in a Pocket.** On Bridge, From Zcash, choose **Pocket** to keep the ZEC on NEAR's private shard, then spend it a part at a time: into the Privacy Pool as a new note, to someone on BNB Chain in BNB or USDT, or back to Zcash. See [Keep ZEC in a Pocket](/guides/pocket).
 - **Pay has its own page.** Pay people and pay invoices from **Pay** in the menu. The Pocket is a choice on Bridge, as it moves your own money.
 - **Pay invoices.** Pay people takes a freelancer's pay link in place of an address. One NoirWallet approval pays up to five invoices, and each lands in its owner's Privacy Pools account rather than at a wallet. A paid invoice is refused, and one paid by someone else first is skipped. See [Pay invoices](/guides/pay-people#pay-invoices).

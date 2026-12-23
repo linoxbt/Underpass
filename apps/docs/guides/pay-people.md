@@ -1,6 +1,6 @@
 # Pay people from shielded ZEC
 
-<p class="lead">Pay up to five people on BNB Chain from your shielded ZEC with one approval in NoirWallet. Each gets an exact amount in BNB or USDT, paid from NEAR's private shard. No one sees your wallet, or who else you paid.</p>
+<p class="lead">Bridge your shielded ZEC to up to five people on BNB Chain from your shielded ZEC with one approval in NoirWallet. Each gets an exact amount in BNB or USDT, paid from NEAR's private shard. No one sees your wallet, or who else you paid.</p>
 
 ## Who it is for
 
@@ -9,7 +9,7 @@ Someone who holds shielded ZEC and owes people on BNB Chain: a team paid in USDT
 ## Pay
 
 <ol class="steps">
-<li>Open <strong>Pay</strong> from the menu.</li>
+<li>Open <strong>Bridge and pay</strong> from the menu.</li>
 <li>Choose <strong>USDT</strong> or <strong>BNB</strong>, and add up to five addresses with the exact amount each gets. Or paste a freelancer's <a href="#pay-invoices">pay link</a> in place of an address.</li>
 <li>Connect NoirWallet, or paste a shielded <code>u1…</code> refund address to pay from another wallet.</li>
 <li>Connect your BNB wallet and unlock. It signs free messages and sends nothing.</li>

@@ -20,7 +20,7 @@ const PATHS = {
     href: "/app/bridge?dir=in",
     cta: "Bridge to BNB Chain",
     steps: [
-      ["Pay", "Send ZEC from NoirWallet's shielded balance."],
+      ["Send", "Send ZEC from NoirWallet's shielded balance."],
       ["Land", "BNB arrives at a one-time address only your browser holds."],
       ["Pool", "It goes into Privacy Pools under a one-time account."],
       ["Exit", "Withdraw the note to any address, whenever you like."],
