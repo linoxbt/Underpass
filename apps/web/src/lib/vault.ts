@@ -220,7 +220,11 @@ export async function unwrapBackup(input: WrappedBackup, passphrase: string): Pr
   }
 }
 
-export type RestoreResult = { added: number; kept: number };
+/**
+ * What a restore did: records added, records already here and kept, and transfers replaced
+ * because the backup's copy had moved further (a newer `updatedAt`).
+ */
+export type RestoreResult = { added: number; kept: number; updated: number };
 
 /**
  * Encrypted key-value store in IndexedDB. The AES-GCM key comes from a wallet signature
@@ -372,7 +376,7 @@ export class Vault {
       ? backup.ownerTag.toLowerCase() === backupOwnerTag(this.owner).toLowerCase()
       : backup.owner?.toLowerCase() === this.owner.toLowerCase();
     if (!mine) throw new Error("This backup belongs to another wallet, not the connected one.");
-    const checked: { name: string; sealed: Sealed }[] = [];
+    const checked: { name: string; sealed: Sealed; value: unknown }[] = [];
     let hasCheck = false;
     for (const r of backup.records) {
       const sealed: Sealed = {
@@ -388,20 +392,33 @@ export class Vault {
             );
       }
       if (r.name === CHECK_NAME) hasCheck = true;
-      else checked.push({ name: r.name, sealed });
+      else checked.push({ name: r.name, sealed, value });
     }
     if (!hasCheck) throw new Error("This backup has no check record. Nothing restored.");
     let added = 0;
     let kept = 0;
-    for (const { name, sealed } of checked) {
-      if (await this.getSealed(name)) {
+    let updated = 0;
+    for (const { name, sealed, value } of checked) {
+      const here = await this.getSealed(name);
+      if (here) {
+        // A transfer that moved on another device: take the copy that changed last, so a
+        // backup made after a step finished elsewhere brings this device up to date.
+        if (name.startsWith("transfer/")) {
+          const mine = await this.tryOpen<{ updatedAt?: number }>(name, here);
+          const theirs = value as { updatedAt?: number } | null;
+          if ((theirs?.updatedAt ?? 0) > (mine?.updatedAt ?? 0)) {
+            await tx(this.db, "readwrite", (s) => s.put(sealed, this.id(name)));
+            updated++;
+            continue;
+          }
+        }
         kept++;
         continue;
       }
       await tx(this.db, "readwrite", (s) => s.put(sealed, this.id(name)));
       added++;
     }
-    return { added, kept };
+    return { added, kept, updated };
   }
 }
 

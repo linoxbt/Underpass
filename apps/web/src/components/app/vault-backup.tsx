@@ -88,7 +88,7 @@ export function VaultBackup() {
       await s.refresh();
       setMsg({
         tone: "ok",
-        text: `Restored ${String(r.added)} record${r.added === 1 ? "" : "s"}; ${String(r.kept)} already here were kept.`,
+        text: `Restored ${String(r.added)} record${r.added === 1 ? "" : "s"}, brought ${String(r.updated)} transfer${r.updated === 1 ? "" : "s"} up to date; ${String(r.kept)} already here were kept.`,
       });
     } catch (e) {
       setMsg({ tone: "bad", text: e instanceof Error ? e.message : String(e) });

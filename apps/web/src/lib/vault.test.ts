@@ -219,11 +219,28 @@ describe("backup and restore", () => {
     const fresh = await Vault.open(owner, sig);
     expect(await fresh.list("")).toEqual([]);
     const json = JSON.parse(JSON.stringify(backup)) as unknown; // as read back from the file
-    expect(await fresh.restoreBackup(json)).toEqual({ added: 2, kept: 0 });
+    expect(await fresh.restoreBackup(json)).toEqual({ added: 2, kept: 0, updated: 0 });
     expect(await fresh.get("transfer/t1")).toEqual({ step: "holding", amount: 5n });
     expect(await fresh.get("otk/t1")).toEqual({ privateKey: "0x02" });
     // A second restore keeps what is already here.
-    expect(await fresh.restoreBackup(json)).toEqual({ added: 0, kept: 2 });
+    expect(await fresh.restoreBackup(json)).toEqual({ added: 0, kept: 2, updated: 0 });
+  });
+
+  it("brings a transfer up to date from a backup made after it moved on elsewhere", async () => {
+    const { owner, sig } = await wallet();
+    const phone = await Vault.open(owner, sig);
+    await phone.put("transfer/t1", { id: "t1", step: "waiting", updatedAt: 1 });
+    const old = await phone.exportBackup();
+    await phone.put("transfer/t1", { id: "t1", step: "done", updatedAt: 2 });
+    const newer = await phone.exportBackup();
+    globalThis.indexedDB = new IDBFactory();
+    const pc = await Vault.open(owner, sig);
+    expect(await pc.restoreBackup(old)).toEqual({ added: 1, kept: 0, updated: 0 });
+    expect(await pc.restoreBackup(newer)).toEqual({ added: 0, kept: 0, updated: 1 });
+    expect(await pc.get("transfer/t1")).toMatchObject({ step: "done" });
+    // An older backup never rolls a transfer back.
+    expect(await pc.restoreBackup(old)).toEqual({ added: 0, kept: 1, updated: 0 });
+    expect(await pc.get("transfer/t1")).toMatchObject({ step: "done" });
   });
 
   it("still restores a version 1 backup that named the owner", async () => {
@@ -236,6 +253,7 @@ describe("backup and restore", () => {
     expect(await fresh.restoreBackup({ ...rest, version: 1, owner })).toEqual({
       added: 1,
       kept: 0,
+      updated: 0,
     });
   });
 
@@ -255,7 +273,7 @@ describe("backup and restore", () => {
     globalThis.indexedDB = new IDBFactory();
     const fresh = await Vault.open(owner, sig);
     const opened = await unwrapBackup(wrapped, "correct horse battery");
-    expect(await fresh.restoreBackup(opened)).toEqual({ added: 1, kept: 0 });
+    expect(await fresh.restoreBackup(opened)).toEqual({ added: 1, kept: 0, updated: 0 });
   });
 
   it("keeps the local copy of a record over the backup's", async () => {
@@ -264,7 +282,7 @@ describe("backup and restore", () => {
     await v.put("transfer/t1", "old");
     const backup = await v.exportBackup();
     await v.put("transfer/t1", "new");
-    expect(await v.restoreBackup(backup)).toEqual({ added: 0, kept: 1 });
+    expect(await v.restoreBackup(backup)).toEqual({ added: 0, kept: 1, updated: 0 });
     expect(await v.get("transfer/t1")).toBe("new");
   });
 
