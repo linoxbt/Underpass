@@ -1,0 +1,22 @@
+{
+  "what": "Underpass bridges out: the browser presses Bridge to Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from the test wallet.",
+  "proves": "A real mainnet deposit to the official Privacy Pools v2 Entrypoint, made by the live app in a browser.",
+  "chainId": 56,
+  "hash": "0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87",
+  "explorer": "https://bscscan.com/tx/0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87",
+  "block": 141073288,
+  "time": "2026-12-23T18:32:40Z",
+  "status": "success",
+  "from": "0x761bc7ad577f38b14d77a3c64927330364ca117c",
+  "fromRole": "throwaway test wallet (not the owner's wallet)",
+  "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+  "toRole": "Privacy Pools v2 Entrypoint",
+  "valueWei": "20000000000000000",
+  "value": "0.02 BNB",
+  "settings": "Full privacy, private-shard delay on",
+  "recipient": "withheld (shielded; it is the owner's address)",
+  "next": "The ASP review, the relayed withdrawal and the ZEC payout are recorded in their own run when they happen.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "run": "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json"
+}

@@ -24,8 +24,9 @@ For each claim in `claims.json` marked VERIFIED, it recomputes the value and com
 | `pool-candidates`  | Finds the withdrawal in the snapshot's transacts with the recorded amounts, then counts earlier deposits large enough to fund it (or of one exact size)                                                                               |
 | `shared-addresses` | Reads the withdrawal's receipt for the address it paid, checks that address has no code and sent only the forward, and counts how many of the relayer, recipient, forward sender and 1Click deposit address are the depositing wallet |
 | `near-txs`         | Looks up each NEAR transaction on NearBlocks and compares signer, receiver, method and success                                                                                                                                        |
-| `zcash-tx`         | Looks up the Zcash transaction on Blockchair and compares its block and the value it moved into the shielded pool                                                                                                                     |
+| `zcash-tx`         | Looks up the Zcash transaction on Blockchair and compares its block, then reads the value it moved into the shielded pool or its count of transparent inputs                                                                          |
 | `direct-sender`    | Confirms the baseline's sender is a plain wallet (no code) that paid the 1Click deposit address directly: one candidate                                                                                                               |
+| `oneclick-deposit` | Asks 1Click's public status for a Pocket's or a bridge in's deposit address: checks it is SUCCESS, that the Zcash transaction it took is the recorded one, and reads the amount it took                                               |
 | `oneclick-status`  | Asks 1Click's public status, through the live site's proxy, for the swap's deposit address: checks it is SUCCESS, that its Zcash transaction is the recorded one, and reads the delivered amount or the confidentiality               |
 | `pool-window`      | Counts native BNB deposits in the ASP snapshot between two fixed dates, for the pool's deposit rate                                                                                                                                   |
 | `json`             | Reads a number from a run record, such as the unit-test count                                                                                                                                                                         |
@@ -60,7 +61,7 @@ PASS  bridge_out_near: 4 transactions
 PASS  bridge_out_confidential: advanced confidentiality
 PASS  bridge_out_delivered: 1415297 zatoshis (0.01415297 ZEC)
 PASS  bridge_out_payout: 1427297 zatoshis (0.01427297 ZEC)
-SKIP  test_deposit_unlinked: UNVERIFIED (its anonymity wait ended on Dec 23, but the withdrawal still waits out its random 1–12 h delay and then needs a 1Click quote, and 1Click quoted no pair on Dec 23)
+SKIP  test_deposit_unlinked: UNVERIFIED (its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it)
 PASS  unit_tests: 1319 tests in 49 files
 PASS  frozen_set: 91a4c9086612bd6909ed6d718843461a23a6275045c8bfe34c30a210dc99804b sha256
 PASS  refusals: 37 of 37 refused for the right reason; 8 of 8 good inputs accepted
@@ -69,8 +70,19 @@ PASS  signature_only: 2 of 37
 PASS  early_failures: 3 runs
 PASS  pool_deposits_30d: 32 deposits (about 1 a day)
 PASS  pool_deposits_7d: 13 deposits (about 1.9 a day)
+SKIP  pay_link_paid: UNVERIFIED (pay links are built and unit-tested, but no link has been paid with real funds yet)
+SKIP  group_paid: UNVERIFIED (the Pocket that pays them was filled from NoirWallet in a browser on Dec 23 (Zcash transaction 143ef944…a8b0); the three USDT spends to throwaway payees have not run yet)
+SKIP  invoices_paid: UNVERIFIED (invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet)
+SKIP  pocket_held_spent: UNVERIFIED (a Pocket was filled from NoirWallet in a browser on Dec 23 and is held on NEAR's private shard; it has not been spent yet)
+PASS  browser_pocket_transparent_inputs: 0 inputs (spent from the shielded pool)
+PASS  browser_hold_in_transparent_inputs: 0 inputs
+PASS  browser_pocket_paid: 1500000 zatoshis (0.015 ZEC)
+PASS  browser_hold_in_paid: 1329954 zatoshis (0.01329954 ZEC)
+PASS  browser_shield: 3546400 zatoshis
+PASS  browser_bridge_out_deposit: 20000000000000000 wei (0.02 BNB)
 PASS  readme: results block matches evidence/claims.json
-28 passed, 0 failed, 1 skipped
+
+34 passed, 0 failed, 5 skipped
 ```
 
 ## Not verified

@@ -1,0 +1,27 @@
+{
+  "what": "Underpass bridges in with the private-shard hold on: one NoirWallet approval pays 0.01329954 ZEC from the shielded pool to 1Click; the ZEC is held on NEAR's private shard and released later as 0.02 BNB into Privacy Pools.",
+  "proves": "The payment has no transparent input; 1Click reports SUCCESS for this Zcash transaction into the private shard.",
+  "chainId": "zcash:mainnet",
+  "txid": "fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce",
+  "explorer": "https://blockchair.com/zcash/transaction/fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce",
+  "block": 3707981,
+  "time": "2026-12-23T19:04:17Z",
+  "transparentInputs": 0,
+  "shieldedValueDeltaZats": -1333554,
+  "feeZats": 3600,
+  "oneClick": {
+    "depositAddress": "t1LaD1pBNDZe5NtaojM5yPMLHTJU6UC2ULJ",
+    "zcashTx": "fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce",
+    "status": "SUCCESS",
+    "depositedAmount": "1329954",
+    "depositedAmountFormatted": "0.01329954 ZEC",
+    "nearTxs": [
+      "8bm9eXHnVx9NxDh1VyoXF3pAdCpHwy5eTmuE76397XwH",
+      "rMEoEctVjjR52c5wbhPrBzCLsLiarvEYMp6E3bzHtNv"
+    ]
+  },
+  "next": "The release from the private shard and the pool deposit are recorded in their own run when they happen.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "run": "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json"
+}

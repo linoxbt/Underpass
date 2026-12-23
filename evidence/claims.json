@@ -417,7 +417,7 @@
       "command": "pnpm verify",
       "date": null,
       "status": "UNVERIFIED",
-      "why": "Pay people is built and unit-tested; the funded run with three throwaway payees has not happened yet",
+      "why": "the Pocket that pays them was filled from NoirWallet in a browser on Dec 23 (Zcash transaction 143ef944…a8b0); the three USDT spends to throwaway payees have not run yet",
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
     },
     "invoices_paid": {
@@ -439,8 +439,91 @@
       "command": "pnpm verify",
       "date": null,
       "status": "UNVERIFIED",
-      "why": "the Pocket is built and unit-tested; no funded Pocket has been filled, held and spent yet",
+      "why": "a Pocket was filled from NoirWallet in a browser on Dec 23 and is held on NEAR's private shard; it has not been spent yet",
       "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "browser_pocket_transparent_inputs": {
+      "text": "Transparent inputs, which an explorer would show as the payer, of the Pocket's ZEC payment from NoirWallet",
+      "value": 0,
+      "unit": "inputs (spent from the shielded pool)",
+      "file": "evidence/chain/browser-2026-12-23/2-pocket.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx",
+        "field": "input_count"
+      },
+      "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
+    },
+    "browser_hold_in_transparent_inputs": {
+      "text": "Transparent inputs of the held bridge in's ZEC payment from NoirWallet",
+      "value": 0,
+      "unit": "inputs",
+      "file": "evidence/chain/browser-2026-12-23/3-hold-in.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx",
+        "field": "input_count"
+      },
+      "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
+    },
+    "browser_pocket_paid": {
+      "text": "ZEC 1Click took into a Pocket on NEAR's private shard, paid by one NoirWallet approval in a browser on the live site",
+      "value": "1500000",
+      "unit": "zatoshis (0.015 ZEC)",
+      "file": "evidence/chain/browser-2026-12-23/2-pocket.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "oneclick-deposit",
+        "field": "swapDetails.depositedAmount"
+      },
+      "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
+    },
+    "browser_hold_in_paid": {
+      "text": "ZEC 1Click took for a bridge in held on NEAR's private shard, paid by one NoirWallet approval in a browser on the live site",
+      "value": "1329954",
+      "unit": "zatoshis (0.01329954 ZEC)",
+      "file": "evidence/chain/browser-2026-12-23/3-hold-in.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "oneclick-deposit",
+        "field": "swapDetails.depositedAmount"
+      },
+      "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
+    },
+    "browser_shield": {
+      "text": "ZEC that NoirWallet's Shield moved into the shielded pool before those payments",
+      "value": 3546400,
+      "unit": "zatoshis",
+      "file": "evidence/chain/browser-2026-12-23/1-shield.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx"
+      },
+      "tracks": ["Zcash × NoirWallet"]
+    },
+    "browser_bridge_out_deposit": {
+      "text": "A bridge out pressed in a browser on the live site: BNB deposited into Privacy Pools v2 from a throwaway test wallet",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      },
+      "tracks": ["Privacy Pools"]
     }
   },
   "gates": {

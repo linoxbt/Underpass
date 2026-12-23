@@ -1,0 +1,17 @@
+{
+  "what": "NoirWallet's Shield button moves the test wallet's public ZEC into the shielded pool.",
+  "proves": "The ZEC that paid both Underpass runs was shielded first, so the payments below spend from the shielded pool.",
+  "chainId": "zcash:mainnet",
+  "txid": "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e4782",
+  "explorer": "https://blockchair.com/zcash/transaction/83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e4782",
+  "block": 3707953,
+  "time": "2026-12-23T18:51:27Z",
+  "from": "t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r",
+  "fromRole": "throwaway test wallet's transparent address",
+  "shieldedValueDeltaZats": 3546400,
+  "feeZats": 3600,
+  "recipient": "NoirWallet's own shielded address for the test wallet (shown as u1twc9\u2026ckl6ua)",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "run": "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json"
+}

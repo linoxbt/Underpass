@@ -1,0 +1,51 @@
+{
+  "label": "BROWSER_NOIRWALLET",
+  "date": "2026-12-23",
+  "status": "PASS",
+  "what": "Every step pressed in a browser on the live site, the way a user does: Chromium opens https://underpass.linoxbt.tech with the NoirWallet extension and a BNB Chain wallet. Each ZEC payment is Underpass's Send ZEC button, then NoirWallet's Review transaction window, then Confirm. No script signed or sent a payment.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "steps": [
+    {
+      "at": "2026-12-23T18:32:40Z",
+      "step": "Bridge out: Bridge to Zcash pressed, 0.02 BNB deposited into Privacy Pools v2",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json"
+    },
+    {
+      "at": "2026-12-23T18:51:27Z",
+      "step": "NoirWallet: Shield, 0.03546 ZEC into the shielded pool",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-23/1-shield.json"
+    },
+    {
+      "at": "2026-12-23T18:57:58Z",
+      "step": "Pocket: Fill Pocket 0.015 ZEC, NoirWallet connected and asked once, Confirm",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-23/2-pocket.json"
+    },
+    {
+      "at": "2026-12-23T19:00:01Z",
+      "step": "Pocket: 1Click SUCCESS, the ZEC is in the Pocket on NEAR's private shard",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-23T19:03:40Z",
+      "step": "Held bridge in: Bridge to BNB Chain 0.02 BNB with Delay on, NoirWallet asked once, Confirm, 0.01329954 ZEC",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-23/3-hold-in.json"
+    },
+    {
+      "at": "2026-12-23T19:07:14Z",
+      "step": "Held bridge in: held on NEAR's private shard, Underpass shows release in about 7 h",
+      "result": "PASS"
+    }
+  ],
+  "stillRunning": [
+    "Bridge out: ASP review, the pool wait, the relayed withdrawal and the ZEC payout",
+    "Pocket: the three USDT spends to throwaway payees",
+    "Held bridge in: the release from the private shard and the pool deposit"
+  ],
+  "screens": "evidence/chain/browser-2026-12-23/screens/",
+  "harnessNotes": "A first attempt at the Pocket stopped at Underpass's wallet chooser before anything was paid; the harness was changed to pick the NoirWallet extension there and run again. That attempt sent nothing."
+}

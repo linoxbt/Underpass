@@ -24,9 +24,59 @@ const PAYOUT = "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644
 const TEST_DEPOSIT = "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334";
 const DIRECT = "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276";
 const DEC22_PAYOUT = "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68";
+// Dec 23: paid in a browser on the live site, from the NoirWallet extension.
+const POCKET_ZEC = "143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0";
+const HOLD_ZEC = "fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce";
+const SHIELD_ZEC = "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e4782";
+const BROWSER_DEPOSIT = "0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87";
+const BROWSER_RUN = "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json";
+const SCREENS = "evidence/chain/browser-2026-12-23/screens/";
 
 // [claim id, date of the event, result text, value text, proof]
 const ROWS = [
+  [
+    "browser_pocket_paid",
+    "Dec 23",
+    "Paid in a browser on the live site with one NoirWallet approval: ZEC 1Click took into a Pocket on NEAR's private shard",
+    (c) => zats(c.value),
+    (c) =>
+      `${link("Zcash transaction", zec(POCKET_ZEC))} · ${rec(c.file)} · ${link("screens", SCREENS)}`,
+  ],
+  [
+    "browser_pocket_transparent_inputs",
+    "Dec 23",
+    "Transparent inputs of that payment, which an explorer would show as the payer",
+    (c) => n(c.value),
+    (c) => `${link("Zcash transaction", zec(POCKET_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "browser_hold_in_paid",
+    "Dec 23",
+    "Paid the same way: ZEC 1Click took for a bridge in held on NEAR's private shard, released later as 0.02 BNB into the pool",
+    (c) => zats(c.value),
+    (c) => `${link("Zcash transaction", zec(HOLD_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "browser_hold_in_transparent_inputs",
+    "Dec 23",
+    "Transparent inputs of that payment",
+    (c) => n(c.value),
+    (c) => `${link("Zcash transaction", zec(HOLD_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "browser_shield",
+    "Dec 23",
+    "ZEC that NoirWallet's Shield moved into the shielded pool first, from the throwaway test wallet",
+    (c) => zats(c.value),
+    (c) => `${link("Zcash transaction", zec(SHIELD_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "browser_bridge_out_deposit",
+    "Dec 23",
+    "A bridge out pressed in the same browser: BNB deposited into Privacy Pools v2 from a throwaway test wallet, still waiting for the ASP",
+    () => "0.02 BNB",
+    (c) => `${link("BscScan", bsc(BROWSER_DEPOSIT))} · ${rec(c.file)} · ${rec(BROWSER_RUN, "run")}`,
+  ],
   [
     "bridge_out_unlinked",
     "Dec 18–22",
@@ -179,6 +229,15 @@ export function renderUnverified(claims) {
 
 // The first screen: the bridge, what it delivered, the baseline, and the limit on its crowd.
 const HEADLINE = [
+  [
+    "browser_pocket_paid",
+    "Dec 23",
+    "Paid in a browser on the live site, one NoirWallet approval each, from shielded ZEC: a Pocket on NEAR's private shard and a held bridge in. Transparent inputs an explorer shows as the payer",
+    (c, C) =>
+      `${n(C.browser_pocket_transparent_inputs.value + C.browser_hold_in_transparent_inputs.value)} across ${zats(c.value)} and ${zats(C.browser_hold_in_paid.value)}`,
+    () =>
+      `${link("Pocket", zec(POCKET_ZEC))} · ${link("bridge in", zec(HOLD_ZEC))} · ${link("run", BROWSER_RUN)} · ${link("screens", SCREENS)}`,
+  ],
   [
     "bridge_out_unlinked",
     "Dec 18–22",

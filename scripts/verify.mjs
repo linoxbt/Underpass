@@ -176,6 +176,26 @@ const CHECKS = {
       throw new Error(`1Click paid ${paid.join(", ") || "nothing"}, not ${rec.oneClick.zcashTx}`);
     return at(st, c.check.field);
   },
+  // A ZEC deposit into 1Click (a Pocket or a bridge in): 1Click reports SUCCESS and names the
+  // recorded Zcash transaction as the deposit it took.
+  "oneclick-deposit": async (c) => {
+    const rec = readJson(c.file);
+    const site = "https://underpass.linoxbt.tech";
+    const r = await fetch(
+      `${site}/api/1click/v0/status?depositAddress=${rec.oneClick.depositAddress}`,
+      {
+        headers: { origin: site, referer: `${site}/app/bridge`, "sec-fetch-site": "same-origin" },
+        signal: AbortSignal.timeout(30000),
+      },
+    );
+    if (!r.ok) throw new Error(`1Click status HTTP ${r.status}`);
+    const st = await r.json();
+    if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
+    const took = (st.swapDetails?.originChainTxHashes ?? []).map((h) => h.hash);
+    if (!took.includes(rec.oneClick.zcashTx))
+      throw new Error(`1Click took ${took.join(", ") || "nothing"}, not ${rec.oneClick.zcashTx}`);
+    return at(st, c.check.field);
+  },
   // Public links between the deposit wallet and the payout path. Reads the chain: the withdrawal's
   // sender, the address its receipt pays (the pool's Withdrawn log), and the forward's sender and
   // receiver. The recipient must have no contract code and no transaction but the forward. Returns
@@ -248,7 +268,7 @@ const CHECKS = {
     if (!t) throw new Error(`Zcash transaction ${rec.txid} not found`);
     if (t.block_id !== rec.block)
       throw new Error(`block: chain says ${t.block_id}, file says ${rec.block}`);
-    return t.shielded_value_delta;
+    return c.check.field ? t[c.check.field] : t.shielded_value_delta;
   },
   // The live site answers 200 and shows the given strings.
   http: async (c) => {
@@ -268,6 +288,7 @@ const NETWORK = new Set([
   "pool-candidates",
   "pool-window",
   "oneclick-status",
+  "oneclick-deposit",
   "shared-addresses",
   "http",
   "near-txs",
