@@ -6,5 +6,5 @@
   "block": 3704024,
   "time": "2026-12-22T15:28:59Z",
   "shieldedValueDeltaZats": 1427297,
-  "note": "shielded_value_delta is what this transaction moved into the shielded pool. 1Click reports 1415297 zats delivered (amountOut); the 12000-zat difference is inside the shielded part and is not visible on chain."
+  "note": "shielded_value_delta is what this transaction moved into the shielded pool. 1Click reports 1415297 zats (0.01415297 ZEC) delivered and names this transaction (see 3-forward.json). The 12,000-zat difference is inside the shielded part and not visible on chain; the Dec 22 run's payout has the same gap."
 }

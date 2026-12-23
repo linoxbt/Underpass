@@ -26,6 +26,8 @@ For each claim in `claims.json` marked VERIFIED, it recomputes the value and com
 | `near-txs`         | Looks up each NEAR transaction on NearBlocks and compares signer, receiver, method and success                                                                                                                                        |
 | `zcash-tx`         | Looks up the Zcash transaction on Blockchair and compares its block and the value it moved into the shielded pool                                                                                                                     |
 | `direct-sender`    | Confirms the baseline's sender is a plain wallet (no code) that paid the 1Click deposit address directly: one candidate                                                                                                               |
+| `oneclick-status`  | Asks 1Click's public status, through the live site's proxy, for the swap's deposit address: checks it is SUCCESS, that its Zcash transaction is the recorded one, and reads the delivered amount or the confidentiality               |
+| `pool-window`      | Counts native BNB deposits in the ASP snapshot between two fixed dates, for the pool's deposit rate                                                                                                                                   |
 | `json`             | Reads a number from a run record, such as the unit-test count                                                                                                                                                                         |
 | `sha256`           | Hashes a frozen file (`evidence/frozen/receipts.json`, `evidence/frozen/refusals.json`)                                                                                                                                               |
 | `glob-count`       | Counts run records in `evidence/runs/`                                                                                                                                                                                                |
@@ -36,12 +38,15 @@ Any mismatch prints FAIL and the command exits 1. Claims marked UNVERIFIED are l
 
 ## Output on Dec 23, 2026
 
+The last online run, `NODE_USE_ENV_PROXY=1 node scripts/verify.mjs`, exit code 0:
+
 ```
 PASS  crowd_at_deposit: 116 earlier deposits
 PASS  pool_deposit: 20000000000000000 wei (0.02 BNB)
 PASS  baseline_sender_candidates: 1 wallet
 PASS  direct_swap: 14976650000000000 wei (0.01497665 BNB)
 PASS  shielded_payout: 1040171 zatoshis (0.01040171 ZEC)
+PASS  hold_run_delivered: 1028171 zatoshis (0.01028171 ZEC)
 PASS  private_shard_hold: 4 transactions
 PASS  near_status_runs: 37 runs (33 all green, 4 with 1Click quoting down)
 PASS  private_shard_up: 37 of 37 runs
@@ -52,24 +57,24 @@ PASS  bridge_out_candidates: 119 deposits
 PASS  bridge_out_same_size: 40 deposits
 PASS  bridge_out_forward: 19916900000000000 wei (0.0199169 BNB)
 PASS  bridge_out_near: 4 transactions
+PASS  bridge_out_confidential: advanced confidentiality
+PASS  bridge_out_delivered: 1415297 zatoshis (0.01415297 ZEC)
 PASS  bridge_out_payout: 1427297 zatoshis (0.01427297 ZEC)
-SKIP  test_deposit_unlinked: UNVERIFIED (the test deposit has not been withdrawn yet; its anonymity gate is still waiting)
+SKIP  test_deposit_unlinked: UNVERIFIED (its anonymity wait ended on Dec 23, but the withdrawal still waits out its random 1–12 h delay and then needs a 1Click quote, and 1Click quoted no pair on Dec 23)
 PASS  unit_tests: 1319 tests in 49 files
 PASS  frozen_set: 91a4c9086612bd6909ed6d718843461a23a6275045c8bfe34c30a210dc99804b sha256
 PASS  refusals: 37 of 37 refused for the right reason; 8 of 8 good inputs accepted
 PASS  refusal_set: 375240f8ff85c49a57dca24501d166d8d3d60a614fe4030a33f4eebf28b15749 sha256
 PASS  signature_only: 2 of 37
 PASS  early_failures: 3 runs
+PASS  pool_deposits_30d: 32 deposits (about 1 a day)
+PASS  pool_deposits_7d: 13 deposits (about 1.9 a day)
 PASS  readme: results block matches evidence/claims.json
-
-23 passed, 0 failed, 1 skipped
-exit 0
+28 passed, 0 failed, 1 skipped
 ```
-
-To see it fail, change `crowd_at_deposit.value` in `claims.json` to 117 and run it again: `FAIL crowd_at_deposit: expected 117, got 116`, exit 1. Two more tampers were tried on Dec 23 and caught: recording the relayer as the depositing wallet gives `FAIL bridge_out_unlinked: expected 0, got 1`, and changing one digit of the withdrawal's recipient gives `FAIL bridge_out_unlinked: no log in the withdrawal pays 0x4587…b07e`. Editing a number in the README's results block by hand gives `FAIL readme`.
 
 ## Not verified
 
 | Claim                   | Why not                                                                                                                                                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test_deposit_unlinked` | The throwaway test deposit (Dec 22) has not been withdrawn yet. It waits for the pool's gate: 24 hours and 5 later deposits, then a random 1–12 hours. The end-to-end bridge that is shown is the owner's own (`bridge_out_*`). |
+| `test_deposit_unlinked` | The throwaway test deposit (Dec 22) has not been withdrawn yet. It waits for the pool's wait: 24 hours and 5 later deposits, then a random 1–12 hours. The end-to-end bridge that is shown is the owner's own (`bridge_out_*`). |

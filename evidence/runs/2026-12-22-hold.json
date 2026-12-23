@@ -1,0 +1,16 @@
+{
+  "label": "HOLD_ONLY",
+  "labelMeans": "The NEAR and Zcash half only: no Privacy Pools deposit, no ASP review, no anonymity wait, no relayer withdrawal, no 2-12 h hold, no split. One wallet paid 1Click straight; the ZEC sat on the private shard for under a minute.",
+  "date": "2026-12-22",
+  "status": "VERIFIED",
+  "record": "evidence/runs/2026-12-22-near-confidential-run.json",
+  "claims": [
+    "hold_run_delivered",
+    "shielded_payout",
+    "private_shard_hold",
+    "direct_swap",
+    "baseline_sender_candidates"
+  ],
+  "fullPath": "evidence/runs/bridge-out.json is the bridge that went through the pool and the wait.",
+  "why": "A summary written on Dec 23, 2026, so the run record itself stays as it was saved."
+}

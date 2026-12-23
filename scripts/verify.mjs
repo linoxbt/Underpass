@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { current, render } from "./readme-proof.mjs";
+import { LIMITS_END, LIMITS_START, current, render, renderUnverified } from "./readme-proof.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OFFLINE = process.argv.includes("--offline");
@@ -134,6 +134,39 @@ const CHECKS = {
           : BigInt(d.depositedValue) >= drawn),
     ).length;
   },
+  // Native BNB deposits whose block time falls in [from, to), from the ASP snapshot: the pool's
+  // real deposit rate over a fixed, past window.
+  "pool-window": async (c) => {
+    const pool = readJson(c.file).pool;
+    const s = await aspSnapshot(pool.aspSnapshot);
+    if (s.hasMore) throw new Error("ASP snapshot is paged; this check needs every page");
+    const [from, to] = [Date.parse(c.check.from), Date.parse(c.check.to)];
+    return s.deposits.filter((d) => {
+      const t = Date.parse(d.blockTimestamp);
+      return lc(d.asset) === pool.nativeAsset && t >= from && t < to;
+    }).length;
+  },
+  // A NEAR Intents 1Click swap, from its status endpoint (through the Underpass proxy, which adds
+  // the partner key and asks for nothing else). It must have succeeded and paid the recorded Zcash
+  // transaction. Returns the asked field: what 1Click delivered, or the quote's confidentiality.
+  "oneclick-status": async (c) => {
+    const rec = readJson(c.file);
+    const site = "https://underpass.linoxbt.tech";
+    const r = await fetch(
+      `${site}/api/1click/v0/status?depositAddress=${rec.oneClick.depositAddress}`,
+      {
+        headers: { origin: site, referer: `${site}/app/bridge`, "sec-fetch-site": "same-origin" },
+        signal: AbortSignal.timeout(30000),
+      },
+    );
+    if (!r.ok) throw new Error(`1Click status HTTP ${r.status}`);
+    const st = await r.json();
+    if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
+    const paid = (st.swapDetails?.destinationChainTxHashes ?? []).map((h) => h.hash);
+    if (!paid.includes(rec.oneClick.zcashTx))
+      throw new Error(`1Click paid ${paid.join(", ") || "nothing"}, not ${rec.oneClick.zcashTx}`);
+    return at(st, c.check.field);
+  },
   // Public links between the deposit wallet and the payout path. Reads the chain: the withdrawal's
   // sender, the address its receipt pays (the pool's Withdrawn log), and the forward's sender and
   // receiver. The recipient must have no contract code and no transaction but the forward. Returns
@@ -224,6 +257,8 @@ const NETWORK = new Set([
   "pool-crowd",
   "pool-between",
   "pool-candidates",
+  "pool-window",
+  "oneclick-status",
   "shared-addresses",
   "http",
   "near-txs",
@@ -261,8 +296,13 @@ for (const [key, c] of Object.entries(claims.claims)) {
 }
 // The README's results block must be exactly what claims.json renders to.
 try {
-  if (current(readFileSync(join(ROOT, "README.md"), "utf8")) !== render(claims))
+  const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+  if (current(readme) !== render(claims))
     throw new Error("README.md differs from evidence/claims.json (run pnpm readme)");
+  if (current(readme, LIMITS_START, LIMITS_END) !== renderUnverified(claims))
+    throw new Error(
+      "README.md's unverified list differs from evidence/claims.json (run pnpm readme)",
+    );
   console.log("PASS  readme: results block matches evidence/claims.json");
   pass++;
 } catch (e) {

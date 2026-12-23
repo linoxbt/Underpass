@@ -1,0 +1,60 @@
+{
+  "label": "BRIDGE_OUT_FULL",
+  "status": "VERIFIED",
+  "what": "A bridge out in the live app at underpass.linoxbt.tech, from the owner's own wallet: 0.02 BNB into Privacy Pools v2 on BNB Chain, ASP approval, the anonymity wait, a relayed withdrawal to a one-time address, a confidential 1Click swap on NEAR Intents, and shielded ZEC out.",
+  "started": "2026-12-18T15:59:43Z",
+  "delivered": "2026-12-22T15:28:59Z",
+  "privacy": "Full: 5 later deposits and 24 h, then a random wait. Private-shard hold off.",
+  "steps": [
+    {
+      "step": "pool deposit",
+      "chain": "bnb-chain",
+      "hash": "0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167",
+      "record": "evidence/chain/bridge-out/1-deposit.json"
+    },
+    {
+      "step": "ASP decision",
+      "result": "approved",
+      "how": "The pool accepted a withdrawal proof for this note. A Privacy Pools v2 withdrawal must prove the deposit's label is in the ASP's latest approved root, so the withdrawal itself is the ASP's approval on chain.",
+      "record": "evidence/chain/bridge-out/2-withdrawal.json"
+    },
+    {
+      "step": "anonymity wait",
+      "result": "7 later BNB deposits and 3 days 23 hours before the withdrawal",
+      "claim": "bridge_out_deposits_between"
+    },
+    {
+      "step": "relayed withdrawal to a one-time address",
+      "chain": "bnb-chain",
+      "hash": "0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7",
+      "record": "evidence/chain/bridge-out/2-withdrawal.json"
+    },
+    {
+      "step": "forward into a confidential 1Click quote",
+      "chain": "bnb-chain",
+      "hash": "0x4b03f18e1cdaec8bd43ad30aefdde7209f3dc8e9063c769cd2508efda0dfb29c",
+      "confidentiality": "advanced",
+      "record": "evidence/chain/bridge-out/3-forward.json"
+    },
+    {
+      "step": "swap on NEAR Intents",
+      "chain": "near",
+      "hashes": [
+        "4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF",
+        "u8uzUNv1uk8YKkaFzLYvkQStXPRtQcw2sh5S3nkBxgK",
+        "5f4py3HsT5dqbK4qrTTCFfaD2yNj3c8zao5GtPEVT3ZP",
+        "J6s1gRF2d842tZMZpFpPo5H4TK6exreJJbYbChSxkk6h"
+      ],
+      "record": "evidence/chain/bridge-out/4-near.json"
+    },
+    {
+      "step": "shielded ZEC payout",
+      "chain": "zcash",
+      "txid": "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",
+      "delivered": "0.01415297 ZEC (1Click's amountOut)",
+      "record": "evidence/chain/bridge-out/5-zcash.json"
+    }
+  ],
+  "checkedBy": "pnpm verify (claims bridge_out_*)",
+  "notShown": "Nothing here names the Zcash recipient. The owner chose to publish this transfer, so its two ends are linked by this file, not by the chain."
+}

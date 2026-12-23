@@ -1,0 +1,25 @@
+# What an observer can still link
+
+The method: start from public data only (BscScan, the ASP's public event snapshot, NearBlocks, Blockchair) and try to get from the depositing BNB wallet to the Zcash payout. The worked example is the Dec 18 bridge out in [`../runs/bridge-out.json`](../runs/bridge-out.json). Every number below is a claim in [`../claims.json`](../claims.json), rechecked by `pnpm verify`. The [trace page](https://underpass.linoxbt.tech/app/trace) runs the same steps in a browser.
+
+## Without the pool (the baseline)
+
+A wallet pays 1Click straight ([`bsc-direct-swap.json`](../chain/bsc-direct-swap.json)). The deposit to 1Click's address is signed by the wallet holding the money, so there is exactly **1** candidate sender, and 1Click's status ties that deposit address to the payout. An observer needs one lookup.
+
+## Through Underpass
+
+| Step                          | Public                                                              | What it can be paired with                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Pool deposit, Dec 18       | The wallet, the pool, 0.02 BNB, the time                            | Nothing past the pool. **111** BNB deposits were already in it.                                                                |
+| 2. Relayed withdrawal, Dec 22 | The relayer as sender, a fresh one-time recipient, 0.019999919 BNB  | Any deposit before it large enough to fund it: **119**, of which **40** were exactly 0.02 BNB. **7** deposits came in between. |
+| 3. Forward to 1Click          | The one-time address pays 1Click's deposit address, 5 seconds later | The withdrawal, because it is the same address. This link is public.                                                           |
+| 4. Swap on NEAR Intents       | 4 NEAR transactions                                                 | Confidentiality "advanced": the swap's details are not on NEAR's public chain. 1Click itself sees them.                        |
+| 5. Zcash payout               | 1Click's transparent address pays into the shielded pool            | The swap, by timing and by 1Click's status. The recipient is shielded: no explorer names it.                                   |
+
+**Result:** of the 4 addresses on the payout path (relayer, one-time recipient, forward sender, 1Click deposit address), **0** is the depositing wallet. The chain links step 2 to step 5. It does not link step 1 to step 2.
+
+## What still leaks
+
+- **Timing and amount.** On a pool with about 1 deposit a day, an observer who matches sizes and dates has far fewer than 119 candidates: 40 share the amount, and ragequits and already-spent notes are not subtracted from either number.
+- **1Click** sees which one-time address paid which Zcash address. The relayer sees the recipient and the IP address that asked.
+- **This transfer is public on purpose.** The owner published both ends in this folder. A user's transfer has no such record.

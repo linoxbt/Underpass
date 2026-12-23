@@ -1,0 +1,14 @@
+{
+  "label": "BRIDGE_IN",
+  "status": "UNVERIFIED",
+  "why": "Not run with real funds. It needs shielded ZEC in a NoirWallet or another Zcash wallet, which this environment does not hold.",
+  "what": "Shielded ZEC from NoirWallet into a private BNB note in Privacy Pools v2, then a private exit to a BNB address.",
+  "toRun": [
+    "Open https://underpass.linoxbt.tech/app/bridge, switch the direction to Zcash → BNB Chain and enter an amount above the pool minimum (0.01 BNB worth of ZEC).",
+    "Connect NoirWallet (or scan the QR from any Zcash wallet) and pay the 1Click quote.",
+    "Keep the tab open until the transfer page shows 'In the pool'. Save the BSC deposit hash from On-chain proof.",
+    "After the ASP approves and 5 later deposits arrive, press Private exit and name a fresh BNB address. Save the relayer withdrawal hash.",
+    "Record each hash in evidence/chain/bridge-in/ in the same shape as evidence/chain/bridge-out/, add claims to evidence/claims.json, and run pnpm verify."
+  ],
+  "wouldProve": "The Zcash payment names no BNB address, and the BNB note's exit is relayed to an address with no public tie to the one-time depositor."
+}

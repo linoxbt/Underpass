@@ -1,5 +1,5 @@
 {
-  "oneSentence": "Underpass moves money between BNB Chain and Zcash without leaving a public link between the wallet it left and the wallet it reached.",
+  "oneSentence": "Move money between BNB Chain and your own shielded Zcash without linking the two wallets.",
   "headline": "bridge_out_unlinked",
   "updated": "2026-12-23",
   "claims": {
@@ -15,7 +15,8 @@
         "type": "pool-crowd",
         "frozen": "evidence/frozen/receipts.json",
         "tx": "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334"
-      }
+      },
+      "tracks": ["Privacy Pools"]
     },
     "pool_deposit": {
       "text": "Live app deposit into Privacy Pools v2, BNB Chain mainnet",
@@ -28,7 +29,8 @@
       "check": {
         "type": "bsc-tx",
         "field": "valueWei"
-      }
+      },
+      "tracks": ["Privacy Pools"]
     },
     "baseline_sender_candidates": {
       "text": "Wallets an observer can pick as the sender of a direct swap (no pool)",
@@ -40,7 +42,8 @@
       "status": "VERIFIED",
       "check": {
         "type": "direct-sender"
-      }
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents"]
     },
     "direct_swap": {
       "text": "BNB sent straight into a NEAR Intents confidential swap, BNB Chain mainnet",
@@ -53,10 +56,11 @@
       "check": {
         "type": "bsc-tx",
         "field": "valueWei"
-      }
+      },
+      "tracks": ["NEAR Intents"]
     },
     "shielded_payout": {
-      "text": "Shielded ZEC paid out at the end of the Dec 22 confidential-intents run, moved into Zcash's shielded pool",
+      "text": "ZEC the Dec 22 run's payout transaction moved into Zcash's shielded pool (includes 0.00012 ZEC beyond what 1Click reports delivered)",
       "value": 1040171,
       "unit": "zatoshis (0.01040171 ZEC)",
       "file": "evidence/chain/zcash-shielded-payout.json",
@@ -65,6 +69,21 @@
       "status": "VERIFIED",
       "check": {
         "type": "zcash-tx"
+      },
+      "tracks": ["Zcash × NoirWallet"]
+    },
+    "hold_run_delivered": {
+      "text": "ZEC that 1Click reports it delivered at the end of the Dec 22 run (no pool, no wait)",
+      "value": 1028171,
+      "unit": "zatoshis (0.01028171 ZEC)",
+      "file": "evidence/chain/zcash-shielded-payout.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet"],
+      "check": {
+        "type": "oneclick-status",
+        "field": "swapDetails.amountOut"
       }
     },
     "private_shard_hold": {
@@ -77,7 +96,8 @@
       "status": "VERIFIED",
       "check": {
         "type": "near-txs"
-      }
+      },
+      "tracks": ["NEAR Intents"]
     },
     "near_status_runs": {
       "text": "Hourly NEAR Intents status runs of the live site, Dec 21 22:23 to Dec 23 08:23 UTC, failures kept",
@@ -90,7 +110,8 @@
       "check": {
         "type": "json",
         "path": "runs"
-      }
+      },
+      "tracks": ["NEAR Intents"]
     },
     "private_shard_up": {
       "text": "Of those runs, the ones where sign-in and balance read of a private (confidential-intents) account passed, outage included",
@@ -103,10 +124,11 @@
       "check": {
         "type": "json",
         "path": "perCheck.private_account.passed"
-      }
+      },
+      "tracks": ["NEAR Intents"]
     },
     "bridge_out_unlinked": {
-      "text": "A real bridge out in the live app (Dec 18\u201322): addresses on the payout path that are the deposit wallet",
+      "text": "A real bridge out in the live app (Dec 18–22): addresses on the payout path that are the deposit wallet",
       "value": 0,
       "unit": "of 4 addresses (relayer, one-time recipient, forward sender, 1Click deposit address)",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
@@ -120,7 +142,8 @@
           "evidence/chain/bridge-out/2-withdrawal.json",
           "evidence/chain/bridge-out/3-forward.json"
         ]
-      }
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
     },
     "bridge_out_crowd_at_deposit": {
       "text": "BNB deposits already in the pool when that bridge's 0.02 BNB went in",
@@ -134,7 +157,8 @@
         "type": "pool-crowd",
         "frozen": "evidence/chain/bridge-out/1-deposit.json",
         "tx": "0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167"
-      }
+      },
+      "tracks": ["Privacy Pools"]
     },
     "bridge_out_deposits_between": {
       "text": "BNB deposits that entered the pool between that deposit and its withdrawal",
@@ -148,7 +172,8 @@
         "type": "pool-between",
         "after": "evidence/chain/bridge-out/1-deposit.json",
         "before": "evidence/chain/bridge-out/2-withdrawal.json"
-      }
+      },
+      "tracks": ["Privacy Pools"]
     },
     "bridge_out_candidates": {
       "text": "BNB deposits made before the withdrawal that hold enough to fund it",
@@ -161,7 +186,8 @@
       "check": {
         "type": "pool-candidates",
         "poolFrom": "evidence/chain/bridge-out/1-deposit.json"
-      }
+      },
+      "tracks": ["Privacy Pools"]
     },
     "bridge_out_same_size": {
       "text": "Of those, deposits of exactly 0.02 BNB, the same size as the bridged deposit",
@@ -175,7 +201,8 @@
         "type": "pool-candidates",
         "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
         "exactWei": "20000000000000000"
-      }
+      },
+      "tracks": ["Privacy Pools"]
     },
     "bridge_out_forward": {
       "text": "BNB the one-time address forwarded into a confidential 1Click swap, 5 seconds after the withdrawal",
@@ -188,7 +215,8 @@
       "check": {
         "type": "bsc-tx",
         "field": "valueWei"
-      }
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents"]
     },
     "bridge_out_near": {
       "text": "NEAR mainnet transactions of that swap that exist and succeeded",
@@ -200,10 +228,39 @@
       "status": "VERIFIED",
       "check": {
         "type": "near-txs"
+      },
+      "tracks": ["NEAR Intents"]
+    },
+    "bridge_out_confidential": {
+      "text": "Confidentiality of that bridge's 1Click swap, as 1Click's status reports the quote",
+      "value": "advanced",
+      "unit": "confidentiality",
+      "file": "evidence/chain/bridge-out/3-forward.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "tracks": ["NEAR Intents"],
+      "check": {
+        "type": "oneclick-status",
+        "field": "quoteResponse.quoteRequest.confidentiality"
+      }
+    },
+    "bridge_out_delivered": {
+      "text": "ZEC that 1Click reports it delivered to the shielded address, in that Zcash transaction",
+      "value": 1415297,
+      "unit": "zatoshis (0.01415297 ZEC)",
+      "file": "evidence/chain/bridge-out/3-forward.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "tracks": ["Zcash × NoirWallet", "NEAR Intents"],
+      "check": {
+        "type": "oneclick-status",
+        "field": "swapDetails.amountOut"
       }
     },
     "bridge_out_payout": {
-      "text": "Shielded ZEC paid out at the end of that bridge, moved into Zcash's shielded pool",
+      "text": "ZEC that bridge's payout transaction moved into Zcash's shielded pool (includes 0.00012 ZEC beyond what 1Click reports delivered)",
       "value": 1427297,
       "unit": "zatoshis (0.01427297 ZEC)",
       "file": "evidence/chain/bridge-out/5-zcash.json",
@@ -212,7 +269,8 @@
       "status": "VERIFIED",
       "check": {
         "type": "zcash-tx"
-      }
+      },
+      "tracks": ["Zcash × NoirWallet"]
     },
     "test_deposit_unlinked": {
       "text": "The throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet",
@@ -222,7 +280,8 @@
       "command": "pnpm verify",
       "date": null,
       "status": "UNVERIFIED",
-      "why": "the test deposit has not been withdrawn yet; its anonymity gate is still waiting"
+      "why": "its anonymity wait ended on Dec 23, but the withdrawal still waits out its random 1–12 h delay and then needs a 1Click quote, and 1Click quoted no pair on Dec 23",
+      "tracks": ["Privacy Pools"]
     },
     "unit_tests": {
       "text": "Unit tests passing (pnpm -r test)",
@@ -235,7 +294,8 @@
       "check": {
         "type": "json",
         "path": "total.tests"
-      }
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
     },
     "frozen_set": {
       "text": "sha256 of the frozen receipt set",
@@ -248,7 +308,8 @@
       "check": {
         "type": "sha256",
         "target": "evidence/frozen/receipts.json"
-      }
+      },
+      "tracks": ["Privacy Pools"]
     },
     "refusals": {
       "text": "Bad inputs from a frozen set that the app's own checks refuse before paying, signing or sending (transparent Zcash addresses, tampered 1Click quotes, payout intents, relayer quotes, exit addresses)",
@@ -261,7 +322,8 @@
       "check": {
         "type": "json",
         "path": "total.refusedRight"
-      }
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
     },
     "refusal_set": {
       "text": "sha256 of the frozen refusal set, two amendments logged inside it",
@@ -274,7 +336,8 @@
       "check": {
         "type": "sha256",
         "target": "evidence/frozen/refusals.json"
-      }
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
     },
     "signature_only": {
       "text": "Tampered 1Click quotes that get through when the quote signature check is switched off (the rest are also caught by other checks)",
@@ -287,7 +350,8 @@
       "check": {
         "type": "json",
         "path": "total.slippedThrough"
-      }
+      },
+      "tracks": ["NEAR Intents"]
     },
     "early_failures": {
       "text": "Failed live runs from the first day of live testing (Dec 22), kept in evidence/runs",
@@ -301,6 +365,37 @@
         "type": "glob-count",
         "pattern": "evidence/runs/",
         "contains": ["2026-12-22", "-FAIL"]
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
+    },
+    "pool_deposits_30d": {
+      "text": "Native BNB deposits into the pool in the 30 days to Dec 23, 2026 (the anonymity wait needs 5 after yours)",
+      "value": 32,
+      "unit": "deposits (about 1 a day)",
+      "file": "evidence/chain/bridge-out/1-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "tracks": ["Privacy Pools"],
+      "check": {
+        "type": "pool-window",
+        "from": "2026-11-23T00:00:00Z",
+        "to": "2026-12-23T00:00:00Z"
+      }
+    },
+    "pool_deposits_7d": {
+      "text": "Native BNB deposits into the pool in the 7 days to Dec 23, 2026",
+      "value": 13,
+      "unit": "deposits (about 1.9 a day)",
+      "file": "evidence/chain/bridge-out/1-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "tracks": ["Privacy Pools"],
+      "check": {
+        "type": "pool-window",
+        "from": "2026-12-16T00:00:00Z",
+        "to": "2026-12-23T00:00:00Z"
       }
     }
   },

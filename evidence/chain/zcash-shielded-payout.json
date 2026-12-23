@@ -1,14 +1,23 @@
 {
-  "what": "The same run's payout: 0.01028171 ZEC to a shielded Zcash address.",
+  "what": "The Dec 22 run's payout: 0.01028171 ZEC to a shielded Zcash address, as 1Click reports it delivered.",
   "chainId": "zcash:mainnet",
   "explorer": "https://mainnet.zcashexplorer.app/transactions/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
   "value": "0.01028171 ZEC",
   "recipient": "withheld (shielded; it is the owner's address)",
   "status": "VERIFIED",
-  "why": "Rechecked on Blockchair: the transaction is in block 3703049 and moved 0.01040171 ZEC from a transparent input into the shielded pool. The run had recorded 0.01028171 ZEC, which was the 1Click quote's estimate (zecOut), not the amount paid. Who received it is shielded, so no explorer shows the recipient.",
+  "why": "Rechecked on Blockchair: the transaction is in block 3703049 and moved 0.01040171 ZEC from 1Click's transparent address into the shielded pool. 1Click's status for the release reports 0.01028171 ZEC delivered (amountOut) and names this transaction. The 0.00012 ZEC difference is inside the shielded part, so no explorer shows it; the same 12,000-zatoshi gap appears on the Dec 18 bridge's payout. Who received it is shielded, so no explorer shows the recipient.",
   "run": "evidence/runs/2026-12-22-near-confidential-run.json",
   "txid": "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
   "block": 3703049,
   "time": "2026-12-22T08:38:50Z",
-  "shieldedValueDeltaZats": 1040171
+  "shieldedValueDeltaZats": 1040171,
+  "oneClick": {
+    "depositAddress": "ac0bdf0366de3dc80599b7f561790c28082353fe1de5b67c8998538e5dfc4b2c",
+    "zcashTx": "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
+    "status": "SUCCESS",
+    "confidentiality": "advanced",
+    "amountOut": "1028171",
+    "amountOutFormatted": "0.01028171 ZEC"
+  },
+  "notThePool": "This run skipped Privacy Pools and the wait on purpose: one wallet paid 1Click straight, held the ZEC on NEAR's private shard for under a minute and released it. It shows the NEAR and Zcash half only."
 }

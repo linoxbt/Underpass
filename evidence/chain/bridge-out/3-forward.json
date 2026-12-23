@@ -1,5 +1,5 @@
 {
-  "what": "Step 3: the one-time address forwards the BNB to the NEAR Intents (1Click) deposit address of a confidential BNB\u2192ZEC quote.",
+  "what": "Step 3: the one-time address forwards the BNB to the NEAR Intents (1Click) deposit address of a confidential BNB→ZEC quote.",
   "proves": "The only spend from the one-time address goes straight into the confidential swap, five seconds after the withdrawal.",
   "chainId": 56,
   "hash": "0x4b03f18e1cdaec8bd43ad30aefdde7209f3dc8e9063c769cd2508efda0dfb29c",
@@ -21,6 +21,8 @@
     "amountIn": "19916900000000000",
     "amountOut": "1415297",
     "amountOutFormatted": "0.01415297 ZEC",
-    "how": "GET /v0/status?depositAddress=0x9df7\u20263b8f through the Underpass 1Click proxy on 2026-12-23; the recipient field is left out because it is the owner's shielded address"
+    "how": "GET /v0/status?depositAddress=0x9df7…3b8f through the Underpass 1Click proxy; pnpm verify asks again. The recipient field is left out here because it is the owner's shielded address.",
+    "depositAddress": "0x9df7cea43d7fe58250f495734aacd5107f493b8f",
+    "zcashTx": "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644"
   }
 }
