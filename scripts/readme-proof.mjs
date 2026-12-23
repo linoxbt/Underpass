@@ -1,7 +1,7 @@
 // Renders the README's results block from evidence/claims.json. Used by scripts/fill-readme.mjs
 // (writes it) and scripts/verify.mjs (fails if the README no longer matches). Values come only
 // from VERIFIED claims; a row whose claim is not VERIFIED is left out, and UNVERIFIED claims
-// are listed under "Not shown yet".
+// are listed in a second block, under Limits.
 
 // Prettier leaves the block alone, so the README holds exactly what render() returns.
 export const START =
@@ -12,7 +12,8 @@ const bsc = (h) => `https://bscscan.com/tx/${h}`;
 const near = (h) => `https://nearblocks.io/txns/${h}`;
 const zec = (h) => `https://blockchair.com/zcash/transaction/${h}`;
 const link = (label, url) => `[${label}](${url})`;
-const file = (f) => `[\`${f.split("/").pop()}\`](${f})`;
+// An evidence file, linked by what it is rather than by its path.
+const rec = (f, label = "record") => `[${label}](${f})`;
 const n = (v) => Number(v).toLocaleString("en-US");
 const zats = (v) => `${(Number(v) / 1e8).toFixed(8)} ZEC`;
 
@@ -24,144 +25,194 @@ const TEST_DEPOSIT = "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aace
 const DIRECT = "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276";
 const DEC22_PAYOUT = "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68";
 
-// [claim id, result text, value text, proof]
+// [claim id, date of the event, result text, value text, proof]
 const ROWS = [
   [
     "bridge_out_unlinked",
-    "A real bridge out in the live app, Dec 18 → Dec 22: addresses on the payout path that are the depositing wallet",
+    "Dec 18–22",
+    "A bridge out in the live app: BNB Chain wallet → Privacy Pools v2 → relayed withdrawal → confidential NEAR Intents swap → shielded ZEC. Addresses on its payout path that are the depositing wallet",
     (c) => `${c.value} of 4`,
     (c) =>
-      `${link("deposit", bsc(DEPOSIT))} · ${link("withdrawal", bsc(WITHDRAWAL))} · ${link("forward", bsc(FORWARD))} · ${file(c.file)}`,
+      `${link("deposit", bsc(DEPOSIT))} · ${link("withdrawal", bsc(WITHDRAWAL))} · ${link("forward", bsc(FORWARD))} · ${link("payout", zec(PAYOUT))} · ${rec(c.file)}`,
   ],
   [
-    "bridge_out_crowd_at_deposit",
-    "BNB deposits already in the pool when its 0.02 BNB went in",
-    (c) => n(c.value),
-    (c) => file(c.file),
+    "bridge_out_delivered",
+    "Dec 22",
+    "ZEC that 1Click reports it delivered to the shielded address (the transaction moved 0.00012 ZEC more into the shielded pool)",
+    (c) => zats(c.value),
+    (c) => `${link("Zcash transaction", zec(PAYOUT))} · ${rec(c.file)}`,
   ],
   [
-    "bridge_out_deposits_between",
-    "BNB deposits that came in between its deposit and its withdrawal",
-    (c) => n(c.value),
-    (c) => file(c.file),
-  ],
-  [
-    "bridge_out_candidates",
-    "Deposits made before the withdrawal that could have funded it",
-    (c) => n(c.value),
-    (c) => file(c.file),
-  ],
-  [
-    "bridge_out_same_size",
-    "Of those, deposits of exactly 0.02 BNB, the same size",
-    (c) => n(c.value),
-    (c) => file(c.file),
+    "bridge_out_confidential",
+    "Dec 22",
+    "Confidentiality of its NEAR Intents swap, from 1Click's status",
+    (c) => `\`${c.value}\``,
+    (c) =>
+      `${link("NEAR transaction", near("4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF"))} · ${rec(c.file)}`,
   ],
   [
     "bridge_out_near",
-    "NEAR transactions of its confidential swap, all succeeded",
+    "Dec 22",
+    "NEAR transactions of that swap, all succeeded",
     (c) => n(c.value),
-    (c) =>
-      `${link("first", near("4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF"))} · ${file(c.file)}`,
+    (c) => rec(c.file),
   ],
   [
-    "bridge_out_payout",
-    "Shielded ZEC it paid out on Zcash mainnet",
-    (c) => zats(c.value),
-    (c) => `${link("Blockchair", zec(PAYOUT))} · ${file(c.file)}`,
+    "bridge_out_crowd_at_deposit",
+    "Dec 18",
+    "BNB deposits already in the pool when its 0.02 BNB went in",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
+  [
+    "bridge_out_deposits_between",
+    "Dec 18–22",
+    "BNB deposits that came in between its deposit and its withdrawal",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
+  [
+    "bridge_out_candidates",
+    "Dec 22",
+    "Deposits made before the withdrawal that could have funded it",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
+  [
+    "bridge_out_same_size",
+    "Dec 22",
+    "Of those, deposits of exactly 0.02 BNB, the same size",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
+  [
+    "pool_deposits_30d",
+    "Nov 23 – Dec 22",
+    "BNB deposits into the pool in 30 days, which set how long the 5-deposit wait takes",
+    (c) => `${n(c.value)}, about 1 a day`,
+    () =>
+      link(
+        "ASP snapshot",
+        "https://api-v2.0xbow.io/56/public/event-snapshot/payload?entrypoint=0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3",
+      ),
   ],
   [
     "refusals",
+    "Dec 23",
     "Bad inputs from a frozen set that the app refuses before paying, signing or sending",
     (c) => `${c.value} of ${c.value}; 8 of 8 good inputs accepted`,
-    (c) => `${file(c.file)} · [set](evidence/frozen/refusals.json)`,
+    (c) => `${rec(c.file, "run")} · ${rec("evidence/frozen/refusals.json", "set")}`,
   ],
   [
     "signature_only",
+    "Dec 23",
     "Of those, tampered 1Click quotes that only the quote signature stops",
     (c) => n(c.value),
-    (c) => file(c.file),
+    (c) => rec(c.file, "run"),
   ],
   [
     "near_status_runs",
+    "Dec 21–23",
     "Hourly NEAR Intents status runs of the live site, failures kept",
     (c) => `${n(c.value)} (4 with 1Click quoting down)`,
-    (c) => file(c.file),
+    (c) =>
+      `${link("status page", "https://underpass.linoxbt.tech/app/status")} · ${rec(c.file, "runs")}`,
   ],
   [
     "private_shard_up",
+    "Dec 21–23",
     "Of those, runs where a private account signed in and read its balance",
     (c) => `${n(c.value)} of 37`,
-    (c) => file(c.file),
+    (c) => rec(c.file, "runs"),
   ],
   [
-    "crowd_at_deposit",
-    "A second, throwaway test deposit through the live app: BNB deposits already in the pool",
-    (c) => n(c.value),
-    () => `${link("BscScan", bsc(TEST_DEPOSIT))} · ${file("evidence/chain/bsc-pool-deposit.json")}`,
+    "hold_run_delivered",
+    "Dec 22",
+    "The NEAR and Zcash half alone, no pool and no wait: ZEC 1Click delivered after a hold on NEAR's private shard",
+    (c) => zats(c.value),
+    (c) =>
+      `${link("BNB in", bsc(DIRECT))} · ${link("Zcash out", zec(DEC22_PAYOUT))} · ${rec(c.file)}`,
   ],
   [
     "baseline_sender_candidates",
-    "Baseline, no pool: wallets a direct swap into 1Click traces to",
+    "Dec 22",
+    "Baseline, the same swap without the pool: wallets it traces to",
     (c) => n(c.value),
-    (c) => `${link("BscScan", bsc(DIRECT))} · ${file(c.file)}`,
+    (c) => `${link("BscScan", bsc(DIRECT))} · ${rec(c.file)}`,
   ],
   [
-    "shielded_payout",
-    "Shielded ZEC from the Dec 22 confidential-intents run (no pool)",
-    (c) => zats(c.value),
-    (c) => `${link("Blockchair", zec(DEC22_PAYOUT))} · ${file(c.file)}`,
+    "crowd_at_deposit",
+    "Dec 22",
+    "A second, throwaway test deposit through the live app, still waiting: BNB deposits already in the pool",
+    (c) => n(c.value),
+    () => `${link("BscScan", bsc(TEST_DEPOSIT))} · ${rec("evidence/chain/bsc-pool-deposit.json")}`,
   ],
-  ["unit_tests", "Unit tests passing", (c) => `${n(c.value)} in 49 files`, (c) => file(c.file)],
+  [
+    "unit_tests",
+    "Dec 23",
+    "Unit tests passing",
+    (c) => `${n(c.value)} in 49 files`,
+    (c) => rec(c.file, "run"),
+  ],
   [
     "early_failures",
-    "Failed live runs from the first day, kept",
+    "Dec 17–22",
+    "Failed live runs kept, never deleted",
     (c) => n(c.value),
-    () => "[`evidence/runs/`](evidence/runs/)",
+    () => link("runs", "evidence/runs/"),
   ],
 ];
+
+export const LIMITS_START =
+  "<!-- prettier-ignore-start -->\n<!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->";
+export const LIMITS_END = "<!-- unverified:end -->\n<!-- prettier-ignore-end -->";
+
+/** The claims that are not VERIFIED, as Limits bullets. */
+export function renderUnverified(claims) {
+  const items = Object.values(claims.claims)
+    .filter((c) => c.status !== "VERIFIED")
+    .map(
+      (c) => `- **Not shown yet:** ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}: ${c.why}.`,
+    );
+  return [LIMITS_START, ...items, LIMITS_END].join("\n");
+}
 
 export function render(claims) {
   const C = claims.claims;
   const rows = ROWS.filter(([id]) => C[id]?.status === "VERIFIED").map(
-    ([id, text, value, proof]) => `| ${text} | ${value(C[id])} | ${proof(C[id])} |`,
+    ([id, date, text, value, proof]) => `| ${date} | ${text} | ${value(C[id])} | ${proof(C[id])} |`,
   );
   const missing = ROWS.filter(([id]) => C[id]?.status !== "VERIFIED").map(([id]) => id);
   if (missing.length)
     throw new Error(`README rows without a VERIFIED claim: ${missing.join(", ")}`);
   if (C.bridge_out_unlinked.value !== 0)
     throw new Error("the lead line assumes 0 shared addresses");
+  if (C.bridge_out_confidential.value !== "advanced")
+    throw new Error("the lead line assumes a confidential swap");
   const lead =
-    `On BNB Chain mainnet, 0.02 BNB left a public wallet on Dec 18, 2026 and arrived as ` +
-    `${zats(C.bridge_out_payout.value)}, shielded, on Dec 22. None of the 4 addresses that ` +
-    `carried it out is that wallet, and ${n(C.bridge_out_candidates.value)} earlier deposits ` +
-    `could have funded the withdrawal.`;
-  const notShown = Object.entries(C)
-    .filter(([, c]) => c.status !== "VERIFIED")
-    .map(([, c]) => `- ${c.text}: ${c.why}.`);
+    `On BNB Chain mainnet, 0.02 BNB left a public wallet on Dec 18, 2026, went through Privacy ` +
+    `Pools and a confidential NEAR Intents swap, and arrived as ${zats(C.bridge_out_delivered.value)} ` +
+    `shielded on Dec 22. None of the 4 addresses that carried it out is that wallet, and ` +
+    `${n(C.bridge_out_candidates.value)} earlier deposits could have funded the withdrawal.`;
   return [
     START,
     "",
     `**${lead}**`,
     "",
-    "Every row is a VERIFIED claim in [`evidence/claims.json`](evidence/claims.json). `pnpm verify` rechecks each one against BNB Chain mainnet, the ASP's public snapshot, NearBlocks and Blockchair, with no wallet and no key, and exits 1 if any differs.",
+    "Every row is a VERIFIED claim in [the claims file](evidence/claims.json). `pnpm verify` rechecks each one against BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks and Blockchair, with no wallet and no key, and exits 1 if any differs.",
     "",
-    "| Result | Value | Proof |",
-    "| --- | --- | --- |",
+    "| Date | Result | Value | Proof |",
+    "| --- | --- | --- | --- |",
     ...rows,
-    "",
-    "Not shown yet, so not claimed:",
-    "",
-    ...notShown,
     "",
     END,
   ].join("\n");
 }
 
-/** The text between the markers, as it stands in a README. */
-export function current(readme) {
-  const a = readme.indexOf(START);
-  const b = readme.indexOf(END);
+/** The text between a pair of markers, as it stands in a README. */
+export function current(readme, start = START, end = END) {
+  const a = readme.indexOf(start);
+  const b = readme.indexOf(end);
   if (a < 0 || b < 0) throw new Error("README has no proof markers");
-  return readme.slice(a, b + END.length);
+  return readme.slice(a, b + end.length);
 }

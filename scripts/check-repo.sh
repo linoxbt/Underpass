@@ -14,14 +14,20 @@ fail() { echo "check-repo: $*" >&2; exit 1; }
 
 # Files that hold notes to self rather than product.
 BANNED_NAMES='(^|/)(SPEC|HANDOFF|NOTES|STATUS|PROBES|AUDIT|QUESTIONS|DECISIONS|TODO)[^/]*$'
-# Words that describe the process instead of the product, and empty praise. "gate" and
-# "unlock" are product terms here (the anonymity gate, unlocking the vault) and stay allowed.
+# Words that describe the process instead of the product, and empty praise. "unlock" is a
+# product term here (the vault key is derived from the signed "Unlock Underpass" message) and
+# stays allowed.
 BANNED_WORDS='\b(spec|specs|milestone|milestones|phase [0-9]+|probe|probes|handoff|seamless|seamlessly|leverage|empower|cutting-edge|revolutionary|game-changing|robust|next-generation|tax-free|risk-free)\b'
 ATTRIBUTION='Co-authored-by|Generated with|Claude|Anthropic|🤖'
 # In commit messages, any case: trailers and session links as well as names.
 ATTRIBUTION_MSG='co-authored-by|generated with|claude|anthropic|🤖'
 # Private keys, API tokens, JWTs (the 1Click key is one) and the owner's Zcash addresses.
 SECRETS='-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}|PRIVATE_KEY *= *0x[0-9a-fA-F]{64}|u1pgchqq|u1zj0jg'
+# Prose only (Markdown, code spans removed): "gate" is a process word, and short labels
+# like M1 or G2 are internal names. Code keeps its identifiers (the "gated" step is stored
+# in users' vaults).
+PROSE_WORDS='\b(gate|gates|gated|gating)\b'
+PROSE_LABELS='(?<![-/.#\w])[A-Z][0-9]{1,2}(?![\w-])'
 # Prose and code the words rule reads. Run records and the lockfile are data, not prose.
 WORDS_IN='\.(md|ts|tsx|mts|mjs|cjs|vue)$'
 SKIP='^(pnpm-lock\.yaml|evidence/runs/|scripts/check-repo\.sh$)'
@@ -46,6 +52,15 @@ check_files() {
       hit=$(grep -n -I -i -o -P -- "$BANNED_WORDS" "$f" | head -1 || true)
       [[ -n "$hit" ]] && fail "$f:${hit%%:*}: \"${hit#*:}\" describes the process or is empty praise"
     fi
+    if [[ "$f" =~ \.md$ ]]; then
+      local prose
+      # Code spans and fenced blocks are code, not prose.
+      prose=$(awk '/^ *```/{c=!c; print ""; next} {print c ? "" : $0}' "$f" | sed -E 's/`[^`]*`//g')
+      hit=$(grep -n -i -o -P -- "$PROSE_WORDS" <<<"$prose" | head -1 || true)
+      [[ -n "$hit" ]] && fail "$f:${hit%%:*}: \"${hit#*:}\" is a process word; say what waits for what"
+      hit=$(grep -n -o -P -- "$PROSE_LABELS" <<<"$prose" | head -1 || true)
+      [[ -n "$hit" ]] && fail "$f:${hit%%:*}: \"${hit#*:}\" is an internal label; name the thing"
+    fi
   done
   return 0
 }
@@ -68,7 +83,7 @@ case "${1:-all}" in
     msg="${2:?commit-msg needs the message file}"
     check_identity
     if grep -v '^#' "$msg" | grep -i -E -- "$ATTRIBUTION_MSG" >/dev/null; then fail "commit message has attribution text"; fi
-    if grep -v '^#' "$msg" | grep -i -P -- "$BANNED_WORDS" >/dev/null; then
+    if grep -v '^#' "$msg" | grep -i -P -- "$BANNED_WORDS|$PROSE_WORDS" >/dev/null; then
       fail "commit message describes the process; say what the product does"
     fi
     ;;

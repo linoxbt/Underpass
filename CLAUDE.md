@@ -1,0 +1,42 @@
+# Working on Underpass
+
+Underpass is judged by people who give it about 90 seconds. Every change serves one test: can a stranger check the claim from public evidence without trusting us?
+
+**One sentence:** Move money between BNB Chain and your own shielded Zcash without linking the two wallets.
+**One person:** someone paid in BNB who cashes out to their own shielded Zcash address.
+
+## Proof
+
+- The README quotes only numbers from `evidence/claims.json`. The results table and the unverified list are generated: edit the claim, then run `pnpm readme`. Never type a number into the README by hand.
+- Every claim has a value, unit, file, command, date, status and tracks. `pnpm verify` rechecks each VERIFIED claim from public data with no wallet and no key. Paste its real output into `evidence/verify.md`.
+- A result that did not run is UNVERIFIED, and the README lists it under Limits. Never invent an output.
+- `evidence/runs/` is append-only: one record per run, pass or fail. Never edit or delete one.
+- `evidence/frozen/` is fixed before the run, with its sha256 in claims.json. A change is logged inside the file with its reason.
+- Simulated results (unit tests, the mainnet fork) are labelled as simulated.
+
+## README order
+
+Above Limits: the name, the sentence in bold, the one person, the links line, What it has done, 4 clicks for judges, Limits. Nothing else: no architecture, contract tables, setup, file paths or "has not run" sentences.
+
+After Limits: For the judges (one row per published criterion, with its exact name and weight, and a function name that exists in the file named), how it works, threat model, sponsor primitives, contracts, run it yourself, license.
+
+## Commits
+
+- Author and committer are `linoxbt <97504279+linoxbt@users.noreply.github.com>`. No attribution trailers, no session links. The hook in `scripts/check-repo.sh` enforces this; run `scripts/check-repo.sh install` once per clone.
+- Messages are product sentences: what Underpass now does or says. Not what the builder did.
+- The hook's word and name lists are the style guide for files and messages. Run `pnpm check:repo` before pushing.
+- Merge to main only when the owner asks, and only by fast-forward.
+
+## Never change
+
+- The transfer step `gated`, and every other stored step name: users' vaults hold them.
+- The vault message "Unlock Underpass on this device." in `apps/web/src/lib/vault.ts`: it derives the vault key. The Unlock button stays too.
+
+## Privacy
+
+- Never publish a Zcash recipient address, a key, or the owner's private data in code, evidence, screenshots or videos. The hook blocks the owner's known addresses.
+- The Dec 18–22 bridge out is the owner's own wallet, published with consent. Every other receipt comes from a throwaway wallet.
+
+## Last day
+
+Judge-facing polish only: retake the screenshots in `docs/hackquest/`, refresh counts from a fresh `pnpm verify`, fix wording, add the video link last.
