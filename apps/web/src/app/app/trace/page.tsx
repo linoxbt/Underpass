@@ -278,9 +278,7 @@ export default function TracePage() {
     <>
       <PageHead title="Trace it yourself" />
       <p className="mb-6 max-w-2xl text-dim">
-        Start where an observer starts: a public BNB wallet and a Zcash payout. This page reads only
-        public data (the ASP&apos;s snapshot, BNB Chain and Blockchair) and shows what connects
-        them. It starts with a real bridge its owner chose to publish.
+        A public BNB wallet and a Zcash payout, from public data only. What connects them?
       </p>
 
       <Card className="mb-6">
@@ -358,8 +356,7 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
         <Row k="That name this wallet" v={String(t.laterNamingWallet.length)} />
         <Row k="Ragequits by this wallet" v={String(t.ragequits.length)} />
         <p className="mt-3 text-sm text-dim">
-          Any of these withdrawals could be this money. The pool&apos;s proofs say a withdrawal came
-          from some deposit, not which.
+          Any of these could be this money. The proofs don&apos;t say which deposit paid.
         </p>
       </Card>
 
@@ -413,8 +410,7 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
           <Row k="Earlier deposits that could have funded it" v={String(t.nearest.funders)} />
           <Row k="Of those, the same size as this wallet's" v={String(t.nearest.sameSize)} />
           <p className="mt-3 text-sm text-dim">
-            Timing points at that withdrawal. It does not point back at this wallet: the pool hides
-            which of those deposits paid for it.
+            Timing points at that withdrawal, not back at this wallet.
           </p>
         </Card>
       )}

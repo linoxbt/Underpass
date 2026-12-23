@@ -713,8 +713,7 @@ function Bridge() {
               </div>
               {byLink && (
                 <p className="px-3 text-xs text-dim">
-                  Someone else pays the ZEC through a link you share. It lands in your pool account;
-                  you need no Zcash wallet.
+                  They pay in ZEC. It lands in your pool account.
                 </p>
               )}
               {!z.isConnected && !byLink && (
@@ -901,8 +900,7 @@ function Bridge() {
           )}
           {fast && (dir === "out" || delivery.address) && (
             <p className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light">
-              Fast pays out once the ASP approves, among fewer deposits. An observer has a better
-              chance of matching your deposit to your payout.
+              Fast: fewer deposits to hide among.
             </p>
           )}
 
@@ -1165,8 +1163,8 @@ function Progress({
         <div className="mt-5 space-y-3 text-center">
           <p className="text-xs text-faint">
             {watchable(t) && notify.on
-              ? "Progress is saved. It moves while Underpass is open; you'll get a notification when it needs you."
-              : "Progress is saved. It moves while Underpass is open, so come back to finish it."}
+              ? "Saved. Runs while Underpass is open; you'll be notified."
+              : "Saved. Runs while Underpass is open."}
           </p>
           {watchable(t) && <NotifyToggle variant="inline" />}
         </div>

@@ -166,9 +166,7 @@ export default function SendPage() {
     <>
       <PageHead title="Pay people" />
       <p className="mb-6 max-w-xl text-dim">
-        Pay up to {String(MAX_GROUP_PAYEES)} people on BNB Chain from shielded ZEC, with one
-        approval in NoirWallet. Each gets the exact amount from NEAR&apos;s private shard. No one
-        sees your wallet, or who else you paid.
+        Up to {String(MAX_GROUP_PAYEES)} people on BNB Chain, one NoirWallet approval.
       </p>
 
       <Card>
@@ -259,17 +257,13 @@ export default function SendPage() {
             </div>
           )}
           <p className="text-xs text-faint">
-            Includes 3% for the rate to move. What is left after everyone is paid goes back to your
-            shielded address.
+            Includes 3% for rate moves. Leftover comes back to you.
           </p>
         </div>
 
         {askTransparent ? (
           <div className="mt-5">
-            <Notice tone="warn">
-              1Click won&apos;t refund to your shielded address. A refund would go to your public
-              transparent address instead.
-            </Notice>
+            <Notice tone="warn">Refunds would go to your public t-address.</Notice>
             <button
               type="button"
               className="btn mt-3 w-full"

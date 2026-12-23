@@ -206,9 +206,7 @@ function Facts({ t }: { t: Transfer }) {
       {f.relayerFee && <Row k="Relayer fee" v={fmtNoteUnits(f, f.relayerFee)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />
       {!isTerminal(t) && (
-        <p className="mt-3 text-xs text-faint">
-          Progress is saved. It moves on whenever Underpass is open.
-        </p>
+        <p className="mt-3 text-xs text-faint">Saved. Runs while Underpass is open.</p>
       )}
     </Card>
   );

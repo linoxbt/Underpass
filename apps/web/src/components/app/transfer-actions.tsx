@@ -244,8 +244,8 @@ export function TransferActions({ t }: { t: Transfer }) {
                     onChange={(e) => setStopForce(e.target.checked)}
                   />
                   {stopGate
-                    ? `Only ${String(stopGate.laterDeposits)} deposit${stopGate.laterDeposits === 1 ? "" : "s"} since yours. Someone watching the pool may pair the two. Withdraw anyway.`
-                    : "The crowd can't be checked right now; this may be easy to pair with your deposit. Withdraw anyway."}
+                    ? `Only ${String(stopGate.laterDeposits)} deposit${stopGate.laterDeposits === 1 ? "" : "s"} since yours. Easy to pair. Withdraw anyway.`
+                    : "Crowd unknown. Withdraw anyway."}
                 </label>
               ) : null}
             </>
@@ -336,10 +336,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     <div className="mt-5">
       {confirmBack ? (
         <>
-          <Notice tone="warn">
-            This returns the deposit to the wallet that made it, in public. Anyone can link the two;
-            nothing about it is private.
-          </Notice>
+          <Notice tone="warn">Public: anyone can link this back to your wallet.</Notice>
           <div className="mt-3 flex gap-3">
             <button
               type="button"
@@ -451,10 +448,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   if (s.paused.has(t.id)) {
     body = (
       <>
-        <Notice tone="warn">
-          Restored from a backup and paused. Resume only if no other browser is still working on
-          this transfer.
-        </Notice>
+        <Notice tone="warn">Restored and paused. Resume only if no other browser runs it.</Notice>
         <button
           type="button"
           className="btn btn-primary mt-4"
@@ -566,8 +560,7 @@ export function TransferActions({ t }: { t: Transfer }) {
         </p>
         {t.facts.incompleteDeposit ? (
           <p className="mt-4 text-sm text-ember-light">
-            1Click received less ZEC than quoted, so it refunds it to your refund address after the
-            deadline. Don&apos;t pay again.
+            Underpaid: 1Click refunds it after the deadline. Don&apos;t pay again.
           </p>
         ) : fundingInFlight(t as InTransfer) && !busy ? (
           <p className="mt-4 text-sm text-dim">

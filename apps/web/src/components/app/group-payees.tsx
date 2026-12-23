@@ -45,10 +45,7 @@ export function GroupPayees({ t }: { t: InTransfer }) {
           {fmtZec(t.facts.groupRest.amount, 8)} left over went back to your shielded address.
         </p>
       )}
-      <p className="mt-2 text-xs text-faint">
-        Each payment comes from a 1Click solver, paid out of NEAR&apos;s private shard. No one sees
-        your wallet, or who else you paid.
-      </p>
+      <p className="mt-2 text-xs text-faint">Paid from NEAR&apos;s private shard.</p>
     </div>
   );
 }

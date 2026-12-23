@@ -127,9 +127,7 @@ export default function PayPage() {
     <>
       <PageHead title={`Pay ${fmtBnb(link.wei, 4)}`} />
       <p className="mb-6 max-w-xl text-dim">
-        You pay in shielded ZEC. It arrives on BNB Chain at a one-time address and goes into the
-        receiver&apos;s Privacy Pools account. The link names no wallet of theirs, and your ZEC
-        stays shielded.
+        Pay in shielded ZEC. It lands in their private pool account.
       </p>
 
       {err !== null && (
@@ -202,10 +200,7 @@ export default function PayPage() {
           )}
           {askTransparent ? (
             <div className="mt-4">
-              <Notice tone="warn">
-                1Click won&apos;t refund to your shielded address. A refund would go to your public
-                transparent address instead.
-              </Notice>
+              <Notice tone="warn">Refunds would go to your public t-address.</Notice>
               <button
                 type="button"
                 className="btn mt-3 w-full"

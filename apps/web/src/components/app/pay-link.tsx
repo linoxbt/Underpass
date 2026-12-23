@@ -49,8 +49,7 @@ export function PayLinkShare({ t }: { t: InTransfer }) {
           </button>
         )}
         <p className="text-xs text-faint">
-          They pay in ZEC from NoirWallet or any Zcash wallet. It lands in your pool account, not in
-          a wallet anyone can see. Keep this device: it holds the key.
+          Lands in your pool account. Keep this device: it holds the key.
         </p>
       </div>
     </div>

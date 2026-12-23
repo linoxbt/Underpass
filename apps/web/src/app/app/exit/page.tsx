@@ -208,8 +208,8 @@ function ExitCard({ t }: { t: InTransfer }) {
       {!open && force && (
         <p role="alert" className="mt-3 text-sm text-ember-light">
           {gate
-            ? `Only ${String(gate.laterDeposits)} deposit${gate.laterDeposits === 1 ? "" : "s"} since yours. Someone watching the pool may pair this exit with your deposit.`
-            : "The crowd can't be checked right now. This exit may be easy to pair with your deposit."}
+            ? `Only ${String(gate.laterDeposits)} deposit${gate.laterDeposits === 1 ? "" : "s"} since yours. Easy to pair with your deposit.`
+            : "Crowd unknown right now."}
         </p>
       )}
       <button

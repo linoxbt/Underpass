@@ -47,10 +47,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
         <p className="text-sm text-faint">Not supported in this browser.</p>
       ) : null;
     return (
-      <p className="text-xs text-faint">
-        To get notified on iPhone, add Underpass to your Home Screen (Share → Add to Home Screen)
-        and open it from there.
-      </p>
+      <p className="text-xs text-faint">On iPhone, add Underpass to your Home Screen first.</p>
     );
   }
 
