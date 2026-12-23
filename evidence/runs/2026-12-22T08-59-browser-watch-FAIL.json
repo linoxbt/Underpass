@@ -1,0 +1,16 @@
+{
+  "run": "live app, browser, test wallet, watch mode",
+  "result": "FAIL",
+  "why": "Wallet had 0 BNB: the bridge button read 'Not enough BNB'. First attempt, before the wallet was funded.",
+  "site": "https://underpass.linoxbt.tech",
+  "log": [
+    "2026-12-22T08:59:16 --- watch \u00b7 wallet 0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74 \u00b7 0 BNB",
+    "2026-12-22T08:59:25 unlocking",
+    "2026-12-22T08:59:25 wallet: personal_sign",
+    "2026-12-22T08:59:25 wallet: personal_sign",
+    "2026-12-22T08:59:25 wallet: signTypedData PoolAccount",
+    "2026-12-22T08:59:25 wallet: signTypedData PoolAccount",
+    "2026-12-22T08:59:33 state: Bridge DELAY 2\u201312 H From Balance 0 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03582 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pays out",
+    "2026-12-22T09:00:33 card: Bridge DELAY 2\u201312 H From Balance 0 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03581 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1\u201312 h Ready in ~5 days Swap ~3 min Not enough BNB Activity No transfers yet."
+  ]
+}

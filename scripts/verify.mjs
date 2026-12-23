@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// Rechecks evidence/ from scratch against public data. No wallet, no API key, no dependencies.
+//
+//   pnpm verify             every check, including BNB Chain RPC, the 0xbow ASP snapshot and the live site
+//   pnpm verify --offline   only the checks that need no network (files, hashes, recorded values)
+//
+// Exits 1 if any VERIFIED claim no longer matches. UNVERIFIED claims are listed and skipped.
+import { createHash } from "node:crypto";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const OFFLINE = process.argv.includes("--offline");
+const BSC_RPCS = ["https://bsc-dataseed.bnbchain.org", "https://bsc-rpc.publicnode.com"];
+const claims = JSON.parse(readFileSync(join(ROOT, "evidence/claims.json"), "utf8"));
+
+const readJson = (f) => JSON.parse(readFileSync(join(ROOT, f), "utf8"));
+const at = (obj, path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
+const lc = (x) => (typeof x === "string" ? x.toLowerCase() : x);
+
+async function bsc(method, params) {
+  let last;
+  for (const url of BSC_RPCS) {
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const j = await r.json();
+      if (j.error) throw new Error(j.error.message);
+      return j.result;
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw new Error(`BNB Chain RPC failed: ${last?.message}`);
+}
+
+let snapshot;
+async function aspSnapshot(url) {
+  snapshot ??= await fetch(url, { signal: AbortSignal.timeout(300000) }).then((r) => {
+    if (!r.ok) throw new Error(`ASP snapshot HTTP ${r.status}`);
+    return r.json();
+  });
+  return snapshot;
+}
+
+// Each check returns the value it observed; the runner compares it with claim.value.
+const CHECKS = {
+  // A recorded file field equals the claim's value.
+  json: async (c) => at(readJson(c.file), c.check.path),
+  // A file's sha256 equals the recorded hash (the frozen set has not been edited).
+  sha256: async (c) =>
+    createHash("sha256")
+      .update(readFileSync(join(ROOT, c.check.target)))
+      .digest("hex"),
+  // A BNB Chain transaction: success, and the recorded from / to / value / block.
+  "bsc-tx": async (c) => {
+    const rec = readJson(c.file);
+    const [tx, rc] = await Promise.all([
+      bsc("eth_getTransactionByHash", [rec.hash]),
+      bsc("eth_getTransactionReceipt", [rec.hash]),
+    ]);
+    if (!tx || !rc) throw new Error(`transaction ${rec.hash} not found`);
+    const got = {
+      status: rc.status === "0x1" ? "success" : "reverted",
+      from: lc(tx.from),
+      to: lc(tx.to),
+      valueWei: BigInt(tx.value).toString(),
+      block: parseInt(rc.blockNumber, 16),
+    };
+    for (const k of Object.keys(got)) {
+      if (String(got[k]) !== String(lc(rec[k])))
+        throw new Error(`${k}: chain says ${got[k]}, file says ${rec[k]}`);
+    }
+    return at(got, c.check.field);
+  },
+  // How many wallets could have paid this swap? A direct send has one: the transaction's own sender,
+  // a plain wallet (no contract code). Returns 1 when that holds.
+  "direct-sender": async (c) => {
+    const rec = readJson(c.file);
+    const tx = await bsc("eth_getTransactionByHash", [rec.hash]);
+    const code = await bsc("eth_getCode", [tx.from, "latest"]);
+    if (code !== "0x") throw new Error(`${tx.from} is a contract, not a wallet`);
+    if (lc(tx.to) !== lc(rec.to) || BigInt(tx.value) === 0n)
+      throw new Error("not a direct value transfer to the deposit address");
+    return 1;
+  },
+  // Native BNB deposits in the Privacy Pools v2 pool before a given block, from the public ASP snapshot.
+  "pool-crowd": async (c) => {
+    const f = readJson(c.check.frozen);
+    const s = await aspSnapshot(f.pool.aspSnapshot);
+    if (s.hasMore) throw new Error("ASP snapshot is paged; this check needs every page");
+    const native = s.deposits.filter((d) => lc(d.asset) === f.pool.nativeAsset);
+    const mine = native.find((d) => lc(d.txHash) === lc(c.check.tx));
+    if (!mine) throw new Error(`deposit ${c.check.tx} is not in the ASP snapshot`);
+    return native.filter((d) => Number(d.blockNumber) < Number(mine.blockNumber)).length;
+  },
+  // How many files in a folder have a given marker in their name (e.g. failed runs, never deleted).
+  "glob-count": async (c) =>
+    readdirSync(join(ROOT, c.check.pattern)).filter((f) =>
+      [c.check.contains].flat().every((s) => f.includes(s)),
+    ).length,
+  // The live site answers 200 and shows the given strings.
+  http: async (c) => {
+    const r = await fetch(c.check.url, { signal: AbortSignal.timeout(30000) });
+    if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+    const body = await r.text();
+    for (const s of c.check.contains)
+      if (!body.includes(s)) throw new Error(`page does not contain "${s}"`);
+    return c.value;
+  },
+};
+const NETWORK = new Set(["bsc-tx", "direct-sender", "pool-crowd", "http"]);
+
+let pass = 0;
+let fail = 0;
+let skip = 0;
+for (const [key, c] of Object.entries(claims.claims)) {
+  if (c.status !== "VERIFIED") {
+    console.log(`SKIP  ${key}: UNVERIFIED (${c.why ?? "no reproducible check yet"})`);
+    skip++;
+    continue;
+  }
+  if (!existsSync(join(ROOT, c.file))) {
+    console.log(`FAIL  ${key}: evidence file ${c.file} is missing`);
+    fail++;
+    continue;
+  }
+  if (OFFLINE && NETWORK.has(c.check.type)) {
+    console.log(`SKIP  ${key}: needs the network (run without --offline)`);
+    skip++;
+    continue;
+  }
+  try {
+    const got = await CHECKS[c.check.type](c);
+    if (String(got) !== String(c.value)) throw new Error(`expected ${c.value}, got ${got}`);
+    console.log(`PASS  ${key}: ${c.value} ${c.unit}`);
+    pass++;
+  } catch (e) {
+    console.log(`FAIL  ${key}: ${e.message}`);
+    fail++;
+  }
+}
+console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
+process.exit(fail ? 1 : 0);

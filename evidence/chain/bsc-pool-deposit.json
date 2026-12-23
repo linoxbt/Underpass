@@ -1,0 +1,18 @@
+{
+  "what": "The Underpass live app deposits 0.02 BNB into Privacy Pools v2 on BNB Chain mainnet, from a throwaway test wallet.",
+  "proves": "The pool deposit is a real mainnet transaction to the official Privacy Pools v2 Entrypoint, and the pool already held 116 earlier BNB deposits when it landed.",
+  "chainId": 56,
+  "hash": "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334",
+  "explorer": "https://bscscan.com/tx/0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334",
+  "block": 140808865,
+  "time": "2026-12-22T09:28:32Z",
+  "status": "success",
+  "from": "0x5b861dfc817daeb8322f67b70aa97c54cadc8b74",
+  "fromRole": "throwaway test wallet (not the owner's wallet)",
+  "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+  "toRole": "Privacy Pools v2 Entrypoint",
+  "valueWei": "20000000000000000",
+  "value": "0.02 BNB",
+  "earlierNativeDeposits": 116,
+  "earlierNativeDepositsHow": "count of deposits with asset 0xeee\u2026eee and blockNumber < 140808865 in the 0xbow ASP snapshot"
+}

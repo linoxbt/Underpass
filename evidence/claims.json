@@ -1,0 +1,130 @@
+{
+  "oneSentence": "Underpass moves money between BNB Chain and Zcash without leaving a public link between the wallet it left and the wallet it reached.",
+  "headline": "crowd_at_deposit",
+  "updated": "2026-12-23",
+  "claims": {
+    "crowd_at_deposit": {
+      "text": "BNB deposits already in the pool when the live app's test deposit landed",
+      "value": 116,
+      "unit": "earlier deposits",
+      "file": "evidence/chain/bsc-pool-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-22",
+      "status": "VERIFIED",
+      "check": {
+        "type": "pool-crowd",
+        "frozen": "evidence/frozen/receipts.json",
+        "tx": "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334"
+      }
+    },
+    "pool_deposit": {
+      "text": "Live app deposit into Privacy Pools v2, BNB Chain mainnet",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/bsc-pool-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-22",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      }
+    },
+    "baseline_sender_candidates": {
+      "text": "Wallets an observer can pick as the sender of a direct swap (no pool)",
+      "value": 1,
+      "unit": "wallet",
+      "file": "evidence/chain/bsc-direct-swap.json",
+      "command": "pnpm verify",
+      "date": "2026-12-22",
+      "status": "VERIFIED",
+      "check": {
+        "type": "direct-sender"
+      }
+    },
+    "direct_swap": {
+      "text": "BNB sent straight into a NEAR Intents confidential swap, BNB Chain mainnet",
+      "value": "14976650000000000",
+      "unit": "wei (0.01497665 BNB)",
+      "file": "evidence/chain/bsc-direct-swap.json",
+      "command": "pnpm verify",
+      "date": "2026-12-22",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      }
+    },
+    "shielded_payout": {
+      "text": "Shielded ZEC paid out by that swap",
+      "value": "0.01028171",
+      "unit": "ZEC",
+      "file": "evidence/chain/zcash-shielded-payout.json",
+      "command": "pnpm verify",
+      "date": "2026-12-22",
+      "status": "UNVERIFIED",
+      "why": "no Zcash explorer is reachable from the build environment, so verify.mjs cannot recheck it"
+    },
+    "private_shard_hold": {
+      "text": "ZEC held on NEAR's private shard, then released by a signed intent",
+      "value": 4,
+      "unit": "NEAR transactions",
+      "file": "evidence/chain/near-private-shard.json",
+      "command": "pnpm verify",
+      "date": "2026-12-22",
+      "status": "UNVERIFIED",
+      "why": "no NEAR explorer is reachable from the build environment, so verify.mjs cannot recheck it"
+    },
+    "payout_unlinked": {
+      "text": "The test deposit's payout reaches Zcash with no on-chain link to the deposit wallet",
+      "value": null,
+      "unit": "",
+      "file": "evidence/baseline/sender-candidates.json",
+      "command": "pnpm verify",
+      "date": null,
+      "status": "UNVERIFIED",
+      "why": "the test deposit has not been withdrawn yet"
+    },
+    "unit_tests": {
+      "text": "Unit tests passing (pnpm -r test)",
+      "value": 1319,
+      "unit": "tests in 49 files",
+      "file": "evidence/runs/2026-12-23T08-31-unit-PASS.json",
+      "command": "pnpm -r test",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "json",
+        "path": "total.tests"
+      }
+    },
+    "frozen_set": {
+      "text": "sha256 of the frozen receipt set",
+      "value": "91a4c9086612bd6909ed6d718843461a23a6275045c8bfe34c30a210dc99804b",
+      "unit": "sha256",
+      "file": "evidence/frozen/receipts.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "sha256",
+        "target": "evidence/frozen/receipts.json"
+      }
+    },
+    "early_failures": {
+      "text": "Failed live runs from the first day of live testing (Dec 22), kept in evidence/runs",
+      "value": 3,
+      "unit": "runs",
+      "file": "evidence/runs/2026-12-22T09-09-browser-bridge-FAIL.json",
+      "command": "pnpm verify",
+      "date": "2026-12-22",
+      "status": "VERIFIED",
+      "check": {
+        "type": "glob-count",
+        "pattern": "evidence/runs/",
+        "contains": ["2026-12-22", "-FAIL"]
+      }
+    }
+  },
+  "gates": {}
+}

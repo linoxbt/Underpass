@@ -1,0 +1,14 @@
+{
+  "run": "live app, browser, test wallet, split withdrawal to 2 Zcash addresses",
+  "result": "FAIL",
+  "why": "Test wallet held 0.0059 BNB, below the 0.02 BNB pool minimum: the button read 'Not enough BNB'. Not funded since.",
+  "site": "https://underpass.linoxbt.tech",
+  "log": [
+    "2026-12-22T15:41:09 --- split \u00b7 wallet 0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74 \u00b7 0.0059295127 BNB",
+    "2026-12-22T15:41:16 unlocking",
+    "2026-12-22T15:41:16 wallet: personal_sign",
+    "2026-12-22T15:41:16 wallet: signTypedData PoolAccount",
+    "2026-12-22T15:41:24 form: Not enough BNB | delay false | ",
+    "2026-12-22T15:41:24 ERROR cannot start: Not enough BNB"
+  ]
+}

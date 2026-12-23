@@ -52,7 +52,7 @@ Every quote is dry and every account is new, so a run moves nothing and carries 
 
 1. `init` makes a one-time key. You fund its address with a little BNB.
 2. `run` gets a signed confidential quote into the key's private account, sends the BNB, waits for the swap, signs in and reads the private balance, gets a signed release quote, checks and signs the release intent, and waits for the shielded ZEC.
-3. Every step's BscScan transaction, NEAR transaction hashes, intent hashes and Zcash transaction are written to `docs/evidence/near-confidential-run.json`. The Zcash recipient is not written down.
+3. Every step's BscScan transaction, NEAR transaction hashes, intent hashes and Zcash transaction are written to `evidence/runs/2026-12-22-near-confidential-run.json`. The Zcash recipient is not written down.
 
 `run` can be stopped and started again; it picks up where it left off. `sweep` sends the leftover gas back.
 
@@ -74,5 +74,5 @@ The deposit to the shielded payout took about two minutes, because this run rele
 
 1. Open [Status](https://underpass.linoxbt.tech/app/status): five checks, run hourly against mainnet.
 2. Open [`/api/near/health`](https://underpass.linoxbt.tech/api/near/health) and look at `detail` for the two quote checks: `signed, advanced`.
-3. Open `docs/evidence/near-confidential-run.json` in the repository and follow the BscScan link and the 1Click status links. The hold's status shows the swap into the private account with no public destination transaction; the release's status shows the Zcash payout.
+3. Open `evidence/runs/2026-12-22-near-confidential-run.json` in the repository and follow the BscScan link and the 1Click status links. The hold's status shows the swap into the private account with no public destination transaction; the release's status shows the Zcash payout.
 4. Read the checks in the code: `packages/core/src/oneclick.ts` (quote bodies), `packages/core/src/oneclick-response.ts` (echo check), `packages/core/src/hold.ts` (`checkPayoutIntent`, sign-in, split release), `apps/push/src/near-health.ts` (the live checks).

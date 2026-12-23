@@ -1,0 +1,55 @@
+{
+  "run": "live check of NEAR Intents 1Click from the Underpass status endpoint and a direct dry quote",
+  "at": "2026-12-23T08:39:44Z",
+  "result": "FAIL (upstream)",
+  "why": "1Click answered 'Quoting for this pair is not available' for BNB->ZEC, ZEC->BNB, BSC USDT->ZEC and BNB->wNEAR, with and without confidentiality, and its token list timed out. Not an Underpass fault, but while it lasts no new bridge can start and the bridge page shows no rate.",
+  "health": {
+    "lastRun": "2026-12-23T08:23:37.337000Z",
+    "checks": [
+      {
+        "id": "tokens",
+        "label": "1Click lists BNB and ZEC",
+        "ok": false,
+        "detail": "The operation was aborted due to timeout",
+        "uptime": 0.918918918918919,
+        "runs": 37
+      },
+      {
+        "id": "hold_quote",
+        "label": "Signed confidential quote, BNB into a private account",
+        "ok": false,
+        "detail": "HTTP 400 Quoting for this pair is not available",
+        "uptime": 0.8918918918918919,
+        "runs": 37
+      },
+      {
+        "id": "release_quote",
+        "label": "Signed confidential quote, private ZEC to a shielded address",
+        "ok": false,
+        "detail": "HTTP 400 Quoting for this pair is not available",
+        "uptime": 0.8918918918918919,
+        "runs": 37
+      },
+      {
+        "id": "salt",
+        "label": "Private-shard nonce salt from intents.near",
+        "ok": true,
+        "detail": "salt 252812b3",
+        "uptime": 1,
+        "runs": 37
+      },
+      {
+        "id": "private_account",
+        "label": "Sign-in and balance read of a private account",
+        "ok": true,
+        "detail": "signed in with ERC-191, balances read (empty, as expected)",
+        "uptime": 1,
+        "runs": 37
+      }
+    ]
+  },
+  "dryQuote": {
+    "request": "POST /api/1click/v0/quote, dry, nep141:bnb.omdep.near -> nep141:zec.omft.near, 0.04995 BNB",
+    "response": "HTTP 400 {\"message\":\"Quoting for this pair is not available\"}"
+  }
+}

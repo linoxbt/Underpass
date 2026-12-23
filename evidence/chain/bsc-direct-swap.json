@@ -1,0 +1,17 @@
+{
+  "what": "0.01497665 BNB sent from one wallet straight to a 1Click deposit address (the Dec 22 confidential-intents run, which skips the pool).",
+  "proves": "Without the pool, the wallet holding the money signs the transaction that pays the swap: exactly 1 sender to pick from.",
+  "chainId": 56,
+  "hash": "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
+  "explorer": "https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
+  "block": 140801980,
+  "time": "2026-12-22T08:36:53Z",
+  "status": "success",
+  "from": "0x2755a5e67b33c0be98e38b59585e9a776dfe7d9f",
+  "fromRole": "one-time wallet created for the run",
+  "to": "0x71c4053ad45b95cbfc624444896c4873a3a00874",
+  "toRole": "1Click deposit address",
+  "valueWei": "14976650000000000",
+  "value": "0.01497665 BNB",
+  "run": "evidence/runs/2026-12-22-near-confidential-run.json"
+}

@@ -1,0 +1,25 @@
+{
+  "frozenAt": "2026-12-23",
+  "note": "Locked before verify.mjs or the baseline comparison were written. The transactions themselves ran on Dec 22, 2026, so this set was frozen after the runs, not before: see docs/limits.md.",
+  "chainId": 56,
+  "question": "For the BNB that pays a swap to Zcash, how many wallets could a public observer pick as the sender?",
+  "transfers": [
+    {
+      "id": "underpass-pool-deposit",
+      "path": "Underpass live app: deposit into the Privacy Pools v2 native BNB pool",
+      "bscTx": "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334",
+      "block": 140808865
+    },
+    {
+      "id": "direct-swap",
+      "path": "Baseline: BNB sent straight from one wallet to a NEAR Intents (1Click) deposit address, no pool",
+      "bscTx": "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
+      "block": 140801980
+    }
+  ],
+  "pool": {
+    "entrypoint": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+    "nativeAsset": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "aspSnapshot": "https://api-v2.0xbow.io/56/public/event-snapshot/payload?entrypoint=0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"
+  }
+}

@@ -62,8 +62,20 @@ export default function Landing() {
             <span className="block">To and from Zcash.</span>
           </h1>
           <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
-            Underpass is the privacy bridge between BNB Chain and shielded Zcash. Nobody can tell
-            which wallet funded which.
+            Underpass moves money between BNB Chain and Zcash without leaving a public link between
+            the wallet it left and the wallet it reached.
+          </p>
+          <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
+            On mainnet:{" "}
+            <a
+              href="https://bscscan.com/tx/0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334"
+              className="underline decoration-white/25 underline-offset-2 hover:text-white"
+              target="_blank"
+              rel="noreferrer"
+            >
+              a 0.02 BNB test deposit
+            </a>{" "}
+            joined <span className="text-white/80">116</span> earlier deposits in the pool.
           </p>
           <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
             <Link href="/app/bridge" className="lp-pill">

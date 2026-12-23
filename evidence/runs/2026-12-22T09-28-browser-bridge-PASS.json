@@ -1,0 +1,24 @@
+{
+  "run": "live app, browser, test wallet, bridge out 0.02 BNB, Full privacy, delay on",
+  "result": "PASS (deposit stage)",
+  "what": "Deposit 0xbec85837\u20264334 into the Privacy Pools v2 BNB pool. The transfer then waits for the withdrawal gate (24 h + 5 later deposits + random 1-12 h); its payout is not recorded yet.",
+  "bscTx": ["0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334"],
+  "site": "https://underpass.linoxbt.tech",
+  "log": [
+    "2026-12-22T09:28:15 --- start \u00b7 wallet 0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74 \u00b7 0.02595606965 BNB",
+    "2026-12-22T09:28:21 unlocking",
+    "2026-12-22T09:28:21 wallet: personal_sign",
+    "2026-12-22T09:28:21 wallet: signTypedData PoolAccount",
+    "2026-12-22T09:28:30 form: Bridge to Zcash | delay true | Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1\u201312 h Ready in ~5 days Swap ~3 min ",
+    "2026-12-22T09:28:30 Bridge to Zcash clicked: proving and depositing",
+    "2026-12-22T09:28:32 wallet: SENT TX 0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334 to 0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3 value 0.02",
+    "2026-12-22T09:28:43 wallet: personal_sign",
+    "2026-12-22T09:28:43 wallet: signTypedData PoolAccount",
+    "2026-12-22T09:28:51 vault backup saved",
+    "2026-12-22T09:28:53 state: Bridge DELAY 2\u201312 H From Balance 0.0059 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03548 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pay",
+    "2026-12-22T09:29:53 state: Bridge DELAY 2\u201312 H From Balance 0.0059 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.0355 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pays",
+    "2026-12-22T09:30:23 state: Bridge DELAY 2\u201312 H From Balance 0.0059 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03547 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pay",
+    "2026-12-22T09:31:23 state: Bridge DELAY 2\u201312 H From Balance 0.0059 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03552 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pay",
+    "2026-12-22T09:31:53 card: Bridge DELAY 2\u201312 H From Balance 0.0059 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03559 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1\u201312 h Ready in ~5 days Swap ~3 min Unlock Activity 2 transfers on this device \u00b7 Unlock \u2192"
+  ]
+}

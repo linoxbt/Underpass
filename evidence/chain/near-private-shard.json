@@ -1,0 +1,21 @@
+{
+  "what": "The same run's NEAR side: the swap into a Confidential Intents account on NEAR's private shard, then a signed release.",
+  "chainId": "near:mainnet",
+  "intentHashes": [
+    "Fq7JUmhE9QCEFaeGUxzKdAmchJJTqsyQWqcVrPAKbQfo",
+    "FQc4mWxZzcQCsVJ2x6jE1jYAfBSxgj9LB2wx4cQmTkhv"
+  ],
+  "nearTxHashes": [
+    "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
+    "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw",
+    "7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz",
+    "HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a"
+  ],
+  "explorer": [
+    "https://nearblocks.io/txns/8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
+    "https://nearblocks.io/txns/7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz"
+  ],
+  "status": "UNVERIFIED",
+  "why": "Recorded from the 1Click status API during the run. verify.mjs cannot recheck it yet: no NEAR explorer was reachable from the build environment.",
+  "run": "evidence/runs/2026-12-22-near-confidential-run.json"
+}

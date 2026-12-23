@@ -61,7 +61,11 @@ import { bsc } from "viem/chains";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const STATE_FILE = join(HERE, "../../out/near-evidence/state.json");
-const EVIDENCE_FILE = join(HERE, "../../../../docs/evidence/near-confidential-run.json");
+// One file per run, never overwritten: evidence/runs/<date>-near-confidential-run.json.
+const EVIDENCE_FILE = join(
+  HERE,
+  `../../../../evidence/runs/${new Date().toISOString().replace(/[:.]/g, "-")}-near-confidential-run.json`,
+);
 /**
  * With ONE_CLICK_API_KEY, 1Click is called directly. Without it, calls go through Underpass's
  * own relay, which adds the partner key on the server and forwards only the endpoints the app

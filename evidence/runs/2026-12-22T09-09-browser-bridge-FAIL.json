@@ -1,0 +1,22 @@
+{
+  "run": "live app, browser, test wallet, bridge out 0.02 BNB",
+  "result": "FAIL",
+  "why": "The keystore registration transaction landed (0xafc305e9\u20266908), but the deposit never started. The harness logged 'no backup button visible' 15 minutes later and stopped. No BNB entered the pool. The cause was not diagnosed; the next run, started at 09:28, deposited.",
+  "bscTx": ["0xafc305e964e93bdb3422a8cc5cf01fd7b130bb34f5ddb48ef334e40f0fec6908"],
+  "site": "https://underpass.linoxbt.tech",
+  "log": [
+    "2026-12-22T09:09:19 --- start \u00b7 wallet 0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74 \u00b7 0.0259705 BNB",
+    "2026-12-22T09:09:26 unlocking",
+    "2026-12-22T09:09:26 wallet: personal_sign",
+    "2026-12-22T09:09:26 wallet: signTypedData PoolAccount",
+    "2026-12-22T09:09:36 form: Bridge to Zcash | delay true | Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1\u201312 h Ready in ~5 days Swap ~3 min ",
+    "2026-12-22T09:09:36 Bridge to Zcash clicked: proving and depositing",
+    "2026-12-22T09:09:37 wallet: SENT TX 0xafc305e964e93bdb3422a8cc5cf01fd7b130bb34f5ddb48ef334e40f0fec6908 to 0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71 value 0",
+    "2026-12-22T09:24:46 no backup button visible",
+    "2026-12-22T09:24:48 state: Bridge DELAY 2\u201312 H From Balance 0.0259 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03543 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pay",
+    "2026-12-22T09:25:48 state: Bridge DELAY 2\u201312 H From Balance 0.0259 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03544 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pay",
+    "2026-12-22T09:26:18 state: Bridge DELAY 2\u201312 H From Balance 0.0259 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03548 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pay",
+    "2026-12-22T09:27:18 state: Bridge DELAY 2\u201312 H From Balance 0.0259 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03541 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pay",
+    "2026-12-22T09:27:48 card: Bridge DELAY 2\u201312 H From Balance 0.0259 \u00b7 Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.03538 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1\u201312 h Ready in ~5 days Swap ~3 min Unlock Activity 1 transfer on this device \u00b7 Unlock \u2192"
+  ]
+}

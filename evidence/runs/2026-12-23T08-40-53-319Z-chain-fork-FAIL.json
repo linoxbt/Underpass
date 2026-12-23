@@ -1,0 +1,26 @@
+{
+  "run": "tests/chain/fork-deposit-ragequit.cjs",
+  "at": "2026-12-23T08:40:53.319Z",
+  "site": "https://underpass.linoxbt.tech",
+  "chainId": 56,
+  "fork": true,
+  "wallet": "0x458238314fFed365A3C43da06065D68a22180DeC",
+  "forkBlock": 140994425,
+  "before": {
+    "walletBnb": "1"
+  },
+  "result": "FAIL",
+  "why": "cannot bridge: No rate right now",
+  "log": [
+    "08:40:53 test wallet 0x458238314fFed365A3C43da06065D68a22180DeC BNB 1",
+    "08:40:57 loaded; button: Unlock",
+    "08:40:57 connected; button: Unlock",
+    "08:40:57 wallet: personal_sign",
+    "08:40:57 wallet: personal_sign",
+    "08:40:57 wallet: signTypedData PoolAccount",
+    "08:40:57 wallet: signTypedData PoolAccount",
+    "08:40:58 unlocked; button: Enter a Zcash address",
+    "08:40:59 form ready: No rate right now | Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1–12 h Ready in ~5 days Swap — No",
+    "08:40:59 FAILED: cannot bridge: No rate right now"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "question": "For the BNB that pays a swap to Zcash, how many wallets could a public observer pick as the sender?",
+  "frozen": "evidence/frozen/receipts.json",
+  "method": "Deterministic, in scripts/verify.mjs. Baseline: the swap's paying transaction comes from one plain wallet (eth_getCode is empty), so the answer is 1. Underpass: the money enters the Privacy Pools v2 BNB pool first, so the paying side can only be traced back to the pool, which holds every earlier deposit plus this one.",
+  "baseline": {
+    "path": "BNB sent straight to a 1Click deposit address",
+    "tx": "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
+    "senderCandidates": 1,
+    "status": "VERIFIED"
+  },
+  "system": {
+    "path": "Underpass: deposit into the pool first",
+    "tx": "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334",
+    "earlierDeposits": 116,
+    "senderCandidatesAtDeposit": 117,
+    "status": "VERIFIED (deposit side)",
+    "notYet": "The withdrawal that pays the swap has not happened yet (gate: 24 h + 5 later deposits + random 1-12 h). Until it does, nothing shows that the payout side really carries no link: that part is UNVERIFIED."
+  }
+}

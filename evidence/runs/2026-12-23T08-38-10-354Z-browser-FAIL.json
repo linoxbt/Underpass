@@ -1,0 +1,58 @@
+{
+  "run": "tests/browser/judge-path.cjs",
+  "at": "2026-12-23T08:38:10.354Z",
+  "base": "https://underpass.linoxbt.tech",
+  "result": "FAIL",
+  "passed": 2,
+  "total": 8,
+  "results": [
+    {
+      "viewport": "desktop",
+      "steps": [
+        {
+          "name": "landing: one sentence and headline number visible",
+          "ok": false,
+          "error": "locator.waitFor: Timeout 20000ms exceeded."
+        },
+        {
+          "name": "click 1: the receipt link points at the mainnet deposit",
+          "ok": false,
+          "error": "locator.getAttribute: Timeout 30000ms exceeded."
+        },
+        {
+          "name": "click 2: status page shows the live confidential-intents checks",
+          "ok": true
+        },
+        {
+          "name": "click 3: bridge page shows a live BNB to shielded ZEC rate without a wallet",
+          "ok": false,
+          "error": "locator.waitFor: Timeout 60000ms exceeded."
+        }
+      ]
+    },
+    {
+      "viewport": "phone",
+      "steps": [
+        {
+          "name": "landing: one sentence and headline number visible",
+          "ok": false,
+          "error": "locator.waitFor: Timeout 20000ms exceeded."
+        },
+        {
+          "name": "click 1: the receipt link points at the mainnet deposit",
+          "ok": false,
+          "error": "locator.getAttribute: Timeout 30000ms exceeded."
+        },
+        {
+          "name": "click 2: status page shows the live confidential-intents checks",
+          "ok": true
+        },
+        {
+          "name": "click 3: bridge page shows a live BNB to shielded ZEC rate without a wallet",
+          "ok": false,
+          "error": "locator.waitFor: Timeout 60000ms exceeded."
+        }
+      ]
+    }
+  ]
+}

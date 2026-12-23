@@ -1,0 +1,39 @@
+{
+  "run": "tests/deploy/live.mjs",
+  "at": "2026-12-23T08:33:58.696Z",
+  "base": "https://underpass.linoxbt.tech",
+  "result": "FAIL",
+  "checks": [
+    {
+      "name": "landing shows the one sentence and the headline number",
+      "url": "https://underpass.linoxbt.tech/",
+      "status": 200,
+      "ok": false,
+      "missing": [
+        "Underpass moves money between BNB Chain and Zcash without leaving a public link between the wallet it left and the wallet it reached.",
+        ">116<"
+      ]
+    },
+    {
+      "name": "bridge page loads",
+      "url": "https://underpass.linoxbt.tech/app/bridge",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "status page loads",
+      "url": "https://underpass.linoxbt.tech/app/status",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "docs load",
+      "url": "https://underpass.linoxbt.tech/docs/",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    }
+  ]
+}
