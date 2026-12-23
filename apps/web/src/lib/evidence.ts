@@ -74,6 +74,8 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
     zec("Shielded ZEC payment", f.zcashTx);
     swap("1Click swap (confidential)", f.oneClickDepositAddress);
     swap("Private release swap", f.payoutDepositAddress);
+    // An emptied Pocket sends what is left back to Zcash through its own 1Click swap.
+    swap("Leftover back to Zcash", f.groupRest?.depositAddress);
     bsc("Pool deposit", f.depositTx);
     bsc(f.exitToken === "USDT" ? "Withdrawal (as USDT)" : "Withdrawal", f.exitTx);
     bsc("Ragequit", f.ragequitTx);

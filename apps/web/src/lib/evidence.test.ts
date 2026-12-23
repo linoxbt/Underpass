@@ -67,6 +67,17 @@ describe("evidenceRows", () => {
       ["Pool deposit", "BNB Chain"],
     ]);
   });
+
+  it("lists the swap that sends an emptied Pocket's leftover back to Zcash", () => {
+    const t = createTransfer("in", "mainnet", "t6" as TransferId, NOW, {
+      zcashTx: "e".repeat(64),
+      oneClickDepositAddress: "t1abc",
+      pocket: true,
+      groupRest: { amount: "6602", depositAddress: "t1rest", status: "paid" },
+    });
+    const row = evidenceRows(t).find((r) => r.step === "Leftover back to Zcash");
+    expect(row?.url).toBe("https://explorer.near-intents.org/transactions/t1rest");
+  });
 });
 
 describe("evidenceMarkdown", () => {
