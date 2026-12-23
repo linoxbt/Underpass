@@ -1,0 +1,70 @@
+{
+  "run": "tests/browser/judge-path.cjs",
+  "at": "2026-12-23T10:20:13.627Z",
+  "base": "https://underpass.linoxbt.tech",
+  "result": "FAIL",
+  "passed": 10,
+  "total": 12,
+  "results": [
+    {
+      "viewport": "desktop",
+      "steps": [
+        {
+          "name": "landing: one sentence and headline number visible",
+          "ok": true
+        },
+        {
+          "name": "click 1: the landing page links the shielded Zcash payout",
+          "ok": true
+        },
+        {
+          "name": "click 2: the landing page links the BNB Chain pool deposit",
+          "ok": true
+        },
+        {
+          "name": "click 3: status page shows the live confidential-intents checks",
+          "ok": true
+        },
+        {
+          "name": "click 4: trace page finds no public link from the wallet to the payout, from live data",
+          "ok": true
+        },
+        {
+          "name": "also: bridge page shows a live BNB to shielded ZEC rate without a wallet",
+          "ok": false,
+          "error": "no ZEC amount next to the live rate: To"
+        }
+      ]
+    },
+    {
+      "viewport": "phone",
+      "steps": [
+        {
+          "name": "landing: one sentence and headline number visible",
+          "ok": true
+        },
+        {
+          "name": "click 1: the landing page links the shielded Zcash payout",
+          "ok": true
+        },
+        {
+          "name": "click 2: the landing page links the BNB Chain pool deposit",
+          "ok": true
+        },
+        {
+          "name": "click 3: status page shows the live confidential-intents checks",
+          "ok": true
+        },
+        {
+          "name": "click 4: trace page finds no public link from the wallet to the payout, from live data",
+          "ok": true
+        },
+        {
+          "name": "also: bridge page shows a live BNB to shielded ZEC rate without a wallet",
+          "ok": false,
+          "error": "no ZEC amount next to the live rate: To"
+        }
+      ]
+    }
+  ]
+}

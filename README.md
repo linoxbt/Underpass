@@ -56,12 +56,12 @@ No install, no key, no wallet.
 - **The Dec 22 run skipped the pool and the wait.** One wallet paid 1Click straight and the ZEC sat on NEAR's private shard for under a minute. It shows the NEAR and Zcash half only; the full path is the Dec 18 bridge above.
 - **The private-shard hold** is on at underpass.linoxbt.tech. A build of this repo has it off unless `NEXT_PUBLIC_ENABLE_HOLD=true`.
 - **Bridge in (ZEC → BNB), USDT, split withdrawals and private exit** are built and unit-tested but have not run with real funds.
-- **1Click quoted no pair on Dec 23, 2026**, so the live rate on the bridge page and the mainnet-fork deposit test failed that day. Both failures are kept.
+- **1Click quoted no pair on the morning of Dec 23, 2026 (UTC)**; it was quoting again by 10:19 UTC. The mainnet-fork deposit test failed during that window and has not been rerun. Its failure is kept.
 - **Not audited.** No contracts of its own: it uses the official Privacy Pools v2 contracts.
 
 <!-- prettier-ignore-start -->
 <!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
-- **Not shown yet:** the throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet: its anonymity wait ended on Dec 23, but the withdrawal still waits out its random 1–12 h delay and then needs a 1Click quote, and 1Click quoted no pair on Dec 23.
+- **Not shown yet:** the throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet: its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.
 <!-- unverified:end -->
 <!-- prettier-ignore-end -->
 

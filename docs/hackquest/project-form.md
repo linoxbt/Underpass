@@ -56,9 +56,11 @@ Connect the BNB Chain wallet that should receive the prize.
 ## Images (4 / 4), in this order
 
 1. `1-landing.png`: landing page
-2. `2-bridge.png`: the bridge, BNB Chain to shielded Zcash
-3. `3-privacy.png`: what Underpass hides and what stays public
+2. `2-bridge.png`: the bridge, BNB Chain to shielded Zcash, with a live rate
+3. `5-trace.png`: the trace page, finding no public link from the wallet to the payout
 4. `4-pool.png`: live BNB pool stats from the ASP
+
+`3-privacy.png` (what Underpass hides and what stays public) is a spare. All five were retaken from the live site on Dec 23, 2026.
 
 ## Videos
 
