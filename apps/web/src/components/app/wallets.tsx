@@ -4,7 +4,12 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { short } from "@/lib/format";
 import { network } from "@/lib/network";
-import { useConnectZcash, useZcashWallet, useZcashWrongNetwork } from "@/lib/zcash";
+import {
+  forgetZcashWallet,
+  useConnectZcash,
+  useZcashWallet,
+  useZcashWrongNetwork,
+} from "@/lib/zcash";
 
 function Pill({
   tone,
@@ -75,7 +80,13 @@ export function ZecButton() {
   if (z.isConnected) {
     return (
       <span className="relative">
-        <ZecAccount address={z.shieldedAddress ?? z.address ?? ""} onDisconnect={z.disconnect} />
+        <ZecAccount
+          address={z.shieldedAddress ?? z.address ?? ""}
+          onDisconnect={() => {
+            forgetZcashWallet();
+            return z.disconnect();
+          }}
+        />
         {wrongNetwork && (
           <span
             role="alert"

@@ -17,7 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { size, type Address } from "viem";
+import { size, type Address, type Hex } from "viem";
 import { useAccount, useConfig, useWalletClient } from "wagmi";
 import { watchAccount } from "wagmi/actions";
 import type { Advance } from "./flows/common";
@@ -64,11 +64,50 @@ type SessionValue = {
   refresh(): Promise<void>;
 };
 
+/**
+ * The two unlock signatures, kept for this tab only so a reload doesn't ask for them again.
+ * sessionStorage is per tab and is cleared when the tab closes; Lock and a wallet change
+ * clear it at once. Code running on the page could read the keys in memory anyway.
+ */
+const UNLOCK_KEY = (owner: string) => `underpass:unlock:${owner.toLowerCase()}`;
+type CachedUnlock = { vault: Hex; pool?: Hex };
+
+function readUnlock(owner: string): CachedUnlock | null {
+  try {
+    const raw = window.sessionStorage.getItem(UNLOCK_KEY(owner));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as CachedUnlock;
+    return typeof v.vault === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeUnlock(owner: string, v: CachedUnlock) {
+  try {
+    window.sessionStorage.setItem(UNLOCK_KEY(owner), JSON.stringify(v));
+  } catch {
+    // Storage blocked: the next reload asks again.
+  }
+}
+
+function forgetUnlocks() {
+  try {
+    for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+      const k = window.sessionStorage.key(i);
+      if (k?.startsWith("underpass:unlock:")) window.sessionStorage.removeItem(k);
+    }
+  } catch {
+    // Nothing kept.
+  }
+}
+
 const Ctx = createContext<SessionValue | null>(null);
 
 /**
- * One unlock per visit: the wallet signs a fixed message for the vault key and an EIP-712
- * payload for the Privacy Pools account. Both stay in memory; leaving the page locks.
+ * One unlock per tab: the wallet signs a fixed message for the vault key and an EIP-712
+ * payload for the Privacy Pools account. A reload in the same tab reopens the vault from
+ * them without asking again; closing the tab, Lock or another wallet locks it.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { address } = useAccount();
@@ -82,7 +121,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<Record<string, Live>>({});
   const [paused, setPaused] = useState<ReadonlySet<string>>(new Set());
 
-  const lock = useCallback(() => {
+  const close = useCallback(() => {
     setVault(null);
     setPool(null);
     setTransfers([]);
@@ -93,6 +132,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
   }, []);
 
+  const lock = useCallback(() => {
+    forgetUnlocks();
+    close();
+  }, [close]);
+
   // A different wallet means a different vault and pool account: lock rather than keep the
   // old one's keys in memory.
   const config = useConfig();
@@ -100,10 +144,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () =>
       watchAccount(config, {
         onChange(account, prev) {
-          if (account.address?.toLowerCase() !== prev.address?.toLowerCase()) lock();
+          if (account.address?.toLowerCase() === prev.address?.toLowerCase()) return;
+          // A reload connects from nothing: only leaving a wallet forgets its unlock.
+          if (prev.address) lock();
+          else close();
         },
       }),
-    [config, lock],
+    [config, lock, close],
   );
 
   const unlocking$ = useRef(false);
@@ -136,8 +183,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const fresh = !(await vaultExists(address));
         const signVault = () =>
           walletClient.signMessage({ account: address, message: vaultUnlockMessage(address) });
-        const sig = await signVault();
+        const kept = fresh ? null : readUnlock(address);
+        const sig = kept?.vault ?? (await signVault());
         if (size(sig) !== 65) throw new Error("The wallet returned a non-standard signature.");
+        writeUnlock(address, { vault: sig });
         if (fresh) {
           setConfirming(true);
           const again = await signVault();
@@ -155,7 +204,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             account: address,
             ...m.poolKeysTypedData(address, network.bsc.id),
           });
-        const poolSig = await signPool();
+        const kept = readUnlock(address);
+        const poolSig = kept?.pool ?? (await signPool());
         if (size(poolSig) !== 65) throw new Error("The wallet returned a non-standard signature.");
         const keys = m.deriveProtocolKeys(address, poolSig);
         // The pool keys must be the ones this vault was set up with, or notes deposited now
@@ -173,6 +223,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         } else if (saved !== print) {
           throw new m.PoolKeyMismatchError();
         }
+        if (kept) writeUnlock(address, { ...kept, pool: poolSig });
         setPool(
           await m.openPool({
             owner: address,
@@ -191,6 +242,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setUnlocking(false);
     }
   }, [address, walletClient, vault, pool]);
+
+  // A reload in the same tab: reopen with the kept signatures, no wallet prompt.
+  useEffect(() => {
+    if (!address || !walletClient || vault) return;
+    if (!readUnlock(address)) return;
+    const t = window.setTimeout(() => void unlock(), 0);
+    return () => window.clearTimeout(t);
+  }, [address, walletClient, vault, unlock]);
 
   const upsert = useCallback((t: Transfer) => {
     setTransfers((all) =>

@@ -9,7 +9,7 @@ Underpass is new and has not had an external audit. Use amounts you can afford t
 ## Keys
 
 - **Your wallets' keys** never reach Underpass. You sign in your BNB wallet and in NoirWallet.
-- **The vault key** is derived from a signature your BNB wallet makes over a fixed message. The signature is normalised (low-s, v ignored) so the same wallet gives the same key on every visit, then fed through HKDF to make an AES-GCM-256 key. The key stays in memory and is dropped when you lock or close the tab.
+- **The vault key** is derived from a signature your BNB wallet makes over a fixed message. The signature is normalised (low-s, v ignored) so the same wallet gives the same key on every visit, then fed through HKDF to make an AES-GCM-256 key. The key stays in memory. So a reload in the same tab does not ask again, the two unlock signatures are kept in that tab's sessionStorage; Lock, another wallet or closing the tab clears them.
 - **One-time BNB keys** are random, made for a single transfer, and stored only in the encrypted vault. You can export one from its transfer page.
 - **The pool account** is derived from a second signature and stored in the vault.
 

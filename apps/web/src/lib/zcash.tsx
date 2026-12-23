@@ -1,6 +1,7 @@
 "use client";
 
 import { NoirZcashWalletAdapter } from "@rhea-finance/zcash-wallet-adapter/noir-wallet";
+import { WalletStore } from "@rhea-finance/zcash-wallet-adapter/core";
 import { useWallet, WalletProvider } from "@rhea-finance/zcash-wallet-adapter/react";
 import { WalletSelectorModal } from "@rhea-finance/zcash-wallet-adapter/ui";
 import { WalletConnectZcashWalletAdapter } from "@rhea-finance/zcash-wallet-adapter/walletconnect";
@@ -54,16 +55,86 @@ export function useConnectZcash(): () => Promise<void> {
   }, [openChooser, z]);
 }
 
+/** Where the last connected Zcash wallet is remembered, as the adapter names it. */
+export const ZCASH_WALLET_KEY = "underpass:zcash-wallet";
+
+/**
+ * The adapter forgets the wallet whenever a quiet reconnect fails, and one fails whenever the
+ * extension answers late or is still locked when the page loads. So a reload looked like a
+ * disconnect. Here only an explicit disconnect forgets it.
+ */
+function rememberedStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const ls = window.localStorage;
+    return {
+      ...ls,
+      getItem: (k: string) => ls.getItem(k),
+      setItem: (k: string, v: string) => ls.setItem(k, v),
+      removeItem: () => undefined,
+      clear: () => undefined,
+      key: (i: number) => ls.key(i),
+      get length() {
+        return ls.length;
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Forget the Zcash wallet: the one way the remembered choice is cleared. */
+export function forgetZcashWallet() {
+  try {
+    window.localStorage.removeItem(ZCASH_WALLET_KEY);
+  } catch {
+    // Storage blocked: nothing was remembered.
+  }
+}
+
 /**
  * Reconnects the last wallet on load without a prompt: the extension answers if this site is
- * still authorised, and WalletConnect restores its saved session. Disconnecting forgets it.
+ * still authorised, and WalletConnect restores its saved session. A quiet reconnect that
+ * fails (the extension slow to inject, or locked) is retried for a minute and whenever the
+ * tab comes back into focus. Disconnecting forgets it.
  */
 export function ZcashProvider({ children }: { children: ReactNode }) {
   const [adapters] = useState(makeAdapters);
+  const [store] = useState(() => {
+    const storage = rememberedStorage();
+    // Carry over the choice saved under the adapter's own key before this change.
+    const old = storage?.getItem("zcash:lastConnectedWallet");
+    if (old && !storage?.getItem(ZCASH_WALLET_KEY)) storage?.setItem(ZCASH_WALLET_KEY, old);
+    return new WalletStore({ storage, storageKey: ZCASH_WALLET_KEY });
+  });
   const [open, setOpen] = useState(false);
   const choose = useCallback(() => setOpen(true), []);
+  useEffect(() => {
+    let tries = 0;
+    let busy = false;
+    const retry = () => {
+      if (busy || store.currentAdapter?.isConnected) return;
+      if (!window.localStorage.getItem(ZCASH_WALLET_KEY)) return;
+      busy = true;
+      void store.autoConnect().finally(() => {
+        busy = false;
+      });
+    };
+    const timer = window.setInterval(() => {
+      if (++tries > 12) window.clearInterval(timer);
+      retry();
+    }, 5_000);
+    const onFocus = () => document.visibilityState === "visible" && retry();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [store]);
   return (
-    <WalletProvider adapters={adapters} autoConnect>
+    <WalletProvider adapters={adapters} store={store} autoConnect>
       <ChooserCtx.Provider value={adapters.length > 1 ? choose : null}>
         {children}
         {adapters.length > 1 && (
