@@ -65,6 +65,9 @@ export default function Landing() {
             Move money between BNB Chain and your own shielded Zcash without linking the two
             wallets.
           </p>
+          <p className="lp-rise mx-auto mt-2 max-w-md text-[0.85rem] text-white/70 [animation-delay:420ms]">
+            Get paid in BNB or shielded ZEC, and pay people back, without anyone seeing your wallet.
+          </p>
           <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
             On mainnet:{" "}
             <a

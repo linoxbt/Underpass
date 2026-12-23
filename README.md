@@ -2,7 +2,9 @@
 
 **Move money between BNB Chain and your own shielded Zcash without linking the two wallets.**
 
-For a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance. Today a client can follow a plain bridge or swap on BscScan straight to their savings. Tomorrow they bridge once through Underpass, and the receipt shows what an observer can still pair and what they can't.
+Get paid in BNB or shielded ZEC, and pay people back, without anyone seeing your wallet.
+
+For a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance. Today a client can follow a plain bridge or swap on BscScan straight to their savings. Tomorrow they bridge once through Underpass, and the receipt shows what an observer can still pair and what they can't. The Dec 18 run below is the owner of Underpass doing exactly that: moving their own BNB earnings into shielded ZEC.
 
 **Live app:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) · **Video:** not published yet · **Code:** [github.com/linoxbt/Underpass](https://github.com/linoxbt/Underpass) · **Verify:** [what `pnpm verify` checks, and its output](evidence/verify.md) · **Trace it yourself:** [underpass.linoxbt.tech/app/trace](https://underpass.linoxbt.tech/app/trace)
 

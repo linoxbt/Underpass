@@ -16,7 +16,7 @@ Underpass is judged by people who give it about 90 seconds. Every change serves 
 
 ## README order
 
-Above Limits: the name, the sentence in bold, the one person, the links line, What it has done, 4 clicks for judges, Limits. Nothing else: no architecture, contract tables, setup, file paths or "has not run" sentences.
+Above Limits: the name, the sentence in bold, the job line under it, the one person, the links line, What it has done, 4 clicks for judges, Limits. Nothing else: no architecture, contract tables, setup, file paths or "has not run" sentences.
 
 After Limits: For the judges (one row per published criterion, with its exact name and weight, and a function name that exists in the file named), how it works, threat model, sponsor primitives, contracts, run it yourself, license.
 
