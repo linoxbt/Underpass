@@ -4,19 +4,19 @@ What Underpass has not shown, what is simulated, and what it does not claim. Eve
 
 ## Not shown yet
 
-- **The throwaway test deposit's payout.** The live app's test deposit (0.02 BNB, Dec 22, 2026) is in the pool and its withdrawal waits for the anonymity gate (24 hours, 5 later deposits, then a random 1–12 hours). That claim, `test_deposit_unlinked`, is UNVERIFIED. The end-to-end bridge out that is shown (`evidence/chain/bridge-out/`) is the project owner's own, Dec 18–22.
+- **The throwaway test deposit's payout.** The live app's test deposit (0.02 BNB, Dec 22, 2026) is in the pool and its withdrawal waits out the anonymity wait (24 hours, 5 later deposits, then a random 1–12 hours). That claim, `test_deposit_unlinked`, is UNVERIFIED. The end-to-end bridge out that is shown (`evidence/chain/bridge-out/`) is the project owner's own, Dec 18–22.
 - **The owner's bridge out is now linked in public by its own receipt.** It is published with the owner's consent. Showing its deposit next to its withdrawal ties that one transfer to the owner's wallet; no Zcash recipient address is published.
 - **The crowd numbers are counts of deposits, not a proof of anonymity.** 119 BNB deposits made before the withdrawal could have funded it, but ragequits and already-spent notes are not subtracted (the snapshot gives no simple way to match a ragequit to its deposit), and 40 were the same 0.02 BNB. Someone matching amount and timing has fewer candidates than 119.
 - **The payout amount on Zcash.** Blockchair shows 1427297 zats entering the shielded pool in the payout transaction; 1Click reports 1415297 delivered. The difference stays inside the shielded part, which no explorer can read.
 - **The Dec 22 NEAR and Zcash records show that the transactions exist, not what is hidden inside them.** `pnpm verify` confirms the four NEAR transactions succeeded and that the Zcash payout moved 0.01040171 ZEC into the shielded pool. The amounts inside a confidential intent and the Zcash recipient are not public, so no explorer can confirm them. The run had first recorded 0.01028171 ZEC, which was the quote's estimate, not the amount paid.
 - **That run skipped the pool.** It sent BNB from a one-time wallet straight into 1Click, so it proves the NEAR and Zcash legs, not the unlinking. It is the baseline in `evidence/baseline/`.
 - **Bridge in (ZEC → BNB) with funds,** USDT pay-in and payout, split withdrawals and private exit: built and unit-tested, never run with real funds.
-- **The chain gate on a mainnet fork** (`tests/chain/fork-deposit-ragequit.cjs`) did not pass in this round: on Dec 23, 2026, NEAR Intents' 1Click service was not quoting any pair, so the app never reached the deposit step (`evidence/runs/*-chain-fork-FAIL.json`). It needs a rerun once 1Click quotes again.
+- **The chain test on a mainnet fork** (`tests/chain/fork-deposit-ragequit.cjs`) did not pass in this round: on Dec 23, 2026, NEAR Intents' 1Click service was not quoting any pair, so the app never reached the deposit step (`evidence/runs/*-chain-fork-FAIL.json`). It needs a rerun once 1Click quotes again.
 
 ## Simulated or mocked
 
-- **Unit tests** (1,319) use in-memory fakes for the chain, 1Click, the ASP and the relayer. They test Underpass's own rules (state machine, withdraw gate, split plan, quote and intent checks, address codecs), not those services.
-- **The chain gate runs on a local fork** of BNB Chain mainnet (anvil). The wallet is a fresh key with fork-only BNB. 1Click, the ASP, the relayer and the proving circuits it calls are the real services.
+- **Unit tests** (1,319) use in-memory fakes for the chain, 1Click, the ASP and the relayer. They test Underpass's own rules (state machine, withdrawal wait, split plan, quote and intent checks, address codecs), not those services.
+- **The chain test runs on a local fork** of BNB Chain mainnet (anvil). The wallet is a fresh key with fork-only BNB. 1Click, the ASP, the relayer and the proving circuits it calls are the real services.
 - **Testnet cannot bridge.** Privacy Pools has no BNB Chain testnet deployment and 1Click serves no testnet chains.
 
 ## Out of scope

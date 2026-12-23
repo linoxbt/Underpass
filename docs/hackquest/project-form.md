@@ -43,11 +43,11 @@ https://underpass.linoxbt.tech
 https://github.com/linoxbt/Underpass
 ```
 
-The repo is still **private**. Make it public before you submit, or judges get a 404.
+The repo is public.
 
 ## X (Twitter) Link
 
-Your own handle. The post to pin is in `docs/x-thread.md`.
+Your own handle. The post is in `docs/submission/x-post.md`.
 
 ## Wallet
 
@@ -62,7 +62,7 @@ Connect the BNB Chain wallet that should receive the prize.
 
 ## Videos
 
-- **Demo Video**: still to record. The script is in `docs/demo-script.md` (3 minutes or less).
+- **Demo Video**: still to record. The shot list is in `docs/submission/video.md` (under 3 minutes).
 - **Pitch Video**: optional. A 1-minute version of the problem and the solution is enough.
 
 ---
@@ -79,7 +79,7 @@ Today, getting from BNB Chain into Zcash's shielded pool means going through an 
 
 HOW UNDERPASS BREAKS THE LINK
 1. Privacy Pools v2 (BNB Chain). Your BNB or USDT goes into the Privacy Pool. Later a relayer withdraws it with a zero-knowledge proof to a fresh one-time address, so on-chain nothing ties the withdrawal to your deposit. The ASP keeps illicit funds out, and a declined deposit can always be taken back (ragequit).
-2. An anonymity gate. A note is spent only after 5 later deposits and 24 hours, plus a random 1–12 h delay, so the withdrawal can't be matched to the deposit by timing. Fast mode skips it, with a warning, and the receipt marks the smaller crowd.
+2. An anonymity wait. A note is spent only after 5 later deposits and 24 hours, plus a random 1–12 h delay, so the withdrawal can't be matched to the deposit by timing. Fast mode skips it, with a warning, and the receipt marks the smaller crowd.
 3. NEAR Intents 1Click, confidential. Every swap is quoted with confidentiality "advanced", and the browser checks 1Click's ed25519 signature and that the request was echoed back before any funds move. An optional hold parks the ZEC on NEAR's private shard for a random 2–12 h, then pays it out in parts of random size through intents only the one-time key signs.
 4. Shielded Zcash only. Underpass decodes the unified address (ZIP 316, all 60 test vectors pass), drops any transparent receiver and refuses transparent addresses, so a payout can never land in public. Bridge in pays from NoirWallet's shielded balance, or from any Zcash wallet through a ZIP-321 QR.
 
@@ -108,7 +108,7 @@ LINKS
 TRACKS
 - Zcash × NoirWallet: shielded-only payouts, a NoirWallet adapter for bridge in, ZIP 316 and ZIP 321
 - NEAR Intents (Confidential payments): confidentiality "advanced" on every quote, signed-quote checks, a private-shard hold with split release
-- Privacy Pools v2: native BNB and yield-bearing ppUSDT, relayed withdrawals, withdraw-and-swap, ragequit, an anonymity gate
+- Privacy Pools v2: native BNB and yield-bearing ppUSDT, relayed withdrawals, withdraw-and-swap, ragequit, an anonymity wait
 ```
 
 ## Progress During Hackathon
@@ -117,7 +117,7 @@ TRACKS
 Built from scratch during the hackathon, Dec 17–22, 2026 (72 commits).
 
 - Dec 17: monorepo (Next.js, TypeScript, viem, wagmi), and live checks of every open question against the real endpoints: 1Click confidential quotes, shielded Zcash payouts, the Privacy Pools ASP and relayer.
-- Dec 18: the core state machine, tested on every transition (1,000+ unit tests); the Privacy Pools v2 SDK (keystore, deposits, relayed Groth16 withdrawals in a Web Worker, ragequit); 1Click quotes with signature and echo checks; ZIP 316 address handling; the NoirWallet adapter; the anonymity gate; the landing page, app and logo.
+- Dec 18: the core state machine, tested on every transition (1,000+ unit tests); the Privacy Pools v2 SDK (keystore, deposits, relayed Groth16 withdrawals in a Web Worker, ragequit); 1Click quotes with signature and echo checks; ZIP 316 address handling; the NoirWallet adapter; the anonymity wait; the landing page, app and logo.
 - Dec 19: three audit-and-fix rounds covering stuck funds, crash recovery, CSP, an RPC split and privacy accounting. Added USDT through ppUSDT, withdraw-and-swap, fast mode, the private-shard hold, ZIP-321 QR pay-in, one-step delivery, push notifications, the docs site and the on-chain proof page.
 - Dec 21–22: split release from the private shard; hourly live checks of the confidential path with a Status page; a recorded mainnet confidential-intents run (BNB to the private shard to shielded ZEC); live browser runs on mainnet; a fix for a note-status bug found in a live run.
 
