@@ -39,4 +39,4 @@ After Limits: For the judges (one row per published criterion, with its exact na
 
 ## Last day
 
-Judge-facing polish only: retake the screenshots in `docs/hackquest/`, refresh counts from a fresh `pnpm verify`, fix wording, add the video link last.
+Judge-facing polish only: refresh counts from a fresh `pnpm verify`, fix wording, add the video link last.
