@@ -2,6 +2,7 @@
 # Repository hygiene. Runs as a git hook and by hand:
 #   scripts/check-repo.sh pre-commit        staged files (names, secrets, wording) and the committer
 #   scripts/check-repo.sh commit-msg FILE   the commit message
+#   scripts/check-repo.sh pre-push          formatting and the README, the CI steps that fail fastest
 #   scripts/check-repo.sh all               every tracked file and every commit in history
 #   scripts/check-repo.sh install           point .git/hooks at this script
 # Exits 1 on the first rule broken, naming the file and line.
@@ -87,6 +88,10 @@ case "${1:-all}" in
       fail "commit message describes the process; say what the product does"
     fi
     ;;
+  pre-push)
+    pnpm -s format:check >/dev/null 2>&1 || fail "formatting differs; run pnpm format"
+    node scripts/fill-readme.mjs --check >/dev/null || fail "README is out of date; run pnpm readme"
+    ;;
   all)
     mapfile -t tracked < <(git ls-files)
     check_files "${tracked[@]}"
@@ -97,7 +102,7 @@ case "${1:-all}" in
     echo "check-repo: ${#tracked[@]} files and $(git rev-list --count HEAD) commits clean"
     ;;
   install)
-    for h in pre-commit commit-msg; do
+    for h in pre-commit commit-msg pre-push; do
       printf '#!/usr/bin/env bash\nexec "$(git rev-parse --show-toplevel)/scripts/check-repo.sh" %s "$@"\n' "$h" > ".git/hooks/$h"
       chmod +x ".git/hooks/$h"
     done
