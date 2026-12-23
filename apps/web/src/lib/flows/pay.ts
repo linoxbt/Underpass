@@ -1,0 +1,184 @@
+import {
+  bridgeInQuote,
+  orchardRefundAddress,
+  shieldedRefundAddress,
+  type PayLink,
+} from "@underpass/core";
+import type { Address } from "viem";
+import { network } from "../network";
+import { getQuote, getStatus, OneClickError, submitDepositTx } from "../oneclick";
+import { publicClient } from "./common";
+import { sendShieldedZec, TransparentRefundNeeded, type ZcashSender } from "./in";
+
+/**
+ * Paying someone's pay link, on the payer's device. The payer needs no Underpass account:
+ * this side quotes ZEC → exactly the link's BNB to the link's one-time address, with refunds
+ * to the payer's own Zcash address, and sends the ZEC from NoirWallet or any Zcash wallet.
+ * The payment is kept in this browser so a reload checks 1Click instead of paying again.
+ */
+export type LinkPayment = {
+  to: string;
+  wei: string;
+  depositAddress: string;
+  /** ZEC to send, in zatoshis. */
+  amountIn: string;
+  deadline?: string;
+  quotedAt: number;
+  /** When the wallet was asked to pay; set before it is. */
+  askedAt?: number;
+  zcashTx?: string;
+};
+
+const storeKey = (to: string) => `underpass/pay/${network.network}/${to.toLowerCase()}`;
+
+export function loadPayment(to: string): LinkPayment | null {
+  try {
+    const raw = localStorage.getItem(storeKey(to));
+    return raw ? (JSON.parse(raw) as LinkPayment) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePayment(p: LinkPayment): LinkPayment {
+  localStorage.setItem(storeKey(p.to), JSON.stringify(p));
+  return p;
+}
+
+export function forgetPayment(to: string): void {
+  localStorage.removeItem(storeKey(to));
+}
+
+/** How long after a wallet request a payment counts as possibly sent. */
+const IN_FLIGHT_MS = 20 * 60_000;
+/** A quote with less than this left is not paid: the ZEC could arrive after its deadline. */
+const MIN_LIFE_MS = 10 * 60_000;
+
+export function paymentInFlight(p: LinkPayment, now = Date.now()): boolean {
+  return Boolean(p.zcashTx) || (p.askedAt !== undefined && now - p.askedAt < IN_FLIGHT_MS);
+}
+
+/** Whether the quote can still be paid now. */
+export function quoteLive(p: LinkPayment, now = Date.now()): boolean {
+  return !p.deadline || Date.parse(p.deadline) - now >= MIN_LIFE_MS;
+}
+
+/**
+ * Where the link stands on BNB Chain: `open` while its address is untouched; `paid` once BNB
+ * sits there; `collected` once the receiver's device has moved it into the pool.
+ */
+export async function linkState(to: string): Promise<"open" | "paid" | "collected"> {
+  const address = to as Address;
+  const [nonce, balance] = await Promise.all([
+    publicClient.getTransactionCount({ address }),
+    publicClient.getBalance({ address }),
+  ]);
+  if (nonce > 0) return "collected";
+  return balance > 0n ? "paid" : "open";
+}
+
+/** A fresh quote for the link, refunds to the payer's Zcash address. */
+export async function quoteLink(
+  link: PayLink,
+  refund: Pick<ZcashSender, "shieldedAddress" | "transparentAddress">,
+  allowTransparentRefund = false,
+): Promise<LinkPayment> {
+  if (link.network !== network.network)
+    throw new Error(`This link is for ${link.network}; this site runs on ${network.network}.`);
+  const before = loadPayment(link.to);
+  if (before && paymentInFlight(before))
+    throw new Error("You already paid this link from this browser. Don't pay it again.");
+  if ((await linkState(link.to)) !== "open") throw new Error("This link has already been paid.");
+  const transparent = refund.transparentAddress;
+  const shielded = refund.shieldedAddress
+    ? transparent
+      ? shieldedRefundAddress(refund.shieldedAddress, network.network)
+      : orchardRefundAddress(refund.shieldedAddress, network.network)
+    : undefined;
+  if (!shielded && !transparent) throw new Error("Connect a Zcash wallet first.");
+  if (!shielded && !allowTransparentRefund) throw new TransparentRefundNeeded();
+  const ask = (zcashRefundTo: string) =>
+    getQuote(
+      bridgeInQuote({
+        dry: false,
+        now: Date.now(),
+        bnbOutWei: link.wei,
+        oneTimeBscAddress: link.to,
+        zcashRefundTo,
+      }),
+    );
+  let q;
+  try {
+    q = await ask(shielded ?? (transparent as string));
+  } catch (e) {
+    const refundRefused = e instanceof OneClickError && /refund/i.test(e.message);
+    if (!shielded || !refundRefused || !transparent) throw e;
+    if (!allowTransparentRefund) throw new TransparentRefundNeeded();
+    q = await ask(transparent);
+  }
+  if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
+  return savePayment({
+    to: link.to,
+    wei: link.wei.toString(),
+    depositAddress: q.depositAddress,
+    amountIn: q.amountIn.toString(),
+    ...(q.deadline ? { deadline: q.deadline } : {}),
+    quotedAt: Date.now(),
+  });
+}
+
+/** One approval in NoirWallet pays the quote from the shielded balance. */
+export async function payWithWallet(p: LinkPayment, zcash: ZcashSender): Promise<LinkPayment> {
+  if (paymentInFlight(p)) throw new Error("This payment was already sent. Don't pay it again.");
+  if (!quoteLive(p)) throw new Error("This quote is about to expire. Get a new one.");
+  let asked = p;
+  const txid = await sendShieldedZec(zcash, p.depositAddress, BigInt(p.amountIn), {
+    mark: async () => {
+      asked = savePayment({ ...p, askedAt: Date.now() });
+      await Promise.resolve();
+    },
+    unmark: async () => {
+      const rest = { ...asked };
+      delete rest.askedAt;
+      savePayment(rest);
+      await Promise.resolve();
+    },
+  });
+  await submitDepositTx(txid, p.depositAddress).catch(() => undefined);
+  return savePayment({ ...asked, zcashTx: txid });
+}
+
+/** The payer says they paid from another Zcash wallet; the page stops offering to pay. */
+export function markPaidElsewhere(p: LinkPayment): LinkPayment {
+  return savePayment({ ...p, askedAt: Date.now() });
+}
+
+export type PaymentProgress =
+  | { state: "waiting" }
+  | { state: "swapping"; detail: string }
+  | { state: "delivered"; bscTx?: string }
+  | { state: "refunded" }
+  | { state: "failed"; detail: string };
+
+/** What 1Click says about the payment's deposit address. */
+export async function paymentProgress(p: LinkPayment): Promise<PaymentProgress> {
+  const s = await getStatus(p.depositAddress);
+  switch (s.status) {
+    case "PENDING_DEPOSIT":
+      return { state: "waiting" };
+    case "SUCCESS":
+      return { state: "delivered", ...(s.payoutTxHash ? { bscTx: s.payoutTxHash } : {}) };
+    case "REFUNDED":
+      return { state: "refunded" };
+    case "FAILED":
+      return { state: "failed", detail: "1Click reported the swap failed; it refunds the ZEC." };
+    case "INCOMPLETE_DEPOSIT":
+      return {
+        state: "failed",
+        detail:
+          "1Click got less ZEC than quoted. It refunds it after the deadline; don't pay again.",
+      };
+    default:
+      return { state: "swapping", detail: s.status.toLowerCase().replaceAll("_", " ") };
+  }
+}

@@ -36,6 +36,7 @@ import { withTransferLock } from "@/lib/locks";
 import { sweepOneTime } from "@/lib/flows/sweep";
 import { loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { SplitParts } from "@/components/app/split-parts";
+import { PayLinkShare } from "@/components/app/pay-link";
 import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
@@ -550,6 +551,8 @@ export function TransferActions({ t }: { t: Transfer }) {
         </div>
       </>
     );
+  } else if (t.direction === "in" && t.step === "requested") {
+    body = <PayLinkShare t={t as InTransfer} />;
   } else if (t.direction === "in" && t.step === "funding") {
     const deadline = t.facts.oneClickDeadline ? new Date(t.facts.oneClickDeadline) : null;
     body = (

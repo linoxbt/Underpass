@@ -59,7 +59,8 @@ const OUT_TABLE: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
 };
 
 const IN_TABLE: Record<InStep, Partial<Record<InEvent, InStep>>> = {
-  draft: { quote_accepted: "funding" },
+  draft: { quote_accepted: "funding", link_created: "requested" },
+  requested: { payment_received: "received" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
   swapping: { swap_succeeded: "received", swap_to_hold: "holding", swap_refunded: "refunded" },
   holding: { payout_sent: "paying_out" },
@@ -107,6 +108,8 @@ const OUT_EVENTS: readonly OutEvent[] = [
 ];
 
 const IN_EVENTS: readonly InEvent[] = [
+  "link_created",
+  "payment_received",
   "quote_accepted",
   "quote_expired",
   "zec_sent",

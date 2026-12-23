@@ -31,6 +31,7 @@ const guides: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Bridge BNB or USDT to ZEC", link: "/guides/bridge-out" },
       { text: "Bridge shielded ZEC to BNB", link: "/guides/bridge-in" },
+      { text: "Get paid in ZEC by link", link: "/guides/pay-link" },
       { text: "Private exit", link: "/guides/private-exit" },
     ],
   },

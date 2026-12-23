@@ -25,6 +25,9 @@ export type PaidPart = {
  * Bridge in: send ZEC to a 1Click deposit address, 1Click pays BNB to a one-time BSC
  * address, which deposits it into the pool under its own one-time pool account. A private
  * exit later withdraws that note through the relayer to an address the user names.
+ * Bridge in by pay link: the same, except someone else pays the ZEC. The receiver makes a
+ * link naming the one-time address and the BNB it should get; the payer quotes and pays it
+ * from their own Zcash wallet, and the receiver's device deposits the BNB once it arrives.
  */
 export const OUT_STEPS = [
   "draft",
@@ -55,6 +58,8 @@ export type OutStep = (typeof OUT_STEPS)[number];
 
 export const IN_STEPS = [
   "draft",
+  // Pay link: waiting for the payer's ZEC to arrive as BNB on the one-time address.
+  "requested",
   "funding",
   "swapping",
   "holding",
@@ -103,6 +108,8 @@ export type OutEvent =
   | "retry";
 
 export type InEvent =
+  | "link_created"
+  | "payment_received"
   | "quote_accepted"
   | "quote_expired"
   | "zec_sent"
@@ -165,7 +172,9 @@ const OUT: Table<OutStep, OutEvent> = {
 };
 
 const IN: Table<InStep, InEvent> = {
-  draft: { quote_accepted: "funding" },
+  draft: { quote_accepted: "funding", link_created: "requested" },
+  // The payer's quote and payment happen on their device; this side only sees the BNB land.
+  requested: { payment_received: "received" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
   // With the hold, the ZEC waits in a private-shard account; a signed intent later swaps it
   // to BNB on the one-time address. A refunded release lands back in the account.
@@ -290,6 +299,8 @@ export type TransferFacts = {
   oneClickDeadline?: string;
   zcashRecipient?: string;
   zcashTx?: string;
+  /** Bridge in made as a pay link: someone else pays the ZEC through the link. */
+  payLink?: boolean;
   /** Bridge in: epoch ms the wallet was asked to pay, saved first so a reload can't pay twice. */
   fundingRequestedAt?: number;
   /** 1Click saw less ZEC than quoted; it refunds that after the deadline. */
@@ -569,6 +580,7 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   paying_out: "Releasing from the private shard",
   delivered: "Delivered",
   funding: "Waiting for your ZEC",
+  requested: "Waiting for payment",
   received: "BNB received",
   in_pool: "In the pool",
   exiting: "Relayer withdrawing",

@@ -17,6 +17,7 @@ import {
   zatsToZecString,
   parseAmount,
   ZEC_DECIMALS,
+  encodePayLink,
   type InTransfer,
   canAutoRetry,
   isTerminal,
@@ -158,6 +159,79 @@ export function holdInFloor(agreedWei: bigint): bigint {
   return agreedWei - (agreedWei * HOLD_IN_FLOOR_BPS) / 10_000n;
 }
 
+type Delivery = {
+  depositWei: bigint;
+  deliverTo?: string;
+  fast?: boolean;
+  deliverToken?: "USDT";
+};
+
+/** The checked address a note delivers itself to, if the user named one. */
+async function checkDelivery(ctx: InContext, input: Delivery): Promise<Address | undefined> {
+  if (!input.deliverTo) return undefined;
+  const check = checkExitRecipient(
+    input.deliverTo,
+    exitKnown(await loadTransfers(ctx.vault), ctx.vault.owner),
+  );
+  if (!check.ok) throw new Error(check.reason);
+  if (input.deliverToken === "USDT") {
+    const limit = await swapLimitWei();
+    if (limit === null) throw new Error("The relayer isn't swapping to USDT right now.");
+    if (input.depositWei > limit) {
+      throw new Error(`USDT delivery takes up to ${formatEther(limit)} BNB; deliver as BNB.`);
+    }
+  }
+  return getAddress(input.deliverTo);
+}
+
+function deliveryFacts(deliverTo: Address | undefined, input: Delivery) {
+  return deliverTo
+    ? {
+        deliverTo,
+        ...(input.fast ? { fastMode: true } : {}),
+        releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
+        ...(input.deliverToken ? { deliverToken: input.deliverToken } : {}),
+      }
+    : {};
+}
+
+/**
+ * A pay link: someone else pays this bridge in. The receiver's device makes the one-time key
+ * now and keeps it; the link names only that key's address and the BNB it must receive (the
+ * deposit plus pool gas). The payer quotes and pays on their own device, refunds going to
+ * their own Zcash address, and this transfer deposits the BNB into the pool once it lands.
+ */
+export async function createPayLink(ctx: InContext, input: Delivery): Promise<InTransfer> {
+  const min = network.privacyPools?.nativeMinDepositWei ?? 0n;
+  if (input.depositWei < min) throw new Error(`The pool takes at least ${formatEther(min)} BNB.`);
+  const deliverTo = await checkDelivery(ctx, input);
+  const id = newTransferId();
+  const key: OneTimeKey = newOneTimeKey();
+  const bnbOutWei = input.depositWei + (await poolGasReserve());
+  await saveOneTimeKey(ctx.vault, id, key);
+  const t = applyEvent(
+    createTransfer("in", network.network, id, Date.now(), {
+      payLink: true,
+      oneTimeBscAddress: key.address,
+      noteValue: input.depositWei.toString(),
+      amountOut: bnbOutWei.toString(),
+      ...deliveryFacts(deliverTo, input),
+    }),
+    "link_created",
+    Date.now(),
+  );
+  await saveTransfer(ctx.vault, t);
+  return t;
+}
+
+/** The link a receiver shares, on this site. */
+export function payLinkUrl(t: InTransfer, origin = window.location.origin): string {
+  const to = t.facts.oneTimeBscAddress;
+  const wei = t.facts.amountOut;
+  if (!t.facts.payLink || !to || !wei) throw new Error("This transfer is not a pay link.");
+  return `${origin}/app/pay#${encodePayLink({ network: t.network, to: to as Address, wei: BigInt(wei) })}`;
+}
+
 /**
  * Quote ZEC → exactly `depositWei` plus pool gas, paid to a fresh one-time BSC address.
  * Refunds go back to the shielded receivers of the user's address when 1Click takes it, else
@@ -190,22 +264,7 @@ export async function startBridgeIn(
   if (!shielded && !transparent) throw new Error("Connect a Zcash wallet first.");
   // The transparent address is public and reused; it is only ever used with consent.
   if (!shielded && !input.allowTransparentRefund) throw new TransparentRefundNeeded();
-  let deliverTo: Address | undefined;
-  if (input.deliverTo) {
-    const check = checkExitRecipient(
-      input.deliverTo,
-      exitKnown(await loadTransfers(ctx.vault), ctx.vault.owner),
-    );
-    if (!check.ok) throw new Error(check.reason);
-    deliverTo = getAddress(input.deliverTo);
-    if (input.deliverToken === "USDT") {
-      const limit = await swapLimitWei();
-      if (limit === null) throw new Error("The relayer isn't swapping to USDT right now.");
-      if (input.depositWei > limit) {
-        throw new Error(`USDT delivery takes up to ${formatEther(limit)} BNB; deliver as BNB.`);
-      }
-    }
-  }
+  const deliverTo = await checkDelivery(ctx, input);
   const id = newTransferId();
   // The key is saved only once a quote exists, so a failed quote leaves nothing behind.
   const key: OneTimeKey = newOneTimeKey();
@@ -257,14 +316,7 @@ export async function startBridgeIn(
     noteValue: input.depositWei.toString(),
     amountOut: bnbOutWei.toString(),
     ...(holdAccount ? { holdRequested: true, holdAccount } : {}),
-    ...(deliverTo
-      ? {
-          deliverTo,
-          ...(input.fast ? { fastMode: true } : {}),
-          releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
-          ...(input.deliverToken ? { deliverToken: input.deliverToken } : {}),
-        }
-      : {}),
+    ...deliveryFacts(deliverTo, input),
   });
   t = applyEvent(t, "quote_accepted", Date.now(), {
     facts: {
@@ -275,6 +327,49 @@ export async function startBridgeIn(
   });
   await saveTransfer(ctx.vault, t);
   return t;
+}
+
+/**
+ * Sends exactly `zats` from the wallet's shielded balance to a 1Click deposit address, after
+ * the checks that prove the payment can't fail for a reason found too late. `mark` saves that
+ * the wallet was asked, before it is; `unmark` undoes that only when the error proves nothing
+ * went out. Any other error may come after the wallet sent, so the mark stays.
+ */
+export async function sendShieldedZec(
+  zcash: ZcashSender,
+  deposit: string,
+  zats: bigint,
+  marks: { mark: () => Promise<void>; unmark: () => Promise<void> },
+): Promise<string> {
+  // A wallet with no address isn't connected. Refuse here, before the payment mark, because a
+  // "not connected" error from inside the request can come after the wallet already sent.
+  if (!zcash.shieldedAddress && !zcash.transparentAddress)
+    throw new Error("Connect NoirWallet first. Nothing was sent.");
+  if (zcash.chainId && zcash.chainId !== `zcash:${network.network}`)
+    throw new Error(
+      `NoirWallet is on ${zcash.chainId.replace("zcash:", "")}. Switch it to ${network.network}, then try again. Nothing was sent.`,
+    );
+  // The payment is shielded only, so a short shielded balance fails in the wallet; say so
+  // here instead of holding the payment for 20 minutes on an error that sent nothing.
+  const have = zcash.shieldedBalance ? parseAmount(zcash.shieldedBalance, ZEC_DECIMALS) : null;
+  if (have !== null && have < zats)
+    throw new Error(
+      `NoirWallet has ${zcash.shieldedBalance ?? "0"} shielded ZEC; this needs ${zatsToZecString(zats)}. Nothing was sent.`,
+    );
+  await marks.mark();
+  try {
+    return await zcash.signAndSendTransaction({
+      to: deposit,
+      amount: zatsToZecString(zats),
+      fundingSource: "shielded",
+    });
+  } catch (e) {
+    // Only an error that proves nothing went out (the user declined, the wallet refused the
+    // request) lets the user pay again at once. A timeout or provider error may have sent
+    // the ZEC, so the caller keeps checking 1Click for the payment instead.
+    if (zcashCertainlyNotSent(e)) await marks.unmark();
+    throw new Error(zcashErrorText(e), { cause: e });
+  }
 }
 
 /** How long a quote must still run when the user is asked to pay it. */
@@ -302,47 +397,24 @@ export async function fundBridgeIn(
     await saveTransfer(ctx.vault, expired);
     return expired;
   }
-  // A wallet with no address isn't connected. Refuse here, before the payment mark, because a
-  // "not connected" error from inside the request can come after the wallet already sent.
-  if (!zcash.shieldedAddress && !zcash.transparentAddress)
-    throw new Error("Connect NoirWallet first. Nothing was sent.");
-  if (zcash.chainId && zcash.chainId !== `zcash:${network.network}`)
-    throw new Error(
-      `NoirWallet is on ${zcash.chainId.replace("zcash:", "")}. Switch it to ${network.network}, then try again. Nothing was sent.`,
-    );
-  // The payment is shielded only, so a short shielded balance fails in the wallet; say so
-  // here instead of holding the payment for 20 minutes on an error that sent nothing.
-  const have = zcash.shieldedBalance ? parseAmount(zcash.shieldedBalance, ZEC_DECIMALS) : null;
-  if (have !== null && have < BigInt(zats))
-    throw new Error(
-      `NoirWallet has ${zcash.shieldedBalance ?? "0"} shielded ZEC; this needs ${zatsToZecString(BigInt(zats))}. Nothing was sent.`,
-    );
-  // Record the request before the wallet sees it: if the page reloads while NoirWallet sends,
-  // the transfer looks for the payment at 1Click instead of offering to pay again.
-  const asked: InTransfer = {
-    ...t,
-    facts: { ...t.facts, fundingRequestedAt: Date.now() },
-    updatedAt: Date.now(),
-  };
-  await saveTransfer(ctx.vault, asked);
-  let txid: string;
-  try {
-    txid = await zcash.signAndSendTransaction({
-      to: deposit,
-      amount: zatsToZecString(BigInt(zats)),
-      fundingSource: "shielded",
-    });
-  } catch (e) {
-    // Only an error that proves nothing went out (the user declined, the wallet refused the
-    // request) lets the user pay again at once. A timeout or provider error may have sent
-    // the ZEC, so the transfer keeps checking 1Click for the payment instead.
-    if (zcashCertainlyNotSent(e)) {
+  let asked: InTransfer = t;
+  const txid = await sendShieldedZec(zcash, deposit, BigInt(zats), {
+    // Record the request before the wallet sees it: if the page reloads while NoirWallet
+    // sends, the transfer looks for the payment at 1Click instead of offering to pay again.
+    mark: async () => {
+      asked = {
+        ...t,
+        facts: { ...t.facts, fundingRequestedAt: Date.now() },
+        updatedAt: Date.now(),
+      };
+      await saveTransfer(ctx.vault, asked);
+    },
+    unmark: async () => {
       const facts = { ...asked.facts };
       delete facts.fundingRequestedAt;
       await saveTransfer(ctx.vault, { ...asked, facts, updatedAt: Date.now() });
-    }
-    throw new Error(zcashErrorText(e), { cause: e });
-  }
+    },
+  });
   await submitDepositTx(txid, deposit).catch(() => undefined);
   const next = applyEvent(asked, "zec_sent", Date.now(), { facts: { zcashTx: txid } });
   await saveTransfer(ctx.vault, next);
@@ -386,6 +458,27 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
   if (canAutoRetry(t)) return save(applyEvent(t, "retry", Date.now()));
   try {
     switch (t.step) {
+      case "requested": {
+        // The payer's ZEC arrives here as BNB, sent by 1Click. Wait until what landed covers
+        // the pool minimum plus gas; the deposit step then takes it.
+        const to = t.facts.oneTimeBscAddress as Address | undefined;
+        if (!to) throw new Error("This pay link has no one-time address.");
+        const [balance, reserve] = await Promise.all([
+          publicClient.getBalance({ address: to }),
+          poolGasReserve(),
+        ]);
+        if (depositAmount(balance, BigInt(t.facts.noteValue ?? "0"), reserve) !== null) {
+          return save(
+            applyEvent(t, "payment_received", Date.now(), { note: "The payer's BNB arrived." }),
+          );
+        }
+        return {
+          transfer: t,
+          waitMs: 30 * SECOND,
+          detail: balance > 0n ? "Part of the payment arrived" : "Waiting for the payer",
+        };
+      }
+
       case "funding": {
         // A payment the app didn't see (sent before a reload, or from another wallet) still
         // reaches 1Click; once 1Click has it, the transfer moves on and won't ask again.

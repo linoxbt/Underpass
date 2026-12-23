@@ -31,7 +31,7 @@ import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { evidenceRows } from "@/lib/evidence";
 import { exitKnown } from "@/lib/flows/exit";
-import { startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
+import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { ago, cleanAmountInput, duration, fmtBnb, fmtZec, fmtOutIn, short } from "@/lib/format";
 import { watchable } from "@/lib/notify";
@@ -118,6 +118,8 @@ function Bridge() {
   const [fast, setFast] = useState(false);
   /** Bridge out in parts: how many, and the shielded addresses after the first. */
   const [split, setSplit] = useState(false);
+  // Bridge in by pay link: someone else pays the ZEC, so this side needs no Zcash wallet.
+  const [byLinkChoice, setByLink] = useState(false);
   const [parts, setParts] = useState(3);
   const [moreTo, setMoreTo] = useState<string[]>([]);
   const poolNumbers = usePoolNumbers();
@@ -206,6 +208,7 @@ function Bridge() {
       return { address: null, bad: true };
     }
   }, [to]);
+  const byLink = dir === "in" && byLinkChoice;
   const splitMost = wei === null ? 1 : maxSplitParts(wei);
   const splitOn = dir === "out" && split && !usdtIn;
   const splitParts = Math.min(parts, Math.max(2, splitMost));
@@ -295,6 +298,7 @@ function Bridge() {
   const zecHave = zecBalance === null ? null : parseAmount(trimZec(zecBalance), ZEC_DECIMALS);
   const zecShort =
     dir === "in" &&
+    !byLink &&
     z.isConnected &&
     zecHave !== null &&
     quote !== null &&
@@ -317,7 +321,7 @@ function Bridge() {
   let action: { label: string; run?: (() => void) | undefined } = { label: "Bridge" };
   if (!canBridge(network)) action = { label: "Mainnet only" };
   else if (zcashWrongNetwork) action = { label: `Switch NoirWallet to ${network.network}` };
-  else if (dir === "in" && !z.isConnected && !refund.address)
+  else if (dir === "in" && !byLink && !z.isConnected && !refund.address)
     action = refund.bad
       ? { label: "Refund needs a u1… address with Orchard" }
       : {
@@ -406,6 +410,29 @@ function Bridge() {
                 : {}),
             },
             sendTx,
+          );
+          s.upsert(t);
+          return t;
+        }),
+    };
+  else if (byLink)
+    action = {
+      label: "Make pay link",
+      run: () =>
+        go(async () => {
+          if (!s.vault || wei === null) throw new Error("Not ready");
+          const t = await createPayLink(
+            { vault: s.vault },
+            {
+              depositWei: wei,
+              ...(delivery.address
+                ? {
+                    deliverTo: delivery.address,
+                    fast,
+                    ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
+                  }
+                : {}),
+            },
           );
           s.upsert(t);
           return t;
@@ -595,7 +622,18 @@ function Bridge() {
                   Split
                 </button>
               )}
-              {holdAvailable && (
+              {dir === "in" && (
+                <button
+                  type="button"
+                  onClick={() => setByLink((x) => !x)}
+                  aria-pressed={byLink}
+                  title="Someone else pays the ZEC through a link"
+                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${byLink ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                >
+                  Pay link
+                </button>
+              )}
+              {holdAvailable && !byLink && (
                 <button
                   type="button"
                   onClick={() => setHold((h) => !h)}
@@ -664,7 +702,13 @@ function Bridge() {
                   </div>
                 )}
               </div>
-              {!z.isConnected && (
+              {byLink && (
+                <p className="px-3 text-xs text-dim">
+                  Someone else pays the ZEC through a link you share. It lands in your pool account;
+                  you need no Zcash wallet.
+                </p>
+              )}
+              {!z.isConnected && !byLink && (
                 <label className="grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
                   <span className="text-[0.7rem] text-faint">
                     Refund address, from any Zcash wallet
@@ -801,7 +845,7 @@ function Bridge() {
             ) : (
               <>
                 <Line
-                  k="You pay"
+                  k={byLink ? "They pay" : "You pay"}
                   v={
                     wei !== null && !amountOk && zecForWei(min) !== null ? (
                       <span className="text-ember-light">

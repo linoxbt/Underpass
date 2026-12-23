@@ -397,6 +397,17 @@
         "from": "2026-12-16T00:00:00Z",
         "to": "2026-12-23T00:00:00Z"
       }
+    },
+    "pay_link_paid": {
+      "text": "A pay link paid in shielded ZEC from NoirWallet lands as a fresh Privacy Pools note on BNB Chain",
+      "value": null,
+      "unit": "",
+      "file": "apps/web/src/lib/flows/pay.ts",
+      "command": "pnpm verify",
+      "date": null,
+      "status": "UNVERIFIED",
+      "why": "pay links are built and unit-tested, but no link has been paid with real funds yet",
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
     }
   },
   "gates": {

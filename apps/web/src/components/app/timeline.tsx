@@ -7,6 +7,8 @@ import { groupAttention, partsOf } from "@/lib/split-view";
 
 const OUT_BASE = ["depositing", "awaiting_asp", "gated", "quoting", "withdrawing", "swapping"];
 const IN_BASE = ["funding", "swapping", "received", "depositing", "awaiting_asp", "in_pool"];
+// A pay link: the payer's device quotes and pays the swap, so this side starts at the link.
+const IN_LINK_BASE = ["requested", "received", "depositing", "awaiting_asp", "in_pool"];
 
 const EXPLAIN: Record<string, string> = {
   awaiting_asp: "Often hours; can take up to 7 days.",
@@ -14,6 +16,7 @@ const EXPLAIN: Record<string, string> = {
     ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
   )} h, then a random 1–12 h, so it hides in a crowd.`,
   funding: "Send the ZEC below.",
+  requested: "Share the link. It moves on once the payer's ZEC lands here as BNB.",
   swapping: "Usually a few minutes.",
   quoting: "A moment.",
   splitting: "Each part leaves at its own random time, 30 min to 4 h apart.",
@@ -22,7 +25,15 @@ const EXPLAIN: Record<string, string> = {
 };
 
 /** Steps worth a "so far" clock: the ones a user waits on. */
-const WAITS = new Set(["awaiting_asp", "gated", "funding", "swapping", "holding", "paying_out"]);
+const WAITS = new Set([
+  "awaiting_asp",
+  "gated",
+  "requested",
+  "funding",
+  "swapping",
+  "holding",
+  "paying_out",
+]);
 
 /** How long the transfer has been at `step`, from its history. */
 export function timeAtStep(t: Transfer, step: string, now = Date.now()): number | null {
@@ -70,7 +81,7 @@ export function pathFor(t: Transfer): string[] {
     const upTo = OUT_BASE.slice(0, OUT_BASE.indexOf("gated") + 1);
     return [...(at === "draft" ? ["draft"] : []), ...upTo, "splitting", "split"];
   }
-  const base = out ? [...OUT_BASE] : [...IN_BASE];
+  const base = out ? [...OUT_BASE] : t.facts.payLink ? [...IN_LINK_BASE] : [...IN_BASE];
   if (t.facts.holdRequested || has("holding") || has("paying_out")) {
     if (out) base.push("holding", "paying_out");
     // Bridge in holds the ZEC between the swap in and the BNB's arrival.
