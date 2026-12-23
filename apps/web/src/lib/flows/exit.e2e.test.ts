@@ -166,7 +166,7 @@ describe("private exit", () => {
 
   it("refuses while the gate is closed, unless forced", async () => {
     world.later = 2;
-    await expect(exitNote(vault, t, FRESH)).rejects.toThrow(/gate is still closed/);
+    await expect(exitNote(vault, t, FRESH)).rejects.toThrow(/anonymity wait is not over/);
     expect(world.relayed).toEqual([]);
     await exitNote(vault, t, FRESH, { force: true });
     expect(world.relayed).toEqual([FRESH]);

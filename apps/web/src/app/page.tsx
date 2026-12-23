@@ -62,8 +62,8 @@ export default function Landing() {
             <span className="block">To and from Zcash.</span>
           </h1>
           <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
-            Underpass moves money between BNB Chain and Zcash without leaving a public link between
-            the wallet it left and the wallet it reached.
+            Move money between BNB Chain and your own shielded Zcash without linking the two
+            wallets.
           </p>
           <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
             On mainnet:{" "}
@@ -90,9 +90,9 @@ export default function Landing() {
             <Link href="/app/bridge" className="lp-pill">
               Launch app
             </Link>
-            <a href="#how" className="px-3 text-[0.82rem] text-white/60 hover:text-white">
-              How it works
-            </a>
+            <Link href="/app/trace" className="px-3 text-[0.82rem] text-white/60 hover:text-white">
+              Trace it yourself
+            </Link>
           </div>
         </div>
       </section>

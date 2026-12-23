@@ -127,7 +127,7 @@ export async function exitNote(
   if (!opts.force) {
     if (!gate)
       throw new Error("This note's deposit isn't in the ASP snapshot yet; try again shortly.");
-    if (!gate.ready) throw new Error("The anonymity gate is still closed for this note.");
+    if (!gate.ready) throw new Error("The anonymity wait is not over for this note.");
   }
 
   // Quote first, so a refused swap (too large, no route) leaves the transfer untouched.

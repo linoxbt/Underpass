@@ -566,7 +566,7 @@ async function advanceBridgeOutStep(
             return {
               transfer: t,
               waitMs: Math.min(wait * 1000, 5 * MINUTE),
-              detail: `Gate open. Leaves at a random time, in about ${duration(wait)}, so its timing can't be matched to your deposit`,
+              detail: `Wait over. Leaves at a random time, in about ${duration(wait)}, so its timing can't be matched to your deposit`,
             };
           }
         }

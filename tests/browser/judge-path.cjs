@@ -37,22 +37,18 @@ async function steps(page) {
       .first()
       .waitFor({ state: "visible", timeout: 10000 });
   });
-  await step(
-    "click 1: the receipt links point at the mainnet deposit and the Zcash payout",
-    async () => {
-      const href = await page
-        .getByRole("link", { name: "0.02 BNB went in" })
-        .first()
-        .getAttribute("href");
-      if (href !== RECEIPT) throw new Error(`deposit link is ${href}`);
-      const out = await page
-        .getByRole("link", { name: "shielded ZEC" })
-        .first()
-        .getAttribute("href");
-      if (out !== PAYOUT) throw new Error(`payout link is ${out}`);
-    },
-  );
-  await step("click 2: status page shows the live confidential-intents checks", async () => {
+  await step("click 1: the landing page links the shielded Zcash payout", async () => {
+    const out = await page.getByRole("link", { name: "shielded ZEC" }).first().getAttribute("href");
+    if (out !== PAYOUT) throw new Error(`payout link is ${out}`);
+  });
+  await step("click 2: the landing page links the BNB Chain pool deposit", async () => {
+    const href = await page
+      .getByRole("link", { name: "0.02 BNB went in" })
+      .first()
+      .getAttribute("href");
+    if (href !== RECEIPT) throw new Error(`deposit link is ${href}`);
+  });
+  await step("click 3: status page shows the live confidential-intents checks", async () => {
     await page.goto(BASE + "/app/status", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page
       .getByText(/confidential/i)
@@ -60,7 +56,26 @@ async function steps(page) {
       .waitFor({ state: "visible", timeout: 30000 });
   });
   await step(
-    "click 3: bridge page shows a live BNB to shielded ZEC rate without a wallet",
+    "click 4: trace page finds no public link from the wallet to the payout, from live data",
+    async () => {
+      await page.goto(BASE + "/app/trace", { waitUntil: "domcontentloaded", timeout: 60000 });
+      const verdict = page.getByTestId("trace-verdict");
+      await verdict.waitFor({ state: "visible", timeout: 180000 });
+      const text = await verdict.innerText();
+      if (!/does not connect/.test(text)) throw new Error(`verdict: ${text}`);
+      // The page computes the crowd itself; it must match the VERIFIED claims.
+      for (const k of ["bridge_out_candidates", "bridge_out_same_size"]) {
+        const v = String(claims.claims[k].value);
+        await page
+          .getByTestId("trace-result")
+          .getByText(v, { exact: true })
+          .first()
+          .waitFor({ state: "visible", timeout: 10000 });
+      }
+    },
+  );
+  await step(
+    "also: bridge page shows a live BNB to shielded ZEC rate without a wallet",
     async () => {
       await page.goto(BASE + "/app/bridge", { waitUntil: "domcontentloaded", timeout: 60000 });
       await page

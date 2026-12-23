@@ -170,7 +170,7 @@ export async function startBridgeIn(
     /** Where refunds go; any Zcash wallet's address works, NoirWallet's or a pasted one. */
     zcash: Pick<ZcashSender, "shieldedAddress" | "transparentAddress">;
     allowTransparentRefund?: boolean;
-    /** Exit the note privately to this BNB Chain address on its own, once the gate opens. */
+    /** Exit the note privately to this BNB Chain address on its own, once the wait ends. */
     deliverTo?: string;
     /** With deliverTo: go once the ASP approves, without the anonymity gate. */
     fast?: boolean;
@@ -859,7 +859,7 @@ export async function setDelivery(
 
 /**
  * One-step delivery: a note with an address to go to exits there privately on its own, as
- * soon as the anonymity gate opens (in fast mode, as soon as the ASP has approved it).
+ * soon as the anonymity wait ends (in fast mode, as soon as the ASP has approved it).
  */
 async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
   const to = t.facts.deliverTo;
@@ -871,7 +871,7 @@ async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTra
     return {
       transfer: t,
       waitMs: 5 * MINUTE,
-      detail: `Delivers once the gate opens: ${String(gate.laterDeposits)} of 5 deposits, ${eta}`,
+      detail: `Delivers once the wait ends: ${String(gate.laterDeposits)} of 5 deposits, ${eta}`,
     };
   }
   if (!t.facts.fastMode) {
@@ -894,7 +894,7 @@ async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTra
       return {
         transfer: t,
         waitMs: Math.min(wait * 1000, 5 * MINUTE),
-        detail: `Gate open. Delivers at a random time, in about ${duration(wait)}, so its timing can't be matched`,
+        detail: `Wait over. Delivers at a random time, in about ${duration(wait)}, so its timing can't be matched`,
       };
     }
   }

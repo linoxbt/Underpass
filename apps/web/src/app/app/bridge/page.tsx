@@ -822,7 +822,7 @@ function Bridge() {
                   k="Lands as"
                   v={
                     delivery.address ? (
-                      `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after ASP review" : "after the gate"}`
+                      `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after ASP review" : "after the wait"}`
                     ) : asUsdt ? (
                       <span className="text-ember-light">pool note · add Deliver to</span>
                     ) : (
@@ -1165,7 +1165,7 @@ function Unit({ children }: { children: ReactNode }) {
 
 /**
  * The likely wait before the payout can go: the anonymity gate at the pool's recent deposit
- * rate, or the ASP review alone in Fast mode. The ASP review runs alongside the gate.
+ * rate, or the ASP review alone in Fast mode. The ASP review runs alongside the wait.
  */
 function readyIn(fast: boolean, gateWait: number | null | undefined): string {
   if (fast) return "after ASP review";

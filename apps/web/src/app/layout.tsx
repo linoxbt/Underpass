@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Underpass",
   description:
-    "A privacy bridge between BNB Chain and shielded Zcash. Nobody can tell which BSC wallet funds which Zcash wallet.",
+    "Move money between BNB Chain and your own shielded Zcash without linking the two wallets.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

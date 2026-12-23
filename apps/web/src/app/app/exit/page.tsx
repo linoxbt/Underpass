@@ -153,11 +153,11 @@ function ExitCard({ t }: { t: InTransfer }) {
         />
         <Row k="Age" v={gate ? duration(gate.ageSeconds) : "…"} />
         <Row
-          k="Gate"
+          k="Wait"
           v={
             gate
               ? open
-                ? "open"
+                ? "over"
                 : gate.etaSeconds === null
                   ? "quiet pool"
                   : `opens in ~${duration(gate.etaSeconds)}`
@@ -202,7 +202,7 @@ function ExitCard({ t }: { t: InTransfer }) {
             checked={force}
             onChange={(e) => setForce(e.target.checked)}
           />
-          {gate ? "Exit early (smaller crowd)" : "Exit without the gate check (crowd unknown)"}
+          {gate ? "Exit early (smaller crowd)" : "Exit without the wait check (crowd unknown)"}
         </label>
       )}
       {!open && force && (

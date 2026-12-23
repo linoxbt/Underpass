@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         <Column tone="public" label="Public" items={PUBLIC} />
       </div>
       <p className="mt-6 font-mono text-xs tracking-wider text-faint uppercase">
-        ASP-gated · declined deposits can always ragequit
+        ASP-checked · declined deposits can always ragequit
       </p>
     </>
   );
