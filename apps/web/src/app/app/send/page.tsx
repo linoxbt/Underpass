@@ -7,6 +7,7 @@ import {
   MAX_GROUP_PAYEES,
   orchardRefundAddress,
   parseAmount,
+  readInvoice,
   ZEC_DECIMALS,
   type GroupToken,
 } from "@underpass/core";
@@ -22,30 +23,45 @@ import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 
-type Line = { to: string; amount: string };
+/** A row: an address and amount typed in, or an invoice read from a pasted pay link. */
+type Line = { to: string; amount: string; invoice?: true; bad?: string };
 
 const first = (e: unknown) => (e instanceof Error ? e.message : String(e)).split("\n")[0] ?? "";
 
-type Parsed = { group: { to: string; amount: bigint }[] | null; problem: string | null };
+type Payee = { to: string; amount: bigint; invoice?: boolean };
+type Parsed = { group: Payee[] | null; problem: string | null };
 
 /** The filled-in lines as a group, or the first thing wrong with them. */
 function parseLines(lines: readonly Line[]): Parsed {
   const filled = lines.filter((l) => l.to.trim() || l.amount.trim());
   if (filled.length === 0) return { group: null, problem: "Add someone to pay" };
-  const payees: { to: string; amount: bigint }[] = [];
+  const payees: Payee[] = [];
   for (const [i, l] of filled.entries()) {
+    if (l.bad) return { group: null, problem: `Person ${String(i + 1)}: ${l.bad}` };
     const amount = parseAmount(l.amount, 18);
     if (!l.to.trim()) return { group: null, problem: `Person ${String(i + 1)}: add an address` };
     if (amount === null || amount === 0n) {
       return { group: null, problem: `Person ${String(i + 1)}: enter an amount` };
     }
-    payees.push({ to: l.to, amount });
+    payees.push({ to: l.to, amount, ...(l.invoice ? { invoice: true } : {}) });
   }
   try {
     checkGroup(payees);
     return { group: payees, problem: null };
   } catch (e) {
     return { group: null, problem: first(e) };
+  }
+}
+
+/** What a typed or pasted address becomes: a pay link turns into an invoice row. */
+function readLine(text: string): Line {
+  const to = text.trim();
+  try {
+    const inv = readInvoice(to, network.network, network.privacyPools?.nativeMinDepositWei ?? 0n);
+    if (!inv) return { to, amount: "" };
+    return { to: inv.to, amount: formatAmount(inv.amount, 18), invoice: true };
+  } catch (e) {
+    return { to, amount: "", bad: first(e) };
   }
 }
 
@@ -82,6 +98,7 @@ export default function SendPage() {
   const [cost, setCost] = useState<{ key: string; zat: bigint | null; err?: string } | null>(null);
 
   const parsed = useMemo(() => parseLines(lines), [lines]);
+  const hasInvoice = lines.some((l) => l.invoice);
 
   const refund = useMemo(() => parseRefund(refundTo), [refundTo]);
 
@@ -177,6 +194,7 @@ export default function SendPage() {
               type="button"
               role="radio"
               aria-checked={token === x}
+              disabled={x === "USDT" && hasInvoice}
               onClick={() => setToken(x)}
               className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${token === x ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
             >
@@ -193,24 +211,34 @@ export default function SendPage() {
                 spellCheck={false}
                 autoComplete="off"
                 value={l.to}
-                onChange={(e) => set(i, { to: e.target.value.trim() })}
-                placeholder="0x… BNB Chain address"
-                className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
+                readOnly={l.invoice}
+                onChange={(e) => {
+                  const next = readLine(e.target.value);
+                  setLines((ls) => ls.map((x, j) => (j === i ? next : x)));
+                  if (next.invoice) setToken("BNB");
+                }}
+                placeholder="0x… address or pay link"
+                className={`min-w-0 flex-1 rounded-lg border bg-transparent px-3 py-2 font-mono text-sm ${l.invoice ? "border-shield-light/40 text-shield-light" : "border-line"}`}
               />
               <input
                 aria-label={`Person ${String(i + 1)} amount`}
                 inputMode="decimal"
                 autoComplete="off"
                 value={l.amount}
+                readOnly={l.invoice}
                 onChange={(e) => set(i, { amount: cleanAmountInput(e.target.value) })}
                 placeholder={token === "USDT" ? "0.30" : "0.001"}
                 className="w-[5.5rem] min-w-0 shrink-0 rounded-lg border border-line bg-transparent px-2 py-2 text-right font-mono text-sm"
               />
-              {lines.length > 1 && (
+              {(lines.length > 1 || l.invoice) && (
                 <button
                   type="button"
                   aria-label={`Remove person ${String(i + 1)}`}
-                  onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
+                  onClick={() =>
+                    setLines((ls) =>
+                      ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ to: "", amount: "" }],
+                    )
+                  }
                   className="px-2 text-faint hover:text-dim"
                 >
                   ×
@@ -219,6 +247,11 @@ export default function SendPage() {
             </li>
           ))}
         </ul>
+        {hasInvoice && (
+          <p className="mt-2 text-xs text-faint">
+            Invoices land in each freelancer&apos;s pool account, not a wallet.
+          </p>
+        )}
         {lines.length < MAX_GROUP_PAYEES && (
           <button
             type="button"

@@ -25,6 +25,7 @@ const world = {
   held: 0n,
   submitted: 0,
   perPayout: 500_000n,
+  linkStates: new Map<string, "open" | "paid" | "collected">(),
 };
 
 vi.mock("../env", async (orig) => {
@@ -34,6 +35,13 @@ vi.mock("../env", async (orig) => {
 vi.mock("../network", async () => {
   const { getNetworkConfig } = await import("@underpass/core");
   return { network: getNetworkConfig("mainnet") };
+});
+vi.mock("./pay", async (orig) => {
+  const actual = await orig<typeof import("./pay")>();
+  return {
+    ...actual,
+    linkState: (to: string) => Promise.resolve(world.linkStates.get(to) ?? "open"),
+  };
 });
 vi.mock("../confidential", () => ({ readHeldZec: () => Promise.resolve(world.held) }));
 vi.mock("../oneclick", async (orig) => {
@@ -109,6 +117,7 @@ beforeEach(() => {
   world.held = 0n;
   world.submitted = 0;
   world.perPayout = 500_000n;
+  world.linkStates = new Map();
 });
 
 const zcash = { shieldedAddress: ua.full, transparentAddress: null };
@@ -273,5 +282,45 @@ describe("pay a group", () => {
     t = await run(t);
     expect(t.facts.group?.[0]?.status).toBe("sent");
     expect(world.submitted).toBe(0);
+  });
+
+  it("pays an invoice like a person, and refuses one already paid or asked for in USDT", async () => {
+    const invoice = [{ to: A, amount: 20_225_000_000_000_000n, invoice: true }];
+    await expect(
+      startGroupPay({ vault }, { payees: invoice, token: "USDT", zcash }),
+    ).rejects.toThrow(/Invoices are paid in BNB/);
+    world.linkStates.set(A, "paid");
+    await expect(
+      startGroupPay({ vault }, { payees: invoice, token: "BNB", zcash }),
+    ).rejects.toThrow(/Invoice 1 is already paid/);
+    expect(world.quotes).toHaveLength(0);
+    world.linkStates.delete(A);
+    const t = await startGroupPay({ vault }, { payees: invoice, token: "BNB", zcash });
+    expect(t.facts.group?.[0]).toMatchObject({ to: A, invoice: true, status: "pending" });
+  });
+
+  it("skips an invoice someone else paid before its turn, and pays the rest", async () => {
+    const t0 = await startGroupPay(
+      { vault },
+      {
+        payees: [
+          { to: A, amount: 20_225_000_000_000_000n, invoice: true },
+          { to: B, amount: 10n ** 15n },
+        ],
+        token: "BNB",
+        zcash,
+      },
+    );
+    world.status.set(t0.facts.oneClickDepositAddress ?? "", "SUCCESS");
+    let t = await run(t0, 2);
+    expect(t.step).toBe("paying_group");
+    world.held = 2_000_000n;
+    world.linkStates.set(A, "paid");
+    t = await run(t);
+    expect(t.facts.group?.[0]?.status).toBe("skipped");
+    expect(world.submitted).toBe(0);
+    t = await run(t);
+    expect(t.facts.group?.[1]?.status).toBe("sent");
+    expect(world.quotes.at(-1)).toMatchObject({ recipient: B });
   });
 });

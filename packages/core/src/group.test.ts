@@ -5,8 +5,10 @@ import {
   groupTotal,
   MAX_GROUP_PAYEES,
   nextGroupPayee,
+  readInvoice,
   updatePayee,
 } from "./group";
+import { encodePayLink } from "./paylink";
 import { groupPayoutQuote, ONE_CLICK_ASSETS } from "./oneclick";
 import { applyEvent, createTransfer, IN_TERMINAL, retryTransfer, STEP_LABELS } from "./machine";
 import type { TransferId } from "./bridge";
@@ -62,6 +64,41 @@ describe("group helpers", () => {
     expect(nextGroupPayee(updatePayee(paid, 1, { status: "paid" }))).toBe(-1);
     expect(groupTotal(g)).toBe(65n * 10n ** 16n);
     expect(g[0]?.status).toBe("pending");
+  });
+});
+
+describe("invoices", () => {
+  const MIN = 2n * 10n ** 16n;
+  const link = (net: "mainnet" | "testnet", wei: bigint) =>
+    `https://underpass.linoxbt.tech/app/pay#${encodePayLink({ network: net, to: B, wei })}`;
+
+  it("reads a pasted pay link as its one-time address and exact BNB", () => {
+    expect(readInvoice(link("mainnet", 20_225_000_000_000_000n), "mainnet", MIN)).toEqual({
+      to: B,
+      amount: 20_225_000_000_000_000n,
+    });
+  });
+
+  it("leaves a plain address to the address check", () => {
+    expect(readInvoice(A, "mainnet", MIN)).toBeNull();
+  });
+
+  it("refuses a link for the other network, a damaged one, or one below the pool's minimum", () => {
+    expect(() => readInvoice(link("testnet", MIN), "mainnet", MIN)).toThrow(/for testnet/);
+    expect(() =>
+      readInvoice("https://x/app/pay#v=1&net=mainnet&to=0x12&wei=1", "mainnet", MIN),
+    ).toThrow(/damaged/);
+    expect(() => readInvoice(link("mainnet", MIN - 1n), "mainnet", MIN)).toThrow(/less than/);
+  });
+
+  it("marks invoices in the stored group, and skips past a skipped one", () => {
+    const g = checkGroup([
+      { to: A, amount: 1n, invoice: true },
+      { to: B, amount: 2n },
+    ]);
+    expect(g[0]?.invoice).toBe(true);
+    expect(g[1]).not.toHaveProperty("invoice");
+    expect(nextGroupPayee(updatePayee(g, 0, { status: "skipped" }))).toBe(1);
   });
 });
 

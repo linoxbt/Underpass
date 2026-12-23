@@ -2,6 +2,7 @@ import {
   applyEvent,
   bridgeInHoldQuote,
   checkGroup,
+  GroupError,
   checkPayoutIntent,
   confidentialAccountId,
   createTransfer,
@@ -36,13 +37,15 @@ import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
 import { errorMessage, MINUTE, SECOND, type Advance } from "./common";
 import { IN_FLIGHT, MAX_PAYOUT_ATTEMPTS, payoutMaySettle } from "./hold";
 import { TransparentRefundNeeded, type InContext, type ZcashSender } from "./in";
+import { linkState } from "./pay";
 import { env } from "../env";
 
 /** Whether this site can pay a group: it needs NEAR's private shard, as the hold does. */
 export const groupPayAvailable = env.NEXT_PUBLIC_ENABLE_HOLD;
 
 export type GroupInput = {
-  payees: { to: string; amount: bigint }[];
+  /** People to pay; an invoice is an Underpass pay link, paid into its owner's pool account. */
+  payees: { to: string; amount: bigint; invoice?: boolean }[];
   token: GroupToken;
   /** Where refunds and leftover ZEC go: NoirWallet's address or a pasted one. */
   zcash: Pick<ZcashSender, "shieldedAddress" | "transparentAddress">;
@@ -78,6 +81,20 @@ export async function quoteGroup(
 }
 
 /**
+ * Invoices are pay links: they take BNB, and each one is paid once. One that already holds
+ * BNB, or whose owner has moved it on, is refused before anything is quoted.
+ */
+async function checkInvoices(group: readonly GroupPayee[], token: GroupToken): Promise<void> {
+  const invoices = group.map((p, i) => ({ p, n: i + 1 })).filter(({ p }) => p.invoice);
+  if (invoices.length === 0) return;
+  if (token !== "BNB") throw new GroupError("Invoices are paid in BNB.");
+  const states = await Promise.all(invoices.map(({ p }) => linkState(p.to)));
+  states.forEach((s, j) => {
+    if (s !== "open") throw new GroupError(`Invoice ${String(invoices[j]?.n)} is already paid.`);
+  });
+}
+
+/**
  * Starts paying a group: quotes one shielded payment into a fresh private-shard account and
  * records each person. The payer then sends the ZEC once, as for a bridge in; the app pays
  * everyone from the account as soon as it lands.
@@ -85,6 +102,7 @@ export async function quoteGroup(
 export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<InTransfer> {
   if (!groupPayAvailable) throw new Error("Paying a group needs NEAR's private shard.");
   const group = checkGroup(input.payees);
+  await checkInvoices(group, input.token);
   const transparent = input.zcash.transparentAddress;
   const shielded = input.zcash.shieldedAddress
     ? transparent
@@ -243,6 +261,14 @@ export async function payGroup(
         detail: `Checking ${who}'s payment after the reload`,
       };
     }
+  }
+
+  // An invoice paid by someone else since the start: skip it, so it isn't paid twice.
+  if (p.invoice && !p.depositAddress && (await linkState(p.to)) !== "open") {
+    return save(set({ status: "skipped" }), {
+      waitMs: SECOND,
+      detail: `Invoice ${String(i + 1)} was already paid; skipped`,
+    });
   }
 
   if ((p.attempts ?? 0) >= MAX_PAYOUT_ATTEMPTS) {

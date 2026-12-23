@@ -52,6 +52,7 @@ No install, no key, no wallet.
 - **Not shown yet:** the throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet: its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.
 - **Not shown yet:** a pay link paid in shielded ZEC from NoirWallet lands as a fresh Privacy Pools note on BNB Chain: pay links are built and unit-tested, but no link has been paid with real funds yet.
 - **Not shown yet:** one shielded ZEC payment from NoirWallet pays three people exact USDT amounts on BNB Chain from NEAR's private shard: Pay people is built and unit-tested; the funded run with three throwaway payees has not happened yet.
+- **Not shown yet:** one shielded ZEC payment from NoirWallet pays two freelancers' pay links, and each lands as that freelancer's own Privacy Pools note on BNB Chain: invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet.
 <!-- unverified:end -->
 <!-- prettier-ignore-end -->
 

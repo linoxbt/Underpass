@@ -1,5 +1,9 @@
 # Changelog
 
+## December 23, 2026
+
+- **Pay invoices.** Pay people takes a freelancer's pay link in place of an address. One NoirWallet approval pays up to five invoices, and each lands in its owner's Privacy Pools account rather than at a wallet. A paid invoice is refused, and one paid by someone else first is skipped. See [Pay invoices](/guides/pay-people#pay-invoices).
+
 ## December 22, 2026
 
 - **Split the payout.** A bridge out can leave the pool in 2 to 5 parts of random size, at random times 30 minutes to 4 hours apart, to up to 5 shielded Zcash addresses. Each part is a partial withdrawal through the relayer with its own one-time address and swap, so no withdrawal matches the deposit. See [Split the payout](/guides/bridge-out#split-the-payout).

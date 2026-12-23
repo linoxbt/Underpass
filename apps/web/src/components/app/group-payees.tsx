@@ -21,7 +21,8 @@ export function GroupPayees({ t }: { t: InTransfer }) {
         {group.map((p, i) => (
           <li key={p.to} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="font-mono text-dim" title={p.to}>
-              {String(i + 1)}. {short(p.to)}
+              {String(i + 1)}. {p.invoice ? "Invoice " : ""}
+              {short(p.to)}
             </span>
             <span className="font-mono">{amount(p.amount)}</span>
             <span className="text-xs">
@@ -31,6 +32,8 @@ export function GroupPayees({ t }: { t: InTransfer }) {
                 ) : (
                   <span className="text-shield-light">paid</span>
                 )
+              ) : p.status === "skipped" ? (
+                <span className="text-faint">paid by someone else</span>
               ) : p.status === "sent" ? (
                 <span className="text-dim">sending</span>
               ) : (
@@ -45,7 +48,10 @@ export function GroupPayees({ t }: { t: InTransfer }) {
           {fmtZec(t.facts.groupRest.amount, 8)} left over went back to your shielded address.
         </p>
       )}
-      <p className="mt-2 text-xs text-faint">Paid from NEAR&apos;s private shard.</p>
+      <p className="mt-2 text-xs text-faint">
+        Paid from NEAR&apos;s private shard.
+        {group.some((p) => p.invoice) ? " Each invoice lands in its owner's pool account." : ""}
+      </p>
     </div>
   );
 }

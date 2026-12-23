@@ -10,11 +10,21 @@ Someone who holds shielded ZEC and owes people on BNB Chain: a team paid in USDT
 
 <ol class="steps">
 <li>Choose the <strong>Pay people</strong> chip on the Bridge page when it reads <em>From Zcash</em>.</li>
-<li>Choose <strong>USDT</strong> or <strong>BNB</strong>, and add up to five addresses with the exact amount each gets.</li>
+<li>Choose <strong>USDT</strong> or <strong>BNB</strong>, and add up to five addresses with the exact amount each gets. Or paste a freelancer's <a href="#pay-invoices">pay link</a> in place of an address.</li>
 <li>Connect NoirWallet, or paste a shielded <code>u1…</code> refund address to pay from another wallet.</li>
 <li>Connect your BNB wallet and unlock. It signs free messages and sends nothing.</li>
 <li>Choose <strong>Pay</strong>, then <strong>Send ZEC</strong> on the transfer and approve once in NoirWallet.</li>
 </ol>
+
+## Pay invoices
+
+A freelancer who uses Underpass sends you a [pay link](/guides/pay-link) as their invoice. Paste it where an address goes: the row fills in with their one-time address and the exact BNB the link asks for, and locks. Paste up to five, from different freelancers, and pay them all with one approval.
+
+Each invoice is paid like a person, then each freelancer's own Underpass puts the BNB into the Privacy Pool as their note. Their money never sits at a wallet anyone can name. Nothing on BNB Chain connects your payment to them, or one freelancer to another.
+
+- Invoices are paid in BNB. With an invoice in the list, USDT is off.
+- An invoice that is already paid is refused before you pay anything.
+- If someone else pays an invoice before its turn, Underpass skips it. Its share comes back to your shielded address with the leftover.
 
 ## What happens
 

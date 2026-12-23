@@ -1,3 +1,5 @@
+import type { Network } from "./network";
+import { decodePayLink, PayLinkError } from "./paylink";
 import { getAddress, isAddress } from "viem";
 
 /**
@@ -8,7 +10,8 @@ import { getAddress, isAddress } from "viem";
  */
 export type GroupToken = "BNB" | "USDT";
 
-export type GroupPayeeStatus = "pending" | "sent" | "paid";
+/** "skipped": an invoice someone else paid first, so nothing was sent to it. */
+export type GroupPayeeStatus = "pending" | "sent" | "paid" | "skipped";
 
 export type GroupPayee = {
   /** The payee's BNB Chain address, checksummed. */
@@ -16,6 +19,8 @@ export type GroupPayee = {
   /** Exactly what they get, in the token's base units (18 decimals for both tokens). */
   amount: string;
   status: GroupPayeeStatus;
+  /** Set when this person is an Underpass pay link: the BNB lands in their pool account. */
+  invoice?: true;
   /** The payout quote's deposit address, saved before anything is signed. */
   depositAddress?: string;
   quotedAt?: number;
@@ -56,7 +61,9 @@ export class GroupError extends Error {
  * Checks a group and returns it ready to store: 1 to 5 people, each a valid BNB Chain address
  * that appears once, each paid more than zero and at most {@link GROUP_MAX_AMOUNT}.
  */
-export function checkGroup(payees: readonly { to: string; amount: bigint }[]): GroupPayee[] {
+export function checkGroup(
+  payees: readonly { to: string; amount: bigint; invoice?: boolean }[],
+): GroupPayee[] {
   if (payees.length === 0) throw new GroupError("Add at least one person to pay.");
   if (payees.length > MAX_GROUP_PAYEES) {
     throw new GroupError(`Pay at most ${String(MAX_GROUP_PAYEES)} people at once.`);
@@ -77,7 +84,12 @@ export function checkGroup(payees: readonly { to: string; amount: bigint }[]): G
     seen.add(to);
     if (p.amount <= 0n) throw new GroupError(`Person ${n}: enter an amount.`);
     if (p.amount > GROUP_MAX_AMOUNT) throw new GroupError(`Person ${n}: that amount is too large.`);
-    return { to, amount: p.amount.toString(), status: "pending" };
+    return {
+      to,
+      amount: p.amount.toString(),
+      status: "pending",
+      ...(p.invoice ? { invoice: true as const } : {}),
+    };
   });
 }
 
@@ -86,9 +98,28 @@ export function groupFundAmount(payoutsZat: bigint): bigint {
   return (payoutsZat * (10_000n + GROUP_MARGIN_BPS) + 9_999n) / 10_000n;
 }
 
-/** The next person to work on: the first not yet paid, or -1 when everyone is. */
+/** The next person to work on: the first not yet paid or skipped, or -1 when everyone is done. */
 export function nextGroupPayee(group: readonly GroupPayee[]): number {
-  return group.findIndex((p) => p.status !== "paid");
+  return group.findIndex((p) => p.status !== "paid" && p.status !== "skipped");
+}
+
+/**
+ * Reads an Underpass pay link pasted where an address goes: the invoice's one-time address
+ * and the exact BNB it asks for. Returns null for text that isn't a link, and throws a
+ * PayLinkError for a link that is damaged or for the other network.
+ */
+export function readInvoice(
+  text: string,
+  network: Network,
+  minWei: bigint,
+): { to: `0x${string}`; amount: bigint } | null {
+  const hash = text.trim().indexOf("#");
+  if (hash === -1) return null;
+  const link = decodePayLink(text.trim().slice(hash), minWei);
+  if (link.network !== network) {
+    throw new PayLinkError(`This invoice is for ${link.network}; this site runs on ${network}.`);
+  }
+  return { to: link.to, amount: link.wei };
 }
 
 /** Returns a copy of the group with one person's record changed. */

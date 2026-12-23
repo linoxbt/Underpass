@@ -419,6 +419,17 @@
       "status": "UNVERIFIED",
       "why": "Pay people is built and unit-tested; the funded run with three throwaway payees has not happened yet",
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
+    },
+    "invoices_paid": {
+      "text": "One shielded ZEC payment from NoirWallet pays two freelancers' pay links, and each lands as that freelancer's own Privacy Pools note on BNB Chain",
+      "value": null,
+      "unit": "",
+      "file": "apps/web/src/lib/flows/group.ts",
+      "command": "pnpm verify",
+      "date": null,
+      "status": "UNVERIFIED",
+      "why": "invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet",
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
     }
   },
   "gates": {
