@@ -33,3 +33,4 @@ What Underpass has not shown, what is simulated, and what it does not claim. Eve
 - No third-party audit of Underpass's code, its state machine or its handling of keys in the browser.
 - Underpass deploys no contracts. It relies on the official Privacy Pools v2 contracts (0xbow), NEAR Intents 1Click and Zcash; their audits, if any, are theirs.
 - `evidence/frozen/receipts.json` was written on Dec 23, 2026, after the Dec 22 runs, not before them. `evidence/frozen/refusals.json` was written before its first run; its two amendments, made after that run, are logged inside it with the reason and the run that prompted each.
+- **The private-shard hold** is on at underpass.linoxbt.tech. A build of this repo has it off unless `NEXT_PUBLIC_ENABLE_HOLD=true`.
