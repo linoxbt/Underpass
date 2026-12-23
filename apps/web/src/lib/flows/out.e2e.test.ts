@@ -909,6 +909,36 @@ describe("bridge out, end to end", () => {
     expect(r.transfer.facts.zcashTx).toBe("zec-tx-2");
   });
 
+  it("ends a split release when one part has to take everything left", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved(true);
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    let r = await tick(t.id);
+    r = await tick(t.id);
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+    world.oneClick.set(r.transfer.facts.oneClickDepositAddress!.toLowerCase(), {
+      status: "SUCCESS",
+      amountOut: SPLIT_MIN_PART_ZAT * 30n,
+    });
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    r = await tick(t.id);
+    expect(r.transfer.facts.payoutParts!.length).toBeGreaterThanOrEqual(2);
+    // Less arrived than planned: too little for more than one part.
+    world.held = SPLIT_MIN_PART_ZAT + 1n;
+    vi.setSystemTime(r.transfer.facts.payoutAt! + 1000);
+    r = await tick(t.id);
+    expect(BigInt(world.quotes.at(-1)!.amount)).toBe(world.held);
+    world.oneClick.set(r.transfer.facts.payoutDepositAddress!.toLowerCase(), {
+      status: "SUCCESS",
+      payoutTxHash: "zec-all",
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("delivered");
+    expect(r.transfer.facts.payoutParts).toBeUndefined();
+  });
+
   it("releases a large hold in parts of random size, each signed by the one-time key", async () => {
     const { t, commitment, nowSec } = await depositedAndApproved(true);
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
@@ -1046,6 +1076,31 @@ describe("bridge out, end to end", () => {
     expect(r.transfer.step).toBe("swapping");
     // The retry reuses the same one-time address.
     expect(new Set(world.relayed.map((a) => a.toLowerCase())).size).toBe(1);
+  });
+
+  it("goes on to the swap when a withdrawal it gave up on lands late", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    const note = world.notes.get(commitment.toLowerCase())!;
+    note.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    // The relay call errors without saying whether the withdrawal went out, and nothing lands.
+    pool.relayWithdraw.mockImplementationOnce(() => Promise.reject(new Error("socket hang up")));
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("withdrawing");
+    vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ["Date"] });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    // Then it lands after all.
+    note.status = "SPENT";
+    const addr = r.transfer.facts.oneTimeBscAddress!.toLowerCase();
+    world.balances.set(addr, BigInt(r.transfer.facts.amountIn!));
+    const relays = pool.relayWithdraw.mock.calls.length;
+    r = await tick(t.id);
+    if (r.transfer.step === "quoting") r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    expect(pool.relayWithdraw.mock.calls.length).toBe(relays);
   });
 
   it("waits a random delay after the gate opens, so the withdrawal's time can't be computed", async () => {

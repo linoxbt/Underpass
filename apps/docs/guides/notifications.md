@@ -42,7 +42,7 @@ Underpass runs one small service for this, on Netlify.
 - **It knows:** that a device asked for notifications, the push address its browser gave (from Google, Mozilla, Apple or Microsoft), and the time and IP address of that request.
 - **It doesn't know:** which deposit, transfer, wallet or Zcash address is yours. Every device receives the same message: the times of recent public BNB deposits into the pool. Your device checks them against its own list and decides what to show.
 
-Your device's list holds only each transfer's id, its kind and when its deposit was made. It stays on the device, outside the vault, because the browser needs it while the vault is locked.
+Your device's list holds only each transfer's id, its kind and when its deposit was made. It stays on the device, outside the vault, because the browser needs it while the vault is locked. Deposit times are public, so someone who gets into the device could match them to your deposit and the wallet that made it. Each watch is removed once its transfer moves past the wait, and turning notifications off removes them all.
 
 The subscription doesn't start and stop with each bridge: that would show the service when your deposits and withdrawals happen. Once nothing is waiting, it lapses on its own after a random 2 to 5 days, with quiet notifications until then. Turning notifications off removes the subscription and the list at once.
 

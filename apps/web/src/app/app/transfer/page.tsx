@@ -9,7 +9,7 @@ import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
 import { TransferActions as Actions } from "@/components/app/transfer-actions";
 import { evidenceMarkdown, evidenceRows } from "@/lib/evidence";
-import { fmtBnb, fmtZec, short, fmtOutIn, fmtNoteUnits } from "@/lib/format";
+import { fmtBnb, fmtZec, short, fmtOutIn, fmtNoteUnits, inTitle } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export default function TransferPage() {
@@ -40,7 +40,7 @@ function TransferView() {
   return (
     <>
       <PageHead
-        title={out ? `${fmtOutIn(t.facts)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+        title={out ? `${fmtOutIn(t.facts)} → ZEC` : inTitle(t.facts)}
         aside={<StepBadge t={t} />}
       />
       <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">

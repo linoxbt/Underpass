@@ -6,6 +6,7 @@ import { NotifyToggle } from "@/components/app/notify-toggle";
 import { VaultBackup } from "@/components/app/vault-backup";
 import { network } from "@/lib/network";
 import { notifyNetwork } from "@/lib/notify";
+import { bscRpcUrl, poolAccountRpcUrl, walletRpcUrl } from "@/lib/rpc";
 import { useSession } from "@/lib/session";
 
 export default function SettingsPage() {
@@ -48,6 +49,16 @@ export default function SettingsPage() {
             v={network.oneClickUrl ? "via this site (partner key server-side)" : "unavailable"}
             mono={false}
           />
+          <Row k="RPC, one-time addresses" v={new URL(bscRpcUrl).host} />
+          <Row k="RPC, your wallet" v={new URL(walletRpcUrl).host} />
+          <Row k="RPC, your pool account" v={new URL(poolAccountRpcUrl).host} />
+          {poolAccountRpcUrl === bscRpcUrl && (
+            <p className="mt-3 text-xs text-faint">
+              Your pool account is read through the same provider as your one-time addresses,
+              because the wallet-side provider refuses the pool&apos;s event queries. That provider
+              could link them by IP address and timing.
+            </p>
+          )}
         </Card>
         {notifyNetwork && (
           <Card className="lg:col-span-2">

@@ -6,10 +6,13 @@ import { sendTick } from "../src/send";
 import {
   clearFailures,
   deleteSubscription,
+  fromCursor,
   listSubscriptions,
+  loadSendCursor,
   recordFailure,
   loadBroadcastState,
   saveBroadcastState,
+  saveSendCursor,
   vapidKeys,
 } from "../src/store";
 
@@ -35,11 +38,19 @@ export default async () => {
   // Save first: if the run is cut short, the next one must not resend the same tick.
   await saveBroadcastState(stateAfter(tick));
   const started = Date.now();
-  const [subs, vapid] = await Promise.all([listSubscriptions(), vapidKeys()]);
+  const [all, vapid, cursor] = await Promise.all([
+    listSubscriptions(),
+    vapidKeys(),
+    loadSendCursor(),
+  ]);
+  // Start where the last cut-short run stopped, so the same subscribers aren't always skipped.
+  const subs = fromCursor(all, cursor);
   const counts = { sent: 0, gone: 0, failed: 0, skipped: 0 };
+  let done = subs.length;
   for (let i = 0; i < subs.length; i += PARALLEL) {
     if (Date.now() - started > SEND_BUDGET_MS) {
       counts.skipped = subs.length - i;
+      done = i;
       break;
     }
     await Promise.all(
@@ -52,6 +63,7 @@ export default async () => {
       }),
     );
   }
+  await saveSendCursor(all.length ? (cursor + done) % all.length : 0);
   console.log("push-tick", { pools: 1 + (tick.more?.length ?? 0), ...counts });
 };
 

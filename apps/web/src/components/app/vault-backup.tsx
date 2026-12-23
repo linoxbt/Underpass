@@ -1,10 +1,10 @@
 "use client";
 
 import { isTerminal } from "@underpass/core";
-import { keccak256, toHex } from "viem";
 import { useRef, useState } from "react";
 import { useSession } from "@/lib/session";
 import { loadTransfers, pauseTransfer } from "@/lib/transfers";
+import { backupOwnerTag, isWrappedBackup, unwrapBackup, wrapBackup } from "@/lib/vault";
 import { Notice } from "./ui";
 import { UnlockInline } from "./unlock";
 
@@ -12,14 +12,16 @@ type Msg = { tone: "ok" | "bad"; text: string };
 
 /**
  * Download and restore the encrypted vault. The file holds only ciphertext that opens with
- * the same wallet's signature, but anyone who gets both the file and that signature (a
- * phishing page that asks for it, say) can read the one-time keys: keep it private.
+ * the same wallet's signature, and names the wallet only by a hash. Anyone who gets both the
+ * file and that signature (a phishing page that asks for it, say) can read the one-time keys,
+ * so the file can also be sealed under a passphrase.
  */
 export function VaultBackup() {
   const s = useSession();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
+  const [passphrase, setPassphrase] = useState("");
   const vault = s.vault;
   if (!vault) {
     return (
@@ -36,13 +38,14 @@ export function VaultBackup() {
     setMsg(null);
     try {
       const backup = await vault.exportBackup();
+      const file = passphrase ? await wrapBackup(backup, passphrase) : backup;
       const url = URL.createObjectURL(
-        new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }),
+        new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }),
       );
       const a = document.createElement("a");
       a.href = url;
       // The file name carries a hash, not the wallet address, so it names no wallet.
-      const tag = keccak256(toHex(`underpass:${vault.owner.toLowerCase()}`)).slice(2, 10);
+      const tag = backupOwnerTag(vault.owner).slice(2, 10);
       a.download = `underpass-vault-${tag}-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       // Some browsers start the download after click() returns; free the blob a little later.
@@ -50,7 +53,7 @@ export function VaultBackup() {
       const n = backup.records.length - 1;
       setMsg({
         tone: "ok",
-        text: `Backup saved: ${String(n)} encrypted record${n === 1 ? "" : "s"}.`,
+        text: `Backup saved: ${String(n)} encrypted record${n === 1 ? "" : "s"}${passphrase ? ", sealed with your passphrase" : ""}.`,
       });
     } catch (e) {
       setMsg({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
@@ -69,6 +72,11 @@ export function VaultBackup() {
         json = JSON.parse(await file.text());
       } catch {
         throw new Error("That file isn't JSON.");
+      }
+      if (isWrappedBackup(json)) {
+        const pass = window.prompt("This backup is sealed with a passphrase. Enter it:");
+        if (!pass) throw new Error("Restore cancelled: the backup needs its passphrase.");
+        json = await unwrapBackup(json, pass);
       }
       const before = new Set((await loadTransfers(vault)).map((t) => t.id));
       const r = await vault.restoreBackup(json);
@@ -121,8 +129,18 @@ export function VaultBackup() {
           }}
         />
       </div>
+      <input
+        type="password"
+        aria-label="Backup passphrase (optional)"
+        value={passphrase}
+        onChange={(e) => setPassphrase(e.target.value)}
+        placeholder="Passphrase for the backup (optional, 8+ characters)"
+        autoComplete="new-password"
+        className="w-full rounded-xl border border-line bg-transparent px-4 py-3 text-sm outline-none focus:border-line-strong"
+      />
       <p className="text-xs text-faint">
-        Keep the backup private: with your wallet’s signature it opens your one-time keys.
+        Keep the backup private: with your wallet’s signature it opens your one-time keys. A
+        passphrase seals it a second time; without it, the file can’t be restored.
       </p>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>

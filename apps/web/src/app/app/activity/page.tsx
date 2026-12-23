@@ -5,7 +5,7 @@ import { RequireUnlock } from "@/components/app/unlock";
 import { Card, PageHead } from "@/components/app/ui";
 import { StepBadge } from "@/components/app/timeline";
 import { groupAttention, listed } from "@/lib/split-view";
-import { ago, fmtBnb, fmtOutIn } from "@/lib/format";
+import { ago, fmtBnb, fmtOutIn, fmtZec, inTitle } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export default function ActivityPage() {
@@ -63,13 +63,17 @@ function ActivityList() {
                     ? `Part ${String(t.facts.splitIndex)} of ${String(t.facts.splitCount ?? t.facts.splitIndex)} → shielded ZEC`
                     : t.direction === "out"
                       ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → shielded ZEC${t.facts.splitParts ? `, in ${String(t.facts.splitParts)} parts` : ""}`
-                      : t.facts.deliverTo
-                        ? `ZEC → ${t.facts.deliverToken === "USDT" ? "USDT" : "BNB"}`
+                      : t.facts.pocket || t.facts.group || t.facts.payLink || t.facts.deliverTo
+                        ? inTitle(t.facts)
                         : "ZEC → pool note"}
                 </span>
                 <span className="block text-sm text-dim">
-                  {t.direction === "out" ? fmtOutIn(t.facts) : fmtBnb(t.facts.noteValue)} ·{" "}
-                  {ago(t.createdAt)}
+                  {t.direction === "out"
+                    ? fmtOutIn(t.facts)
+                    : t.facts.pocket || t.facts.group
+                      ? fmtZec(t.facts.amountIn)
+                      : fmtBnb(t.facts.noteValue)}{" "}
+                  · {ago(t.createdAt)}
                   {s.live[t.id]?.detail ? ` · ${s.live[t.id]?.detail ?? ""}` : ""}
                 </span>
               </span>

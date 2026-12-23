@@ -139,7 +139,7 @@ export default function SendPage() {
     )
       .then((t) => {
         s.upsert(t);
-        router.push(`/app/bridge?dir=in&t=${t.id}`);
+        router.push(`/app/transfer?id=${t.id}`);
       })
       .catch((e: unknown) => {
         if (e instanceof TransparentRefundNeeded) setAskTransparent(true);

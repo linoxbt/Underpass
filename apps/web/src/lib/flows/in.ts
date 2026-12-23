@@ -505,9 +505,16 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
             applyEvent(t, "payment_received", Date.now(), { note: "The payer's BNB arrived." }),
           );
         }
+        // Checked every 30 s for the first hour, then backing off to every 10 minutes: a link
+        // can wait days for its payer, and nobody needs it checked twice a minute for that.
+        const age = Date.now() - t.createdAt;
+        const waitMs =
+          balance > 0n || age < 60 * MINUTE
+            ? 30 * SECOND
+            : Math.min(10 * MINUTE, Math.max(30 * SECOND, Math.floor(age / 12)));
         return {
           transfer: t,
-          waitMs: 30 * SECOND,
+          waitMs,
           detail: balance > 0n ? "Part of the payment arrived" : "Waiting for the payer",
         };
       }

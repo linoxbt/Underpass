@@ -15,7 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorNotice, ExtLink, Notice } from "@/components/app/ui";
 import { ZecPay } from "@/components/app/zec-pay";
 import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
-import { bscTx, fmtBnb, fmtZec, short } from "@/lib/format";
+import { bscTx, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
 import {
   cancelPayLink,
   fundBridgeIn,
@@ -34,7 +34,7 @@ import {
   withdrawOutTo,
 } from "@/lib/flows/out";
 import { withTransferLock } from "@/lib/locks";
-import { extraOnOneTime, sweepExtra, sweepOneTime } from "@/lib/flows/sweep";
+import { extraOnOneTime, sweepExtra, sweepOneTime, type Extra } from "@/lib/flows/sweep";
 import { archiveDraft, loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { SplitParts } from "@/components/app/split-parts";
 import { GroupPayees } from "@/components/app/group-payees";
@@ -63,13 +63,15 @@ export function TransferActions({ t }: { t: Transfer }) {
   const [confirmFast, setConfirmFast] = useState(false);
   const [payAnyWallet, setPayAnyWallet] = useState(false);
   const [newTo, setNewTo] = useState<string | null>(null);
-  /** BNB beyond what a bridge in's note needs, still on its one-time address. */
-  const [extra, setExtra] = useState<bigint>(0n);
+  /** Money still on the one-time address that the transfer no longer needs. */
+  const [extra, setExtra] = useState<Extra | null>(null);
   const [extraTo, setExtraTo] = useState("");
   const depositTx = t.facts.depositTx;
   const extraSent = t.facts.extraSweepTx;
   useEffect(() => {
-    if (t.direction !== "in" || !depositTx || extraSent) return;
+    const usdtOut = t.direction === "out" && t.facts.payToken === "USDT" && t.step === "delivered";
+    if ((t.direction !== "in" || !depositTx) && !usdtOut) return;
+    if (extraSent) return;
     let live = true;
     extraOnOneTime(t).then(
       (x) => live && setExtra(x),
@@ -80,7 +82,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     };
     // Read once per deposit: the extra only changes if someone pays the link again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t.id, depositTx, extraSent]);
+  }, [t.id, t.step, depositTx, extraSent]);
   const provingSecs = useProvingSeconds();
   /** Stopping a bridge out: back to the depositing wallet, or privately to another one. */
   const [stopMode, setStopMode] = useState<"back" | "other">("back");
@@ -909,22 +911,26 @@ export function TransferActions({ t }: { t: Transfer }) {
     ) : null;
   const extraCheck = extraTo ? checkExitRecipient(extraTo, exitKnown(s.transfers, s.owner)) : null;
   const extraPanel =
-    extra > 0n || extraSent ? (
+    extra || extraSent ? (
       <div className="mt-6">
         <Notice tone="warn">
           {extraSent ? (
             <>
-              Extra BNB sent to {short(t.facts.sweepRecipient ?? "")}.{" "}
+              Sent to {short(t.facts.sweepRecipient ?? "")}.{" "}
               <ExtLink href={bscTx(extraSent)}>View transaction</ExtLink>
             </>
           ) : (
-            <>{fmtBnb(extra, 6)} more than the note needs is on the one-time address.</>
+            <>
+              {extra?.token === "USDT"
+                ? `${fmtUsdt(extra.amount)} is left on the one-time address after the swap.`
+                : `${fmtBnb(extra?.amount, 6)} more than the note needs is on the one-time address.`}
+            </>
           )}
         </Notice>
         {!extraSent && (
           <>
             <input
-              aria-label="Send the extra BNB to"
+              aria-label={`Send the extra ${extra?.token ?? "BNB"} to`}
               value={extraTo}
               onChange={(e) => setExtraTo(e.target.value.trim())}
               placeholder="0x… a BNB Chain address"
@@ -940,7 +946,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy || !extraCheck?.ok}
               onClick={() => run(() => sweepExtra(vault, t, extraTo))}
             >
-              Move the extra BNB
+              Move the extra {extra?.token ?? "BNB"}
             </button>
           </>
         )}

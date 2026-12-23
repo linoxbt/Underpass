@@ -54,6 +54,10 @@ export async function saveSubscription(
   return "saved";
 }
 
+export async function hasSubscription(key: string): Promise<boolean> {
+  return (await store().get(key, { type: "json" })) !== null;
+}
+
 /** Deletes a subscription, but only for a caller that sent its keys. */
 export async function deleteOwnSubscription(key: string, sub: PushSubscriptionJSON) {
   const s = store();
@@ -94,6 +98,26 @@ export async function listSubscriptions(): Promise<{ key: string; sub: StoredSub
     for (const { key, sub } of batch) if (sub) out.push({ key, sub });
   }
   return out;
+}
+
+/**
+ * Where the next tick starts in the subscription list. A run that runs out of time leaves the
+ * rest for the next tick, which starts there, so no subscriber is always last.
+ */
+export async function loadSendCursor(): Promise<number> {
+  const v = (await store().get("state/cursor", { type: "json" })) as number | null;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0;
+}
+
+export async function saveSendCursor(cursor: number): Promise<void> {
+  await store().setJSON("state/cursor", cursor);
+}
+
+/** The list rotated to start at `cursor` (wrapped to its length). */
+export function fromCursor<T>(list: readonly T[], cursor: number): T[] {
+  if (list.length === 0) return [];
+  const at = cursor % list.length;
+  return [...list.slice(at), ...list.slice(0, at)];
 }
 
 export async function loadBroadcastState(): Promise<BroadcastState | null> {

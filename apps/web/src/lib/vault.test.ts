@@ -10,6 +10,10 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   BACKUP_FORMAT,
+  backupOwnerTag,
+  isWrappedBackup,
+  unwrapBackup,
+  wrapBackup,
   signaturesMatch,
   Vault,
   vaultExists,
@@ -207,8 +211,9 @@ describe("backup and restore", () => {
       "otk/t1",
       "transfer/t1",
     ]);
-    // The backup itself holds only ciphertext.
+    // The backup itself holds only ciphertext, and doesn't name the wallet.
     expect(JSON.stringify(backup)).not.toContain("holding");
+    expect(JSON.stringify(backup).toLowerCase()).not.toContain(owner.slice(2).toLowerCase());
 
     globalThis.indexedDB = new IDBFactory(); // site data cleared
     const fresh = await Vault.open(owner, sig);
@@ -219,6 +224,38 @@ describe("backup and restore", () => {
     expect(await fresh.get("otk/t1")).toEqual({ privateKey: "0x02" });
     // A second restore keeps what is already here.
     expect(await fresh.restoreBackup(json)).toEqual({ added: 0, kept: 2 });
+  });
+
+  it("still restores a version 1 backup that named the owner", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/t1", 1);
+    const { ownerTag: _tag, ...rest } = await v.exportBackup();
+    globalThis.indexedDB = new IDBFactory();
+    const fresh = await Vault.open(owner, sig);
+    expect(await fresh.restoreBackup({ ...rest, version: 1, owner })).toEqual({
+      added: 1,
+      kept: 0,
+    });
+  });
+
+  it("wraps a backup under a passphrase and refuses a wrong one", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/t1", 1);
+    const backup = await v.exportBackup();
+    await expect(wrapBackup(backup, "short")).rejects.toThrow(/8 characters/);
+    const wrapped = JSON.parse(
+      JSON.stringify(await wrapBackup(backup, "correct horse battery")),
+    ) as unknown;
+    expect(isWrappedBackup(wrapped)).toBe(true);
+    expect(isWrappedBackup(backup)).toBe(false);
+    if (!isWrappedBackup(wrapped)) throw new Error("unreachable");
+    await expect(unwrapBackup(wrapped, "wrong passphrase")).rejects.toThrow(/Wrong passphrase/);
+    globalThis.indexedDB = new IDBFactory();
+    const fresh = await Vault.open(owner, sig);
+    const opened = await unwrapBackup(wrapped, "correct horse battery");
+    expect(await fresh.restoreBackup(opened)).toEqual({ added: 1, kept: 0 });
   });
 
   it("keeps the local copy of a record over the backup's", async () => {
@@ -238,9 +275,9 @@ describe("backup and restore", () => {
     const vb = await Vault.open(b.owner, b.sig);
     await expect(vb.restoreBackup(backup)).rejects.toThrow(/belongs to/);
     // Relabelled to the other owner, it still can't be read.
-    await expect(vb.restoreBackup({ ...backup, owner: b.owner })).rejects.toBeInstanceOf(
-      VaultKeyMismatchError,
-    );
+    await expect(
+      vb.restoreBackup({ ...backup, ownerTag: backupOwnerTag(b.owner) }),
+    ).rejects.toBeInstanceOf(VaultKeyMismatchError);
   });
 
   it("writes nothing when any record is tampered with", async () => {
@@ -268,7 +305,7 @@ describe("backup and restore", () => {
     await expect(v.restoreBackup(null)).rejects.toThrow(/not a JSON object/);
     await expect(v.restoreBackup({ format: "other" })).rejects.toThrow(/wrong format/);
     const good = await v.exportBackup();
-    await expect(v.restoreBackup({ ...good, version: 2 })).rejects.toThrow(/version/);
+    await expect(v.restoreBackup({ ...good, version: 3 })).rejects.toThrow(/version/);
     await expect(
       v.restoreBackup({ ...good, records: [{ name: "x", iv: "0x00", data: "0x00" }] }),
     ).rejects.toThrow(/malformed/);

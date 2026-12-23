@@ -1,4 +1,4 @@
-import { bytesToHex, hexToBytes, isHex, type Address, type Hex } from "viem";
+import { bytesToHex, hexToBytes, isHex, keccak256, toHex, type Address, type Hex } from "viem";
 import { fromJson, toJson } from "./serialize";
 
 const DB_NAME = "underpass";
@@ -127,14 +127,98 @@ export class UnstableSignatureError extends Error {
 
 type Sealed = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
 
-/** An export of one owner's records. They stay sealed: reading them needs the same wallet. */
+/**
+ * An export of one owner's records. They stay sealed: reading them needs the same wallet.
+ * Version 2 names the wallet only by a hash ({@link backupOwnerTag}), so the file alone doesn't
+ * say whose it is. Version 1 files, which named the owner, still restore.
+ */
 export type VaultBackup = {
   format: typeof BACKUP_FORMAT;
-  version: 1;
-  owner: Address;
+  version: 1 | 2;
+  owner?: Address;
+  ownerTag?: Hex;
   createdAt: number;
   records: { name: string; iv: Hex; data: Hex }[];
 };
+
+/** A backup's wallet, as a hash: enough to refuse another wallet's file, not to name the wallet. */
+export function backupOwnerTag(owner: Address): Hex {
+  return keccak256(toHex(`underpass:${owner.toLowerCase()}`));
+}
+
+/** A backup wrapped under a passphrase: the whole file is sealed a second time. */
+export type WrappedBackup = {
+  format: typeof BACKUP_FORMAT;
+  version: 2;
+  wrapped: { salt: Hex; iv: Hex; data: Hex };
+};
+
+const WRAP_ITERATIONS = 600_000;
+
+async function passphraseKey(passphrase: string, salt: Uint8Array<ArrayBuffer>) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, [
+    "deriveKey",
+  ]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: WRAP_ITERATIONS, hash: "SHA-256" },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+/**
+ * Seals a backup under a passphrase, so the file is useless without it even to someone who
+ * also gets the wallet's unlock signature.
+ */
+export async function wrapBackup(backup: VaultBackup, passphrase: string): Promise<WrappedBackup> {
+  if (passphrase.length < 8) throw new Error("Use a passphrase of at least 8 characters.");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    await passphraseKey(passphrase, salt),
+    enc.encode(JSON.stringify(backup)),
+  );
+  return {
+    format: BACKUP_FORMAT,
+    version: 2,
+    wrapped: { salt: bytesToHex(salt), iv: bytesToHex(iv), data: bytesToHex(new Uint8Array(data)) },
+  };
+}
+
+/** Whether a backup file is wrapped under a passphrase. */
+export function isWrappedBackup(input: unknown): input is WrappedBackup {
+  return (
+    !!input &&
+    typeof input === "object" &&
+    (input as Partial<WrappedBackup>).format === BACKUP_FORMAT &&
+    typeof (input as Partial<WrappedBackup>).wrapped === "object"
+  );
+}
+
+/** Opens a passphrase-wrapped backup; a wrong passphrase is reported as such. */
+export async function unwrapBackup(input: WrappedBackup, passphrase: string): Promise<unknown> {
+  const w = input.wrapped;
+  if (
+    !isHex(w.salt, { strict: true }) ||
+    !isHex(w.iv, { strict: true }) ||
+    !isHex(w.data, { strict: true })
+  ) {
+    throw new Error("Not an Underpass vault backup: a wrapped field is malformed.");
+  }
+  try {
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: new Uint8Array(hexToBytes(w.iv)) },
+      await passphraseKey(passphrase, new Uint8Array(hexToBytes(w.salt))),
+      new Uint8Array(hexToBytes(w.data)),
+    );
+    return JSON.parse(dec.decode(plain)) as unknown;
+  } catch {
+    throw new Error("Wrong passphrase for this backup.");
+  }
+}
 
 export type RestoreResult = { added: number; kept: number };
 
@@ -268,7 +352,13 @@ export class Vault {
         data: bytesToHex(new Uint8Array(sealed.data)),
       });
     }
-    return { format: BACKUP_FORMAT, version: 1, owner: this.owner, createdAt: now, records };
+    return {
+      format: BACKUP_FORMAT,
+      version: 2,
+      ownerTag: backupOwnerTag(this.owner),
+      createdAt: now,
+      records,
+    };
   }
 
   /**
@@ -278,9 +368,10 @@ export class Vault {
    */
   async restoreBackup(input: unknown): Promise<RestoreResult> {
     const backup = parseBackup(input);
-    if (backup.owner.toLowerCase() !== this.owner.toLowerCase()) {
-      throw new Error(`This backup belongs to ${backup.owner}, not the connected wallet.`);
-    }
+    const mine = backup.ownerTag
+      ? backup.ownerTag.toLowerCase() === backupOwnerTag(this.owner).toLowerCase()
+      : backup.owner?.toLowerCase() === this.owner.toLowerCase();
+    if (!mine) throw new Error("This backup belongs to another wallet, not the connected one.");
     const checked: { name: string; sealed: Sealed }[] = [];
     let hasCheck = false;
     for (const r of backup.records) {
@@ -321,8 +412,11 @@ function parseBackup(input: unknown): VaultBackup {
   if (!input || typeof input !== "object") return fail("not a JSON object");
   const b = input as Partial<VaultBackup>;
   if (b.format !== BACKUP_FORMAT) fail("wrong format");
-  if (b.version !== 1) fail(`unsupported version ${String(b.version)}`);
-  if (typeof b.owner !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.owner)) fail("bad owner");
+  if (b.version !== 1 && b.version !== 2) fail(`unsupported version ${String(b.version)}`);
+  if (b.version === 1 && (typeof b.owner !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.owner))) {
+    fail("bad owner");
+  }
+  if (b.version === 2 && !isHex(b.ownerTag, { strict: true })) fail("bad owner tag");
   if (!Array.isArray(b.records)) return fail("no records");
   for (const r of b.records as unknown[]) {
     const rec = r as Partial<VaultBackup["records"][number]> | null;

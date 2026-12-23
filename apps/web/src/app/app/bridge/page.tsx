@@ -34,7 +34,16 @@ import { exitKnown } from "@/lib/flows/exit";
 import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { groupPayAvailable, POCKET_MIN_ZAT, startPocket } from "@/lib/flows/group";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { ago, cleanAmountInput, duration, fmtBnb, fmtZec, fmtOutIn, short } from "@/lib/format";
+import {
+  ago,
+  cleanAmountInput,
+  duration,
+  fmtBnb,
+  fmtZec,
+  fmtOutIn,
+  inTitle,
+  short,
+} from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
@@ -1155,7 +1164,7 @@ function ActivityPanel({
                       ? `Part ${String(t.facts.splitIndex)} of ${String(t.facts.splitCount ?? t.facts.splitIndex)} → ZEC`
                       : t.direction === "out"
                         ? `${fmtOutIn(t.facts)} → ZEC${t.facts.splitParts ? ` · ${String(t.facts.splitParts)} parts` : ""}`
-                        : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+                        : inTitle(t.facts)}
                   </span>
                   <StepBadge t={t} />
                 </span>
@@ -1232,7 +1241,7 @@ function Progress({
         <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
           <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-3">
             <h1 className="font-display text-lg tracking-tight">
-              {out ? `${fmtOutIn(t.facts)} → ZEC` : `ZEC → ${fmtBnb(t.facts.noteValue)}`}
+              {out ? `${fmtOutIn(t.facts)} → ZEC` : inTitle(t.facts)}
             </h1>
             <StepBadge t={t} />
           </div>

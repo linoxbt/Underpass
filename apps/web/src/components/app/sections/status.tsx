@@ -52,6 +52,11 @@ export function StatusSection() {
     <>
       <SectionHead id="status" title="Status" />
       {err !== null && <ErrorNotice error={err} onRetry={() => setAttempt((n) => n + 1)} />}
+      {!health && err === null && (
+        <p className="text-sm text-dim" aria-live="polite">
+          Loading the live checks…
+        </p>
+      )}
       {health && health.lastRun === null && <Notice>No checks have run yet.</Notice>}
       {health && health.lastRun !== null && (
         <div className="space-y-6">

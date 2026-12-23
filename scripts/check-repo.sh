@@ -33,34 +33,39 @@ PROSE_LABELS='(?<![-/.#\w])[A-Z][0-9]{1,2}(?![\w-])'
 WORDS_IN='\.(md|ts|tsx|mts|mjs|cjs|vue)$'
 SKIP='^(pnpm-lock\.yaml|evidence/runs/|scripts/check-repo\.sh$)'
 
+# Where check_files reads file contents from: the working tree, or (pre-commit) a copy of
+# the staged index, so what is checked is what the commit will hold.
+SRC_ROOT=""
+
 check_files() {
-  local files=("$@") f
-  for f in "${files[@]}"; do
+  local files=("$@") f name
+  for name in "${files[@]}"; do
+    f="${SRC_ROOT:+$SRC_ROOT/}$name"
     [[ -f "$f" ]] || continue
-    [[ "$f" =~ $SKIP ]] && continue
-    if [[ "$f" =~ $BANNED_NAMES ]]; then fail "$f: file name looks like a working note"; fi
-    if [[ "$(basename "$f")" =~ ^\.env ]] && [[ "$(basename "$f")" != ".env.example" ]]; then
-      fail "$f: .env files stay out of git"
+    [[ "$name" =~ $SKIP ]] && continue
+    if [[ "$name" =~ $BANNED_NAMES ]]; then fail "$name: file name looks like a working note"; fi
+    if [[ "$(basename "$name")" =~ ^\.env ]] && [[ "$(basename "$name")" != ".env.example" ]]; then
+      fail "$name: .env files stay out of git"
     fi
     if grep -n -I -E -- "$SECRETS" "$f" >/dev/null 2>&1; then
-      fail "$f:$(grep -n -I -E -- "$SECRETS" "$f" | head -1 | cut -d: -f1): looks like a secret or a private address"
+      fail "$name:$(grep -n -I -E -- "$SECRETS" "$f" | head -1 | cut -d: -f1): looks like a secret or a private address"
     fi
     if grep -n -I -E -- "$ATTRIBUTION" "$f" >/dev/null 2>&1; then
-      fail "$f:$(grep -n -I -E -- "$ATTRIBUTION" "$f" | head -1 | cut -d: -f1): attribution text"
+      fail "$name:$(grep -n -I -E -- "$ATTRIBUTION" "$f" | head -1 | cut -d: -f1): attribution text"
     fi
-    if [[ "$f" =~ $WORDS_IN ]] && [[ ! "$f" =~ \.test\.ts$ ]]; then
+    if [[ "$name" =~ $WORDS_IN ]] && [[ ! "$name" =~ \.test\.ts$ ]]; then
       local hit
       hit=$(grep -n -I -i -o -P -- "$BANNED_WORDS" "$f" | head -1 || true)
-      [[ -n "$hit" ]] && fail "$f:${hit%%:*}: \"${hit#*:}\" describes the process or is empty praise"
+      [[ -n "$hit" ]] && fail "$name:${hit%%:*}: \"${hit#*:}\" describes the process or is empty praise"
     fi
-    if [[ "$f" =~ \.md$ ]]; then
+    if [[ "$name" =~ \.md$ ]]; then
       local prose
       # Code spans and fenced blocks are code, not prose.
       prose=$(awk '/^ *```/{c=!c; print ""; next} {print c ? "" : $0}' "$f" | sed -E 's/`[^`]*`//g')
       hit=$(grep -n -i -o -P -- "$PROSE_WORDS" <<<"$prose" | head -1 || true)
-      [[ -n "$hit" ]] && fail "$f:${hit%%:*}: \"${hit#*:}\" is a process word; say what waits for what"
+      [[ -n "$hit" ]] && fail "$name:${hit%%:*}: \"${hit#*:}\" is a process word; say what waits for what"
       hit=$(grep -n -o -P -- "$PROSE_LABELS" <<<"$prose" | head -1 || true)
-      [[ -n "$hit" ]] && fail "$f:${hit%%:*}: \"${hit#*:}\" is an internal label; name the thing"
+      [[ -n "$hit" ]] && fail "$name:${hit%%:*}: \"${hit#*:}\" is an internal label; name the thing"
     fi
   done
   return 0
@@ -78,6 +83,11 @@ case "${1:-all}" in
   pre-commit)
     check_identity
     mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACMR)
+    if ((${#staged[@]})); then
+      SRC_ROOT=$(mktemp -d)
+      trap 'rm -rf "$SRC_ROOT"' EXIT
+      git checkout-index --prefix="$SRC_ROOT/" -- "${staged[@]}"
+    fi
     check_files "${staged[@]}"
     ;;
   commit-msg)

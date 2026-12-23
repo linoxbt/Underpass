@@ -129,7 +129,16 @@ export type OutContext = {
   /** The user's own Privacy Pools account, opened from their signature. */
   pool: PoolSession;
   owner: Address;
+  /**
+   * Reuse a note discovery this recent (in ms) instead of discovering again. The background
+   * runner sets it, so many waiting transfers share one discovery per pass instead of each
+   * decrypting every record. Left out, every step discovers afresh.
+   */
+  refreshReuseMs?: number;
 };
+
+/** When each owner's pool account was last discovered and saved. */
+const lastRefresh = new Map<string, number>();
 
 const poolVaultName = (owner: Address) => `pool/${owner.toLowerCase()}`;
 
@@ -153,6 +162,10 @@ function pooled<T>(ctx: OutContext, fn: () => Promise<T>): Promise<T> {
  * possible for all of them.
  */
 async function refreshPool(ctx: OutContext): Promise<void> {
+  const owner = ctx.owner.toLowerCase();
+  const reuse = ctx.refreshReuseMs ?? 0;
+  // A discovery this recent was saved to the vault, and `pooled` has just loaded it.
+  if (reuse > 0 && Date.now() - (lastRefresh.get(owner) ?? 0) < reuse) return;
   await ctx.pool.discoverNotes();
   for (const other of await loadTransfers(ctx.vault)) {
     if (other.direction !== "out") continue;
@@ -160,6 +173,7 @@ async function refreshPool(ctx: OutContext): Promise<void> {
     if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
   }
   await savePool(ctx.pool, { store: ctx.vault, name: poolVaultName(ctx.owner) });
+  lastRefresh.set(owner, Date.now());
 }
 
 /** The note is not spendable yet; the step waits and checks again rather than failing. */
@@ -587,6 +601,9 @@ async function advanceBridgeOutStep(
             return findNote(ctx.pool, commitment);
           });
           if (note?.status === "REJECTED") return save(applyEvent(t, "asp_rejected", Date.now()));
+          // Spent while waiting here: a withdrawal given up on has landed after all. Quoting
+          // finds its money on the one-time address and goes on to the swap.
+          if (note?.status === "SPENT") return save(applyEvent(t, "gate_passed", Date.now()));
           if (note?.status !== "ACTIVE") {
             return { transfer: t, waitMs: 5 * MINUTE, detail: "Waiting for the ASP's approval" };
           }
@@ -768,7 +785,14 @@ async function advanceBridgeOutStep(
         let paid: OutTransfer;
         try {
           const parts = t.facts.payoutParts;
-          paid = await payOutHold(ctx, t, key, parts ? nextPartAmount(held, parts) : held);
+          const amount = parts ? nextPartAmount(held, parts) : held;
+          // A part that takes everything (what is left is too small for another part) is the
+          // last: the parts after it are dropped, so the transfer ends when it lands.
+          const sending =
+            parts && parts.length > 1 && amount === held
+              ? { ...t, facts: { ...t.facts, payoutParts: parts.slice(0, 1) } }
+              : t;
+          paid = await payOutHold(ctx, sending, key, amount);
         } catch (e) {
           if (!(e instanceof HoldBelowFloor)) throw e;
           return {
@@ -956,6 +980,9 @@ async function advanceSplit(
     await saveTransfer(ctx.vault, part);
   }
   const whole = part.facts.splitAmount === undefined;
+  // What is left is too small to leave the later parts their minimum: this part takes it all,
+  // to its own address. Say so in the history, so the dropped parts aren't a mystery.
+  const dropped = whole ? plan.length - 1 : 0;
   const next: OutTransfer = {
     ...t,
     facts: {
@@ -964,6 +991,18 @@ async function advanceSplit(
       splitChildren: [...(t.facts.splitChildren ?? []), id],
       ...(part.facts.noteCommitment ? { splitNote: part.facts.noteCommitment } : {}),
     },
+    history:
+      dropped > 0
+        ? [
+            ...t.history,
+            {
+              step: t.step,
+              at: Date.now(),
+              event: "split_part",
+              note: `After fees the rest was too small for ${String(dropped + 1)} parts, so part ${String(index)} takes all of it to its address and the last ${String(dropped)} ${dropped === 1 ? "part is" : "parts are"} dropped.`,
+            },
+          ]
+        : t.history,
     updatedAt: Date.now(),
   };
   return save(next, {
@@ -1050,6 +1089,21 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   const note = await findNote(ctx.pool, commitment);
   if (!note) throw new Error("The note is not in this pool account.");
   if (note.status === "SPENT") {
+    // An earlier withdrawal for this transfer that landed after its grace period: its money is
+    // on the one-time address, so the bridge goes on to the swap instead of failing.
+    const addr = t.facts.oneTimeBscAddress as Address | undefined;
+    const expected = BigInt(t.facts.amountIn ?? "0");
+    const landed = !addr
+      ? 0n
+      : t.facts.payToken === "USDT"
+        ? await usdtBalance(addr)
+        : await publicClient.getBalance({ address: addr });
+    if (expected > 0n && landed >= expected) {
+      const accepted = applyEvent(t, "quote_accepted", Date.now(), {
+        note: "The earlier withdrawal landed late.",
+      });
+      return applyEvent(accepted, "withdraw_confirmed", Date.now());
+    }
     throw new Error(
       "This note is already spent. If an earlier withdrawal for this transfer landed late, its " +
         "BNB is on the one-time address; check it before retrying.",
@@ -1238,6 +1292,15 @@ async function forwardAndTrack(
       const gas = call ? USDT_TRANSFER_GAS : 21_000n;
       if (balance < (usdt ? 0n : value) + gasPrice * gas) {
         // Gas rose so far since the quote that the left-over no longer pays for the forward.
+        // After 6 hours, stop waiting: the transfer fails with the money still on the one-time
+        // address, where Try again or Recover takes over.
+        const landedAt =
+          [...t.history].reverse().find((h) => h.event === "withdraw_confirmed")?.at ?? t.updatedAt;
+        if (Date.now() - landedAt > GAS_WAIT_LIMIT_MS) {
+          throw new Error(
+            `Gas stayed too high for 6 hours to forward the ${usdt ? "USDT" : "BNB"}. It is still on the one-time address: try again, or recover it.`,
+          );
+        }
         return {
           transfer: t,
           waitMs: MINUTE,
@@ -1470,6 +1533,9 @@ async function requoteForward(
  * address, have 1Click build the intent that funds it, check that intent does only that,
  * then sign it with the one-time key and submit it.
  */
+/** How long a forward waits for gas to fall before the transfer fails for the user to act. */
+const GAS_WAIT_LIMIT_MS = 6 * 60 * MINUTE;
+
 /** Basis points a ZEC-to-ZEC payout may lose beyond 1Click's flat fee before it waits. */
 export const HOLD_OUT_FLOOR_BPS = 100n;
 

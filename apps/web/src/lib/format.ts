@@ -24,6 +24,27 @@ export const fmtNoteUnits = (f: PaidFacts, value: string | undefined) =>
 export const fmtZec = (zats: bigint | string | undefined, digits = 6) =>
   zats === undefined ? "—" : `${formatAmount(BigInt(zats), ZEC_DECIMALS, digits)} ZEC`;
 
+type InTitleFacts = {
+  pocket?: boolean;
+  group?: readonly unknown[];
+  payLink?: boolean;
+  amountIn?: string;
+  noteValue?: string;
+  deliverTo?: string;
+  deliverToken?: "USDT";
+};
+
+/** A bridge in's title: a Pocket, a group payment, a pay link or a bridge into the pool. */
+export function inTitle(f: InTitleFacts): string {
+  if (f.pocket) return `Pocket · ${fmtZec(f.amountIn, 6)}`;
+  if (f.group) {
+    const n = f.group.length;
+    return `Pay ${String(n)} ${n === 1 ? "person" : "people"}`;
+  }
+  const to = f.deliverTo ? (f.deliverToken === "USDT" ? "USDT" : "BNB") : fmtBnb(f.noteValue);
+  return f.payLink ? `Pay link · ${fmtBnb(f.noteValue)}` : `ZEC → ${to}`;
+}
+
 export function short(value: string | undefined, head = 6, tail = 4): string {
   if (!value) return "—";
   return value.length <= head + tail + 1 ? value : `${value.slice(0, head)}…${value.slice(-tail)}`;

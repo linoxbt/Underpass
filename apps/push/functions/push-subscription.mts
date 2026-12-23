@@ -1,5 +1,6 @@
 import type { Config } from "../src/netlify";
-import { deleteOwnSubscription, saveSubscription } from "../src/store";
+import { sendHello } from "../src/send";
+import { deleteOwnSubscription, hasSubscription, saveSubscription, vapidKeys } from "../src/store";
 import { isCurvePoint, parseSubscription, subscriptionKey } from "../src/subscription";
 
 const MAX_BODY = 4096;
@@ -28,6 +29,12 @@ export default async (req: Request) => {
   if (req.method === "DELETE") {
     const r = await deleteOwnSubscription(key, sub);
     return new Response(null, { status: r === "conflict" ? 403 : 204 });
+  }
+  // A new subscription gets one test push first; one the push service refuses isn't stored.
+  if (!(await hasSubscription(key))) {
+    const hello = await sendHello(sub, await vapidKeys());
+    if (hello === "gone") return new Response("The push service refused it", { status: 400 });
+    if (hello === "failed") return new Response("Push service unreachable", { status: 502 });
   }
   const r = await saveSubscription(key, sub);
   if (r === "conflict") return new Response("Subscription exists", { status: 409 });

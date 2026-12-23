@@ -27,3 +27,18 @@ describe("a tick as a Web Push request", () => {
     expect(Buffer.from(req.body).toString()).not.toContain("deposits");
   });
 });
+
+describe("the subscription cursor", () => {
+  it("starts each run where the last one stopped and wraps around", async () => {
+    const { fromCursor } = await import("./store");
+    expect(fromCursor([1, 2, 3, 4], 0)).toEqual([1, 2, 3, 4]);
+    expect(fromCursor([1, 2, 3, 4], 3)).toEqual([4, 1, 2, 3]);
+    expect(fromCursor([1, 2, 3, 4], 6)).toEqual([3, 4, 1, 2]);
+    expect(fromCursor([], 5)).toEqual([]);
+  });
+
+  it("sends a new subscriber a hello the worker recognises", async () => {
+    const { HELLO_PAYLOAD } = await import("./send");
+    expect(JSON.parse(HELLO_PAYLOAD)).toEqual({ hello: true });
+  });
+});

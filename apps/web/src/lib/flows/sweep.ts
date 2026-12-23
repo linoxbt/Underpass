@@ -181,15 +181,25 @@ async function finish(vault: Vault, t: Transfer): Promise<SweepResult> {
   return { transfer: next, status: "swept" };
 }
 
+export type Extra = { amount: bigint; token: "BNB" | "USDT" };
+
 /**
- * BNB a bridge in's one-time address holds beyond what its pool note needs: a pay link paid
- * twice, or more than it asked for. The note stays where it is; enough gas stays behind for a
- * later ragequit from the same address. Zero when there is nothing worth moving.
+ * Money left on a one-time address that the transfer no longer needs, for the user to move
+ * out without ending the transfer: BNB a bridge in's address holds beyond what its pool note
+ * needs (a pay link paid twice, or more than it asked for; gas for a later ragequit stays),
+ * or the USDT a delivered USDT bridge out left behind (the quote takes slightly less than the
+ * withdrawal). Null when there is nothing worth a transaction.
  */
-export async function extraOnOneTime(t: Transfer): Promise<bigint> {
+export async function extraOnOneTime(t: Transfer): Promise<Extra | null> {
   const at = t.facts.oneTimeBscAddress as Address | undefined;
-  if (t.direction !== "in" || !at || !(t.facts.depositTx || t.facts.noteCommitment)) return 0n;
-  if (t.facts.extraSweepTx) return 0n;
+  if (!at || t.facts.extraSweepTx) return null;
+  if (t.direction === "out") {
+    if (t.facts.payToken !== "USDT" || t.step !== "delivered") return null;
+    const amount = await usdtBalance(at);
+    // Below a cent it isn't worth a transaction.
+    return amount > 10n ** 16n ? { amount, token: "USDT" } : null;
+  }
+  if (!(t.facts.depositTx || t.facts.noteCommitment)) return null;
   const [balance, reserve, gas] = await Promise.all([
     publicClient.getBalance({ address: at }),
     poolGasReserve(),
@@ -197,18 +207,18 @@ export async function extraOnOneTime(t: Transfer): Promise<bigint> {
   ]);
   const extra = balance - reserve - gas;
   // Below a few cents it isn't worth a transaction.
-  return extra > 10n ** 15n ? extra : 0n;
+  return extra > 10n ** 15n ? { amount: extra, token: "BNB" } : null;
 }
 
 /**
- * Moves the extra BNB {@link extraOnOneTime} found to an address the user names, with the same
+ * Moves what {@link extraOnOneTime} found to an address the user names, with the same
  * checks as any sweep. The transfer's step doesn't change; only the transaction is recorded.
  */
 export async function sweepExtra(vault: Vault, t: Transfer, recipient: string): Promise<Transfer> {
   const key = await loadOneTimeKey(vault, t.id);
   if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
   const extra = await extraOnOneTime(t);
-  if (extra === 0n) throw new Error("There is no extra BNB on the one-time address.");
+  if (!extra) throw new Error("There is nothing extra on the one-time address.");
   const check = checkExitRecipient(recipient, exitKnown(await loadTransfers(vault), vault.owner));
   if (!check.ok) throw new Error(check.reason);
   const to: Address = getAddress(recipient);
@@ -219,7 +229,10 @@ export async function sweepExtra(vault: Vault, t: Transfer, recipient: string): 
   if (await hasPendingTx(key.address)) {
     throw new Error("A transaction from the one-time address is still pending. Try again shortly.");
   }
-  const signed = await signTransfer(key, to, extra);
+  const signed =
+    extra.token === "USDT"
+      ? await signUsdtSweep(key, to)
+      : await signTransfer(key, to, extra.amount);
   const recorded: Transfer = {
     ...t,
     facts: { ...t.facts, extraSweepTx: signed.hash, sweepRecipient: to },

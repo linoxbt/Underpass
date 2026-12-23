@@ -259,7 +259,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             if (fresh.updatedAt !== t.updatedAt) return { transfer: fresh };
             const m = await sdk();
             return fresh.direction === "out"
-              ? m.advanceBridgeOut({ vault, pool: pool as PoolSession, owner: vault.owner }, fresh)
+              ? m.advanceBridgeOut(
+                  // Waiting transfers share one note discovery per pass.
+                  { vault, pool: pool as PoolSession, owner: vault.owner, refreshReuseMs: 20_000 },
+                  fresh,
+                )
               : m.advanceBridgeIn({ vault }, fresh);
           })
             .then((r) => {

@@ -55,6 +55,17 @@ async function onPush(e: PushEvent) {
   } catch {
     raw = null;
   }
+  // The test push a new subscription gets: say that notifications are on, and nothing else.
+  if (raw && typeof raw === "object" && (raw as { hello?: unknown }).hello === true) {
+    await sw.registration.showNotification("Underpass notifications are on", {
+      body: "This device will hear when a bridge is ready.",
+      tag: "underpass-hello",
+      silent: true,
+      icon: "/icon.svg",
+      data: { url: "/app/activity" },
+    });
+    return;
+  }
   const tick = parsePoolTick(raw);
   const watches = await getWatches().catch(() => []);
   const now = Math.floor(Date.now() / 1000);

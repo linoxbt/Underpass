@@ -1,7 +1,9 @@
 // Writes apps/web/out/_headers with the site's Content-Security-Policy. Every exported page
 // gets it with 'unsafe-inline' in script-src replaced by the SHA-256 hashes of that page's own
 // inline scripts (Next's bootstrap, VitePress's theme script), so an injected inline script
-// has no matching hash and doesn't run. Everything else (the 404 page, assets) gets BASE.
+// has no matching hash and doesn't run. Everything else (the 404 pages, assets) gets BASE
+// with the 404 pages' own hashes in place of 'unsafe-inline'. Netlify sends only the most
+// specific matching rule, so a page's own policy replaces the catch-all.
 // It lives here, not in netlify.toml, because netlify.toml's headers win over _headers.
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -51,7 +53,29 @@ function routes(file) {
 }
 
 const SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
-const lines = ["/*", `  Content-Security-Policy: ${BASE}`, ""];
+
+function inlineHashes(html) {
+  const hashes = new Set();
+  for (const [, body] of html.matchAll(SCRIPT)) {
+    if (!body) continue;
+    hashes.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
+  }
+  return hashes;
+}
+
+const withHashes = (hashes) =>
+  BASE.replace(
+    /script-src ([^;]*)'unsafe-inline'/,
+    (_, before) => `script-src ${before}${[...hashes].join(" ")}`,
+  );
+
+// The catch-all serves the 404 pages, so it allows exactly their inline scripts.
+const notFound = new Set();
+for (const file of pages(OUT)) {
+  if (routes(file).length) continue;
+  for (const h of inlineHashes(readFileSync(file, "utf8"))) notFound.add(h);
+}
+const lines = ["/*", `  Content-Security-Policy: ${withHashes(notFound)}`, ""];
 let pageCount = 0;
 let hashCount = 0;
 for (const file of pages(OUT).sort()) {
@@ -59,15 +83,8 @@ for (const file of pages(OUT).sort()) {
   if (/\son[a-z]+\s*=\s*["']/i.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) {
     throw new Error(`${file} has an inline event handler; hashes can't allow it`);
   }
-  const hashes = new Set();
-  for (const [, body] of html.matchAll(SCRIPT)) {
-    if (!body) continue;
-    hashes.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
-  }
-  const csp = BASE.replace(
-    /script-src ([^;]*)'unsafe-inline'/,
-    (_, before) => `script-src ${before}${[...hashes].join(" ")}`,
-  );
+  const hashes = inlineHashes(html);
+  const csp = withHashes(hashes);
   const paths = routes(file);
   if (!paths.length) continue;
   pageCount++;

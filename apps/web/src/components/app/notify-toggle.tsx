@@ -114,6 +114,10 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
           />
         </button>
       </label>
+      <p className="text-xs text-faint">
+        This device then keeps each waiting deposit&apos;s time, unencrypted, until the bridge moves
+        on. Someone with the device could match it to your deposit.
+      </p>
       {err && <p className="text-xs text-bad">{err}</p>}
     </div>
   );
