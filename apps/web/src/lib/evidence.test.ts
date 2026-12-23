@@ -91,6 +91,6 @@ describe("USDT exits", () => {
       }),
       step: "withdrawn" as const,
     };
-    expect(evidenceRows(t).map((r) => r.step)).toContain("Private exit (as USDT)");
+    expect(evidenceRows(t).map((r) => r.step)).toContain("Withdrawal (as USDT)");
   });
 });

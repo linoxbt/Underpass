@@ -1,4 +1,4 @@
-# Private exit
+# Withdraw
 
 <p class="lead">Withdraw a bridge-in note from the pool to any BNB address, through a relayer, so nothing ties the address to your Zcash payment.</p>
 
@@ -9,12 +9,12 @@ A note can leave privately when both are true:
 1. The ASP has **approved** the deposit.
 2. The **anonymity wait** is over: at least 24 hours and 5 later BNB deposits since yours.
 
-The Private exit page shows the wait's progress for each note: **Later deposits** (for example 3 / 5), the note's **Age**, and when the **Wait** ends.
+The Withdraw page shows the wait's progress for each note: **Later deposits** (for example 3 / 5), the note's **Age**, and when the **Wait** ends.
 
 ## Exit
 
 <ol class="steps">
-<li>Open <strong>Private exit</strong> at the top of <strong>Activity</strong>, or choose <strong>Exit privately</strong> on a transfer that is <em>In the pool</em>.</li>
+<li>Open <strong>Withdraw</strong> at the top of <strong>Activity</strong>, or choose <strong>Exit privately</strong> on a transfer that is <em>In the pool</em>.</li>
 <li>Enter the recipient: a BNB address that has never been linked to you. A brand-new address is best.</li>
 <li>Choose <strong>Exit</strong>. Your browser builds a zero-knowledge proof, then the relayer submits the withdrawal and pays the gas.</li>
 </ol>

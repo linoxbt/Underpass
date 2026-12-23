@@ -2,6 +2,8 @@
 
 ## December 23, 2026
 
+- **Plainer names.** The menu is now Keep, Spend, Activity, Check the trail and Settings. Bridge to Zcash is **Keep in Zcash**, Bridge to BNB Chain is **Bring back to BNB Chain**, Bridge and pay is **Spend**, Private exit is **Withdraw**, a pool note is a **private balance**, the ASP review is the **pool check**, and a pay link is an **invoice**. Links and saved transfers are unchanged.
+- **Advanced.** Invoices, split payouts, the 2–12 h delay and Fast privacy now sit behind **Advanced** on the Keep page. Closing it turns them off.
 - **Pay is now Bridge and pay.** The page that pays people and invoices on BNB Chain from shielded ZEC is a bridge, so its name says so. Its address, /app/send, is unchanged.
 - **Keep ZEC in a Pocket.** On Bridge, From Zcash, choose **Pocket** to keep the ZEC on NEAR's private shard, then spend it a part at a time: into the Privacy Pool as a new note, to someone on BNB Chain in BNB or USDT, or back to Zcash. See [Keep ZEC in a Pocket](/guides/pocket).
 - **Pay has its own page.** Pay people and pay invoices from **Pay** in the menu. The Pocket is a choice on Bridge, as it moves your own money.

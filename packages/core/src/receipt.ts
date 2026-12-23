@@ -93,7 +93,7 @@ export function privacyReceipt(
     }
     if (f.exitTx || f.exitedAt !== undefined)
       rows.push({
-        event: f.exitToken === "USDT" ? "Private exit (as USDT)" : "Private exit",
+        event: f.exitToken === "USDT" ? "Withdrawal (as USDT)" : "Withdrawal",
         pairsWith: crowd(f.laterDepositsAtSpend),
         weak: small,
       });

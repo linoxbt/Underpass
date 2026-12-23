@@ -75,7 +75,7 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
     swap("1Click swap (confidential)", f.oneClickDepositAddress);
     swap("Private release swap", f.payoutDepositAddress);
     bsc("Pool deposit", f.depositTx);
-    bsc(f.exitToken === "USDT" ? "Private exit (as USDT)" : "Private exit", f.exitTx);
+    bsc(f.exitToken === "USDT" ? "Withdrawal (as USDT)" : "Withdrawal", f.exitTx);
     bsc("Ragequit", f.ragequitTx);
     bsc("Recovery", f.sweepTx);
   }

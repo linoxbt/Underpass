@@ -170,7 +170,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   };
   /** Give up the rest of the anonymity gate: go once the ASP approves. */
   const fastOut = t.facts.fastMode ? (
-    <p className="text-sm text-ember-light">Fast: goes once the ASP approves.</p>
+    <p className="text-sm text-ember-light">Fast: goes once the pool check passes.</p>
   ) : !canGoFast(t) ? null : confirmFast ? (
     <div className="space-y-3">
       <Notice tone="warn">
@@ -239,7 +239,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               {token === "USDT" ? " It comes back as ppUSDT, the pool's USDT share." : ""}
             </Notice>
           ) : t.step !== "gated" ? (
-            <Notice tone="warn">Available once the ASP approves your deposit.</Notice>
+            <Notice tone="warn">Available once the pool check approves your deposit.</Notice>
           ) : (
             <>
               <input
@@ -757,7 +757,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   } else if (t.step === "rejected") {
     body = (
       <>
-        <Notice tone="warn">Declined by the ASP. Ragequit returns it publicly.</Notice>
+        <Notice tone="warn">Declined by the pool check. Ragequit returns it publicly.</Notice>
         <button
           type="button"
           className="btn btn-ghost mt-4"

@@ -2,7 +2,8 @@
 
 Underpass is judged by people who give it about 90 seconds. Every change serves one test: can a stranger check the claim from public evidence without trusting us?
 
-**One sentence:** Move money between BNB Chain and your own shielded Zcash without linking the two wallets.
+**One sentence:** Earn it where everyone looks. Keep it where no one can. Spend it without a trail.
+**Job line:** Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
 **One person:** a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance.
 
 ## Proof

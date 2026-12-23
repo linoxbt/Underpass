@@ -1,8 +1,8 @@
 # Underpass
 
-**Move money between BNB Chain and your own shielded Zcash without linking the two wallets.**
+**Earn it where everyone looks. Keep it where no one can. Spend it without a trail.**
 
-Get paid in BNB or shielded ZEC, and pay people back, without anyone seeing your wallet.
+Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
 
 For a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance. Today a client can follow a plain bridge or swap on BscScan straight to their savings. Tomorrow they bridge once through Underpass, and the receipt shows what an observer can still pair and what they can't. The Dec 18 run below is the owner of Underpass doing exactly that: moving their own BNB earnings into shielded ZEC.
 

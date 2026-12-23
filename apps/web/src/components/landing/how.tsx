@@ -7,7 +7,7 @@ const PATHS = {
   out: {
     label: "To Zcash",
     href: "/app/bridge?dir=out",
-    cta: "Bridge to Zcash",
+    cta: "Keep in Zcash",
     steps: [
       ["Deposit", "Your BNB goes into Privacy Pools on BNB Chain."],
       ["Blend", "It waits for 5 more deposits and 24 hours."],
@@ -18,12 +18,12 @@ const PATHS = {
   in: {
     label: "To BNB Chain",
     href: "/app/bridge?dir=in",
-    cta: "Bridge to BNB Chain",
+    cta: "Bring back to BNB Chain",
     steps: [
       ["Send", "Send ZEC from NoirWallet's shielded balance."],
       ["Land", "BNB arrives at a one-time address only your browser holds."],
       ["Pool", "It goes into Privacy Pools under a one-time account."],
-      ["Exit", "Withdraw the note to any address, whenever you like."],
+      ["Withdraw", "Take your private balance to any address, whenever you like."],
     ],
   },
 } as const;

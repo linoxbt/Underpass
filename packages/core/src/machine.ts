@@ -641,7 +641,7 @@ function mergeFacts(facts: TransferFacts, update: TransferFacts | undefined): Tr
 export const STEP_LABELS: Record<OutStep | InStep, string> = {
   draft: "Not started",
   depositing: "Depositing into the pool",
-  awaiting_asp: "Waiting for ASP review",
+  awaiting_asp: "Waiting for the pool check",
   gated: "Waiting for more deposits",
   splitting: "Sending in parts",
   split: "Sent in parts",
@@ -660,7 +660,7 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   in_pool: "In the pool",
   exiting: "Relayer withdrawing",
   withdrawn: "Withdrawn",
-  rejected: "Rejected by the ASP",
+  rejected: "Declined by the pool check",
   ragequitting: "Exiting the pool",
   exited: "Exited the pool",
   refunded: "Refunded",

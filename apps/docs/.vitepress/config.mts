@@ -29,12 +29,12 @@ const guides: DefaultTheme.SidebarItem[] = [
   {
     text: "Move funds",
     items: [
-      { text: "Bridge BNB or USDT to ZEC", link: "/guides/bridge-out" },
-      { text: "Bridge shielded ZEC to BNB", link: "/guides/bridge-in" },
-      { text: "Get paid in ZEC by link", link: "/guides/pay-link" },
-      { text: "Pay people from shielded ZEC", link: "/guides/pay-people" },
+      { text: "Keep: BNB or USDT to shielded ZEC", link: "/guides/bridge-out" },
+      { text: "Bring back: shielded ZEC to BNB", link: "/guides/bridge-in" },
+      { text: "Invoice: get paid in ZEC", link: "/guides/pay-link" },
+      { text: "Spend: pay people from shielded ZEC", link: "/guides/pay-people" },
       { text: "Keep ZEC in a Pocket", link: "/guides/pocket" },
-      { text: "Private exit", link: "/guides/private-exit" },
+      { text: "Withdraw", link: "/guides/private-exit" },
     ],
   },
   {

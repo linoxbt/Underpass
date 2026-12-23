@@ -201,7 +201,7 @@ function Facts({ t }: { t: Transfer }) {
       {f.payoutIntentHash && <Row k="Payout intent" v={short(f.payoutIntentHash)} />}
       {f.zcashRecipient && <Row k="Zcash recipient" v={short(f.zcashRecipient, 8, 6)} />}
       {!f.exitTx && f.exitedAt !== undefined && (
-        <Row k="Private exit" v={`done, to ${short(f.exitRecipient)}`} />
+        <Row k="Withdrawn" v={`done, to ${short(f.exitRecipient)}`} />
       )}
       {f.relayerFee && <Row k="Relayer fee" v={fmtNoteUnits(f, f.relayerFee)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />

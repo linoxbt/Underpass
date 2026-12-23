@@ -59,7 +59,7 @@ export const LIVE_RUNS: LiveRun[] = [
   {
     title: "0.02 BNB → ZEC",
     at: "Dec 23, 18:32 UTC",
-    stage: "In the pool, waiting for the ASP review",
+    stage: "In the pool, waiting for the pool check",
     note: "Its payout will be traceable here once it lands.",
     links: [
       {

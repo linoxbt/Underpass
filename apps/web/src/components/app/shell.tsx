@@ -8,10 +8,10 @@ import { NetworkBadge } from "@/components/network-badge";
 import { WalletButtons } from "./wallets";
 
 export const APP_PAGES = [
-  { href: "/app/bridge", label: "Bridge" },
-  { href: "/app/send", label: "Bridge and pay" },
+  { href: "/app/bridge", label: "Keep" },
+  { href: "/app/send", label: "Spend" },
   { href: "/app/activity", label: "Activity" },
-  { href: "/app/trace", label: "Trace" },
+  { href: "/app/trace", label: "Check the trail" },
   { href: "/app/settings", label: "Settings" },
 ] as const;
 

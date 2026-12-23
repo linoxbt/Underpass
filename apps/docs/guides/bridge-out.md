@@ -20,7 +20,7 @@ A few minutes of your time, then usually **3 to 6 days** of waiting while the po
 <li><strong>Enter an amount</strong> of at least 0.02 BNB, in steps of 0.01 BNB (whole dollars for USDT): an odd amount would pair your deposit with its withdrawal. <em>Max</em> fills in your balance minus the gas reserve, rounded down. The ZEC panel shows the estimated payout.</li>
 <li><strong>Set the recipient.</strong> With NoirWallet connected, its shielded address is used. Otherwise paste a <code>u1…</code> address. Transparent <code>t1…</code> addresses are refused.</li>
 <li><strong>Review the details</strong> under the panels: relayer fee, release rule, <em>Ready in</em> (the likely wait at the pool's recent deposit rate) and estimated swap time.</li>
-<li><strong>Choose Bridge to Zcash</strong> and confirm in your wallet. Underpass first proves the deposit in your browser, which takes a few seconds, then asks your wallet to send it.</li>
+<li><strong>Choose Keep in Zcash</strong> and confirm in your wallet. Underpass first proves the deposit in your browser, which takes a few seconds, then asks your wallet to send it.</li>
 </ol>
 
 Once the deposit is sent, the card switches to your transfer's stages. The [Activity panel](/guides/tracking) beside it lists all your transfers.

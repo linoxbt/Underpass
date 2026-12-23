@@ -104,7 +104,7 @@ describe("privacyReceipt", () => {
       make("in", { depositTx: "0x1", exitTx: "0x2", laterDepositsAtSpend: 2 }),
     );
     expect(r.weak).toBe(true);
-    expect(r.rows.find((x) => x.event === "Private exit")?.weak).toBe(true);
+    expect(r.rows.find((x) => x.event === "Withdrawal")?.weak).toBe(true);
     expect(r.summary).toMatch(/2 later deposits/);
   });
 

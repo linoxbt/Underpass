@@ -57,16 +57,13 @@ export default function Landing() {
       <section className="relative flex min-h-[100svh] flex-col items-center justify-end px-5 pb-[12vh]">
         <Beam className="absolute inset-0" />
         <div className="relative max-w-5xl text-center">
-          <h1 className="lp-h lp-rise text-[clamp(2.5rem,6.2vw,4.6rem)] [animation-delay:200ms]">
-            <span className="block text-balance">The ultimate privacy bridge.</span>
-            <span className="block">To and from Zcash.</span>
+          <h1 className="lp-h lp-rise text-[clamp(2.1rem,5.2vw,4rem)] [animation-delay:200ms]">
+            <span className="block text-balance">Earn it where everyone looks.</span>
+            <span className="block text-balance">Keep it where no one can.</span>
+            <span className="block text-balance">Spend it without a trail.</span>
           </h1>
           <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
-            Move money between BNB Chain and your own shielded Zcash without linking the two
-            wallets.
-          </p>
-          <p className="lp-rise mx-auto mt-2 max-w-md text-[0.85rem] text-white/70 [animation-delay:420ms]">
-            Get paid in BNB or shielded ZEC, and pay people back, without anyone seeing your wallet.
+            Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
           </p>
           <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
             On mainnet:{" "}
@@ -105,9 +102,11 @@ export default function Landing() {
       <section className="mx-auto max-w-4xl px-5 pt-16 pb-36">
         <Reveal>
           <p className="lp-sub text-center text-sm leading-relaxed">
-            The ultimate privacy bridge.
+            Earn it where everyone looks.
             <br />
-            To and from Zcash.
+            Keep it where no one can.
+            <br />
+            Spend it without a trail.
           </p>
         </Reveal>
         <Reveal className="mt-14" delay={120}>
@@ -307,8 +306,8 @@ export default function Landing() {
             <LogoMark size={52} />
           </div>
           <h2 className="lp-h mx-auto mt-10 max-w-2xl text-4xl sm:text-5xl">
-            <span className="block">The ultimate privacy bridge.</span>
-            <span className="block">To and from Zcash.</span>
+            <span className="block">Keep it where no one can.</span>
+            <span className="block">Spend it without a trail.</span>
           </h2>
           <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
             {network.network === "mainnet"
@@ -529,7 +528,7 @@ function BridgeCard() {
           </p>
         </div>
         <div className="rounded-xl bg-white py-3 text-center text-sm font-medium text-black">
-          Bridge to Zcash
+          Keep in Zcash
         </div>
       </div>
     </div>
@@ -668,7 +667,7 @@ function Footer() {
         <div>
           <Logo />
           <p className="lp-sub mt-3 max-w-xs text-sm">
-            The privacy bridge between BNB Chain and shielded Zcash.
+            Earn it where everyone looks. Keep it where no one can. Spend it without a trail.
           </p>
         </div>
         {cols.map(([title, links]) => (

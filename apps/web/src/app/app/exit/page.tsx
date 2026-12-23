@@ -23,7 +23,7 @@ import { useSession } from "@/lib/session";
 export default function ExitPage() {
   return (
     <>
-      <PageHead title="Private exit" />
+      <PageHead title="Withdraw" />
       <RequireUnlock>
         <Suspense>
           <ExitList />
@@ -42,7 +42,7 @@ function ExitList() {
   if (notes.length === 0) {
     return (
       <Card className="max-w-xl">
-        <p className="text-dim">No pool notes yet.</p>
+        <p className="text-dim">No private balances yet.</p>
         <Link href="/app/bridge?dir=in" className="btn btn-primary mt-5">
           Bridge from Zcash
         </Link>

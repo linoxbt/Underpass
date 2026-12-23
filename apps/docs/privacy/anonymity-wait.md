@@ -52,7 +52,7 @@ The withdrawal is your deposit less the relayer's fee, so a distinctive amount w
 | Transfer       | Early exit?                                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Bridge out     | Yes, with **Privacy: Fast** on the Bridge card or **Go once the ASP approves** on a waiting transfer. The payout then waits only for the ASP's review. |
-| Bridge-in note | Yes, with **Exit early (smaller crowd)** on the Private exit page. The [privacy receipt](/privacy/receipt) records how small the crowd was.            |
+| Bridge-in note | Yes, with **Exit early (smaller crowd)** on the Withdraw page. The [privacy receipt](/privacy/receipt) records how small the crowd was.                |
 
 ## Why not lower it?
 

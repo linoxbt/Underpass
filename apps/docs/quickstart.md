@@ -20,7 +20,7 @@ Distinctive amounts like 0.0731 BNB are easy to pair with their withdrawal. Unde
 <li>Choose <strong>Unlock</strong> and sign the two messages your wallet shows. The first opens your encrypted vault; the second derives your Privacy Pools keys. Neither costs anything or sends a transaction.</li>
 <li>Enter an amount of at least 0.02 BNB. Connect NoirWallet in the header, or paste a <code>u1…</code> address into the recipient field.</li>
 <li>Check the quote: the ZEC you'll receive, the relayer fee, and the release rule (5 deposits · 24 h).</li>
-<li>Choose <strong>Bridge to Zcash</strong> and confirm in your wallet. The first time, your wallet may ask for two transactions: a one-time pool registration and the deposit.</li>
+<li>Choose <strong>Keep in Zcash</strong> and confirm in your wallet. The first time, your wallet may ask for two transactions: a one-time pool registration and the deposit.</li>
 </ol>
 
 The card then shows your transfer's stages. Progress is saved, so you can close the tab, but the transfer only moves while Underpass is open. Press **Notify me when it's ready** to hear when to come back.

@@ -293,7 +293,8 @@ async function walletRequest(method, params) {
   let txt = "";
   while (Date.now() - t0 < 600000) {
     txt = await mainText();
-    if (/ASP review|Waiting for ASP|awaiting/i.test(txt) && /Withdraw your/.test(txt)) break;
+    if (/ASP review|Waiting for ASP|pool check|awaiting/i.test(txt) && /Withdraw your/.test(txt))
+      break;
     if (/error|failed|declined/i.test(txt) && !/Relayer fee/.test(txt))
       log("note:", txt.slice(0, 300));
     await page.waitForTimeout(3000);

@@ -15,7 +15,7 @@ export default function ActivityPage() {
         title="Activity"
         aside={
           <Link href="/app/exit" className="text-sm text-faint hover:text-dim">
-            Private exit →
+            Withdraw →
           </Link>
         }
       />
@@ -65,7 +65,7 @@ function ActivityList() {
                       ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → shielded ZEC${t.facts.splitParts ? `, in ${String(t.facts.splitParts)} parts` : ""}`
                       : t.facts.pocket || t.facts.group || t.facts.payLink || t.facts.deliverTo
                         ? inTitle(t.facts)
-                        : "ZEC → pool note"}
+                        : "ZEC → private balance"}
                 </span>
                 <span className="block text-sm text-dim">
                   {t.direction === "out"

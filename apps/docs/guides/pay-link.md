@@ -10,7 +10,7 @@ A freelancer whose client holds ZEC. The client pays from their shielded balance
 
 <ol class="steps">
 <li>On the Bridge page, choose the arrow button so it reads <em>From Zcash, To BNB Chain</em>.</li>
-<li>Turn on <strong>Pay link</strong>.</li>
+<li>Open <strong>Advanced</strong> and turn on <strong>Invoice</strong>.</li>
 <li>Connect your BNB wallet and unlock. It signs free messages and sends nothing.</li>
 <li>Enter the BNB you want to receive, at least 0.02. Optionally name a BNB address it delivers itself to once the anonymity wait ends.</li>
 <li>Choose <strong>Make pay link</strong>, then <strong>Copy pay link</strong> or show the QR code.</li>
@@ -39,7 +39,7 @@ If the swap fails, 1Click refunds the payer's ZEC to the payer's own address. A 
 | 2   | BNB received             | 1Click delivered the BNB.                                                 | 5 to 10 minutes after paying |
 | 3   | Depositing into the pool | The one-time address deposits into the pool from a one-time pool account. | Under a minute               |
 | 4   | Waiting for ASP review   | The ASP reviews the deposit.                                              | Often hours                  |
-| 5   | In the pool              | Your note is ready. Use Private exit when the wait ends.                  | —                            |
+| 5   | In the pool              | Your note is ready. Use Withdraw when the wait ends.                      | —                            |
 
 The deposit runs while Underpass is open on your device. If the payer pays while it is closed, the BNB waits on the one-time address until you open it.
 

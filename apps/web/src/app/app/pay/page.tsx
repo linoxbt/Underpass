@@ -121,11 +121,11 @@ export default function PayPage() {
   if (linkErr !== null)
     return (
       <>
-        <PageHead title="Pay link" />
+        <PageHead title="Invoice" />
         <ErrorNotice error={linkErr} />
       </>
     );
-  if (!link) return <PageHead title="Pay link" />;
+  if (!link) return <PageHead title="Invoice" />;
 
   const sent = payment !== null && paymentInFlight(payment);
   return (
