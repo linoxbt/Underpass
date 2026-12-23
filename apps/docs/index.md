@@ -31,8 +31,8 @@ features:
     link: /guides/bridge-in
     linkText: Bridge in
   - title: Understand the wait
-    details: Why a bridge takes days, not minutes. The ASP review, the anonymity gate, and how to estimate when yours finishes.
-    link: /privacy/anonymity-gate
+    details: Why a bridge takes days, not minutes. The ASP review, the anonymity wait, and how to estimate when yours finishes.
+    link: /privacy/anonymity-wait
     linkText: Timings
 ---
 
@@ -68,7 +68,7 @@ features:
 | [Introduction](/introduction)                 | [Connect your wallets](/guides/wallets) | [Troubleshooting](/guides/troubleshooting) |
 | [How Underpass works](/how-it-works)          | [Bridge out](/guides/bridge-out)        | [Backups and recovery](/guides/recovery)   |
 | [ASP review](/privacy/asp-review)             | [Track a transfer](/guides/tracking)    | [FAQ](/guides/faq)                         |
-| [The anonymity gate](/privacy/anonymity-gate) | [Fees, minimums and gas](/guides/fees)  | [Transfer stages](/reference/stages)       |
+| [The anonymity wait](/privacy/anonymity-wait) | [Fees, minimums and gas](/guides/fees)  | [Transfer stages](/reference/stages)       |
 
 ## Common questions
 
@@ -77,7 +77,7 @@ features:
     <strong>Does ASP review really take 7 days?</strong>
     <span class="card-body">Usually under an hour. Seven days is the upper limit.</span>
   </a>
-  <a class="card" href="/docs/privacy/anonymity-gate">
+  <a class="card" href="/docs/privacy/anonymity-wait">
     <strong>When will my bridge finish?</strong>
     <span class="card-body">At least 24 hours, and after 5 more deposits by other people.</span>
   </a>

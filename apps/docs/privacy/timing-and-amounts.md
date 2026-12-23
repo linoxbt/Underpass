@@ -13,9 +13,9 @@ Amounts on BNB Chain are public. A deposit of 0.0731 BNB followed later by a wit
 
 ## Timing
 
-Underpass separates your deposit and withdrawal with the [anonymity gate](/privacy/anonymity-gate): at least 24 hours and 5 later deposits.
+Underpass separates your deposit and withdrawal with the [anonymity wait](/privacy/anonymity-wait): at least 24 hours and 5 later deposits.
 
-After the gate, the relayer's withdrawal, the one-time address's payment to 1Click and 1Click's Zcash payout happen within minutes. That chain of events is public on BNB Chain, but none of it names your wallet. The link to your wallet is broken in the pool.
+After the wait, the relayer's withdrawal, the one-time address's payment to 1Click and 1Click's Zcash payout happen within minutes. That chain of events is public on BNB Chain, but none of it names your wallet. The link to your wallet is broken in the pool.
 
 ## The optional delay
 
@@ -45,4 +45,4 @@ This is built but **off on the live app** until a funded test has run. When enab
 - Split the payout into parts, to one or several shielded addresses.
 - Use a fresh BNB address for a private exit.
 - Don't bridge out and then immediately move the ZEC in a way that reveals the amount.
-- Wait longer than the gate if you can; it only helps.
+- Wait longer than that if you can; it only helps.

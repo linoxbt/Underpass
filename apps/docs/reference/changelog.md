@@ -12,7 +12,7 @@
 
 ## December 20, 2026 (later)
 
-- **A random wait after the gate.** The moment a deposit's gate opens can be worked out from public data, so a withdrawal at that moment paired itself with its deposit. Each transfer now waits a random 1 to 12 hours after its gate opens, drawn when it starts. Notifications wait for the same moment. See [A random wait after the gate opens](/privacy/anonymity-gate#a-random-wait-after-the-gate-opens).
+- **A random wait after the wait.** The moment a deposit's wait ends can be worked out from public data, so a withdrawal at that moment paired itself with its deposit. Each transfer now waits a random 1 to 12 hours after its wait ends, drawn when it starts. Notifications wait for the same moment. See [A random wait at the end](/privacy/anonymity-wait#a-random-wait-at-the-end).
 - **Round amounts for bridge out.** Steps of 0.01 BNB, or whole dollars of USDT, since the withdrawal carries the deposit's amount. **Max** rounds down.
 - **The proof is closed by default.** **On-chain proof** opens on **Show**, and **Copy as table** asks first: it links your deposit to your payout.
 - **Unlock checks your wallet signs the same way.** The first unlock asks for each signature twice and compares them. Later unlocks check your pool keys against a fingerprint in your vault, so a wallet that changed can't deposit into an account it couldn't spend from.
@@ -29,27 +29,27 @@
 - **Your transfers, before you unlock.** A locked page says how many transfers this wallet has on this device ("1 transfer on this device · Unlock"), so a reload no longer looks like an empty account.
 - **Bridge in refunds go to your Orchard receiver.** 1Click could not save a confidential quote whose refund was a full unified address, so every bridge in from Zcash stopped at the quote with "Error saving a quote to DB". Underpass now sends the Orchard part of your own unified address as the refund address: same wallet, still shielded, and short enough for 1Click to store.
 - **A finished transfer drops its last status line.** "Waiting for the ASP to review the deposit" no longer shows under a transfer that has already exited.
-- **Wait estimates.** The Bridge card shows **Ready in**: the likely wait for the anonymity gate at the pool's recent deposit rate, for BNB or ppUSDT, or "after ASP review" with **Fast**. The Pool page switches between BNB and ppUSDT.
+- **Wait estimates.** The Bridge card shows **Ready in**: the likely wait for the anonymity wait at the pool's recent deposit rate, for BNB or ppUSDT, or "after ASP review" with **Fast**. The Pool page switches between BNB and ppUSDT.
 - **Pay in USDT.** A bridge out can start from 11 USDT. It enters the pool as ppUSDT, the busiest BNB Chain asset, earns Aave yield while it waits, and the relayer unwraps it to USDT with a gas top-up for the swap to ZEC. See [Pay in USDT](/guides/bridge-out#pay-in-usdt).
 - **Exit as USDT.** A private exit, or a one-step delivery, can pay the recipient in USDT instead of BNB. The relayer withdraws and swaps in one transaction through the Privacy Pools v2 swap contract, with a LI.FI quote fetched through Underpass's server. See [Receive USDT instead of BNB](/guides/private-exit#receive-usdt-instead-of-bnb).
 - **Bridge in from any Zcash wallet.** Paste a shielded refund address instead of connecting NoirWallet, then pay with a ZIP-321 QR code. See [Pay from any Zcash wallet](/guides/bridge-in#pay-from-any-zcash-wallet).
-- **One-step delivery.** Name a BNB address when starting a bridge in and the note exits there privately on its own once the gate opens, or once the ASP approves with **Fast**. See [Deliver to an address](/guides/bridge-in#deliver-to-an-address).
+- **One-step delivery.** Name a BNB address when starting a bridge in and the note exits there privately on its own once the wait ends, or once the ASP approves with **Fast**. See [Deliver to an address](/guides/bridge-in#deliver-to-an-address).
 - **The private-shard delay works for bridge in too.** The ZEC waits 2–12 hours in a confidential NEAR account, then all of it becomes BNB on the one-time address. The ZEC payment no longer pairs with the BNB arrival. Off on the live app until a funded test, like the bridge-out delay.
 - **Fast mode for bridge out.** Choose **Fast** to pay out once the ASP approves, without waiting for 5 later deposits and 24 hours. A waiting transfer can switch too. The receipt marks the smaller crowd. See [Fast mode](/guides/bridge-out#fast-mode).
 - **On-chain proof on every transfer.** The transfer page lists each step with its explorer link: BscScan, the Zcash explorer and the NEAR Intents explorer. **Copy as table** copies them as markdown. See [Verify a transfer](/guides/verify).
 
 ## December 19, 2026 (later)
 
-- **Stop a bridge out and choose where the BNB goes.** **Don't want to bridge anymore? Withdraw your BNB** returns it to the wallet you deposited from (a public ragequit) or, once the ASP approves, withdraws it privately to an address you paste. A withdrawal before the gate opens asks for your OK first. See [Stop a bridge out](/guides/bridge-out#stop-a-bridge-out).
+- **Stop a bridge out and choose where the BNB goes.** **Don't want to bridge anymore? Withdraw your BNB** returns it to the wallet you deposited from (a public ragequit) or, once the ASP approves, withdraws it privately to an address you paste. A withdrawal before the wait ends asks for your OK first. See [Stop a bridge out](/guides/bridge-out#stop-a-bridge-out).
 
 ## December 19, 2026
 
 - **The 1Click partner key left the browser.** Calls to 1Click go through `/api/1click` on this site, which adds the key server-side and forwards only the calls the app makes.
 - **Tighter Content Security Policy.** The site may only connect to the hosts it uses.
-- **Your own deposits don't count toward the gate.** Other bridges you made no longer pad the crowd your withdrawal hides in.
+- **Your own deposits don't count toward the wait.** Other bridges you made no longer pad the crowd your withdrawal hides in.
 - **Wallet reads never fall back to the read RPC**, which sees the one-time addresses.
 - **Swap rate floor.** A bridge out waits for your OK if 1Click's rate falls more than 10% below the one you saw.
-- **Take a deposit back while it waits.** Ragequit is offered during ASP review and the gate wait, with a confirmation.
+- **Take a deposit back while it waits.** Ragequit is offered during ASP review and the wait, with a confirmation.
 - **Safer drafts.** A draft's deposit can't be discarded or re-sent while it may still be on its way.
 - **Late ASP rejections are caught** before a withdrawal is attempted.
 - **Read errors back off** (2, 4, 8, 16, then 30 minutes) instead of retrying every 2 minutes forever.
@@ -80,4 +80,4 @@
 ## December 17, 2026
 
 - First release: bridge out (BNB to shielded ZEC) and bridge in (ZEC to BNB in the pool) on BNB Chain mainnet.
-- Anonymity gate set to 24 hours and 5 later deposits.
+- Anonymity wait set to 24 hours and 5 later deposits.

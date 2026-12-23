@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { withBase } from "vitepress";
-const gate = withBase("/privacy/anonymity-gate");
+const wait = withBase("/privacy/anonymity-wait");
 </script>
 
 <template>
@@ -8,10 +8,10 @@ const gate = withBase("/privacy/anonymity-gate");
     <span class="up-banner-dot" aria-hidden="true" />
     <span class="up-banner-long">
       Underpass runs on BNB Chain mainnet and is new. Start with small amounts, and read
-      <a :href="gate">how long a bridge takes</a> before you begin.
+      <a :href="wait">how long a bridge takes</a> before you begin.
     </span>
     <span class="up-banner-short">
-      New on mainnet. Start small. <a :href="gate">How long it takes</a>
+      New on mainnet. Start small. <a :href="wait">How long it takes</a>
     </span>
   </div>
 </template>

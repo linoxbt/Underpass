@@ -7,9 +7,9 @@
 A note can leave privately when both are true:
 
 1. The ASP has **approved** the deposit.
-2. The **anonymity gate** is open: at least 24 hours and 5 later BNB deposits since yours.
+2. The **anonymity wait** is over: at least 24 hours and 5 later BNB deposits since yours.
 
-The Private exit page shows the gate's progress for each note: **Later deposits** (for example 3 / 5), the note's **Age**, and when the **Gate** opens.
+The Private exit page shows the wait's progress for each note: **Later deposits** (for example 3 / 5), the note's **Age**, and when the **Wait** ends.
 
 ## Exit
 
@@ -40,9 +40,9 @@ Some addresses would publicly link the exit back to its deposit, or might lose t
 
 Your connected wallet is allowed, with a warning: a fresh address keeps the exit unlinked from it.
 
-## Exiting before the gate opens
+## Exiting before the wait ends
 
-You can tick **Exit early (smaller crowd)** to leave before the gate opens. The exit still works, but with fewer later deposits your withdrawal is easier to pair with your deposit by timing. The [privacy receipt](/privacy/receipt) records how small the crowd was.
+You can tick **Exit early (smaller crowd)** to leave before the wait ends. The exit still works, but with fewer later deposits your withdrawal is easier to pair with your deposit by timing. The [privacy receipt](/privacy/receipt) records how small the crowd was.
 
 ## If the relayer doesn't answer
 

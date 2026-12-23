@@ -7,7 +7,7 @@
 | Part    | Where           | What it does                                                                                                                                                                                                       |
 | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Web app | `apps/web`      | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                                                                                                                                  |
-| Core    | `packages/core` | Network settings, the transfer state machine, the anonymity gate, 1Click quote bodies. No browser code.                                                                                                            |
+| Core    | `packages/core` | Network settings, the transfer state machine, the anonymity wait, 1Click quote bodies. No browser code.                                                                                                            |
 | Push    | `apps/push`     | Netlify Functions: the 1Click relay (`/api/1click`, adds the partner key), the LI.FI quote relay (`/api/lifi`), pool stats (`/api/pool/stats`), and ready notifications (key, subscribe, a tick every 15 minutes). |
 | Live    | `packages/live` | Live checks against BNB Chain, Privacy Pools, NEAR Intents and Zcash.                                                                                                                                              |
 | Docs    | `apps/docs`     | This site.                                                                                                                                                                                                         |
@@ -36,7 +36,7 @@ Only one tab works on a transfer at a time. Underpass takes a Web Lock named aft
 
 ## Ready notifications
 
-Every 15 minutes a scheduled function reads the ASP's public deposit list. When there is a new BNB deposit, or every 3 hours, it sends every subscribed device the same encrypted Web Push message: the times of recent BNB deposits. The service worker on each device checks them against its own watches with the same anonymity-gate rule the app uses and shows "waiting" or "ready". The service never learns which watch belongs to which device. See [Ready notifications](/guides/notifications).
+Every 15 minutes a scheduled function reads the ASP's public deposit list. When there is a new BNB deposit, or every 3 hours, it sends every subscribed device the same encrypted Web Push message: the times of recent BNB deposits. The service worker on each device checks them against its own watches with the same anonymity-wait rule the app uses and shows "waiting" or "ready". The service never learns which watch belongs to which device. See [Ready notifications](/guides/notifications).
 
 Nothing about your transfers is sent to an Underpass server. Clearing site data removes the vault, so keep an encrypted backup from the **Settings** menu.
 

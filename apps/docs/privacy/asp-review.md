@@ -25,7 +25,7 @@ No. Neither Underpass nor you can speed it up:
 - The pool contract checks every private withdrawal against the latest approved root. A note that isn't in it can't be withdrawn privately, whatever an app does.
 - There is no fee, priority or setting that changes it.
 
-In practice the review rarely decides how long a bridge takes. It runs at the same time as the [anonymity gate](/privacy/anonymity-gate), which needs at least 24 hours.
+In practice the review rarely decides how long a bridge takes. It runs at the same time as the [anonymity wait](/privacy/anonymity-wait), which needs at least 24 hours.
 
 ## How Underpass follows the review
 

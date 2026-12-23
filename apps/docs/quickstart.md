@@ -35,7 +35,7 @@ The card then shows your transfer's stages. Progress is saved, so you can close 
 | Relayer withdrawing and swap | 5 to 10 minutes                  |
 | Delivered                    | ZEC is in your shielded wallet   |
 
-The anonymity set wait depends on how busy the pool is. See [The anonymity gate](/privacy/anonymity-gate) for how to estimate it.
+The anonymity set wait depends on how busy the pool is. See [The anonymity wait](/privacy/anonymity-wait) for how to estimate it.
 
 ::: warning Come back to finish
 Your keys never leave your browser, so the last step runs only while an Underpass tab is open. Turn on [ready notifications](/guides/notifications) and you'll be told when to come back.

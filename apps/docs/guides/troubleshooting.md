@@ -47,7 +47,7 @@ Most deposits are approved within an hour, and review can take up to 7 days. Not
 
 ### "Waiting for more deposits" for days
 
-This is expected on a quiet pool. The gate needs 24 hours and 5 later BNB deposits. See [The anonymity gate](/privacy/anonymity-gate) to estimate when yours opens.
+This is expected on a quiet pool. The wait needs 24 hours and 5 later BNB deposits. See [The anonymity wait](/privacy/anonymity-wait) to estimate when yours ends.
 
 ### "Needs attention"
 
@@ -55,7 +55,7 @@ A step failed in a way Underpass won't retry by itself. The transfer page shows 
 
 ### "Couldn't read the pool … Trying again in 2 minutes"
 
-While a bridge waits for the ASP or the anonymity gate, Underpass only reads. If a read fails (a busy BNB node, a slow ASP), it tries again on its own every 2 minutes. Nothing has moved and nothing needs doing. A transfer that showed **Needs attention** for this reason before the fix resumes by itself the next time you open Underpass.
+While a bridge waits for the ASP or the anonymity wait, Underpass only reads. If a read fails (a busy BNB node, a slow ASP), it tries again on its own every 2 minutes. Nothing has moved and nothing needs doing. A transfer that showed **Needs attention** for this reason before the fix resumes by itself the next time you open Underpass.
 
 ### A swap quote expired or 1Click was unavailable
 

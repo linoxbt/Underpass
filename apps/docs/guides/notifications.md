@@ -4,7 +4,7 @@
 
 ## Turn them on
 
-1. Start a bridge. While it waits for ASP review or the anonymity gate, the Bridge page shows **Notify me when it's ready**.
+1. Start a bridge. While it waits for ASP review or the anonymity wait, the Bridge page shows **Notify me when it's ready**.
 2. Press it and allow notifications when your browser asks.
 
 You can also switch them on or off in **Settings → Notifications**. Each device is set up on its own.
@@ -20,11 +20,11 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 | Bridge waiting for the pool    | Quietly, when the pool changes or every few hours. It shows progress. |
 | Your bridge is ready to finish | When the 24 hours have passed and 5 later deposits have arrived.      |
 | Your bridge may be ready       | The same, for a deposit the ASP hadn't approved when you last looked. |
-| Ready for a private exit       | When a bridge-in note has passed the same gate.                       |
+| Ready for a private exit       | When a bridge-in note has waited the same way.                        |
 
 The ready notification rings again every 6 hours while the bridge is still waiting for you.
 
-The service sends every later deposit, because it doesn't know which are yours. Your device does: it keeps the times of your own later deposits next to each watch and leaves them out, the same way the app's gate does. A deposit the ASP hasn't listed yet can still be counted once, so the app checks the gate again when you open it and keeps waiting if the crowd is short.
+The service sends every later deposit, because it doesn't know which are yours. Your device does: it keeps the times of your own later deposits next to each watch and leaves them out, the same way the app's wait does. A deposit the ASP hasn't listed yet can still be counted once, so the app checks the wait again when you open it and keeps waiting if the crowd is short.
 
 ## Finishing the bridge
 

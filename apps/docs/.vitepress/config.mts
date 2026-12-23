@@ -53,7 +53,7 @@ const privacy: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Privacy model", link: "/privacy/model" },
       { text: "ASP review", link: "/privacy/asp-review" },
-      { text: "The anonymity gate", link: "/privacy/anonymity-gate" },
+      { text: "The anonymity wait", link: "/privacy/anonymity-wait" },
       { text: "Timing and amounts", link: "/privacy/timing-and-amounts" },
       { text: "The privacy receipt", link: "/privacy/receipt" },
     ],

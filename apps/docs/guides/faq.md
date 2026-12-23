@@ -26,11 +26,11 @@ Not by Underpass or by you. 0xbow runs the ASP, and the pool contract only accep
 
 ### Why does a bridge take days?
 
-Because of the anonymity gate, not the ASP. Underpass waits for 24 hours and 5 later BNB deposits so your withdrawal can't be paired with your deposit by timing. With about one BNB deposit a day, that is usually 3 to 6 days. See [The anonymity gate](/privacy/anonymity-gate).
+Because of the anonymity wait, not the ASP. Underpass waits for 24 hours and 5 later BNB deposits so your withdrawal can't be paired with your deposit by timing. With about one BNB deposit a day, that is usually 3 to 6 days. See [The anonymity wait](/privacy/anonymity-wait).
 
-### Can I skip the anonymity gate?
+### Can I skip the anonymity wait?
 
-For a bridge-in note, Private exit lets you leave early, with a warning. A bridge out always waits for the gate, because leaving early would make the payout easy to trace.
+For a bridge-in note, Private exit lets you leave early, with a warning. A bridge out always waits for the wait, because leaving early would make the payout easy to trace.
 
 ### Do I need to keep the tab open?
 

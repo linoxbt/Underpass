@@ -40,7 +40,7 @@ The transfer page has everything about one transfer:
 | Can't reach BNB Chain right now. Retrying         | The RPC didn't answer. Underpass retries and also checks the ASP's records.            |
 | Looking for the deposit on-chain                  | Your wallet may have sent the deposit without telling the page. Underpass is checking. |
 | Waiting for ASP review                            | Normal. Often hours; can take up to 7 days.                                            |
-| 2 of 5 later deposits, 19 h left of the 24 h wait | The anonymity gate's progress, checked every 5 minutes.                                |
+| 2 of 5 later deposits, 19 h left of the 24 h wait | The anonymity wait's progress, checked every 5 minutes.                                |
 | Another Underpass tab is working on this transfer | Another tab holds the transfer. This tab waits instead of acting twice.                |
 
 ## It only moves while a tab is open

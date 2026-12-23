@@ -15,10 +15,10 @@ Only events that have happened are listed. A transfer that is still in the pool 
 
 The receipt marks steps that weakened privacy, in orange:
 
-| Event                       | Why it is flagged                                     |
-| --------------------------- | ----------------------------------------------------- |
-| Ragequit                    | It is public and links the deposit to its withdrawal. |
-| Exit before the gate opened | It names how small the crowd was.                     |
+| Event                      | Why it is flagged                                     |
+| -------------------------- | ----------------------------------------------------- |
+| Ragequit                   | It is public and links the deposit to its withdrawal. |
+| Exit before the wait ended | It names how small the crowd was.                     |
 
 When nothing weakened the transfer, the receipt ends with _Nothing links your BSC and Zcash wallets._
 

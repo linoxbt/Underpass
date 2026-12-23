@@ -1,10 +1,10 @@
-# The anonymity gate
+# The anonymity wait
 
 <p class="lead">Underpass withdraws your note only once it has company: at least 24 hours after your deposit and after 5 other BNB deposits. This is what usually decides how long a bridge takes.</p>
 
 ## Why it exists
 
-If you deposit and withdraw a few minutes later, and nobody else deposited in between, anyone can pair the two by timing, however good the zero-knowledge proof is. The pool hides you among the deposits that could have funded the withdrawal. The gate makes sure there are some.
+If you deposit and withdraw a few minutes later, and nobody else deposited in between, anyone can pair the two by timing, however good the zero-knowledge proof is. The pool hides you among the deposits that could have funded the withdrawal. The wait makes sure there are some.
 
 ## The rule
 
@@ -32,16 +32,16 @@ To work it out yourself:
 In mid-December 2026, the BNB pool was getting roughly one to two deposits a day. That puts a typical bridge at about **3 to 6 days**. A busy week is faster.
 
 ::: info Example
-A deposit at 15:59 UTC on Dec 18 passes the 24-hour mark at 15:59 UTC on Dec 19. At about one BNB deposit a day, the fifth later deposit arrives around Dec 22 or 23, and that is when the gate opens.
+A deposit at 15:59 UTC on Dec 18 passes the 24-hour mark at 15:59 UTC on Dec 19. At about one BNB deposit a day, the fifth later deposit arrives around Dec 22 or 23, and that is when the wait ends.
 :::
 
 ## While it waits
 
 The transfer shows _Waiting for more deposits_, with a status such as _2 of 5 later deposits, 19 h left of the 24 h wait, opens in ~3 days_. The estimate comes from the pool's deposit rate over the last 30 days, the same one the Pool and Exit pages show. Deposits from your own other transfers in this vault aren't counted: they hide you from no one. Underpass checks every 5 minutes while a tab is open.
 
-## A random wait after the gate opens
+## A random wait at the end
 
-Anyone can work out the moment a deposit's gate opens: the pool's deposit times are public. A withdrawal that went at that moment would pair itself with its deposit. So each transfer draws a random wait of **1 to 12 hours** when it starts, from your browser's cryptographic random source, and goes that long after its gate opens. The transfer shows _Gate open. Leaves at a random time, in about 4 h_. Ready notifications wait for the same moment. **Fast** skips both the gate and this wait.
+Anyone can work out the moment a deposit's wait ends: the pool's deposit times are public. A withdrawal that went at that moment would pair itself with its deposit. So each transfer draws a random wait of **1 to 12 hours** when it starts, from your browser's cryptographic random source, and goes that long after its wait ends. The transfer shows _Wait over. Leaves at a random time, in about 4 h_. Ready notifications wait for the same moment. **Fast** skips both waits.
 
 ## Round amounts
 

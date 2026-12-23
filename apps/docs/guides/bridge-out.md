@@ -3,7 +3,7 @@
 <p class="lead">Send BNB or USDT from your wallet and receive ZEC at a shielded Zcash address, with no on-chain link between the two.</p>
 
 ::: info Time to complete
-A few minutes of your time, then usually **3 to 6 days** of waiting while the pool gathers other deposits around yours. The wait is what makes the transfer private. See [The anonymity gate](/privacy/anonymity-gate).
+A few minutes of your time, then usually **3 to 6 days** of waiting while the pool gathers other deposits around yours. The wait is what makes the transfer private. See [The anonymity wait](/privacy/anonymity-wait).
 :::
 
 ## Prerequisites
@@ -50,7 +50,7 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 
 ## Fast mode
 
-By default the payout waits for the [anonymity gate](/privacy/anonymity-gate): 5 later deposits and 24 hours. On a quiet pool that can take days.
+By default the payout waits for the [anonymity wait](/privacy/anonymity-wait): 5 later deposits and 24 hours. On a quiet pool that can take days.
 
 Set **Privacy** to **Fast** on the Bridge card to send the payout as soon as the ASP approves the deposit. A transfer that's already waiting can switch with **Go once the ASP approves**. Either way:
 
@@ -63,11 +63,11 @@ Set **Privacy** to **Fast** on the Bridge card to send the payout as soon as the
 Press **Split** on the Bridge card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
 
 - **Random sizes.** Each part is a random share of the note, at least 0.005 BNB. No single withdrawal matches your deposit's amount.
-- **Random times.** The first part leaves when the gate opens, after the usual random wait. Each later part leaves 30 minutes to 4 hours after the one before.
+- **Random times.** The first part leaves when the wait ends, after the usual random wait. Each later part leaves 30 minutes to 4 hours after the one before.
 - **Every address gets at least one part.** With fewer addresses than parts, the extra parts go to addresses picked at random.
 - **Each part is its own bridge.** It has its own one-time address, 1Click swap and Zcash payout. The private-shard delay, if on, applies to each part.
 - **More fees.** Each part pays its own relayer fee, gas and swap spread.
-- **Not faster.** Splitting doesn't shorten the ASP review or the gate. It makes the payout harder to pair, not quicker.
+- **Not faster.** Splitting doesn't shorten the ASP review or the wait. It makes the payout harder to pair, not quicker.
 - **BNB only.** Split isn't offered when you pay in USDT.
 
 The transfer shows **Sending in parts** and lists each part with its own stage. Open a part to see its swap and payout. Between parts, **Withdraw the rest to a wallet instead** sends what is left privately to a BNB Chain address and cancels the parts not yet sent. Once the first part has left, the rest can no longer be ragequit.
@@ -79,7 +79,7 @@ The amount a smaller deposit can be split into is capped so every part stays abo
 **Pay with → USDT** on the Bridge card sends USDT instead of BNB. The minimum is 11 USDT.
 
 - **It goes in as ppUSDT.** Privacy Pools takes USDT through its ppUSDT router: the USDT is lent on Aave and your note holds pool shares. Your wallet asks for a USDT approval first, then the deposit. Underpass checks that both go to the pinned USDT and router contracts.
-- **It hides among more deposits.** ppUSDT is the busiest asset in the BNB Chain pool, so the gate usually opens sooner than for BNB.
+- **It hides among more deposits.** ppUSDT is the busiest asset in the BNB Chain pool, so the wait usually ends sooner than for BNB.
 - **It earns while it waits.** The shares gain Aave yield until the payout.
 - **The payout unwraps to USDT.** The relayer withdraws the shares, unwraps them to USDT at the one-time address in the same transaction, and adds a small BNB top-up so that address can pay gas to send the USDT to 1Click. 1Click then swaps USDT → ZEC.
 - **Fees.** The relayer takes about 0.25% in ppUSDT, and 1Click's USDT → ZEC spread is usually under 0.5%.

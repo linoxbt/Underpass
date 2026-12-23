@@ -23,7 +23,7 @@
 3. **One-time addresses.** Each transfer gets a fresh BNB address, made in your browser and used once.
 4. **Confidential intents.** 1Click runs the swap with `confidentiality: "advanced"`, so it is not published on NEAR.
 5. **Shielded Zcash.** ZEC is paid only to shielded receivers, so the payout's amount and recipient are encrypted on Zcash.
-6. **The anonymity gate.** Underpass waits until your deposit has company before withdrawing. See [The anonymity gate](/privacy/anonymity-gate).
+6. **The anonymity wait.** Underpass waits until your deposit has company before withdrawing. See [The anonymity wait](/privacy/anonymity-wait).
 
 ## What each service sees
 
@@ -49,7 +49,7 @@ Underpass sends your own wallet's traffic and the one-time addresses' traffic to
 
 ## Residual risks
 
-- **A quiet pool.** If few people deposit, timing and amounts can narrow down which deposit a withdrawal spends. The gate reduces this but can't remove it. See [Timing and amounts](/privacy/timing-and-amounts).
+- **A quiet pool.** If few people deposit, timing and amounts can narrow down which deposit a withdrawal spends. The wait reduces this but can't remove it. See [Timing and amounts](/privacy/timing-and-amounts).
 - **The withdrawal pairs with the swap by timing.** The relayer withdrawal and 1Click's payout happen minutes apart. Neither names you; the pool is what breaks the link to your wallet.
 - **Ragequit is public.** A rejected deposit leaves the pool back to the wallet that made it.
 - **Your browser holds the keys.** Malware in your browser could read them while the vault is unlocked.

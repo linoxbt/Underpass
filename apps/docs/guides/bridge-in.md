@@ -27,7 +27,7 @@
 | 3   | BNB received                  | The BNB is on the one-time address.                                       | —                     |
 | 4   | Depositing into the pool      | The one-time address deposits into the pool from a one-time pool account. | Under a minute        |
 | 5   | Waiting for ASP review        | The ASP reviews the deposit.                                              | Usually under an hour |
-| 6   | In the pool                   | Your note is ready. Use Private exit when the gate opens.                 | —                     |
+| 6   | In the pool                   | Your note is ready. Use Private exit when the wait ends.                  | —                     |
 
 ## Pay from any Zcash wallet
 
@@ -41,7 +41,7 @@ Underpass notices the payment at 1Click on its own. With NoirWallet connected, *
 
 ## Deliver to an address
 
-Fill **Deliver to · 0x…** and the note goes there privately on its own once the [anonymity gate](/privacy/anonymity-gate) opens, through the relayer like a [private exit](/guides/private-exit). Set **Privacy** to **Fast** to deliver as soon as the ASP approves instead, with a smaller crowd. Pick **USDT** next to the address to have it arrive as USDT instead, swapped in the same exit; see [Receive USDT instead of BNB](/guides/private-exit#receive-usdt-instead-of-bnb).
+Fill **Deliver to · 0x…** and the note goes there privately on its own once the [anonymity wait](/privacy/anonymity-wait) ends, through the relayer like a [private exit](/guides/private-exit). Set **Privacy** to **Fast** to deliver as soon as the ASP approves instead, with a smaller crowd. Pick **USDT** next to the address to have it arrive as USDT instead, swapped in the same exit; see [Receive USDT instead of BNB](/guides/private-exit#receive-usdt-instead-of-bnb).
 
 Use a fresh address. Underpass refuses addresses that would link the exit to the deposit, and warns if you name the wallet you unlocked with. The delivery runs while Underpass is open in a tab; [notifications](/guides/notifications) tell you when it is ready.
 
