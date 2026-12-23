@@ -2,6 +2,7 @@
 
 ## December 23, 2026
 
+- **Every transaction on Trace.** Trace lists all 27 public transactions behind Underpass's results, numbered and grouped by run. Each hash opens its explorer; each number opens a page that says what the transaction is and what it shows.
 - **Plainer names.** The menu is now Keep, Activity, Check the trail and Settings. Bridge to Zcash is **Keep in Zcash**, Bridge to BNB Chain is **Bring back to BNB Chain**, Bridge and pay is **Spend**, Private exit is **Withdraw**, a pool note is a **private balance**, the ASP review is the **pool check**, and a pay link is an **invoice**. Links and saved transfers are unchanged.
 - **A shorter first screen.** Keep offers only the amount and your shielded address. Bring back offers Pocket, Invoice and the 2–12 h delay. Split payouts, Fast privacy and USDT delivery stay in the code but are not offered there, and USDT pay-in appears only when the connected wallet holds USDT. Spend is off the menu; pay people from a Pocket.
 - **Pay is now Bridge and pay.** The page that pays people and invoices on BNB Chain from shielded ZEC is a bridge, so its name says so. Its address, /app/send, is unchanged.

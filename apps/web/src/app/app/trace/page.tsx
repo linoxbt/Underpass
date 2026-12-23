@@ -4,9 +4,9 @@ import { PoolSection } from "@/components/app/sections/pool";
 import { PrivacySection } from "@/components/app/sections/privacy";
 import { StatusSection } from "@/components/app/sections/status";
 import { useCallback, useEffect, useState } from "react";
+import { TrailList } from "@/components/app/trail";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { bscAddress, bscTx, duration, fmtBnb, fmtZec, short } from "@/lib/format";
-import { LIVE_RUNS } from "@/lib/live-runs";
 import { network } from "@/lib/network";
 import { bscRpcUrl } from "@/lib/rpc";
 
@@ -282,7 +282,7 @@ export default function TracePage() {
     <>
       <PageHead title="Trace it yourself" />
       <p className="mb-6 max-w-2xl text-dim">
-        A public BNB wallet and a Zcash payout, from public data only. What connects them?
+        Pick a BNB wallet and a Zcash payout. What links them, from public data only?
       </p>
 
       <Card className="mb-6">
@@ -311,7 +311,11 @@ export default function TracePage() {
               spellCheck={false}
             />
           </label>
-          <button type="submit" disabled={busy} className="btn btn-primary justify-self-start">
+          <button
+            type="submit"
+            disabled={busy || !wallet.trim() || !zcashTx.trim()}
+            className="btn btn-primary justify-self-start"
+          >
             {busy ? "Reading public data…" : "Trace"}
           </button>
         </form>
@@ -320,7 +324,7 @@ export default function TracePage() {
       {error !== null && <ErrorNotice error={error} onRetry={() => void go(wallet, zcashTx)} />}
       {trace && <Result t={trace} wallet={wallet} zcashTx={zcashTx} />}
 
-      <LiveRuns />
+      <TrailList />
 
       <PoolSection />
       <PrivacySection />
@@ -440,39 +444,5 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
         </ul>
       </Card>
     </div>
-  );
-}
-
-/** Funded runs pressed in a browser on the live site, with their public transactions. */
-function LiveRuns() {
-  return (
-    <>
-      <div id="live-runs" className="scroll-mt-24" />
-      <Card className="mt-6">
-        <p className="eyebrow">Live browser runs</p>
-        <p className="mt-1 text-sm text-dim">
-          Pressed on this site, paid from NoirWallet. Throwaway test wallets.
-        </p>
-        <ul className="mt-4 grid gap-3" data-testid="live-runs">
-          {LIVE_RUNS.map((r) => (
-            <li key={r.title} className="rounded-xl border border-line p-3 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-medium">{r.title}</span>
-                <span className="font-mono text-xs text-faint">{r.at}</span>
-              </div>
-              <p className="mt-1 text-dim">{r.stage}</p>
-              <p className="mt-1 text-xs text-faint">{r.note}</p>
-              <p className="mt-2 flex flex-wrap gap-3 text-xs">
-                {r.links.map((l) => (
-                  <ExtLink key={l.label} href={l.href}>
-                    {l.label}
-                  </ExtLink>
-                ))}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </>
   );
 }

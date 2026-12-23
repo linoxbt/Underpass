@@ -278,7 +278,7 @@ const HEADLINE = [
     "Dec 23",
     "Minutes the ZEC sat on NEAR's private shard before the first payout",
     (c) => n(c.value),
-    () => link("trace it yourself", "https://underpass.linoxbt.tech/app/trace#live-runs"),
+    () => link("trace it yourself", "https://underpass.linoxbt.tech/app/trace#transactions"),
   ],
   [
     "pocket_returned",
