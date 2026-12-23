@@ -20,7 +20,7 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 | Bridge waiting for the pool    | Quietly, when the pool changes or every few hours. It shows progress. |
 | Your bridge is ready to finish | When the 24 hours have passed and 5 later deposits have arrived.      |
 | Your bridge may be ready       | The same, for a deposit the ASP hadn't approved when you last looked. |
-| Ready for a private exit       | When a bridge-in note has waited the same way.                        |
+| Ready for a Withdraw           | When a Bring back note has waited the same way.                       |
 
 The ready notification rings again every 6 hours while the bridge is still waiting for you.
 

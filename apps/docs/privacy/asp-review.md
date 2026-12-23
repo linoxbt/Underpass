@@ -35,6 +35,6 @@ While a transfer is in _Waiting for ASP review_, Underpass syncs your pool accou
 
 A rejection is final. The transfer shows **Rejected by the ASP**, and the way out is **Ragequit**:
 
-- A ragequit withdraws the deposit back to the address that made it. For a bridge out, that is your wallet. For a bridge in, the one-time address, from which you can **Recover BNB** to an address you choose.
+- A ragequit withdraws the deposit back to the address that made it. For a Keep in Zcash transfer, that is your wallet. For a Bring back transfer, the one-time address, from which you can **Recover BNB** to an address you choose.
 - It is public: it links the deposit and the withdrawal.
 - It needs the deposit's secret, which Underpass saved in your vault before the deposit was sent.

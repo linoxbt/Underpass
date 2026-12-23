@@ -47,5 +47,5 @@ The deposit runs while Underpass is open on your device. If the payer pays while
 
 - **Hidden:** your wallet. The payment lands on a one-time address that deposits into the pool, and your exit leaves through the relayer to an address only you choose.
 - **Hidden:** the payer's ZEC balance and address, which stay in Zcash's shielded pool.
-- **Seen by 1Click:** which deposit address paid which one-time address, as with any bridge in.
+- **Seen by 1Click:** which deposit address paid which one-time address, as with any Bring back transfer.
 - **Seen by the payer:** the one-time address and its pool deposit, both public on BNB Chain. Not where the note goes after.

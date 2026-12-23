@@ -2,7 +2,7 @@
 
 <p class="lead">How long each stage takes, what sets the time, and whether anything can change it.</p>
 
-## Bridge out
+## Keep in Zcash
 
 | Stage                         | Typical                                                    | Upper bound               | Set by                                      |
 | ----------------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------- |
@@ -16,7 +16,7 @@
 
 ASP review and the anonymity wait run at the same time. The wait's 24 hours count from the deposit, so a one-hour review is hidden inside it.
 
-## Bridge in
+## Bring back
 
 | Stage                         | Typical                               | Set by               |
 | ----------------------------- | ------------------------------------- | -------------------- |
@@ -25,7 +25,7 @@ ASP review and the anonymity wait run at the same time. The wait's 24 hours coun
 | Depositing into the pool      | Under a minute                        | BNB Chain            |
 | Waiting for ASP review        | Under an hour                         | 0xbow's ASP          |
 | In the pool                   | Until you exit                        | You                  |
-| Private exit                  | 1 to 2 minutes, once the wait is over | 0xbow's relayer      |
+| Withdraw                      | 1 to 2 minutes, once the wait is over | 0xbow's relayer      |
 
 A bridge-in quote on Dec 18, 2026 estimated about 7.6 minutes from payment to BNB on the one-time address.
 

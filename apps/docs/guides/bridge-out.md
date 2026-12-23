@@ -46,7 +46,7 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 - **Come back to finish.** Your keys stay in your browser, so the next stage only starts while an Underpass tab is open.
 - **Don't clear this site's data.** That would delete the vault. Keep the [backup](/guides/recovery#back-up-your-vault).
 - **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Finish your open deposit** until it does. **Discard** and **Check deposit** on a draft wait 10 minutes after it was prepared and refuse while your wallet has a transaction pending, so a deposit still on its way isn't sent twice or forgotten. A discarded draft whose deposit lands later comes back on its own.
-- **Changed your mind?** See [Stop a bridge out](#stop-a-bridge-out).
+- **Changed your mind?** See [Stop a Keep in Zcash transfer](#stop-a-keep-in-zcash-transfer).
 
 ## Fast mode
 
@@ -86,7 +86,7 @@ The amount a smaller deposit can be split into is capped so every part stays abo
 - **Taking it back.** A public ragequit returns **ppUSDT shares**, not USDT, to the wallet you deposited from. Withdrawing privately to an address you paste pays USDT.
 - **Recovery.** If a forward is stranded, **Recover USDT** sends it from the one-time address. It needs a little BNB there for gas; Underpass tells you if it is short.
 
-## Stop a bridge out
+## Stop a Keep in Zcash transfer
 
 While the deposit waits for ASP review or for the crowd, **Don't want to bridge anymore? Withdraw your BNB** on the transfer offers two ways out:
 

@@ -25,11 +25,11 @@ features:
   - title: Bridge BNB → shielded ZEC
     details: Deposit BNB into Privacy Pools and receive ZEC at a shielded Zcash address, with no on-chain link between the two wallets.
     link: /guides/bridge-out
-    linkText: Bridge out
+    linkText: Keep in Zcash
   - title: Bridge shielded ZEC → BNB
     details: Pay from NoirWallet's shielded balance and receive a private BNB note in the pool, ready to exit to any address.
     link: /guides/bridge-in
-    linkText: Bridge in
+    linkText: Bring back
   - title: Understand the wait
     details: Why a bridge takes days, not minutes. The ASP review, the anonymity wait, and how to estimate when yours finishes.
     link: /privacy/anonymity-wait
@@ -66,7 +66,7 @@ features:
 | Learn                                         | Use                                     | Fix                                        |
 | --------------------------------------------- | --------------------------------------- | ------------------------------------------ |
 | [Introduction](/introduction)                 | [Connect your wallets](/guides/wallets) | [Troubleshooting](/guides/troubleshooting) |
-| [How Underpass works](/how-it-works)          | [Bridge out](/guides/bridge-out)        | [Backups and recovery](/guides/recovery)   |
+| [How Underpass works](/how-it-works)          | [Keep in Zcash](/guides/bridge-out)     | [Backups and recovery](/guides/recovery)   |
 | [ASP review](/privacy/asp-review)             | [Track a transfer](/guides/tracking)    | [FAQ](/guides/faq)                         |
 | [The anonymity wait](/privacy/anonymity-wait) | [Fees, minimums and gas](/guides/fees)  | [Transfer stages](/reference/stages)       |
 

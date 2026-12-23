@@ -21,7 +21,7 @@ After the wait, the relayer's withdrawal, the one-time address's payment to 1Cli
 
 Underpass can add a random 2 to 12 hour delay by holding the ZEC in a confidential account on NEAR's private shard. The account belongs to the transfer's one-time key.
 
-**Bridge out:**
+**Keep in Zcash:**
 
 1. The swap pays ZEC into the confidential account.
 2. After a random wait between 2 and 12 hours, 1Click quotes a payout from that account to your shielded address.
@@ -29,7 +29,7 @@ Underpass can add a random 2 to 12 hour delay by holding the ZEC in a confidenti
 
 **Split release.** A large hold pays out in 2 or 3 parts instead of one. Each part has a random size and its own random time in the 2–12 hour window, at least 20 minutes apart. No part equals the deposit, and no two parts are the same size, so a watcher can't pair one payout with one swap by amount. Parts are used only when each one is worth at least 50 times the ZEC withdrawal fee: 2 parts from about 0.13 ZEC held, 3 from about 0.23 ZEC. A smaller hold pays out in one go. The transfer page shows **Paid in parts** and the proof lists each part's payout and Zcash transaction.
 
-**Bridge in:**
+**Bring back:**
 
 1. Your ZEC goes into the confidential account instead of being swapped at once. Underpass asks for 2% more ZEC than today's swap needs, so a move in the rate during the wait is covered.
 2. After a random wait between 2 and 12 hours, all the held ZEC is swapped to BNB on the one-time address, with one intent the one-time key signs. If the rate would give more than 3% less BNB than agreed, it waits up to a day for the rate to recover, then accepts up to 15% less, and never lower.
@@ -43,6 +43,6 @@ Turn it on with the **Delay 2–12 h** button on the Bridge card, under From Zca
 
 - Use common amounts.
 - Split the payout into parts, to one or several shielded addresses.
-- Use a fresh BNB address for a private exit.
-- Don't bridge out and then immediately move the ZEC in a way that reveals the amount.
+- Use a fresh BNB address for a Withdraw.
+- Don't move the ZEC right after a Keep in Zcash transfer in a way that reveals the amount.
 - Wait longer than that if you can; it only helps.

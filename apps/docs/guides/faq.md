@@ -30,7 +30,7 @@ Because of the anonymity wait, not the ASP. Underpass waits for 24 hours and 5 l
 
 ### Can I skip the anonymity wait?
 
-For a bridge-in note, Withdraw lets you leave early, with a warning. A bridge out always waits for the wait, because leaving early would make the payout easy to trace.
+For a Bring back note, Withdraw lets you leave early, with a warning. A Keep in Zcash transfer always waits for the wait, because leaving early would make the payout easy to trace.
 
 ### Do I need to keep the tab open?
 
@@ -58,7 +58,7 @@ Any regular wallet (EOA): MetaMask, Rabby, Trust Wallet, Coinbase Wallet, or Wal
 
 ### Can I receive ZEC in a wallet other than NoirWallet?
 
-Yes, for a bridge out. Paste any unified address. Bridge in needs NoirWallet to pay from its shielded balance.
+Yes, for a Keep in Zcash transfer. Paste any unified address. Bring back needs NoirWallet to pay from its shielded balance.
 
 ### What if I clear my browser?
 

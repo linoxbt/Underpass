@@ -19,7 +19,7 @@ Confidential intents remove what the watcher pairs on:
 
 | Call                                                        | When                                                               | Confidential part                                                       |
 | ----------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `POST /v0/quote` with `recipientType: CONFIDENTIAL_INTENTS` | Bridge out with the delay: BNB into the private account            | The account is the one-time key's address on NEAR's private shard       |
+| `POST /v0/quote` with `recipientType: CONFIDENTIAL_INTENTS` | Keep in Zcash with the delay: BNB into the private account         | The account is the one-time key's address on NEAR's private shard       |
 | `POST /v0/quote` with `depositType: CONFIDENTIAL_INTENTS`   | The release: ZEC from the private account to your shielded address | Paid from the private balance, not a public deposit                     |
 | `POST /v0/generate-intent`, `POST /v0/submit-intent`        | The release                                                        | An ERC-191 intent signed by the one-time key, after Underpass checks it |
 | `POST /v0/auth/authenticate`, `GET /v0/account/balances`    | Before the release                                                 | The one-time key signs in to read its own private balance               |

@@ -211,7 +211,7 @@ export const TRAIL: TrailRun[] = [
         label: "0.0133 ZEC paid, held on NEAR",
         at: "2026-12-23T19:04:17Z",
         about:
-          "Underpass bridges in with the private-shard hold on: one NoirWallet approval pays 0.01329954 ZEC from the shielded pool to 1Click; the ZEC is held on NEAR's private shard and released later as 0.02 BNB into Privacy Pools.",
+          "Underpass brings it back with the private-shard hold on: one NoirWallet approval pays 0.01329954 ZEC from the shielded pool to 1Click; the ZEC is held on NEAR's private shard and released later as 0.02 BNB into Privacy Pools.",
         proves:
           "The payment has no transparent input; 1Click reports SUCCESS for this Zcash transaction into the private shard.",
         record: "evidence/chain/browser-2026-12-23/3-hold-in.json",
@@ -277,7 +277,7 @@ export const TRAIL: TrailRun[] = [
         label: "0.02 BNB into Privacy Pools",
         at: "2026-12-23T18:32:40Z",
         about:
-          "Underpass bridges out: the browser presses Bridge to Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from the test wallet.",
+          "Underpass keeps it in Zcash: the browser presses Bridge to Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from the test wallet.",
         proves:
           "A real mainnet deposit to the official Privacy Pools v2 Entrypoint, made by the live app in a browser.",
         record: "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",
@@ -464,7 +464,7 @@ export const TRAIL: TrailRun[] = [
         label: "0.02 BNB into Privacy Pools",
         at: "2026-12-18T15:59:43Z",
         about:
-          "Step 1 of a real bridge out made in the Underpass app: 0.02 BNB deposited into Privacy Pools v2 from the project owner's own wallet.",
+          "Step 1 of a real Keep in Zcash transfer made in the Underpass app: 0.02 BNB deposited into Privacy Pools v2 from the project owner's own wallet.",
         proves:
           "The money starts at a known public wallet. Everything after this step has to be checked for a public link back to it.",
         record: "evidence/chain/bridge-out/1-deposit.json",

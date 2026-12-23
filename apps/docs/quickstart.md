@@ -13,7 +13,7 @@ You need:
 Distinctive amounts like 0.0731 BNB are easy to pair with their withdrawal. Underpass warns you about them. Common amounts like 0.02 or 0.05 BNB blend in better.
 :::
 
-## Bridge out in five steps
+## Keep in Zcash in five steps
 
 <ol class="steps">
 <li>Open <a href="/app/bridge">the app</a> and choose <strong>Connect BNB wallet</strong>. Switch to BNB Chain if asked.</li>

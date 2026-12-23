@@ -4,7 +4,7 @@ The README keeps the short version. This file has every step, what each service 
 
 ## How it works
 
-**Bridge out (BNB → shielded ZEC)**
+**Keep in Zcash (BNB → shielded ZEC)**
 
 1. Your wallet deposits BNB into the pool (public).
 2. The ASP reviews the deposit.
@@ -19,12 +19,12 @@ The README keeps the short version. This file has every step, what each service 
 - After a random 2–12 h wait, 1Click quotes a payout from that account to your shielded address and builds the intent that funds it. The browser checks the intent moves at most the held ZEC, only to that quote, on `intents.far`, then the one-time key signs it (ERC-191) and 1Click executes it. A refunded payout stays in the account and is retried.
 - Before paying out, the one-time key signs 1Click in with an empty intent, which moves nothing, and the app reads the account's real ZEC balance. It pays out what is there, not what the swap reported, so a refunded or half-finished payout is neither paid twice nor stuck on a stale amount. If the balance can't be read, it falls back to the swap's amount.
 
-**Bridge in (shielded ZEC → a private BNB pool note)**
+**Bring back (shielded ZEC → a private BNB pool note)**
 
 1. 1Click quotes ZEC → exactly the BNB to deposit plus a little gas, paid to a fresh one-time BSC address (`EXACT_OUTPUT`).
 2. NoirWallet pays the quote from its shielded balance. The app records the request before the wallet opens, so if the page reloads mid-payment it looks for the ZEC at 1Click instead of offering to pay again. A payment it didn't see, made before a reload or from another wallet, is picked up the same way.
 3. The one-time key derives a one-time Privacy Pools account and deposits the BNB into the pool. If gas has risen since the quote, it deposits slightly less rather than fail, and never less than the pool minimum.
-4. After the ASP approves it, **Private exit** has the relayer withdraw the note to any address you name, once the same anonymity wait is over.
+4. After the ASP approves it, **Withdraw** has the relayer withdraw the note to any address you name, once the same anonymity wait is over.
 
 **Pay people (one shielded payment, several exact payouts)**
 
@@ -46,11 +46,11 @@ A pasted pay link is an invoice: it fills a row with the freelancer's one-time a
 
 1. The receiver's browser makes the one-time key and keeps it in the vault. The link names only that key's address and the BNB it must get, after the `#`, so it never reaches a server.
 2. The payer opens the link with no Underpass account. Their browser quotes ZEC → exactly that BNB to that address, refunds to the payer's own Zcash address, and NoirWallet pays it with one approval. The page refuses a link whose address has already received BNB, and records the request before the wallet opens, as above.
-3. When the BNB lands, the receiver's device deposits it into the pool from a one-time pool account, as in a bridge in. The payer never sees where the note goes after.
+3. When the BNB lands, the receiver's device deposits it into the pool from a one-time pool account, as in a Bring back transfer. The payer never sees where the note goes after.
 
 **Pool deposits survive a crash.** Before a deposit is sent, the prepared note (including its deposit secret) is saved in the vault under `deposit/<transfer id>`, and the deposit is prepared only once per transfer. The deposit secret is what lets you ragequit a deposit the ASP rejects, and the pool's own note discovery can't recover it: it's encrypted to the ASP, not to you. So whenever notes are rediscovered, Underpass puts the saved secret back on the note. A bridge-out deposit you decline in your wallet is discarded; one stuck in "draft" can be checked against the ASP snapshot or discarded from its transfer page.
 
-**Relayed withdrawals are sized and checked.** The relayer adds its fee on top of what the recipient gets, so spending a whole note asks for the note minus the fee (10 bps plus gas: 0.000081 BNB on a 0.02 BNB note on Dec 18, 2026, leaving about 81 gwei of change in the pool). Before relaying, Underpass checks the signed quote pays the right address, fits in the note, charges at most 3%, and has time left: fee commitments expire after about 60 seconds, so a slow 1Click quote or proof means quoting again. Private exit refuses a note whose deposit isn't in the ASP snapshot yet, and records the exit before relaying so a reload can't mistake it for an error. It refuses recipients with a public tie to the deposit (this browser's one-time addresses, the pool's contracts, the zero address) and contracts that may not accept BNB, and flags your connected wallet. A relay that errors without saying whether it went out gets 10 minutes to land before the exit can be tried again; a reverted one can be retried at once.
+**Relayed withdrawals are sized and checked.** The relayer adds its fee on top of what the recipient gets, so spending a whole note asks for the note minus the fee (10 bps plus gas: 0.000081 BNB on a 0.02 BNB note on Dec 18, 2026, leaving about 81 gwei of change in the pool). Before relaying, Underpass checks the signed quote pays the right address, fits in the note, charges at most 3%, and has time left: fee commitments expire after about 60 seconds, so a slow 1Click quote or proof means quoting again. Withdraw refuses a note whose deposit isn't in the ASP snapshot yet, and records the exit before relaying so a reload can't mistake it for an error. It refuses recipients with a public tie to the deposit (this browser's one-time addresses, the pool's contracts, the zero address) and contracts that may not accept BNB, and flags your connected wallet. A relay that errors without saying whether it went out gets 10 minutes to land before the exit can be tried again; a reverted one can be retried at once.
 
 **Payouts can only land shielded.** A unified address can carry a transparent receiver next to its shielded ones, and a sender may pay any of them. So before quoting, Underpass decodes the user's address (ZIP 316, `packages/core/src/zcash-ua.ts`), drops its transparent receivers and pays the result: the same wallet owns the Sapling and Orchard receivers, so it still sees the ZEC. Transparent addresses are refused outright. The codec passes the ZIP 316 test vectors, and its output matches the shielded-only address Zcash's `zcash_keys` library makes for the same account. 1Click quoted a payout to such a stripped address on Dec 18, 2026. Bridge-in refunds use the same shielded-only address and fall back to NoirWallet's transparent address only if 1Click refuses it.
 
@@ -60,16 +60,16 @@ Every transfer is a state machine (`packages/core/src/machine.ts`) persisted in 
 
 ## Threat model
 
-| Hidden                                                | Public                                                              |
-| ----------------------------------------------------- | ------------------------------------------------------------------- |
-| Which BSC wallet funds which Zcash wallet             | That your wallet deposited into Privacy Pools                       |
-| Your Zcash balance and history                        | The relayer's withdrawal and the 1Click deposit and payout          |
-| The swap's details on NEAR (confidential intents)     | Amounts on BNB Chain                                                |
-| Which wallet owns a bridge-in note (one-time account) | Your IP address, to the RPC, ASP, relayer, 1Click and the site host |
+| Hidden                                                 | Public                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------- |
+| Which BSC wallet funds which Zcash wallet              | That your wallet deposited into Privacy Pools                       |
+| Your Zcash balance and history                         | The relayer's withdrawal and the 1Click deposit and payout          |
+| The swap's details on NEAR (confidential intents)      | Amounts on BNB Chain                                                |
+| Which wallet owns a Bring back note (one-time account) | Your IP address, to the RPC, ASP, relayer, 1Click and the site host |
 
 What each service sees, beyond what is public:
 
-- **1Click**, and Underpass's `/api/1click` proxy on the way, see which one-time BSC address paid which Zcash address (bridge out), or which Zcash payment funded which one-time address (bridge in).
+- **1Click**, and Underpass's `/api/1click` proxy on the way, see which one-time BSC address paid which Zcash address (Keep in Zcash), or which Zcash payment funded which one-time address (Bring back).
 - **The 0xbow relayer** sees the withdrawal's recipient and your IP address, not who deposited.
 - **The ASP** sees deposits, which are public anyway, and reviews them.
 - **The BSC RPC and the site host** (Netlify) see your IP address and which pages and addresses your browser asks about.
@@ -84,7 +84,7 @@ Residual risks:
 - **Notification watches on the device.** With notifications on, the browser keeps each waiting deposit's time outside the vault, so the service worker can read it while the vault is locked. Someone with the device could match those times to the public deposits and find the depositing wallet. A watch is removed once its transfer leaves the waiting step.
 - **Unlock for the tab.** The two unlock signatures are kept in the tab's sessionStorage so a reload doesn't ask again. Closing the tab, Lock or switching wallets clears them. Code running on the page could already read the unlocked keys in memory.
 - **Browser storage.** One-time keys live only in this browser's vault, encrypted with a key derived from the BSC wallet's signature. Clearing site data loses them, and with them any funds they hold, unless you downloaded an encrypted backup from Settings; the backup opens only with the same wallet. Smart-contract and MPC wallets that sign the same message differently each time can't reopen the vault, and the app says so instead of showing an empty history.
-- **Recovering refunds.** If 1Click refunds a bridge out, or a bridge-in note is ragequit, the BNB lands on the transfer's one-time address. The transfer page asks for an address and sweeps it there. Sending it to the wallet you bridged from links the two publicly, so pick a fresh one.
+- **Recovering refunds.** If 1Click refunds a Keep in Zcash transfer, or a Bring back note is ragequit, the BNB lands on the transfer's one-time address. The transfer page asks for an address and sweeps it there. Sending it to the wallet you bridged from links the two publicly, so pick a fresh one.
 - **One tab at a time per transfer.** Each transfer runs under a browser lock, so a second tab waits instead of making its own one-time key. Transfers from a one-time key are signed and saved before they're sent, so a reload or crash re-sends the same bytes rather than signing a second transfer.
 - **Finishing needs the user.** Privacy Pools only accepts a withdrawal proof against the ASP's latest root, so the proof can't be made ahead of time, and any server that finished a bridge unattended would hold the keys. Underpass keeps keys in the browser and sends a push notification when the bridge is ready instead; the user taps it, unlocks, and the last step takes a few minutes.
 - **The private-shard hold has run once with funds, briefly.** On Dec 22 the one-time key's signed release paid 0.01028171 shielded ZEC out of the private shard, after under a minute rather than the app's 2–12 hours. It is on at underpass.linoxbt.tech; a build of this repo has it off unless `NEXT_PUBLIC_ENABLE_HOLD=true`.
@@ -128,8 +128,8 @@ Underpass talks to NoirWallet through `@rhea-finance/zcash-wallet-adapter` (pinn
 
 1. **Provider.** `apps/web/src/lib/zcash.tsx` creates a `NoirZcashWalletAdapter` for the build's Zcash network and wraps the app in the adapter's `WalletProvider` (`apps/web/src/app/providers.tsx`). On mainnet with `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` set, it also registers `WalletConnectZcashWalletAdapter`, so the NoirWallet phone app can connect by QR code. Adapters are created only in the browser, since the extension injects `window.noirwallet`.
 2. **Connect.** With one transport, `connect("noir-zcash-wallet")` asks the extension for its accounts. With two, the adapter's `WalletSelectorModal` lets you pick the extension or the QR code. The header shows the shielded address with a menu to copy it or disconnect (`apps/web/src/components/app/wallets.tsx`), and the Bridge card shows the wallet's shielded balance from `getBalance()`.
-3. **Bridge out.** The connected wallet's `shieldedAddress` is the default recipient. Before quoting, `shieldedPayoutAddress` (`packages/core/src/zcash-ua.ts`) drops any transparent receiver, so the payout can only land shielded.
-4. **Bridge in.** `signAndSendTransaction({ to, amount, fundingSource: "shielded" })` pays the 1Click quote from the shielded balance (`apps/web/src/lib/flows/in.ts`). The request is saved first, so a reload while the wallet is open can't lead to paying twice.
+3. **Keep in Zcash.** The connected wallet's `shieldedAddress` is the default recipient. Before quoting, `shieldedPayoutAddress` (`packages/core/src/zcash-ua.ts`) drops any transparent receiver, so the payout can only land shielded.
+4. **Bring back.** `signAndSendTransaction({ to, amount, fundingSource: "shielded" })` pays the 1Click quote from the shielded balance (`apps/web/src/lib/flows/in.ts`). The request is saved first, so a reload while the wallet is open can't lead to paying twice.
 
 To try it: install NoirWallet, open the app, and choose **Connect NoirWallet** in the header or on the Bridge page.
 

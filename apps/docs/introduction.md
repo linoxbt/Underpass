@@ -23,7 +23,7 @@ That a bridge happened is public. Who is on each side is not.
 | Which BNB wallet funds which Zcash wallet | That your wallet deposited into Privacy Pools               |
 | Your Zcash balance and history            | The relayer's withdrawal, and the swap's deposit and payout |
 | The swap's details on NEAR                | Amounts on BNB Chain                                        |
-| Which wallet owns a bridge-in note        | Your IP address, to the services your browser talks to      |
+| Which wallet owns a Bring back note       | Your IP address, to the services your browser talks to      |
 
 Read the full [privacy model](/privacy/model) before you move a meaningful amount.
 
@@ -53,5 +53,5 @@ Underpass runs on BNB Chain mainnet and Zcash mainnet. It is new software. The f
 
 <div class="cards">
   <a class="card" href="/docs/how-it-works"><strong>How Underpass works</strong><span class="card-body">The path your funds take, step by step.</span></a>
-  <a class="card" href="/docs/quickstart"><strong>Quickstart</strong><span class="card-body">Your first bridge in a few minutes of clicks.</span></a>
+  <a class="card" href="/docs/quickstart"><strong>Quickstart</strong><span class="card-body">Your first transfer in a few minutes of clicks.</span></a>
 </div>

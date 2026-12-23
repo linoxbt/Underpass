@@ -45,13 +45,13 @@ Anyone can work out the moment a deposit's wait ends: the pool's deposit times a
 
 ## Round amounts
 
-The withdrawal is your deposit less the relayer's fee, so a distinctive amount would pair the two however long you wait. A bridge out takes round amounts only: steps of 0.01 BNB, or whole dollars of USDT. **Max** rounds down to one.
+The withdrawal is your deposit less the relayer's fee, so a distinctive amount would pair the two however long you wait. A Keep in Zcash transfer takes round amounts only: steps of 0.01 BNB, or whole dollars of USDT. **Max** rounds down to one.
 
 ## Leaving early
 
 | Transfer       | Early exit?                                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Bridge out     | Yes, with **Privacy: Fast** on the Bridge card or **Go once the ASP approves** on a waiting transfer. The payout then waits only for the ASP's review. |
+| Keep in Zcash  | Yes, with **Privacy: Fast** on the Bridge card or **Go once the ASP approves** on a waiting transfer. The payout then waits only for the ASP's review. |
 | Bridge-in note | Yes, with **Exit early (smaller crowd)** on the Withdraw page. The [privacy receipt](/privacy/receipt) records how small the crowd was.                |
 
 ## Why not lower it?

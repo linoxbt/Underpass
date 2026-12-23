@@ -8,7 +8,7 @@ Together, these links show which deposit paid which payout: the one thing the br
 
 ## What the proof lists
 
-### Bridge out (BNB → ZEC)
+### Keep in Zcash (BNB → ZEC)
 
 | Step                       | Chain        | Where to check                                     |
 | -------------------------- | ------------ | -------------------------------------------------- |
@@ -20,14 +20,14 @@ Together, these links show which deposit paid which payout: the one thing the br
 
 With the [private-shard hold](/privacy/timing-and-amounts), a second swap, **Private payout swap**, replaces the direct payout.
 
-### Bridge in (ZEC → BNB)
+### Bring back (ZEC → BNB)
 
 | Step                       | Chain        | Where to check                            |
 | -------------------------- | ------------ | ----------------------------------------- |
 | Shielded ZEC payment       | Zcash        | Zcash explorer                            |
 | 1Click swap (confidential) | NEAR Intents | NEAR Intents explorer, by deposit address |
 | Pool deposit               | BNB Chain    | BscScan: from the one-time address        |
-| Private exit               | BNB Chain    | BscScan: sent by the 0xbow relayer        |
+| Withdraw                   | BNB Chain    | BscScan: sent by the 0xbow relayer        |
 
 A stopped transfer adds **Private withdrawal**, **Ragequit** or **Recovery**.
 

@@ -2,7 +2,7 @@
 
 <p class="lead">Every transfer is a state machine. These are its stages, in the words the app uses.</p>
 
-## Bridge out
+## Keep in Zcash
 
 | Stage                            | Meaning                                                         |
 | -------------------------------- | --------------------------------------------------------------- |
@@ -21,7 +21,7 @@
 | Relayer withdrawing              | You stopped the bridge: the BNB is going to a wallet you named. |
 | Withdrawn                        | You stopped the bridge: the BNB is at the wallet you named.     |
 
-## Bridge in
+## Bring back
 
 | Stage                            | Meaning                                                        |
 | -------------------------------- | -------------------------------------------------------------- |
@@ -33,8 +33,8 @@
 | BNB received                     | The BNB is on the one-time address.                            |
 | Depositing into the pool         | The one-time address is depositing into the pool.              |
 | Waiting for ASP review           | The ASP hasn't approved the deposit yet.                       |
-| In the pool                      | The note is ready for a private exit.                          |
-| Relayer withdrawing              | A private exit is with the relayer.                            |
+| In the pool                      | The note is ready for a Withdraw.                              |
+| Relayer withdrawing              | A Withdraw is with the relayer.                                |
 | Withdrawn                        | The exit landed at your chosen address.                        |
 
 ## Side paths

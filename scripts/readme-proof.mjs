@@ -81,7 +81,7 @@ const ROWS = [
   [
     "browser_hold_in_paid",
     "Dec 23",
-    "Paid the same way: ZEC 1Click took for a bridge in (ZEC → BNB), held on NEAR's private shard for a random 2–12 h before it pays 0.02 BNB into the pool",
+    "Paid the same way: ZEC 1Click took for a Bring back transfer (ZEC → BNB), held on NEAR's private shard for a random 2–12 h before it pays 0.02 BNB into the pool",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(HOLD_ZEC))} · ${rec(c.file)}`,
   ],
@@ -102,14 +102,14 @@ const ROWS = [
   [
     "browser_bridge_out_deposit",
     "Dec 23",
-    "A bridge out pressed in the same browser: BNB deposited into Privacy Pools v2 from a throwaway test wallet, still waiting for the ASP",
+    "A Keep in Zcash transfer pressed in the same browser: BNB deposited into Privacy Pools v2 from a throwaway test wallet, still waiting for the ASP",
     () => "0.02 BNB",
     (c) => `${link("BscScan", bsc(BROWSER_DEPOSIT))} · ${rec(c.file)} · ${rec(BROWSER_RUN, "run")}`,
   ],
   [
     "bridge_out_unlinked",
     "Dec 18–22",
-    "A bridge out in the live app: BNB Chain wallet → Privacy Pools v2 → relayed withdrawal → confidential NEAR Intents swap → shielded ZEC. Addresses on its payout path that are the depositing wallet",
+    "A Keep in Zcash transfer in the live app: BNB Chain wallet → Privacy Pools v2 → relayed withdrawal → confidential NEAR Intents swap → shielded ZEC. Addresses on its payout path that are the depositing wallet",
     (c) => `${c.value} of 4`,
     (c) =>
       `${link("deposit", bsc(DEPOSIT))} · ${link("withdrawal", bsc(WITHDRAWAL))} · ${link("forward", bsc(FORWARD))} · ${link("payout", zec(PAYOUT))} · ${rec(c.file)}`,
@@ -291,7 +291,7 @@ const HEADLINE = [
   [
     "bridge_out_unlinked",
     "Dec 18–22",
-    "A bridge out in the live app, BNB Chain → Privacy Pools v2 → confidential NEAR Intents swap → shielded ZEC: addresses on its payout path that are the depositing wallet",
+    "A Keep in Zcash transfer in the live app, BNB Chain → Privacy Pools v2 → confidential NEAR Intents swap → shielded ZEC: addresses on its payout path that are the depositing wallet",
     (c) => `${c.value} of 4`,
     () =>
       `${link("deposit", bsc(DEPOSIT))} · ${link("withdrawal", bsc(WITHDRAWAL))} · ${link("forward", bsc(FORWARD))} · ${link("record", "evidence/runs/bridge-out.json")}`,

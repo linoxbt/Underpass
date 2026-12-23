@@ -24,7 +24,7 @@ Underpass is new and has not had an external audit. Use amounts you can afford t
 | One Web Lock per transfer                                                                          | Two tabs can't send the same step                                |
 | Your own deposits don't count toward the anonymity wait's crowd                                    | Your other bridges can't end the wait on a crowd of one          |
 | Held ZEC counts only when wrapped by 1Click's ZEC minter (`imt:51e8f9…`)                           | A look-alike token credited to the hold account can't be signed  |
-| A bridge out's swap must clear a rate floor set when you started                                   | A much worse rate waits for your OK instead of running           |
+| A Keep in Zcash transfer's swap must clear a rate floor set when you started                       | A much worse rate waits for your OK instead of running           |
 
 ## Site security
 

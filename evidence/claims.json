@@ -128,7 +128,7 @@
       "tracks": ["NEAR Intents"]
     },
     "bridge_out_unlinked": {
-      "text": "A real bridge out in the live app (Dec 18–22): addresses on the payout path that are the deposit wallet",
+      "text": "A real Keep in Zcash transfer in the live app (Dec 18–22): addresses on the payout path that are the deposit wallet",
       "value": 0,
       "unit": "of 4 addresses (relayer, one-time recipient, forward sender, 1Click deposit address)",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
@@ -459,7 +459,7 @@
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
     },
     "browser_hold_in_transparent_inputs": {
-      "text": "Transparent inputs of the held bridge in's ZEC payment from NoirWallet",
+      "text": "Transparent inputs of the held Bring back transfer's ZEC payment from NoirWallet",
       "value": 0,
       "unit": "inputs",
       "file": "evidence/chain/browser-2026-12-23/3-hold-in.json",
@@ -487,7 +487,7 @@
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
     },
     "browser_hold_in_paid": {
-      "text": "ZEC 1Click took for a bridge in held on NEAR's private shard, paid by one NoirWallet approval in a browser on the live site",
+      "text": "ZEC 1Click took for a Bring back transfer held on NEAR's private shard, paid by one NoirWallet approval in a browser on the live site",
       "value": "1329954",
       "unit": "zatoshis (0.01329954 ZEC)",
       "file": "evidence/chain/browser-2026-12-23/3-hold-in.json",
@@ -514,7 +514,7 @@
       "tracks": ["Zcash × NoirWallet"]
     },
     "browser_bridge_out_deposit": {
-      "text": "A bridge out pressed in a browser on the live site: BNB deposited into Privacy Pools v2 from a throwaway test wallet",
+      "text": "A Keep in Zcash transfer pressed in a browser on the live site: BNB deposited into Privacy Pools v2 from a throwaway test wallet",
       "value": "20000000000000000",
       "unit": "wei (0.02 BNB)",
       "file": "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",

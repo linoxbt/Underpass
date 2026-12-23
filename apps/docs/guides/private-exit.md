@@ -1,6 +1,6 @@
 # Withdraw
 
-<p class="lead">Withdraw a bridge-in note from the pool to any BNB address, through a relayer, so nothing ties the address to your Zcash payment.</p>
+<p class="lead">Withdraw a Bring back note from the pool to any BNB address, through a relayer, so nothing ties the address to your Zcash payment.</p>
 
 ## When you can exit
 

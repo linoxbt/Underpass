@@ -8,7 +8,7 @@ After you start a bridge, the bridge card turns into a progress card for that tr
 
 - The **title** shows the amounts, for example _0.02 BNB → ZEC_, with a badge for the current stage.
 - The **timeline** lists every stage. Finished stages are ticked, the current one is highlighted with a live status line underneath, and the ones still to come are dimmed.
-- Any **action** the transfer needs from you appears below the timeline, such as **Send ZEC** for a bridge in.
+- Any **action** the transfer needs from you appears below the timeline, such as **Send ZEC** for a Bring back transfer.
 - **Details →** opens the transfer's own page. **New transfer** takes you back to an empty bridge card.
 
 The page address keeps the transfer (`/app/bridge?t=…`), so a refresh stays on it.

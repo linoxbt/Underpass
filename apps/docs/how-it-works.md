@@ -1,6 +1,6 @@
 # How Underpass works
 
-<p class="lead">A bridge in either direction passes through the Privacy Pools pool on BNB Chain. The pool is what separates the wallet that went in from the wallet that comes out.</p>
+<p class="lead">A transfer in either direction passes through the Privacy Pools pool on BNB Chain. The pool is what separates the wallet that went in from the wallet that comes out.</p>
 
 ## The three pieces
 
@@ -10,7 +10,7 @@
 
 **Zcash's shielded pool** is where ZEC lands on the way out and where it comes from on the way in. Shielded Zcash transactions hide amounts, senders and receivers.
 
-## Bridge out: BNB → shielded ZEC
+## Keep in Zcash: BNB → shielded ZEC
 
 <ol class="steps">
 <li><strong>Deposit.</strong> Your BNB wallet deposits into the Privacy Pools pool. This transaction is public: anyone can see your wallet deposited.</li>
@@ -21,7 +21,7 @@
 <li><strong>Payout.</strong> 1Click pays ZEC straight to your shielded Zcash address. Underpass removes any transparent receiver from your address first, so the ZEC can only land shielded.</li>
 </ol>
 
-## Bridge in: shielded ZEC → BNB
+## Bring back: shielded ZEC → BNB
 
 <ol class="steps">
 <li><strong>Quote.</strong> 1Click quotes ZEC for exactly the BNB to deposit, plus a little gas, paid to a fresh one-time BNB address.</li>
@@ -29,7 +29,7 @@
 <li><strong>Swap.</strong> 1Click swaps the ZEC and sends BNB to the one-time address. This usually takes 5 to 10 minutes.</li>
 <li><strong>Deposit.</strong> The one-time address deposits the BNB into the pool from a one-time pool account. Your own BNB wallet never appears.</li>
 <li><strong>ASP review.</strong> The ASP reviews the deposit, as above.</li>
-<li><strong>Private exit, when you want.</strong> Once the note is approved and the anonymity wait is over, <a href="/docs/guides/private-exit">Private exit</a> has the relayer withdraw it to any address you choose.</li>
+<li><strong>Withdraw, when you want.</strong> Once the note is approved and the anonymity wait is over, <a href="/docs/guides/private-exit">Withdraw</a> has the relayer withdraw it to any address you choose.</li>
 </ol>
 
 ## Where your funds are at each moment

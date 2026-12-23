@@ -22,11 +22,11 @@ The ZEC lands in a private account on NEAR's private shard, owned by a one-time 
 
 Choose one, enter an amount and choose **Spend**. One spend runs at a time.
 
-| Spend         | What happens                                                                                                                                                                                                                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Into the pool | Underpass makes a [pay link](/guides/pay-link) of yours and pays it from the Pocket. The BNB lands on that link's one-time address and becomes a new Privacy Pools note of yours, ready for a [private exit](/guides/private-exit). |
-| To a person   | 1Click pays an exact amount of BNB or USDT to their BNB Chain address. The payment comes from a 1Click solver, not from you.                                                                                                        |
-| To Zcash      | The ZEC you enter goes to a shielded address, yours or someone else's. 1Click's fee comes out of it, so slightly less arrives.                                                                                                      |
+| Spend         | What happens                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Into the pool | Underpass makes a [pay link](/guides/pay-link) of yours and pays it from the Pocket. The BNB lands on that link's one-time address and becomes a new Privacy Pools note of yours, ready for a [Withdraw](/guides/private-exit). |
+| To a person   | 1Click pays an exact amount of BNB or USDT to their BNB Chain address. The payment comes from a 1Click solver, not from you.                                                                                                    |
+| To Zcash      | The ZEC you enter goes to a shielded address, yours or someone else's. 1Click's fee comes out of it, so slightly less arrives.                                                                                                  |
 
 Each spend is one intent signed by the Pocket's key and sent to 1Click, for no more than that spend costs. A spend the Pocket can't cover is refused before anything is signed. A refunded spend goes back into the Pocket and is quoted again.
 
