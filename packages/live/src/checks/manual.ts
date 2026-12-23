@@ -1,10 +1,10 @@
-import type { Probe } from "../types";
+import type { LiveCheck } from "../types";
 
 /**
  * Checks that move real funds. They run with the user, by hand, in the week they are
  * scheduled; these entries keep them in the report so none is forgotten.
  */
-function manual(id: string, question: string, steps: string): Probe {
+function manual(id: string, question: string, steps: string): LiveCheck {
   return {
     id,
     question,
@@ -16,7 +16,7 @@ export const q4DepositFor = manual(
   "q4",
   "Can one wallet pay for a deposit owned by another wallet's pool keys?",
   "Register a keystore for wallet B, then call depositFor from wallet A with 0.02 BNB for B's " +
-    "noteAddressHash. Pass if B's session discovers the note. Runs with phase 6 (by Dec 26).",
+    "noteAddressHash. Pass if B's session discovers the note. Runs with the pool deposit code.",
 );
 
 export const q5AspSolverFunded = manual(

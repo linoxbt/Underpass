@@ -46,7 +46,7 @@ import { bsc } from "viem/chains";
  * `holdPayoutQuote`), the 1Click signature and echo checks, the private-account sign-in, and
  * `checkPayoutIntent` before the release is signed.
  *
- * Usage (from packages/probes):
+ * Usage (from packages/live):
  *   pnpm evidence:near init                 make the one-time key and print its address
  *   pnpm evidence:near run                  fund it first; then this runs every step, and can be
  *                                           re-run to resume after any interruption
@@ -56,7 +56,7 @@ import { bsc } from "viem/chains";
  * never written to the evidence file); ONE_CLICK_API_KEY (confidential quotes need a partner
  * key); EVIDENCE_BSC_RPC (optional).
  *
- * The one-time key is kept in packages/probes/out/ (git-ignored) until the run is done.
+ * The one-time key is kept in packages/live/out/ (git-ignored) until the run is done.
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));

@@ -1,5 +1,5 @@
 import { errorMessage } from "../lib/http";
-import type { Probe } from "../types";
+import type { LiveCheck } from "../types";
 
 const DEFAULT_ENDPOINTS = {
   mainnet: "https://zec.rocks",
@@ -37,14 +37,14 @@ async function browserReachable(endpoint: string) {
   }
 }
 
-export const zcashLightwalletd: Probe = {
+export const zcashLightwalletd: LiveCheck = {
   id: "zcash.lightwalletd",
   question:
     "Can a static web page reach a lightwalletd server (needed for in-browser shielding, open question 7)?",
   async run(ctx) {
     const endpoints = {
-      mainnet: ctx.env.PROBE_LIGHTWALLETD_MAINNET ?? DEFAULT_ENDPOINTS.mainnet,
-      testnet: ctx.env.PROBE_LIGHTWALLETD_TESTNET ?? DEFAULT_ENDPOINTS.testnet,
+      mainnet: ctx.env.LIVE_LIGHTWALLETD_MAINNET ?? DEFAULT_ENDPOINTS.mainnet,
+      testnet: ctx.env.LIVE_LIGHTWALLETD_TESTNET ?? DEFAULT_ENDPOINTS.testnet,
     };
     const mainnet = await browserReachable(endpoints.mainnet);
     const testnet = await browserReachable(endpoints.testnet);
@@ -60,7 +60,7 @@ export const zcashLightwalletd: Probe = {
       status: "fail",
       detail:
         "The endpoints serve native gRPC but send no CORS headers, so a browser can't call them. " +
-        "Phase 8 needs a CORS-enabled gRPC-web endpoint: a public one, or a small proxy we run.",
+        "The Zcash payout needs a CORS-enabled gRPC-web endpoint: a public one, or a small proxy we run.",
       evidence,
     };
   },

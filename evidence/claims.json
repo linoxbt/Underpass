@@ -1,6 +1,6 @@
 {
   "oneSentence": "Underpass moves money between BNB Chain and Zcash without leaving a public link between the wallet it left and the wallet it reached.",
-  "headline": "crowd_at_deposit",
+  "headline": "bridge_out_unlinked",
   "updated": "2026-12-23",
   "claims": {
     "crowd_at_deposit": {
@@ -79,15 +79,150 @@
         "type": "near-txs"
       }
     },
-    "payout_unlinked": {
-      "text": "The test deposit's payout reaches Zcash with no on-chain link to the deposit wallet",
+    "near_status_runs": {
+      "text": "Hourly NEAR Intents status runs of the live site, Dec 21 22:23 to Dec 23 08:23 UTC, failures kept",
+      "value": 37,
+      "unit": "runs (33 all green, 4 with 1Click quoting down)",
+      "file": "evidence/runs/2026-12-23T09-20-32Z-near-health-PARTIAL.json",
+      "command": "curl https://underpass.linoxbt.tech/api/near/health",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "json",
+        "path": "runs"
+      }
+    },
+    "private_shard_up": {
+      "text": "Of those runs, the ones where sign-in and balance read of a private (confidential-intents) account passed, outage included",
+      "value": 37,
+      "unit": "of 37 runs",
+      "file": "evidence/runs/2026-12-23T09-20-32Z-near-health-PARTIAL.json",
+      "command": "curl https://underpass.linoxbt.tech/api/near/health",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "json",
+        "path": "perCheck.private_account.passed"
+      }
+    },
+    "bridge_out_unlinked": {
+      "text": "A real bridge out in the live app (Dec 18\u201322): addresses on the payout path that are the deposit wallet",
+      "value": 0,
+      "unit": "of 4 addresses (relayer, one-time recipient, forward sender, 1Click deposit address)",
+      "file": "evidence/chain/bridge-out/2-withdrawal.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "shared-addresses",
+        "files": [
+          "evidence/chain/bridge-out/1-deposit.json",
+          "evidence/chain/bridge-out/2-withdrawal.json",
+          "evidence/chain/bridge-out/3-forward.json"
+        ]
+      }
+    },
+    "bridge_out_crowd_at_deposit": {
+      "text": "BNB deposits already in the pool when that bridge's 0.02 BNB went in",
+      "value": 111,
+      "unit": "earlier deposits",
+      "file": "evidence/chain/bridge-out/1-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "pool-crowd",
+        "frozen": "evidence/chain/bridge-out/1-deposit.json",
+        "tx": "0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167"
+      }
+    },
+    "bridge_out_deposits_between": {
+      "text": "BNB deposits that entered the pool between that deposit and its withdrawal",
+      "value": 7,
+      "unit": "deposits",
+      "file": "evidence/chain/bridge-out/2-withdrawal.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "pool-between",
+        "after": "evidence/chain/bridge-out/1-deposit.json",
+        "before": "evidence/chain/bridge-out/2-withdrawal.json"
+      }
+    },
+    "bridge_out_candidates": {
+      "text": "BNB deposits made before the withdrawal that hold enough to fund it",
+      "value": 119,
+      "unit": "deposits",
+      "file": "evidence/chain/bridge-out/2-withdrawal.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "pool-candidates",
+        "poolFrom": "evidence/chain/bridge-out/1-deposit.json"
+      }
+    },
+    "bridge_out_same_size": {
+      "text": "Of those, deposits of exactly 0.02 BNB, the same size as the bridged deposit",
+      "value": 40,
+      "unit": "deposits",
+      "file": "evidence/chain/bridge-out/2-withdrawal.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "pool-candidates",
+        "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
+        "exactWei": "20000000000000000"
+      }
+    },
+    "bridge_out_forward": {
+      "text": "BNB the one-time address forwarded into a confidential 1Click swap, 5 seconds after the withdrawal",
+      "value": "19916900000000000",
+      "unit": "wei (0.0199169 BNB)",
+      "file": "evidence/chain/bridge-out/3-forward.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      }
+    },
+    "bridge_out_near": {
+      "text": "NEAR mainnet transactions of that swap that exist and succeeded",
+      "value": 4,
+      "unit": "transactions",
+      "file": "evidence/chain/bridge-out/4-near.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "near-txs"
+      }
+    },
+    "bridge_out_payout": {
+      "text": "Shielded ZEC paid out at the end of that bridge, moved into Zcash's shielded pool",
+      "value": 1427297,
+      "unit": "zatoshis (0.01427297 ZEC)",
+      "file": "evidence/chain/bridge-out/5-zcash.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx"
+      }
+    },
+    "test_deposit_unlinked": {
+      "text": "The throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet",
       "value": null,
       "unit": "",
       "file": "evidence/baseline/sender-candidates.json",
       "command": "pnpm verify",
       "date": null,
       "status": "UNVERIFIED",
-      "why": "the test deposit has not been withdrawn yet"
+      "why": "the test deposit has not been withdrawn yet; its anonymity gate is still waiting"
     },
     "unit_tests": {
       "text": "Unit tests passing (pnpm -r test)",
@@ -113,6 +248,45 @@
       "check": {
         "type": "sha256",
         "target": "evidence/frozen/receipts.json"
+      }
+    },
+    "refusals": {
+      "text": "Bad inputs from a frozen set that the app's own checks refuse before paying, signing or sending (transparent Zcash addresses, tampered 1Click quotes, payout intents, relayer quotes, exit addresses)",
+      "value": 37,
+      "unit": "of 37 refused for the right reason; 8 of 8 good inputs accepted",
+      "file": "evidence/runs/2026-12-23T09-20-14-449Z-refusals-PASS.json",
+      "command": "pnpm refusals",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "json",
+        "path": "total.refusedRight"
+      }
+    },
+    "refusal_set": {
+      "text": "sha256 of the frozen refusal set, two amendments logged inside it",
+      "value": "375240f8ff85c49a57dca24501d166d8d3d60a614fe4030a33f4eebf28b15749",
+      "unit": "sha256",
+      "file": "evidence/frozen/refusals.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "sha256",
+        "target": "evidence/frozen/refusals.json"
+      }
+    },
+    "signature_only": {
+      "text": "Tampered 1Click quotes that get through when the quote signature check is switched off (the rest are also caught by other checks)",
+      "value": 2,
+      "unit": "of 37",
+      "file": "evidence/runs/2026-12-23T09-20-16-232Z-refusals-without-signature-FAIL.json",
+      "command": "pnpm refusals --without-signature",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "json",
+        "path": "total.slippedThrough"
       }
     },
     "early_failures": {

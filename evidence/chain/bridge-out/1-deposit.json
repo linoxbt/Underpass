@@ -1,0 +1,23 @@
+{
+  "what": "Step 1 of a real bridge out made in the Underpass app: 0.02 BNB deposited into Privacy Pools v2 from the project owner's own wallet.",
+  "proves": "The money starts at a known public wallet. Everything after this step has to be checked for a public link back to it.",
+  "chainId": 56,
+  "hash": "0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167",
+  "explorer": "https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167",
+  "block": 140093314,
+  "time": "2026-12-18T15:59:43Z",
+  "status": "success",
+  "from": "0x747df176962e1495355562fe30b65f276f0b8404",
+  "fromRole": "the project owner's own wallet, published with the owner's consent",
+  "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+  "toRole": "Privacy Pools v2 Entrypoint",
+  "valueWei": "20000000000000000",
+  "value": "0.02 BNB",
+  "pool": {
+    "entrypoint": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+    "nativeAsset": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "aspSnapshot": "https://api-v2.0xbow.io/56/public/event-snapshot/payload?entrypoint=0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"
+  },
+  "earlierNativeDeposits": 111,
+  "earlierNativeDepositsHow": "deposits with asset 0xeee\u2026eee and blockNumber < 140093314 in the 0xbow ASP snapshot"
+}

@@ -4,13 +4,14 @@ It's for a freelancer paid in BNB who doesn't want clients to see where the mone
 
 What it did during the contest, all on mainnet:
 
-- A test deposit through the live app joined the Privacy Pools pool on BNB Chain: 0.02 BNB, alongside 116 earlier deposits. https://bscscan.com/tx/0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334
-- The baseline, a direct swap with no pool, traces to 1 wallet. https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276
-- NEAR Intents confidential run: 4 NEAR transactions, all succeeded. https://nearblocks.io/txns/7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz
-- That run paid 0.01040171 ZEC into Zcash's shielded pool. https://blockchair.com/zcash/transaction/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68
-- 1,319 unit tests pass, and 3 failed live runs from day one are kept in the repo. https://github.com/linoxbt/Underpass/tree/main/evidence/runs
+- A real bridge out through the live app: 0.02 BNB went into Privacy Pools on BNB Chain on Dec 18. https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167
+- Four days and 7 other deposits later, the relayer withdrew it to a fresh address. None of the 4 addresses that carried it out is the depositing wallet. https://bscscan.com/tx/0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7
+- It crossed through a confidential NEAR Intents swap (4 NEAR transactions, all succeeded) and arrived as 0.01427297 ZEC in Zcash's shielded pool. https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644
+- 119 earlier deposits could have funded that withdrawal; 40 of them were the same 0.02 BNB. The baseline, a direct swap with no pool, traces to 1 wallet.
+- A frozen set of 37 bad inputs (transparent addresses, tampered quotes, wrong payout intents): all 37 refused. One finding for NEAR: 1Click's quote signature does not cover the confidentiality field; Underpass checks it anyway.
+- 37 hourly NEAR status runs on mainnet, kept with the 4 that caught 1Click's quoting outages.
 
-Simulated: the unit tests, which fake the chain and services, and the fork test, which runs on a local copy of BNB Chain. Not shown yet: the test deposit's payout, which waits for the pool's 24-hour gate.
+Simulated: the unit tests, which fake the chain and services, and the fork test, which runs on a local copy of BNB Chain. Not shown yet: bridge in (ZEC → BNB) with real funds.
 
 Try it (no wallet): https://underpass.linoxbt.tech/app/bridge
 Check it: `pnpm verify`

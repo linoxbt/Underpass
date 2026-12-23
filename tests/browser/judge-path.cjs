@@ -10,7 +10,9 @@ const BASE = process.argv[2] || "https://underpass.linoxbt.tech";
 const claims = JSON.parse(fs.readFileSync(path.join(ROOT, "evidence/claims.json"), "utf8"));
 const headline = claims.claims[claims.headline];
 const RECEIPT =
-  "https://bscscan.com/tx/0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334";
+  "https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167";
+const PAYOUT =
+  "https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644";
 
 const VIEWPORTS = [
   ["desktop", { viewport: { width: 1280, height: 800 } }],
@@ -35,13 +37,21 @@ async function steps(page) {
       .first()
       .waitFor({ state: "visible", timeout: 10000 });
   });
-  await step("click 1: the receipt link points at the mainnet deposit", async () => {
-    const href = await page
-      .getByRole("link", { name: "a 0.02 BNB test deposit" })
-      .first()
-      .getAttribute("href");
-    if (href !== RECEIPT) throw new Error(`receipt link is ${href}`);
-  });
+  await step(
+    "click 1: the receipt links point at the mainnet deposit and the Zcash payout",
+    async () => {
+      const href = await page
+        .getByRole("link", { name: "0.02 BNB went in" })
+        .first()
+        .getAttribute("href");
+      if (href !== RECEIPT) throw new Error(`deposit link is ${href}`);
+      const out = await page
+        .getByRole("link", { name: "shielded ZEC" })
+        .first()
+        .getAttribute("href");
+      if (out !== PAYOUT) throw new Error(`payout link is ${out}`);
+    },
+  );
   await step("click 2: status page shows the live confidential-intents checks", async () => {
     await page.goto(BASE + "/app/status", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page

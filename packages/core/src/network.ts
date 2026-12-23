@@ -104,9 +104,9 @@ const MAINNET: NetworkConfig = {
 };
 
 /**
- * Testnet fills in a service only once a Phase 1 probe confirms it exists. Until then the
+ * Testnet fills in a service only once a live check confirms it exists. Until then the
  * service is `null` and the app disables its steps, rather than calling a guessed address.
- * Phase 1 (Dec 17): the relayer serves no testnet; the SDK's only testnet deployment is
+ * Checked Dec 17, 2026: the relayer serves no testnet; the SDK's only testnet deployment is
  * Ethereum Sepolia, where the ASP publishes no root; 1Click lists no testnet chains.
  */
 const TESTNET: NetworkConfig = {

@@ -26,10 +26,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: bash scripts/check-repo.sh all
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: node scripts/verify.mjs --offline
+      - run: pnpm refusals
       # One build per network: each must compile on its own settings.
       - name: Build (testnet)
         run: pnpm build

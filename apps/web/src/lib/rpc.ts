@@ -7,7 +7,7 @@ const mainnet = network.bsc.id === 56;
 /**
  * JSON-RPC endpoint for one-time addresses, broadcasts and the Privacy Pools SDK. Note
  * discovery reads history from the ASP, so any RPC works; publicnode answered reliably in
- * the Phase 1 probes where viem's default did not.
+ * the first live checks where viem's default did not.
  */
 export const bscRpcUrl =
   env.NEXT_PUBLIC_BSC_RPC_URL ??

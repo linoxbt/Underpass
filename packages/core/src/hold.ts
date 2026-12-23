@@ -4,7 +4,7 @@ import { ONE_CLICK_ASSETS, ZEC_PAYOUT_FEE_ZAT } from "./oneclick";
 import type { PayoutPart } from "./machine";
 
 /**
- * The private-shard hold (Phase 10). Bridge out can stop the swap inside a Confidential
+ * The private-shard hold. Bridge out can stop the swap inside a Confidential
  * Intents account instead of paying Zcash at once, then pay out hours later. The public
  * BSC deposit and the Zcash payout are then far apart in time, which is the pairing NEAR's
  * docs warn about for direct swaps.

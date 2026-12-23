@@ -48,7 +48,7 @@ Every quote is dry and every account is new, so a run moves nothing and carries 
 
 ## A recorded mainnet run
 
-`pnpm evidence:near` in `packages/probes` runs the bridge-out path with real funds, using Underpass's own quote builders and checks:
+`pnpm evidence:near` in `packages/live` runs the bridge-out path with real funds, using Underpass's own quote builders and checks:
 
 1. `init` makes a one-time key. You fund its address with a little BNB.
 2. `run` gets a signed confidential quote into the key's private account, sends the BNB, waits for the swap, signs in and reads the private balance, gets a signed release quote, checks and signs the release intent, and waits for the shielded ZEC.

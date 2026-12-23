@@ -1,9 +1,9 @@
 import { OneClickService } from "@defuse-protocol/one-click-sdk-typescript";
 import { getNetworkConfig } from "@underpass/core";
 import { configureOneClick } from "../lib/oneclick";
-import type { Probe } from "../types";
+import type { LiveCheck } from "../types";
 
-export const testnetOneClick: Probe = {
+export const testnetOneClick: LiveCheck = {
   id: "testnet.oneclick",
   question: "Does NEAR Intents 1Click support any testnet chain?",
   async run(ctx) {

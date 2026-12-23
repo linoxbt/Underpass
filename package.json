@@ -16,8 +16,11 @@
     "test": "pnpm -r test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build",
-    "verify": "node scripts/verify.mjs"
+    "check": "pnpm check:repo && pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && node scripts/verify.mjs --offline && pnpm refusals && pnpm build",
+    "verify": "node scripts/verify.mjs",
+    "refusals": "pnpm --filter @underpass/live refusals",
+    "readme": "node scripts/fill-readme.mjs",
+    "check:repo": "bash scripts/check-repo.sh all"
   },
   "devDependencies": {
     "prettier": "3.10.3",

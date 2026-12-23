@@ -4,13 +4,13 @@
 
 ## Components
 
-| Part    | Where             | What it does                                                                                                                                                                                                       |
-| ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Web app | `apps/web`        | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                                                                                                                                  |
-| Core    | `packages/core`   | Network settings, the transfer state machine, the anonymity gate, 1Click quote bodies. No browser code.                                                                                                            |
-| Push    | `apps/push`       | Netlify Functions: the 1Click relay (`/api/1click`, adds the partner key), the LI.FI quote relay (`/api/lifi`), pool stats (`/api/pool/stats`), and ready notifications (key, subscribe, a tick every 15 minutes). |
-| Probes  | `packages/probes` | Scripts that checked the spec's open questions against the live services.                                                                                                                                          |
-| Docs    | `apps/docs`       | This site.                                                                                                                                                                                                         |
+| Part    | Where           | What it does                                                                                                                                                                                                       |
+| ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web app | `apps/web`      | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                                                                                                                                  |
+| Core    | `packages/core` | Network settings, the transfer state machine, the anonymity gate, 1Click quote bodies. No browser code.                                                                                                            |
+| Push    | `apps/push`     | Netlify Functions: the 1Click relay (`/api/1click`, adds the partner key), the LI.FI quote relay (`/api/lifi`), pool stats (`/api/pool/stats`), and ready notifications (key, subscribe, a tick every 15 minutes). |
+| Live    | `packages/live` | Live checks against BNB Chain, Privacy Pools, NEAR Intents and Zcash.                                                                                                                                              |
+| Docs    | `apps/docs`     | This site.                                                                                                                                                                                                         |
 
 ## How a transfer runs
 

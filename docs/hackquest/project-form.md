@@ -116,7 +116,7 @@ TRACKS
 ```
 Built from scratch during the hackathon, Dec 17–22, 2026 (72 commits).
 
-- Dec 17: spec, monorepo (Next.js, TypeScript, viem, wagmi), and probes that checked every open question against live endpoints: 1Click confidential quotes, shielded Zcash payouts, the Privacy Pools ASP and relayer.
+- Dec 17: monorepo (Next.js, TypeScript, viem, wagmi), and live checks of every open question against the real endpoints: 1Click confidential quotes, shielded Zcash payouts, the Privacy Pools ASP and relayer.
 - Dec 18: the core state machine, tested on every transition (1,000+ unit tests); the Privacy Pools v2 SDK (keystore, deposits, relayed Groth16 withdrawals in a Web Worker, ragequit); 1Click quotes with signature and echo checks; ZIP 316 address handling; the NoirWallet adapter; the anonymity gate; the landing page, app and logo.
 - Dec 19: three audit-and-fix rounds covering stuck funds, crash recovery, CSP, an RPC split and privacy accounting. Added USDT through ppUSDT, withdraw-and-swap, fast mode, the private-shard hold, ZIP-321 QR pay-in, one-step delivery, push notifications, the docs site and the on-chain proof page.
 - Dec 21–22: split release from the private shard; hourly live checks of the confidential path with a Status page; a recorded mainnet confidential-intents run (BNB to the private shard to shielded ZEC); live browser runs on mainnet; a fix for a note-status bug found in a live run.

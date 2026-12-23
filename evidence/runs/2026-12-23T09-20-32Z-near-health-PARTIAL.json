@@ -1,0 +1,1419 @@
+{
+  "what": "The hourly NEAR Intents status runs of the live site (Netlify scheduled function near-health-tick), as served by https://underpass.linoxbt.tech/api/near/health. Every run is kept, failures included.",
+  "capturedAt": "2026-12-23T09:20:32Z",
+  "source": "https://underpass.linoxbt.tech/api/near/health",
+  "runs": 37,
+  "firstRun": "2026-12-21T22:23:08Z",
+  "lastRun": "2026-12-23T08:23:37Z",
+  "allChecksPassed": 33,
+  "withAFailure": 4,
+  "firstFailure": "2026-12-22T10:23:08Z",
+  "perCheck": {
+    "tokens": {
+      "label": "1Click lists BNB and ZEC",
+      "passed": 34,
+      "runs": 37
+    },
+    "hold_quote": {
+      "label": "Signed confidential quote, BNB into a private account",
+      "passed": 33,
+      "runs": 37
+    },
+    "release_quote": {
+      "label": "Signed confidential quote, private ZEC to a shielded address",
+      "passed": 33,
+      "runs": 37
+    },
+    "salt": {
+      "label": "Private-shard nonce salt from intents.near",
+      "passed": 37,
+      "runs": 37
+    },
+    "private_account": {
+      "label": "Sign-in and balance read of a private account",
+      "passed": 37,
+      "runs": 37
+    }
+  },
+  "outage": "4 of 37 runs had a failure. 2026-12-22T10:23:08Z: hold_quote: HTTP 400 Quoting for this pair is not available, release_quote: HTTP 400 Quoting for this pair is not available; 2026-12-23T08:23:07Z: tokens: The operation was aborted due to timeout, hold_quote: HTTP 400 Quoting for this pair is not available, release_quote: HTTP 400 Quoting for this pair is not available; 2026-12-23T08:23:22Z: tokens: The operation was aborted due to timeout, hold_quote: HTTP 400 Quoting for this pair is not available, release_quote: HTTP 400 Quoting for this pair is not available; 2026-12-23T08:23:37Z: tokens: The operation was aborted due to timeout, hold_quote: HTTP 400 Quoting for this pair is not available, release_quote: HTTP 400 Quoting for this pair is not available. In every one the confidential-account checks (salt, ERC-191 sign-in and balance read) passed, so the private shard itself stayed up; what failed was 1Click's quoting and token list.",
+  "raw": {
+    "lastRun": 1798014217337,
+    "checks": [
+      {
+        "id": "tokens",
+        "label": "1Click lists BNB and ZEC",
+        "ok": false,
+        "detail": "The operation was aborted due to timeout",
+        "ms": 15001,
+        "uptime": 0.918918918918919,
+        "runs": 37
+      },
+      {
+        "id": "hold_quote",
+        "label": "Signed confidential quote, BNB into a private account",
+        "ok": false,
+        "detail": "HTTP 400 Quoting for this pair is not available",
+        "ms": 125,
+        "uptime": 0.8918918918918919,
+        "runs": 37
+      },
+      {
+        "id": "release_quote",
+        "label": "Signed confidential quote, private ZEC to a shielded address",
+        "ok": false,
+        "detail": "HTTP 400 Quoting for this pair is not available",
+        "ms": 114,
+        "uptime": 0.8918918918918919,
+        "runs": 37
+      },
+      {
+        "id": "salt",
+        "label": "Private-shard nonce salt from intents.near",
+        "ok": true,
+        "detail": "salt 252812b3",
+        "ms": 3044,
+        "uptime": 1,
+        "runs": 37
+      },
+      {
+        "id": "private_account",
+        "label": "Sign-in and balance read of a private account",
+        "ok": true,
+        "detail": "signed in with ERC-191, balances read (empty, as expected)",
+        "ms": 318,
+        "uptime": 1,
+        "runs": 37
+      }
+    ],
+    "recent": [
+      {
+        "at": 1798014217337,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": false,
+            "ms": 15001,
+            "detail": "The operation was aborted due to timeout"
+          },
+          {
+            "id": "hold_quote",
+            "ok": false,
+            "ms": 125,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "release_quote",
+            "ok": false,
+            "ms": 114,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3044,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 318,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1798014202526,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": false,
+            "ms": 15004,
+            "detail": "The operation was aborted due to timeout"
+          },
+          {
+            "id": "hold_quote",
+            "ok": false,
+            "ms": 150,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "release_quote",
+            "ok": false,
+            "ms": 109,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3174,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 405,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1798014187146,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": false,
+            "ms": 15005,
+            "detail": "The operation was aborted due to timeout"
+          },
+          {
+            "id": "hold_quote",
+            "ok": false,
+            "ms": 150,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "release_quote",
+            "ok": false,
+            "ms": 112,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3140,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 317,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1798010587201,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 408,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 568,
+            "detail": "signed, advanced, out 0.01253989"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 179,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3071,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 300,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1798006987608,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 368,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 574,
+            "detail": "signed, advanced, out 0.01260588"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 218,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3131,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 306,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1798003387575,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 374,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 584,
+            "detail": "signed, advanced, out 0.01265061"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 195,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3094,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 450,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797999790873,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 387,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 631,
+            "detail": "signed, advanced, out 0.0123344"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 170,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3391,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 447,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797996187080,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 399,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 581,
+            "detail": "signed, advanced, out 0.01238594"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 170,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3136,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 384,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797992587452,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 389,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 630,
+            "detail": "signed, advanced, out 0.01214561"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 292,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3129,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 369,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797988988267,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 372,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 552,
+            "detail": "signed, advanced, out 0.01201403"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 196,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3075,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 302,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797985387065,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 383,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 621,
+            "detail": "signed, advanced, out 0.01196225"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 447,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3158,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 311,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797981789227,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 365,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 576,
+            "detail": "signed, advanced, out 0.01147047"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 193,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3168,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 321,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797978187172,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 360,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 587,
+            "detail": "signed, advanced, out 0.01124895"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 233,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3063,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 331,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797974589616,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 360,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 582,
+            "detail": "signed, advanced, out 0.01202583"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 235,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3223,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 519,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797970989153,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 377,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 579,
+            "detail": "signed, advanced, out 0.01302434"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 180,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3094,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 475,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797967387594,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 365,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 635,
+            "detail": "signed, advanced, out 0.0147096"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 178,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3287,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 398,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797963788760,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 358,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 607,
+            "detail": "signed, advanced, out 0.0148177"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 177,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3111,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 451,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797960187612,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 394,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 600,
+            "detail": "signed, advanced, out 0.01456514"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 255,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3224,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 341,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797956592997,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 360,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 562,
+            "detail": "signed, advanced, out 0.01458897"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 196,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3191,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 373,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797952988336,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 365,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 615,
+            "detail": "signed, advanced, out 0.01457037"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 260,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3215,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 380,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797949388921,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 376,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 599,
+            "detail": "signed, advanced, out 0.01444364"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 331,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3155,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 403,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797945787277,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 363,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 597,
+            "detail": "signed, advanced, out 0.01454443"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 201,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3144,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 400,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797942187653,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 345,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 621,
+            "detail": "signed, advanced, out 0.01434025"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 200,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3116,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 352,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797938587088,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 360,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 701,
+            "detail": "signed, advanced, out 0.01436266"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 186,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3151,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 373,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797934988524,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 343,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": false,
+            "ms": 125,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "release_quote",
+            "ok": false,
+            "ms": 112,
+            "detail": "HTTP 400 Quoting for this pair is not available"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3135,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 328,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797931389209,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 358,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 639,
+            "detail": "signed, advanced, out 0.0143261"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 180,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3144,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 383,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797927790687,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 342,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 619,
+            "detail": "signed, advanced, out 0.01458401"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 237,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3144,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 555,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797924187881,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 346,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 579,
+            "detail": "signed, advanced, out 0.01453812"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 212,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3071,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 383,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797920587518,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 354,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 566,
+            "detail": "signed, advanced, out 0.01458743"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 276,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3120,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 359,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797916987945,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 341,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 564,
+            "detail": "signed, advanced, out 0.01455894"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 178,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3064,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 372,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797913390330,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 382,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 566,
+            "detail": "signed, advanced, out 0.01441904"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 206,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3136,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 341,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797909788372,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 375,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 703,
+            "detail": "signed, advanced, out 0.0143102"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 177,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3091,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 319,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797906188584,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 378,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 599,
+            "detail": "signed, advanced, out 0.01448659"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 365,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3182,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 383,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797902587348,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 366,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 671,
+            "detail": "signed, advanced, out 0.0144116"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 216,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3093,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 460,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797898987482,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 359,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 665,
+            "detail": "signed, advanced, out 0.01433369"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 177,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3120,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 284,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797895387357,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 440,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 618,
+            "detail": "signed, advanced, out 0.01426749"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 277,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3128,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 441,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      },
+      {
+        "at": 1797891788137,
+        "checks": [
+          {
+            "id": "tokens",
+            "ok": true,
+            "ms": 359,
+            "detail": "235 tokens, BNB and ZEC listed"
+          },
+          {
+            "id": "hold_quote",
+            "ok": true,
+            "ms": 742,
+            "detail": "signed, advanced, out 0.0142042"
+          },
+          {
+            "id": "release_quote",
+            "ok": true,
+            "ms": 166,
+            "detail": "signed, advanced, out 0.01936"
+          },
+          {
+            "id": "salt",
+            "ok": true,
+            "ms": 3122,
+            "detail": "salt 252812b3"
+          },
+          {
+            "id": "private_account",
+            "ok": true,
+            "ms": 341,
+            "detail": "signed in with ERC-191, balances read (empty, as expected)"
+          }
+        ]
+      }
+    ]
+  },
+  "failingRuns": [
+    {
+      "at": "2026-12-22T10:23:08Z",
+      "failed": [
+        "hold_quote: HTTP 400 Quoting for this pair is not available",
+        "release_quote: HTTP 400 Quoting for this pair is not available"
+      ]
+    },
+    {
+      "at": "2026-12-23T08:23:07Z",
+      "failed": [
+        "tokens: The operation was aborted due to timeout",
+        "hold_quote: HTTP 400 Quoting for this pair is not available",
+        "release_quote: HTTP 400 Quoting for this pair is not available"
+      ]
+    },
+    {
+      "at": "2026-12-23T08:23:22Z",
+      "failed": [
+        "tokens: The operation was aborted due to timeout",
+        "hold_quote: HTTP 400 Quoting for this pair is not available",
+        "release_quote: HTTP 400 Quoting for this pair is not available"
+      ]
+    },
+    {
+      "at": "2026-12-23T08:23:37Z",
+      "failed": [
+        "tokens: The operation was aborted due to timeout",
+        "hold_quote: HTTP 400 Quoting for this pair is not available",
+        "release_quote: HTTP 400 Quoting for this pair is not available"
+      ]
+    }
+  ]
+}

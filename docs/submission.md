@@ -21,7 +21,7 @@ Due on HackQuest by **Jan 15, 2027, 23:59**. Live app: https://underpass.linoxbt
 - [ ] One small bridge in from NoirWallet (about 0.014 ZEC plus fees for a 0.02 BNB note), then one private exit to a fresh address
 - [ ] Fill in the transaction table below from those runs
 - [ ] Ask in the builder Telegram whether one project may enter all three tracks
-- [ ] Re-read fees, the pool minimum and relayer details from live endpoints: `pnpm --filter @underpass/probes probe infra.entrypoint infra.relayer q1`, with `ONE_CLICK_API_KEY` set for `q1`
+- [ ] Re-read fees, the pool minimum and relayer details from live endpoints: `pnpm --filter @underpass/live check infra.entrypoint infra.relayer q1`, with `ONE_CLICK_API_KEY` set for `q1`
 
 ## Transactions from one full flow
 

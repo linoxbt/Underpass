@@ -5,7 +5,7 @@ export type AspState = (typeof ASP_STATES)[number];
 /**
  * Anonymity-set gate: a note is spent only after enough later deposits of the same asset
  * and enough time. Privacy Pools v2 has no fixed denominations, so every later deposit of
- * the asset counts. K = 5 is a value chosen in the spec, not a figure from 0xbow: the BNB
+ * the asset counts. K = 5 is Underpass's own choice, not a figure from 0xbow: the BNB
  * pool took 0.77 deposits a day on Dec 17, 2026, so K = 5 waits about a week (K = 20 would
  * wait about 27 days).
  */

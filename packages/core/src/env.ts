@@ -21,8 +21,8 @@ const optionalText = z.preprocess(blankToUndefined, z.string().trim().min(1).opt
 
 /**
  * Public settings the web app reads at build time. Everything here ships to the browser,
- * so nothing secret belongs in it. The 1Click key is the known exception: see the spec's
- * residual-risk note; Phase 5 decides whether a proxy replaces it.
+ * so nothing secret belongs in it. The 1Click partner key is not here: the Netlify proxy at
+ * /api/1click adds it server-side.
  */
 export const publicEnvSchema = z.object({
   /**
@@ -43,7 +43,7 @@ export const publicEnvSchema = z.object({
   /** Reown (WalletConnect) project id, needed for WalletConnect in RainbowKit and NoirWallet. */
   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: optionalText,
   /**
-   * Offer the private-shard hold on bridge out (Phase 10). Off by default: spending from a
+   * Offer the private-shard hold on bridge out . Off by default: spending from a
    * Confidential Intents account has passed 1Click's API checks but has not paid out with real
    * funds yet. Set `true` to show it as an option.
    */

@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { current, render } from "./readme-proof.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OFFLINE = process.argv.includes("--offline");
@@ -99,6 +100,70 @@ const CHECKS = {
     if (!mine) throw new Error(`deposit ${c.check.tx} is not in the ASP snapshot`);
     return native.filter((d) => Number(d.blockNumber) < Number(mine.blockNumber)).length;
   },
+  // Native BNB deposits that entered the pool strictly between two recorded transactions' blocks.
+  "pool-between": async (c) => {
+    const [a, b] = [readJson(c.check.after), readJson(c.check.before)];
+    const s = await aspSnapshot(a.pool.aspSnapshot);
+    if (s.hasMore) throw new Error("ASP snapshot is paged; this check needs every page");
+    return s.deposits.filter(
+      (d) =>
+        lc(d.asset) === a.pool.nativeAsset &&
+        Number(d.blockNumber) > a.block &&
+        Number(d.blockNumber) < b.block,
+    ).length;
+  },
+  // Native BNB deposits made before a withdrawal that hold at least what it drew from its note,
+  // optionally only those of one exact size. The withdrawal itself must be in the snapshot with
+  // the recorded amounts.
+  "pool-candidates": async (c) => {
+    const pool = readJson(c.check.poolFrom).pool;
+    const w = readJson(c.file);
+    const s = await aspSnapshot(pool.aspSnapshot);
+    if (s.hasMore) throw new Error("ASP snapshot is paged; this check needs every page");
+    const t = s.transacts.find((x) => lc(x.txHash) === lc(w.hash));
+    if (!t) throw new Error(`withdrawal ${w.hash} is not in the ASP snapshot`);
+    if (t.withdrawnValue !== w.withdrawnValueWei || t.relayFee !== w.relayFeeWei)
+      throw new Error(`amounts: snapshot says ${t.withdrawnValue} + ${t.relayFee}`);
+    const drawn = BigInt(t.withdrawnValue);
+    return s.deposits.filter(
+      (d) =>
+        lc(d.asset) === pool.nativeAsset &&
+        Number(d.blockNumber) < w.block &&
+        (c.check.exactWei
+          ? d.depositedValue === c.check.exactWei
+          : BigInt(d.depositedValue) >= drawn),
+    ).length;
+  },
+  // Public links between the deposit wallet and the payout path. Reads the chain: the withdrawal's
+  // sender, the address its receipt pays (the pool's Withdrawn log), and the forward's sender and
+  // receiver. The recipient must have no contract code and no transaction but the forward. Returns
+  // how many of those addresses are the deposit wallet.
+  "shared-addresses": async (c) => {
+    const [dep, wd, fw] = c.check.files.map(readJson);
+    const [wtx, wrc, ftx] = await Promise.all([
+      bsc("eth_getTransactionByHash", [wd.hash]),
+      bsc("eth_getTransactionReceipt", [wd.hash]),
+      bsc("eth_getTransactionByHash", [fw.hash]),
+    ]);
+    if (!wtx || !wrc || !ftx) throw new Error("a transaction was not found");
+    if (wrc.status !== "0x1") throw new Error("the withdrawal reverted");
+    const paid = wrc.logs.some((l) =>
+      l.topics.some((t) => lc(t) === `0x${"0".repeat(24)}${lc(wd.recipient).slice(2)}`),
+    );
+    if (!paid) throw new Error(`no log in the withdrawal pays ${wd.recipient}`);
+    if (lc(ftx.from) !== lc(wd.recipient)) throw new Error("the forward is not from the recipient");
+    const [nonce, code] = await Promise.all([
+      bsc("eth_getTransactionCount", [wd.recipient, "latest"]),
+      bsc("eth_getCode", [wd.recipient, "latest"]),
+    ]);
+    if (code !== "0x") throw new Error("the recipient has contract code");
+    if (parseInt(nonce, 16) !== 1)
+      throw new Error(
+        `the recipient sent ${parseInt(nonce, 16)} transactions, not just the forward`,
+      );
+    const path = [wtx.from, wd.recipient, ftx.from, ftx.to].map(lc);
+    return path.filter((a) => a === lc(dep.from)).length;
+  },
   // How many files in a folder have a given marker in their name (e.g. failed runs, never deleted).
   "glob-count": async (c) =>
     readdirSync(join(ROOT, c.check.pattern)).filter((f) =>
@@ -153,7 +218,17 @@ const CHECKS = {
     return c.value;
   },
 };
-const NETWORK = new Set(["bsc-tx", "direct-sender", "pool-crowd", "http", "near-txs", "zcash-tx"]);
+const NETWORK = new Set([
+  "bsc-tx",
+  "direct-sender",
+  "pool-crowd",
+  "pool-between",
+  "pool-candidates",
+  "shared-addresses",
+  "http",
+  "near-txs",
+  "zcash-tx",
+]);
 
 let pass = 0;
 let fail = 0;
@@ -183,6 +258,16 @@ for (const [key, c] of Object.entries(claims.claims)) {
     console.log(`FAIL  ${key}: ${e.message}`);
     fail++;
   }
+}
+// The README's results block must be exactly what claims.json renders to.
+try {
+  if (current(readFileSync(join(ROOT, "README.md"), "utf8")) !== render(claims))
+    throw new Error("README.md differs from evidence/claims.json (run pnpm readme)");
+  console.log("PASS  readme: results block matches evidence/claims.json");
+  pass++;
+} catch (e) {
+  console.log(`FAIL  readme: ${e.message}`);
+  fail++;
 }
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 process.exit(fail ? 1 : 0);

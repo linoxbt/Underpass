@@ -70,7 +70,7 @@ let lastGood: { etag: string; value: PoolActivity } | undefined;
 
 /**
  * Every pool deposit, from the ASP's public event snapshot. The anonymity gate and the
- * privacy receipt count from this, so no archive RPC is needed (Phase 1 finding). Its tree
+ * privacy receipt count from this, so no archive RPC is needed (checked Dec 17, 2026). Its tree
  * leaves also seed each pool session, so the SDK reads only recent blocks from the chain.
  */
 export function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolActivity> {

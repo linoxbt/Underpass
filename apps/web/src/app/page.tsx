@@ -68,14 +68,23 @@ export default function Landing() {
           <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
             On mainnet:{" "}
             <a
-              href="https://bscscan.com/tx/0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334"
+              href="https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167"
               className="underline decoration-white/25 underline-offset-2 hover:text-white"
               target="_blank"
               rel="noreferrer"
             >
-              a 0.02 BNB test deposit
+              0.02 BNB went in
             </a>{" "}
-            joined <span className="text-white/80">116</span> earlier deposits in the pool.
+            on Dec 18 and came out as{" "}
+            <a
+              href="https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644"
+              className="underline decoration-white/25 underline-offset-2 hover:text-white"
+              target="_blank"
+              rel="noreferrer"
+            >
+              shielded ZEC
+            </a>{" "}
+            on Dec 22. <span className="text-white/80">0</span> addresses link the two ends.
           </p>
           <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
             <Link href="/app/bridge" className="lp-pill">

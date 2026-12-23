@@ -21,11 +21,11 @@ import {
 } from "./machine";
 
 /**
- * The transition tables written out a second time, by hand, as the spec. Every (step, event)
+ * The transition tables written out a second time, by hand, as the reference. Every (step, event)
  * pair is checked against the machine: listed pairs must go where listed, every other pair
  * must throw. A change to the machine that isn't also made here fails this file.
  */
-const OUT_SPEC: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
+const OUT_TABLE: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
   draft: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: { asp_approved: "gated", asp_rejected: "rejected", ragequit_sent: "ragequitting" },
@@ -58,7 +58,7 @@ const OUT_SPEC: Record<OutStep, Partial<Record<OutEvent, OutStep>>> = {
   failed: { swept: "swept" },
 };
 
-const IN_SPEC: Record<InStep, Partial<Record<InEvent, InStep>>> = {
+const IN_TABLE: Record<InStep, Partial<Record<InEvent, InStep>>> = {
   draft: { quote_accepted: "funding" },
   funding: { zec_sent: "swapping", quote_expired: "draft" },
   swapping: { swap_succeeded: "received", swap_to_hold: "holding", swap_refunded: "refunded" },
@@ -128,15 +128,15 @@ const IN_EVENTS: readonly InEvent[] = [
   "swept",
 ];
 
-const id = "t-spec" as TransferId;
+const id = "t-table" as TransferId;
 
 /** Steps reachable from draft by ordinary events (fail and retry aside). */
-function reachable<S extends string>(spec: Record<S, Partial<Record<string, S>>>, from: S) {
+function reachable<S extends string>(table: Record<S, Partial<Record<string, S>>>, from: S) {
   const seen = new Set<S>([from]);
   const queue = [from];
   while (queue.length) {
     const s = queue.shift() as S;
-    for (const n of Object.values(spec[s]) as S[]) {
+    for (const n of Object.values(table[s]) as S[]) {
       if (!seen.has(n)) {
         seen.add(n);
         queue.push(n);
@@ -148,21 +148,21 @@ function reachable<S extends string>(spec: Record<S, Partial<Record<string, S>>>
 
 /** A transfer sitting at `step`, built by the shortest event path from draft. */
 function outAt(step: OutStep): OutTransfer {
-  const path = shortestPath(OUT_SPEC, "draft", step);
+  const path = shortestPath(OUT_TABLE, "draft", step);
   return path.reduce<OutTransfer>(
     (t, e, i) => applyEvent(t, e as OutEvent, 10 + i),
     createTransfer("out", "mainnet", id, 1),
   );
 }
 function inAt(step: InStep): InTransfer {
-  const path = shortestPath(IN_SPEC, "draft", step);
+  const path = shortestPath(IN_TABLE, "draft", step);
   return path.reduce<InTransfer>(
     (t, e, i) => applyEvent(t, e as InEvent, 10 + i),
     createTransfer("in", "mainnet", id, 1),
   );
 }
 function shortestPath<S extends string>(
-  spec: Record<S, Partial<Record<string, S>>>,
+  table: Record<S, Partial<Record<string, S>>>,
   from: S,
   to: S,
 ): string[] {
@@ -172,7 +172,7 @@ function shortestPath<S extends string>(
   while (queue.length) {
     const s = queue.shift() as S;
     if (s === to) break;
-    for (const [e, n] of Object.entries(spec[s]) as [string, S][]) {
+    for (const [e, n] of Object.entries(table[s]) as [string, S][]) {
       if (!seen.has(n)) {
         seen.add(n);
         prev.set(n, [s, e]);
@@ -190,22 +190,22 @@ function shortestPath<S extends string>(
   return path;
 }
 
-type Spec = Record<string, Partial<Record<string, string>>>;
+type Table = Record<string, Partial<Record<string, string>>>;
 type TableCase = {
   dir: "out" | "in";
   steps: readonly string[];
   events: readonly string[];
-  spec: Spec;
+  table: Table;
   terminal: readonly string[];
 };
 const CASES: TableCase[] = [
-  { dir: "out", steps: OUT_STEPS, events: OUT_EVENTS, spec: OUT_SPEC, terminal: OUT_TERMINAL },
-  { dir: "in", steps: IN_STEPS, events: IN_EVENTS, spec: IN_SPEC, terminal: IN_TERMINAL },
+  { dir: "out", steps: OUT_STEPS, events: OUT_EVENTS, table: OUT_TABLE, terminal: OUT_TERMINAL },
+  { dir: "in", steps: IN_STEPS, events: IN_EVENTS, table: IN_TABLE, terminal: IN_TERMINAL },
 ];
 
-describe.each(CASES)("bridge $dir transition table", ({ dir, steps, events, spec, terminal }) => {
-  it("the spec names exactly the machine's steps", () => {
-    expect(Object.keys(spec).sort()).toEqual([...steps].sort());
+describe.each(CASES)("bridge $dir transition table", ({ dir, steps, events, table, terminal }) => {
+  it("the table names exactly the machine's steps", () => {
+    expect(Object.keys(table).sort()).toEqual([...steps].sort());
   });
 
   it("every step has a label", () => {
@@ -214,7 +214,7 @@ describe.each(CASES)("bridge $dir transition table", ({ dir, steps, events, spec
 
   const pairs = steps.flatMap((s) => events.map((e) => [s, e] as const));
   it.each(pairs)("%s + %s", (step, event) => {
-    const expected = spec[step]?.[event];
+    const expected = table[step]?.[event];
     const run = () =>
       dir === "out"
         ? nextStep("out", step as OutStep, event as OutEvent)
@@ -224,21 +224,21 @@ describe.each(CASES)("bridge $dir transition table", ({ dir, steps, events, spec
   });
 
   it("every step is reachable from draft, except failed (reached by fail)", () => {
-    const seen = reachable(spec, "draft");
+    const seen = reachable(table, "draft");
     expect([...steps].filter((s) => !seen.has(s))).toEqual(["failed"]);
   });
 
   it("every non-terminal step can still reach a terminal one (no dead ends)", () => {
     for (const s of steps) {
       if (terminal.includes(s) || s === "failed") continue;
-      const ends = [...reachable(spec, s)].filter((n) => terminal.includes(n));
+      const ends = [...reachable(table, s)].filter((n) => terminal.includes(n));
       expect(ends, `${s} has no way to finish`).not.toHaveLength(0);
     }
   });
 
   it("terminal steps only lead to other terminal steps", () => {
     for (const s of terminal) {
-      for (const n of Object.values(spec[s] ?? {})) expect(terminal).toContain(n);
+      for (const n of Object.values(table[s] ?? {})) expect(terminal).toContain(n);
     }
   });
 });

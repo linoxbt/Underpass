@@ -1,16 +1,17 @@
 {
-  "name": "@underpass/probes",
+  "name": "@underpass/live",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Phase 1 checks: real calls that answer the spec's open questions before code depends on them.",
+  "description": "Live checks against BNB Chain, Privacy Pools, NEAR Intents and Zcash, and the mainnet evidence run.",
   "scripts": {
-    "probe": "NODE_USE_ENV_PROXY=1 tsx src/run.ts",
+    "check": "NODE_USE_ENV_PROXY=1 tsx src/run.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "evidence:near": "NODE_USE_ENV_PROXY=1 tsx src/evidence/near-run.ts"
+    "evidence:near": "NODE_USE_ENV_PROXY=1 tsx src/evidence/near-run.ts",
+    "refusals": "tsx src/refusals.ts"
   },
   "dependencies": {
     "@0xbow/privacy-pools-v2-sdk": "1.1.0",

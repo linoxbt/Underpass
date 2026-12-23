@@ -12,5 +12,5 @@ next-env.d.ts
 .vercel
 .netlify
 # Probe output can hold addresses and quote ids; keep it out of git.
-packages/probes/out/
+packages/live/out/
 .vitepress/cache/

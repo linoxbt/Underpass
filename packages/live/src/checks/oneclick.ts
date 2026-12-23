@@ -16,7 +16,7 @@ import { parseEther } from "viem";
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { ASSETS, QuoteRequest, configureOneClick, dryQuote, summarizeQuote } from "../lib/oneclick";
 import { throwawayEvmAddress, throwawayZcashAddress } from "../lib/throwaway";
-import type { Probe, ProbeContext, ProbeResult } from "../types";
+import type { LiveCheck, LiveCheckContext, LiveCheckResult } from "../types";
 
 /**
  * Without a partner key, 1Click answers confidential quotes with 401 "User authentication is
@@ -25,10 +25,10 @@ import type { Probe, ProbeContext, ProbeResult } from "../types";
  * and rejects the session as "Invalid token". So this is a missing key, not a "no".
  */
 function needsKey(
-  ctx: ProbeContext,
+  ctx: LiveCheckContext,
   evidence: Record<string, unknown>,
   outcomes: QuoteOutcomeLike[],
-): ProbeResult | null {
+): LiveCheckResult | null {
   const authBlocked = outcomes.some((o) => !o.ok && o.status === 401);
   if (!authBlocked || ctx.env.ONE_CLICK_API_KEY) return null;
   return {
@@ -44,7 +44,7 @@ type QuoteOutcomeLike = { ok: true } | { ok: false; status: number | null };
 
 const mainnet = getNetworkConfig("mainnet");
 
-function setup(ctx: ProbeContext): void {
+function setup(ctx: LiveCheckContext): void {
   if (!mainnet.oneClickUrl) throw new Error("mainnet config has no 1Click url");
   configureOneClick(mainnet.oneClickUrl, ctx.env.ONE_CLICK_API_KEY);
   if (!ctx.env.ONE_CLICK_API_KEY)
@@ -53,7 +53,7 @@ function setup(ctx: ProbeContext): void {
 
 const SAMPLE_BNB = parseEther("0.1").toString();
 
-export const q1ConfidentialQuote: Probe = {
+export const q1ConfidentialQuote: LiveCheck = {
   id: "q1",
   question: "Does a confidential quote work for BNB on BSC to ZEC, and back?",
   async run(ctx) {
@@ -107,12 +107,12 @@ export const q1ConfidentialQuote: Probe = {
   },
 };
 
-export const q3ShieldedPayout: Probe = {
+export const q3ShieldedPayout: LiveCheck = {
   id: "q3",
   question: "Can 1Click pay ZEC to a shielded address?",
   async run(ctx) {
     setup(ctx);
-    const given = ctx.env.PROBE_ZEC_UNIFIED_ADDRESS;
+    const given = ctx.env.LIVE_ZEC_UNIFIED_ADDRESS;
     const base = {
       swapType: QuoteRequest.swapType.EXACT_INPUT,
       originAsset: ASSETS.bnb,
@@ -139,7 +139,7 @@ export const q3ShieldedPayout: Probe = {
       : null;
     const evidence = {
       transparentControl: control.ok ? "accepted" : control,
-      unifiedAddressSource: given ? "PROBE_ZEC_UNIFIED_ADDRESS" : "synthetic (invalid checksum)",
+      unifiedAddressSource: given ? "LIVE_ZEC_UNIFIED_ADDRESS" : "synthetic (invalid checksum)",
       unified: shielded.ok ? summarizeQuote(shielded.response) : shielded,
       unifiedAdvanced:
         confidential === null
@@ -180,20 +180,20 @@ export const q3ShieldedPayout: Probe = {
       status: "needs-you",
       detail:
         `The synthetic u1 address was rejected (${shielded.message}). Rerun with ` +
-        "PROBE_ZEC_UNIFIED_ADDRESS set to your NoirWallet shielded address for a real answer; " +
+        "LIVE_ZEC_UNIFIED_ADDRESS set to your NoirWallet shielded address for a real answer; " +
         "a dry quote sends nothing to it.",
       evidence,
     };
   },
 };
 
-export const q6ConfidentialHold: Probe = {
+export const q6ConfidentialHold: LiveCheck = {
   id: "q6",
   question:
     "Can a BSC deposit settle into a Confidential Intents account, and can the browser's one-time EVM key later spend it to Zcash?",
   async run(ctx) {
     setup(ctx);
-    // The app's hold account is the one-time key's own EVM address, so the probe uses one too.
+    // The app's hold account is the one-time key's own EVM address, so the check uses one too.
     const key = privateKeyToAccount(generatePrivateKey());
     const account = confidentialAccountId(key.address);
     const legA = await dryQuote({

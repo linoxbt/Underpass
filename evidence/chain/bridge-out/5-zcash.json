@@ -1,0 +1,10 @@
+{
+  "what": "Step 5: the ZEC payout to the owner's shielded Zcash address.",
+  "proves": "The payout is a Zcash mainnet transaction into the shielded pool. No explorer shows the recipient.",
+  "txid": "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",
+  "explorer": "https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",
+  "block": 3704024,
+  "time": "2026-12-22T15:28:59Z",
+  "shieldedValueDeltaZats": 1427297,
+  "note": "shielded_value_delta is what this transaction moved into the shielded pool. 1Click reports 1415297 zats delivered (amountOut); the 12000-zat difference is inside the shielded part and is not visible on chain."
+}

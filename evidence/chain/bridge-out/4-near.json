@@ -1,0 +1,42 @@
+{
+  "what": "Step 4: the swap on NEAR, as 1Click reported it (nearTxHashes), each checked on NearBlocks.",
+  "proves": "The BNB arrived on NEAR through the Omni bridge and the swap ran as intents on intents.near.",
+  "nearTxs": [
+    {
+      "hash": "4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF",
+      "signer": "omni-relayer.bridge.near",
+      "receiver": "omni.bridge.near",
+      "method": "fin_transfer",
+      "success": true,
+      "what": "BNB arrives on NEAR through the Omni bridge"
+    },
+    {
+      "hash": "u8uzUNv1uk8YKkaFzLYvkQStXPRtQcw2sh5S3nkBxgK",
+      "signer": "intents.near",
+      "receiver": "intents.near",
+      "method": "execute_intents",
+      "success": true,
+      "what": "swap intent"
+    },
+    {
+      "hash": "5f4py3HsT5dqbK4qrTTCFfaD2yNj3c8zao5GtPEVT3ZP",
+      "signer": "intents.near",
+      "receiver": "intents.near",
+      "method": "execute_intents",
+      "success": true,
+      "what": "swap intent"
+    },
+    {
+      "hash": "J6s1gRF2d842tZMZpFpPo5H4TK6exreJJbYbChSxkk6h",
+      "signer": "intents.near",
+      "receiver": "intents.near",
+      "method": "execute_intents",
+      "success": true,
+      "what": "ZEC withdrawal intent"
+    }
+  ],
+  "intentHashes": [
+    "Euu3DMhQYhHoMXhQ1ViJEuoPeUDGQrUnTZjqBaLTdBVg",
+    "EVYwkLW5V1V1bo8Cb58yXqoQtbo3KgbkQfWoaqXFoge1"
+  ]
+}

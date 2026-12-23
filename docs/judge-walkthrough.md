@@ -40,7 +40,7 @@ Changed your mind mid-way? **Don't want to bridge anymore?** returns the deposit
 | USDT as ppUSDT through the router; unwrap on withdrawal with a gas top-up             | `apps/web/src/lib/yield.ts`                                                 | `yield.test.ts`, `flows/out.e2e.test.ts`               |
 | Exit as USDT through withdraw-and-swap                                                | `apps/web/src/lib/withdraw.ts`, `flows/exit.ts`                             | `flows/exit.e2e.test.ts`                               |
 | Anonymity gate (5 later deposits + 24 h, own deposits excluded)                       | `packages/core/src/gate.ts`                                                 | `gate.test.ts`                                         |
-| Every transfer state and recovery path                                                | `packages/core/src/machine.ts`                                              | `machine.test.ts`, `machine.spec.test.ts`              |
+| Every transfer state and recovery path                                                | `packages/core/src/machine.ts`                                              | `machine.test.ts`, `machine.table.test.ts`             |
 | Relayer fee quotes checked before relaying                                            | `packages/core/src/relayer-quote.ts`                                        | `relayer-quote.test.ts`                                |
 | Ready notifications without sending keys or addresses to a server                     | `apps/push/`, `packages/core/src/notify.ts`                                 | `apps/push/src/*.test.ts`, `notify.test.ts`            |
 

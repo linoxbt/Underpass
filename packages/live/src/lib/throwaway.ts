@@ -5,7 +5,7 @@ import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { hexToBytes } from "viem";
 
 /**
- * Throwaway addresses for dry quotes. 1Click validates address formats, so probes need
+ * Throwaway addresses for dry quotes. 1Click validates address formats, so checks need
  * real-looking ones, but nobody should ever send funds to them: every key here is random
  * and discarded on the spot.
  */

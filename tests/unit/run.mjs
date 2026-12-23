@@ -2,7 +2,7 @@
 // Unit gate: runs every package's vitest suite (pnpm -r test) and records the counts in
 // evidence/runs/, pass or fail. The suites live next to the code: packages/core/src/**/*.test.ts
 // (the pure rules: state machine, withdraw gate, split plan, quote and intent checks, codecs),
-// apps/web/src/**/*.test.ts, apps/push/src/**/*.test.ts and packages/probes/src/**/*.test.ts.
+// apps/web/src/**/*.test.ts, apps/push/src/**/*.test.ts and packages/live/src/**/*.test.ts.
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

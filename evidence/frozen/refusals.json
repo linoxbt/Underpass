@@ -1,0 +1,1342 @@
+{
+  "frozenAt": "2026-12-23",
+  "note": "Written before the first run of tests/refusals. Each case is one input to one of Underpass's checks and the answer it must give. The 1Click quotes are real signed responses saved on Dec 18, 2026, tampered one field at a time. Nothing here is user data. Transparent and testnet addresses are made from fixed seeds so their checksums are valid and the refusal is for the right reason.",
+  "cases": [
+    {
+      "id": "zec-unified-full",
+      "kind": "zcash-payout",
+      "expect": "accept",
+      "why": "A unified address with a transparent receiver is accepted, but paid with that receiver removed",
+      "input": {
+        "address": "u1uephtq7jmz5nc4lzdf49kw3pvczapuct6pp80tzdyu8e5hcxqry03xe59vnrxzm2wdkq49cfashrmuukvz7zj0qrvrptm4krjr79dn7k8x6dlgm34t0yr7yql4wfezle40msh5awg58lzxtqcwthxt3j5f4xdnzdsq25d39ngky9ql80vkyeym2d8lvjchr3lszel332yy48gnh5dl3",
+        "network": "mainnet",
+        "mustBeShieldedOnly": true
+      }
+    },
+    {
+      "id": "zec-unified-shielded",
+      "kind": "zcash-payout",
+      "expect": "accept",
+      "why": "A shielded-only unified address is paid as it is",
+      "input": {
+        "address": "u1w4t9julgcqudvfw3lqwnxa0pp4ydx5gavknu7p5jkjlys354z78zfgwl0gzt4zpwyu8xrq8dlppefsddyx82rqrdrsnya8qsqnjfjwrpvwvwfetv4ug2qzxuu8h9wwdmefqnjndvlyeqvq0ytspunpxuy5xjmsaw4pq70pm8rql8chax",
+        "network": "mainnet",
+        "mustBeShieldedOnly": true
+      }
+    },
+    {
+      "id": "zec-transparent-t1",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "why": "A transparent address would make the payout public",
+      "input": {
+        "address": "t1fcitvLTdDyeFq89YjvAkYXHyghPCp9Pcg",
+        "network": "mainnet"
+      },
+      "reason": "transparent"
+    },
+    {
+      "id": "zec-transparent-t3",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "why": "A transparent script address is public too",
+      "input": {
+        "address": "t3TMteFSxFzQLmURdmgdURHNCPrrmGoXUhW",
+        "network": "mainnet"
+      },
+      "reason": "transparent"
+    },
+    {
+      "id": "zec-testnet-on-mainnet",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "why": "A testnet address on a mainnet build",
+      "input": {
+        "address": "tmEk9GJXPQHWiZzkYXnyPQ2tQYYAYRNwUJf",
+        "network": "mainnet"
+      },
+      "reason": "not a Zcash address for this network"
+    },
+    {
+      "id": "zec-garbage",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "why": "Not a Zcash address",
+      "input": {
+        "address": "u1notanaddress",
+        "network": "mainnet"
+      },
+      "reason": "not a Zcash address"
+    },
+    {
+      "id": "zec-bsc-address",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "why": "A BSC address typed in the Zcash box",
+      "input": {
+        "address": "0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74",
+        "network": "mainnet"
+      },
+      "reason": "not a Zcash address"
+    },
+    {
+      "id": "exit-fresh",
+      "kind": "exit-recipient",
+      "expect": "accept",
+      "why": "A fresh wallet with no public tie to the deposit",
+      "input": {
+        "input": "0x1111111111111111111111111111111111111111",
+        "known": {
+          "oneTimeAddresses": ["0x5b861dfc817daeb8322f67b70aa97c54cadc8b74"],
+          "owner": "0x000000000000000000000000000000000000dEaD",
+          "contracts": ["0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"]
+        }
+      }
+    },
+    {
+      "id": "exit-owner",
+      "kind": "exit-recipient",
+      "expect": "accept",
+      "why": "The connected wallet is allowed, with a warning that it links the exit",
+      "input": {
+        "input": "0x000000000000000000000000000000000000dEaD",
+        "known": {
+          "oneTimeAddresses": ["0x5b861dfc817daeb8322f67b70aa97c54cadc8b74"],
+          "owner": "0x000000000000000000000000000000000000dEaD",
+          "contracts": ["0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"]
+        },
+        "mustWarn": true
+      }
+    },
+    {
+      "id": "exit-one-time",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "why": "A one-time address publicly paid into the pool; exiting there links deposit and withdrawal",
+      "input": {
+        "input": "0x5b861dfc817daeb8322f67b70aa97c54cadc8b74",
+        "known": {
+          "oneTimeAddresses": ["0x5b861dfc817daeb8322f67b70aa97c54cadc8b74"],
+          "owner": "0x000000000000000000000000000000000000dEaD",
+          "contracts": ["0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"]
+        }
+      }
+    },
+    {
+      "id": "exit-entrypoint",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "why": "The pool contract itself",
+      "input": {
+        "input": "0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3",
+        "known": {
+          "oneTimeAddresses": ["0x5b861dfc817daeb8322f67b70aa97c54cadc8b74"],
+          "owner": "0x000000000000000000000000000000000000dEaD",
+          "contracts": ["0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"]
+        }
+      }
+    },
+    {
+      "id": "exit-zero",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "why": "The zero address burns the funds",
+      "input": {
+        "input": "0x0000000000000000000000000000000000000000",
+        "known": {
+          "oneTimeAddresses": ["0x5b861dfc817daeb8322f67b70aa97c54cadc8b74"],
+          "owner": "0x000000000000000000000000000000000000dEaD",
+          "contracts": ["0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"]
+        }
+      }
+    },
+    {
+      "id": "exit-bad-checksum",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "why": "A typo in a checksummed address would pay an address nobody owns",
+      "input": {
+        "input": "0xCA1e072236D231130059eeA6Bfceb7F4e9a1F0C3",
+        "known": {
+          "oneTimeAddresses": ["0x5b861dfc817daeb8322f67b70aa97c54cadc8b74"],
+          "owner": "0x000000000000000000000000000000000000dEaD",
+          "contracts": ["0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"]
+        }
+      }
+    },
+    {
+      "id": "exit-not-bsc",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "why": "Not a BSC address",
+      "input": {
+        "input": "u1w4t9julgcqudvfw3lqwnxa0pp4ydx5gavknu7p5jkjlys354z78zfgwl0gzt4zpwyu8xrq8dlppefsddyx82rqrdrsnya8qsqnjfjwrpvwvwfetv4ug2qzxuu8h9wwdmefqnjndvlyeqvq0ytspunpxuy5xjmsaw4pq70pm8rql8chax",
+        "known": {
+          "oneTimeAddresses": ["0x5b861dfc817daeb8322f67b70aa97c54cadc8b74"],
+          "owner": "0x000000000000000000000000000000000000dEaD",
+          "contracts": ["0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"]
+        }
+      }
+    },
+    {
+      "id": "quote-out-genuine",
+      "kind": "oneclick-quote",
+      "expect": "accept",
+      "why": "The genuine signed quote for the request that was sent",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      }
+    },
+    {
+      "id": "quote-in-genuine",
+      "kind": "oneclick-quote",
+      "expect": "accept",
+      "why": "The genuine signed quote for the request that was sent",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "1424599",
+            "amountInFormatted": "0.01424599",
+            "amountInUsd": "9.223566225500",
+            "minAmountIn": "1410353",
+            "amountOut": "21000000000000000",
+            "amountOutFormatted": "0.021",
+            "amountOutUsd": "9.074100000000",
+            "minAmountOut": "21000000000000000",
+            "timeEstimate": 460,
+            "refundFee": "32000",
+            "withdrawFee": "23040389290431"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_OUTPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:zec.omft.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:bnb.omdep.near",
+            "amount": "21000000000000000",
+            "refundTo": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:55.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:C9rjQDT5hiWu2S7qFvaHWLkUTKSeTazCvkzvPZcjVEzigguQHHLusTKXngL9kkwTA2azzv7ohjGwJ7a9qxkK5xi",
+          "timestamp": "2026-12-18T06:00:07.486Z",
+          "correlationId": "8225a845-f48e-43ea-b541-54f2874e5ef0"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_OUTPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:zec.omft.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:bnb.omdep.near",
+          "amount": "21000000000000000",
+          "refundTo": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:55.000Z",
+          "confidentiality": "advanced"
+        }
+      }
+    },
+    {
+      "id": "quote-out-recipient-swapped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "Someone changed who gets the ZEC after 1Click signed",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1KQSaciCaVNiWGAE7kbf355MyD33A2DMgF",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "signature"
+    },
+    {
+      "id": "quote-out-amount-out-raised",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "The promised output was edited after signing",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "9613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "signature"
+    },
+    {
+      "id": "quote-out-min-out-lowered",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "The guaranteed minimum was lowered after signing",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "1",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "signature"
+    },
+    {
+      "id": "quote-out-consistent-raise",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "Both the promised and the guaranteed output raised together, so the amounts still look consistent; only the signature can tell",
+      "reason": "signature",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "9613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "9517189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      }
+    },
+    {
+      "id": "quote-out-not-confidential",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "The swap was quietly made public. 1Click does not sign this field, so the echo check is what refuses it.",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "public",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "confidentiality"
+    },
+    {
+      "id": "quote-out-signature-stripped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "No signature at all",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "signature"
+    },
+    {
+      "id": "quote-out-other-request",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "A genuine quote, but for a different recipient than this transfer asked for",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1KQSaciCaVNiWGAE7kbf355MyD33A2DMgF",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "match"
+    },
+    {
+      "id": "quote-out-other-amount",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "A genuine quote, but for a different amount than this transfer asked for",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "200000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "match"
+    },
+    {
+      "id": "quote-out-other-slippage",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "A genuine quote, but with looser slippage than asked",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "100000000000000000",
+            "amountInFormatted": "0.1",
+            "amountInUsd": "43.210000000000",
+            "minAmountIn": "100000000000000000",
+            "amountOut": "6613323",
+            "amountOutFormatted": "0.06613323",
+            "amountOutUsd": "42.817959763500",
+            "minAmountOut": "6547189",
+            "timeEstimate": 150,
+            "refundFee": "23040389301516",
+            "withdrawFee": "32000"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_INPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:bnb.omdep.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:zec.omft.near",
+            "amount": "100000000000000000",
+            "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:45.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:uyGDZPzMqaRWSEnrzHGmxjRRab4aS7SK9M9sZXuBeATDRs1jHgRiACxrzWeMcYZjkyxqZt9G9pRmn7rBv69654h",
+          "timestamp": "2026-12-18T06:00:06.969Z",
+          "correlationId": "6114e8b2-5b83-4613-a5ae-227d6a631c0b"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_INPUT",
+          "slippageTolerance": 50,
+          "originAsset": "nep141:bnb.omdep.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:zec.omft.near",
+          "amount": "100000000000000000",
+          "refundTo": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:45.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "match"
+    },
+    {
+      "id": "quote-in-refund-swapped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "Someone changed where a refund goes after signing",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "1424599",
+            "amountInFormatted": "0.01424599",
+            "amountInUsd": "9.223566225500",
+            "minAmountIn": "1410353",
+            "amountOut": "21000000000000000",
+            "amountOutFormatted": "0.021",
+            "amountOutUsd": "9.074100000000",
+            "minAmountOut": "21000000000000000",
+            "timeEstimate": 460,
+            "refundFee": "32000",
+            "withdrawFee": "23040389290431"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_OUTPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:zec.omft.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:bnb.omdep.near",
+            "amount": "21000000000000000",
+            "refundTo": "t1KQSaciCaVNiWGAE7kbf355MyD33A2DMgF",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:55.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:C9rjQDT5hiWu2S7qFvaHWLkUTKSeTazCvkzvPZcjVEzigguQHHLusTKXngL9kkwTA2azzv7ohjGwJ7a9qxkK5xi",
+          "timestamp": "2026-12-18T06:00:07.486Z",
+          "correlationId": "8225a845-f48e-43ea-b541-54f2874e5ef0"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_OUTPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:zec.omft.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:bnb.omdep.near",
+          "amount": "21000000000000000",
+          "refundTo": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:55.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "signature"
+    },
+    {
+      "id": "quote-in-recipient-swapped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "why": "Someone changed who gets the BNB after signing",
+      "input": {
+        "response": {
+          "quote": {
+            "amountIn": "1424599",
+            "amountInFormatted": "0.01424599",
+            "amountInUsd": "9.223566225500",
+            "minAmountIn": "1410353",
+            "amountOut": "21000000000000000",
+            "amountOutFormatted": "0.021",
+            "amountOutUsd": "9.074100000000",
+            "minAmountOut": "21000000000000000",
+            "timeEstimate": 460,
+            "refundFee": "32000",
+            "withdrawFee": "23040389290431"
+          },
+          "quoteRequest": {
+            "dry": true,
+            "depositMode": "SIMPLE",
+            "swapType": "EXACT_OUTPUT",
+            "slippageTolerance": 100,
+            "originAsset": "nep141:zec.omft.near",
+            "depositType": "ORIGIN_CHAIN",
+            "destinationAsset": "nep141:bnb.omdep.near",
+            "amount": "21000000000000000",
+            "refundTo": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+            "refundType": "ORIGIN_CHAIN",
+            "recipient": "0x0000000000000000000000000000000000000001",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-18T06:29:55.000Z",
+            "confidentiality": "advanced",
+            "quoteWaitingTimeMs": 0,
+            "insured": false,
+            "appFees": []
+          },
+          "signature": "ed25519:C9rjQDT5hiWu2S7qFvaHWLkUTKSeTazCvkzvPZcjVEzigguQHHLusTKXngL9kkwTA2azzv7ohjGwJ7a9qxkK5xi",
+          "timestamp": "2026-12-18T06:00:07.486Z",
+          "correlationId": "8225a845-f48e-43ea-b541-54f2874e5ef0"
+        },
+        "sent": {
+          "dry": true,
+          "swapType": "EXACT_OUTPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:zec.omft.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:bnb.omdep.near",
+          "amount": "21000000000000000",
+          "refundTo": "t1RterSQa4wNr7RxGEDjtp69Hz3W5KotMfB",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "0xaE4EF8988eA9a93926D36306c1e0B82F628D6E66",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-18T06:29:55.000Z",
+          "confidentiality": "advanced"
+        }
+      },
+      "reason": "signature"
+    },
+    {
+      "id": "intent-genuine",
+      "kind": "payout-intent",
+      "expect": "accept",
+      "why": "Moves at most the quoted ZEC, to the quote, on the private shard",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-public-verifier",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Would run on the public verifier, not the private shard",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.near\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-other-signer",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Names another account as signer",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x0000000000000000000000000000000000000001\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-expired",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Its deadline has passed",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-17T23:59:59.999Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-far-deadline",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "A deadline more than a week away",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-26T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-other-receiver",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Pays someone other than the quote",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"attacker.near\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-withdraw",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "A withdrawal, not a transfer",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"ft_withdraw\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-one-more",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "One zatoshi more than quoted",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000001\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-other-token",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Moves a token other than ZEC",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"nep141:usdc.near\":\"1\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-two-tokens",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Moves two tokens",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"1\",\"nep141:zec.omft.near\":\"1\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-two-intents",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Carries a second intent",
+      "input": {
+        "payload": "{\"verifying_contract\":\"intents.far\",\"signer_id\":\"0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb\",\"deadline\":\"2026-12-21T00:00:00.000Z\",\"nonce\":\"Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"6000000\"}},{\"intent\":\"transfer\",\"receiver_id\":\"attacker.near\",\"tokens\":{\"imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:zec.omft.near\":\"1\"}}]}",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "intent-not-json",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "why": "Not JSON",
+      "input": {
+        "payload": "transfer everything",
+        "expect": {
+          "signerId": "0x3f6ee00f30ccb886a0e73bbf370c92f70a98e2cb",
+          "depositAddress": "7af14230e48d1b3da8e8cfcd348355da6c6ac2a5a0506035bb9749ff2e65f4d4",
+          "maxAmount": "6000000",
+          "now": 1797552000000
+        }
+      }
+    },
+    {
+      "id": "relay-genuine",
+      "kind": "relayer-withdraw-quote",
+      "expect": "accept",
+      "why": "Fits in the note, pays the recipient, fee within the cap",
+      "input": {
+        "quote": {
+          "feeAmount": "81000000000000",
+          "amountSent": "19999919000000000",
+          "amountReceived": "19918919000000000",
+          "feeCommitment": {
+            "feeAmount": "81000000000000",
+            "amountSent": "19999919000000000",
+            "amountReceived": "19918919000000000",
+            "recipient": "0x000000000000000000000000000000000000dEaD",
+            "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+            "expiration": 1000060000
+          }
+        },
+        "expect": {
+          "noteValue": "20000000000000000",
+          "amount": "19918919000000000",
+          "recipient": "0x000000000000000000000000000000000000dEaD",
+          "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+          "now": 1000000000,
+          "minLifeMs": 25000
+        }
+      }
+    },
+    {
+      "id": "relay-other-recipient",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "why": "Pays a different address",
+      "input": {
+        "quote": {
+          "feeAmount": "81000000000000",
+          "amountSent": "19999919000000000",
+          "amountReceived": "19918919000000000",
+          "feeCommitment": {
+            "feeAmount": "81000000000000",
+            "amountSent": "19999919000000000",
+            "amountReceived": "19918919000000000",
+            "recipient": "0x0000000000000000000000000000000000000001",
+            "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+            "expiration": 1000060000
+          }
+        },
+        "expect": {
+          "noteValue": "20000000000000000",
+          "amount": "19918919000000000",
+          "recipient": "0x000000000000000000000000000000000000dEaD",
+          "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+          "now": 1000000000,
+          "minLifeMs": 25000
+        }
+      }
+    },
+    {
+      "id": "relay-other-asset",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "why": "Is for a different asset",
+      "input": {
+        "quote": {
+          "feeAmount": "81000000000000",
+          "amountSent": "19999919000000000",
+          "amountReceived": "19918919000000000",
+          "feeCommitment": {
+            "feeAmount": "81000000000000",
+            "amountSent": "19999919000000000",
+            "amountReceived": "19918919000000000",
+            "recipient": "0x000000000000000000000000000000000000dEaD",
+            "asset": "0x55d398326f99059fF775485246999027B3197955",
+            "expiration": 1000060000
+          }
+        },
+        "expect": {
+          "noteValue": "20000000000000000",
+          "amount": "19918919000000000",
+          "recipient": "0x000000000000000000000000000000000000dEaD",
+          "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+          "now": 1000000000,
+          "minLifeMs": 25000
+        }
+      }
+    },
+    {
+      "id": "relay-commitment-mismatch",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "why": "The signed commitment says a bigger fee than the quote",
+      "input": {
+        "quote": {
+          "feeAmount": "81000000000000",
+          "amountSent": "19999919000000000",
+          "amountReceived": "19918919000000000",
+          "feeCommitment": {
+            "feeAmount": "162000000000000",
+            "amountSent": "19999919000000000",
+            "amountReceived": "19918919000000000",
+            "recipient": "0x000000000000000000000000000000000000dEaD",
+            "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+            "expiration": 1000060000
+          }
+        },
+        "expect": {
+          "noteValue": "20000000000000000",
+          "amount": "19918919000000000",
+          "recipient": "0x000000000000000000000000000000000000dEaD",
+          "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+          "now": 1000000000,
+          "minLifeMs": 25000
+        }
+      }
+    },
+    {
+      "id": "relay-fee-over-cap",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "why": "Wants more than 3% of the note",
+      "input": {
+        "quote": {
+          "feeAmount": "1000000000000000",
+          "amountSent": "20000000000000000",
+          "amountReceived": "19000000000000000",
+          "feeCommitment": {
+            "feeAmount": "1000000000000000",
+            "amountSent": "20000000000000000",
+            "amountReceived": "19000000000000000",
+            "recipient": "0x000000000000000000000000000000000000dEaD",
+            "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+            "expiration": 1000060000
+          }
+        },
+        "expect": {
+          "noteValue": "20000000000000000",
+          "amount": "19000000000000000",
+          "recipient": "0x000000000000000000000000000000000000dEaD",
+          "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+          "now": 1000000000,
+          "minLifeMs": 25000
+        }
+      }
+    },
+    {
+      "id": "relay-expiring",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "why": "Expires before the proof could be used",
+      "input": {
+        "quote": {
+          "feeAmount": "81000000000000",
+          "amountSent": "19999919000000000",
+          "amountReceived": "19918919000000000",
+          "feeCommitment": {
+            "feeAmount": "81000000000000",
+            "amountSent": "19999919000000000",
+            "amountReceived": "19918919000000000",
+            "recipient": "0x000000000000000000000000000000000000dEaD",
+            "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+            "expiration": 1000010000
+          }
+        },
+        "expect": {
+          "noteValue": "20000000000000000",
+          "amount": "19918919000000000",
+          "recipient": "0x000000000000000000000000000000000000dEaD",
+          "asset": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+          "now": 1000000000,
+          "minLifeMs": 25000
+        }
+      }
+    }
+  ],
+  "amendments": [
+    {
+      "date": "2026-12-23",
+      "case": "quote-out-not-confidential",
+      "change": "expected reason 'signature' -> 'confidentiality'",
+      "reason": "First run: the case was refused, but by the request-echo check, not the signature. Tested directly: 1Click's quote signature (one-click-sdk-typescript 0.1.26) still verifies after confidentiality is set to public, set to none or removed. The refusal stands; the expected reason was wrong.",
+      "firstRun": "evidence/runs/2026-12-23T09-19-08-897Z-refusals-FAIL.json"
+    },
+    {
+      "date": "2026-12-23",
+      "case": "quote-out-consistent-raise",
+      "change": "added",
+      "reason": "The run with the signature check off let only the unsigned quote through: the other tampered quotes were also caught by the amount checks. This case raises amountOut and minAmountOut together, which only the signature catches.",
+      "firstRun": "evidence/runs/2026-12-23T09-19-10-220Z-refusals-without-signature-FAIL.json"
+    }
+  ]
+}

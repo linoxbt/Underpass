@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Repository hygiene. Runs as a git hook and by hand:
+#   scripts/check-repo.sh pre-commit        staged files (names, secrets, wording) and the committer
+#   scripts/check-repo.sh commit-msg FILE   the commit message
+#   scripts/check-repo.sh all               every tracked file and every commit in history
+#   scripts/check-repo.sh install           point .git/hooks at this script
+# Exits 1 on the first rule broken, naming the file and line.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+NAME="linoxbt"
+EMAIL="97504279+linoxbt@users.noreply.github.com"
+fail() { echo "check-repo: $*" >&2; exit 1; }
+
+# Files that hold notes to self rather than product.
+BANNED_NAMES='(^|/)(SPEC|HANDOFF|NOTES|STATUS|PROBES|AUDIT|QUESTIONS|DECISIONS|TODO)[^/]*$'
+# Words that describe the process instead of the product, and empty praise. "gate" and
+# "unlock" are product terms here (the anonymity gate, unlocking the vault) and stay allowed.
+BANNED_WORDS='\b(spec|specs|milestone|milestones|phase [0-9]+|probe|probes|handoff|seamless|seamlessly|leverage|empower|cutting-edge|revolutionary|game-changing|robust|next-generation|tax-free|risk-free)\b'
+ATTRIBUTION='Co-authored-by|Generated with|Claude|Anthropic|🤖'
+# In commit messages, any case: trailers and session links as well as names.
+ATTRIBUTION_MSG='co-authored-by|generated with|claude|anthropic|🤖'
+# Private keys, API tokens, JWTs (the 1Click key is one) and the owner's Zcash addresses.
+SECRETS='-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}|PRIVATE_KEY *= *0x[0-9a-fA-F]{64}|u1pgchqq|u1zj0jg'
+# Prose and code the words rule reads. Run records and the lockfile are data, not prose.
+WORDS_IN='\.(md|ts|tsx|mts|mjs|cjs|vue)$'
+SKIP='^(pnpm-lock\.yaml|evidence/runs/|scripts/check-repo\.sh$)'
+
+check_files() {
+  local files=("$@") f
+  for f in "${files[@]}"; do
+    [[ -f "$f" ]] || continue
+    [[ "$f" =~ $SKIP ]] && continue
+    if [[ "$f" =~ $BANNED_NAMES ]]; then fail "$f: file name looks like a working note"; fi
+    if [[ "$(basename "$f")" =~ ^\.env ]] && [[ "$(basename "$f")" != ".env.example" ]]; then
+      fail "$f: .env files stay out of git"
+    fi
+    if grep -n -I -E -- "$SECRETS" "$f" >/dev/null 2>&1; then
+      fail "$f:$(grep -n -I -E -- "$SECRETS" "$f" | head -1 | cut -d: -f1): looks like a secret or a private address"
+    fi
+    if grep -n -I -E -- "$ATTRIBUTION" "$f" >/dev/null 2>&1; then
+      fail "$f:$(grep -n -I -E -- "$ATTRIBUTION" "$f" | head -1 | cut -d: -f1): attribution text"
+    fi
+    if [[ "$f" =~ $WORDS_IN ]] && [[ ! "$f" =~ \.test\.ts$ ]]; then
+      local hit
+      hit=$(grep -n -I -i -o -P -- "$BANNED_WORDS" "$f" | head -1 || true)
+      [[ -n "$hit" ]] && fail "$f:${hit%%:*}: \"${hit#*:}\" describes the process or is empty praise"
+    fi
+  done
+  return 0
+}
+
+check_identity() {
+  local who
+  who=$(git var GIT_AUTHOR_IDENT | sed 's/ [0-9]* [-+][0-9]*$//')
+  [[ "$who" == "$NAME <$EMAIL>" ]] || fail "author is $who, not $NAME <$EMAIL>"
+  who=$(git var GIT_COMMITTER_IDENT | sed 's/ [0-9]* [-+][0-9]*$//')
+  [[ "$who" == "$NAME <$EMAIL>" ]] || fail "committer is $who, not $NAME <$EMAIL>"
+}
+
+case "${1:-all}" in
+  pre-commit)
+    check_identity
+    mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACMR)
+    check_files "${staged[@]}"
+    ;;
+  commit-msg)
+    msg="${2:?commit-msg needs the message file}"
+    check_identity
+    if grep -v '^#' "$msg" | grep -i -E -- "$ATTRIBUTION_MSG" >/dev/null; then fail "commit message has attribution text"; fi
+    if grep -v '^#' "$msg" | grep -i -P -- "$BANNED_WORDS" >/dev/null; then
+      fail "commit message describes the process; say what the product does"
+    fi
+    ;;
+  all)
+    mapfile -t tracked < <(git ls-files)
+    check_files "${tracked[@]}"
+    # Every commit is the owner's: made locally as linoxbt, or on github.com under the same email.
+    bad=$(git log --format='%h %ae %ce' | awk -v e="$EMAIL" '$2 != e || ($3 != e && $3 != "noreply@github.com")' | head -1)
+    [[ -z "$bad" ]] || fail "commit $bad is not the owner's"
+    if git log --format=%B | grep -i -E -- "$ATTRIBUTION_MSG" >/dev/null; then fail "a commit message has attribution text"; fi
+    echo "check-repo: ${#tracked[@]} files and $(git rev-list --count HEAD) commits clean"
+    ;;
+  install)
+    for h in pre-commit commit-msg; do
+      printf '#!/usr/bin/env bash\nexec "$(git rev-parse --show-toplevel)/scripts/check-repo.sh" %s "$@"\n' "$h" > ".git/hooks/$h"
+      chmod +x ".git/hooks/$h"
+    done
+    echo "check-repo: hooks installed"
+    ;;
+  *) fail "unknown mode ${1}" ;;
+esac

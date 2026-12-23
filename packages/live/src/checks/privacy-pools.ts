@@ -3,7 +3,7 @@ import { getNetworkConfig } from "@underpass/core";
 import { createPublicClient, formatEther, http, type Address, type Chain } from "viem";
 import { sepolia } from "viem/chains";
 import { errorMessage, getJson } from "../lib/http";
-import type { Probe, ProbeContext } from "../types";
+import type { LiveCheck, LiveCheckContext } from "../types";
 
 /**
  * `Entrypoint.assets` fragment, copied from the SDK's ENTRYPOINT_ABI. SDK 1.1.0 declares that
@@ -34,17 +34,17 @@ const mainnet = getNetworkConfig("mainnet");
 const pools = mainnet.privacyPools;
 if (!pools) throw new Error("mainnet config has no Privacy Pools deployment");
 
-/** viem's default thirdweb RPCs stalled from the probe host; publicnode answered reliably. */
+/** viem's default thirdweb RPCs stalled from the check host; publicnode answered reliably. */
 const DEFAULT_RPC = {
   bsc: "https://bsc-rpc.publicnode.com",
   sepolia: "https://ethereum-sepolia-rpc.publicnode.com",
 } as const;
 
-function bscRpc(ctx: ProbeContext): string {
-  return ctx.env.PROBE_BSC_RPC_URL ?? DEFAULT_RPC.bsc;
+function bscRpc(ctx: LiveCheckContext): string {
+  return ctx.env.LIVE_BSC_RPC_URL ?? DEFAULT_RPC.bsc;
 }
 
-function bscClient(ctx: ProbeContext) {
+function bscClient(ctx: LiveCheckContext) {
   return createPublicClient({
     chain: mainnet.bsc,
     transport: http(bscRpc(ctx), { timeout: 20_000, retryCount: 1 }),
@@ -75,7 +75,7 @@ type RelayerDetails = {
   }[];
 };
 
-export const q2Sdk: Probe = {
+export const q2Sdk: LiveCheck = {
   id: "q2",
   question: "Can you get the Privacy Pools v2 SDK this week?",
   async run() {
@@ -95,7 +95,7 @@ export const q2Sdk: Probe = {
   },
 };
 
-export const infraRelayer: Probe = {
+export const infraRelayer: LiveCheck = {
   id: "infra.relayer",
   question: "Does the 0xbow relayer serve BNB Chain with the contracts Underpass expects?",
   async run() {
@@ -137,7 +137,7 @@ export const infraRelayer: Probe = {
   },
 };
 
-export const infraEntrypoint: Probe = {
+export const infraEntrypoint: LiveCheck = {
   id: "infra.entrypoint",
   question: "What does the BNB Chain Entrypoint say about native BNB (enabled, minimum, fees)?",
   async run(ctx) {
@@ -175,7 +175,7 @@ export const infraEntrypoint: Probe = {
   },
 };
 
-export const infraAsp: Probe = {
+export const infraAsp: LiveCheck = {
   id: "infra.asp",
   question: "Does the ASP serve BNB Chain roots and label status?",
   async run() {
@@ -199,7 +199,7 @@ export const infraAsp: Probe = {
   },
 };
 
-export const infraRpcLogs: Probe = {
+export const infraRpcLogs: LiveCheck = {
   id: "infra.rpc-logs",
   question:
     "How wide an eth_getLogs range does the BSC RPC allow (note discovery needs wide scans)?",
@@ -223,7 +223,7 @@ export const infraRpcLogs: Probe = {
         break;
       }
     }
-    const rpc = ctx.env.PROBE_BSC_RPC_URL ? "PROBE_BSC_RPC_URL" : DEFAULT_RPC.bsc;
+    const rpc = ctx.env.LIVE_BSC_RPC_URL ? "LIVE_BSC_RPC_URL" : DEFAULT_RPC.bsc;
     return {
       status: widest >= 50_000n ? "pass" : widest > 0n ? "partial" : "fail",
       detail:
@@ -235,7 +235,7 @@ export const infraRpcLogs: Probe = {
   },
 };
 
-export const testnetPools: Probe = {
+export const testnetPools: LiveCheck = {
   id: "testnet.pools",
   question: "Where can Privacy Pools v2 run on a testnet?",
   async run(ctx) {
@@ -251,7 +251,7 @@ export const testnetPools: Probe = {
     try {
       evidence.sepoliaContractsWithoutCode = await missingCode(
         sepolia,
-        ctx.env.PROBE_SEPOLIA_RPC_URL ?? DEFAULT_RPC.sepolia,
+        ctx.env.LIVE_SEPOLIA_RPC_URL ?? DEFAULT_RPC.sepolia,
         {
           pool: sep.poolAddress,
           entrypoint: sep.entrypointAddress,
@@ -303,7 +303,7 @@ type Snapshot = {
  * discovery. Public RPCs can't serve it: publicnode prunes logs after about two days and
  * bnbchain's dataseed rejects wide eth_getLogs ranges.
  */
-export const infraPoolActivity: Probe = {
+export const infraPoolActivity: LiveCheck = {
   id: "infra.pool-activity",
   question:
     "How many deposits does each BNB Chain pool asset get, and at what amounts (sizes the anonymity gate)?",
