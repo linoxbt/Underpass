@@ -17,6 +17,7 @@ const EXPLAIN: Record<string, string> = {
   )} h, then a random 1–12 h, so it hides in a crowd.`,
   funding: "Send the ZEC below.",
   paying_group: "One payment at a time, each from NEAR's private shard.",
+  pocket: "Nothing leaves until you spend it.",
   requested: "Share the link. It moves on once the payer's ZEC lands here as BNB.",
   swapping: "Usually a few minutes.",
   quoting: "A moment.",
@@ -35,6 +36,7 @@ const WAITS = new Set([
   "holding",
   "paying_out",
   "paying_group",
+  "pocket",
 ]);
 
 /** How long the transfer has been at `step`, from its history. */
@@ -85,7 +87,7 @@ export function pathFor(t: Transfer): string[] {
   }
   // Pay a group: one payment in, everyone paid from the private shard, nothing on BNB Chain.
   if (!out && t.facts.group) {
-    const g = ["funding", "swapping", "paying_group"];
+    const g = ["funding", "swapping", t.facts.pocket ? "pocket" : "paying_group"];
     if (has("refunded")) return [...g.filter((s) => steps.has(s)), "refunded"];
     return [...(at === "draft" ? ["draft"] : []), ...g, "paid"];
   }

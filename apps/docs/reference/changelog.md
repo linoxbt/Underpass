@@ -2,6 +2,8 @@
 
 ## December 23, 2026
 
+- **Keep ZEC in a Pocket.** Fill a Pocket on NEAR's private shard from NoirWallet, then spend it a part at a time: into the Privacy Pool as a new note, to someone on BNB Chain in BNB or USDT, or back to Zcash. See [Keep ZEC in a Pocket](/guides/pocket).
+- **Pay has its own page.** Pay people, pay invoices and fill a Pocket from **Pay** in the menu.
 - **Pay invoices.** Pay people takes a freelancer's pay link in place of an address. One NoirWallet approval pays up to five invoices, and each lands in its owner's Privacy Pools account rather than at a wallet. A paid invoice is refused, and one paid by someone else first is skipped. See [Pay invoices](/guides/pay-people#pay-invoices).
 
 ## December 22, 2026

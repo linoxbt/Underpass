@@ -10,13 +10,20 @@ import {
   readInvoice,
   ZEC_DECIMALS,
   type GroupToken,
+  type InTransfer,
 } from "@underpass/core";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
 import { Card, ErrorNotice, Notice, PageHead } from "@/components/app/ui";
-import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
+import {
+  groupPayAvailable,
+  POCKET_MIN_ZAT,
+  quoteGroup,
+  startGroupPay,
+  startPocket,
+} from "@/lib/flows/group";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
 import { cleanAmountInput } from "@/lib/format";
 import { network } from "@/lib/network";
@@ -89,6 +96,8 @@ export default function SendPage() {
   const { isConnected, chainId } = useAccount();
   const { openConnectModal } = useConnectModal();
   const { switchChain, isPending: switching } = useSwitchChain();
+  const [mode, setMode] = useState<"people" | "pocket">("people");
+  const [pocketZec, setPocketZec] = useState("");
   const [token, setToken] = useState<GroupToken>("USDT");
   const [lines, setLines] = useState<Line[]>([{ to: "", amount: "" }]);
   const [refundTo, setRefundTo] = useState("");
@@ -120,23 +129,33 @@ export default function SendPage() {
       clearTimeout(id);
     };
   }, [costKey, parsed.group, token]);
-  const zat = cost?.key === costKey ? cost.zat : undefined;
+  const pocketZat = parseAmount(pocketZec, ZEC_DECIMALS);
+  const pocketProblem =
+    pocketZat === null || pocketZat === 0n
+      ? "Enter an amount"
+      : pocketZat < POCKET_MIN_ZAT
+        ? `At least ${formatAmount(POCKET_MIN_ZAT, ZEC_DECIMALS)} ZEC`
+        : null;
+  const zat = mode === "pocket" ? pocketZat : cost?.key === costKey ? cost.zat : undefined;
 
   const start = (allowTransparentRefund = false) => {
-    if (!s.vault || !parsed.group) return;
+    if (!s.vault) return;
     const vault = s.vault;
-    const payees = parsed.group;
+    const zcash = z.isConnected ? z : { shieldedAddress: refund.address, transparentAddress: null };
+    let started: Promise<InTransfer>;
+    if (mode === "pocket") {
+      if (!pocketZat) return;
+      started = startPocket({ vault }, { amountZec: pocketZat, zcash, allowTransparentRefund });
+    } else {
+      if (!parsed.group) return;
+      started = startGroupPay(
+        { vault },
+        { payees: parsed.group, token, zcash, allowTransparentRefund },
+      );
+    }
     setBusy(true);
     setErr(null);
-    startGroupPay(
-      { vault },
-      {
-        payees,
-        token,
-        zcash: z.isConnected ? z : { shieldedAddress: refund.address, transparentAddress: null },
-        allowTransparentRefund,
-      },
-    )
+    started
       .then((t) => {
         s.upsert(t);
         router.push(`/app/bridge?dir=in&t=${t.id}`);
@@ -152,7 +171,8 @@ export default function SendPage() {
   const n = parsed.group?.length ?? 0;
   if (!canBridge(network)) action = { label: "Mainnet only" };
   else if (!groupPayAvailable) action = { label: "Needs NEAR's private shard" };
-  else if (parsed.problem) action = { label: parsed.problem };
+  else if (mode === "people" && parsed.problem) action = { label: parsed.problem };
+  else if (mode === "pocket" && pocketProblem) action = { label: pocketProblem };
   else if (!z.isConnected && !refund.address)
     action = refund.bad
       ? { label: "Refund needs a u1… address with Orchard" }
@@ -174,6 +194,7 @@ export default function SendPage() {
   else if (zat === undefined) action = { label: "Getting a price…" };
   else if (zat === null) action = { label: cost?.err ? "No price right now" : "Getting a price…" };
   else if (busy) action = { label: "Locking quote…" };
+  else if (mode === "pocket") action = { label: "Fill Pocket", run: () => start() };
   else action = { label: `Pay ${String(n)} ${n === 1 ? "person" : "people"}`, run: () => start() };
 
   const set = (i: number, change: Partial<Line>) =>
@@ -183,83 +204,131 @@ export default function SendPage() {
     <>
       <PageHead title="Pay" />
       <p className="mb-6 max-w-xl text-dim">
-        Up to {String(MAX_GROUP_PAYEES)} people or invoices on BNB Chain, one NoirWallet approval.
+        {mode === "pocket"
+          ? "Shielded ZEC held for you on NEAR's private shard, spent when you choose."
+          : `Up to ${String(MAX_GROUP_PAYEES)} people or invoices on BNB Chain, one NoirWallet approval.`}
       </p>
 
-      <Card>
-        <div className="mb-4 flex gap-1.5" role="radiogroup" aria-label="Pay in">
-          {(["USDT", "BNB"] as const).map((x) => (
-            <button
-              key={x}
-              type="button"
-              role="radio"
-              aria-checked={token === x}
-              disabled={x === "USDT" && hasInvoice}
-              onClick={() => setToken(x)}
-              className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${token === x ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
-
-        <ul className="grid gap-2">
-          {lines.map((l, i) => (
-            <li key={i} className="flex min-w-0 gap-2">
-              <input
-                aria-label={`Person ${String(i + 1)} address`}
-                spellCheck={false}
-                autoComplete="off"
-                value={l.to}
-                readOnly={l.invoice}
-                onChange={(e) => {
-                  const next = readLine(e.target.value);
-                  setLines((ls) => ls.map((x, j) => (j === i ? next : x)));
-                  if (next.invoice) setToken("BNB");
-                }}
-                placeholder="0x… address or pay link"
-                className={`min-w-0 flex-1 rounded-lg border bg-transparent px-3 py-2 font-mono text-sm ${l.invoice ? "border-shield-light/40 text-shield-light" : "border-line"}`}
-              />
-              <input
-                aria-label={`Person ${String(i + 1)} amount`}
-                inputMode="decimal"
-                autoComplete="off"
-                value={l.amount}
-                readOnly={l.invoice}
-                onChange={(e) => set(i, { amount: cleanAmountInput(e.target.value) })}
-                placeholder={token === "USDT" ? "0.30" : "0.001"}
-                className="w-[5.5rem] min-w-0 shrink-0 rounded-lg border border-line bg-transparent px-2 py-2 text-right font-mono text-sm"
-              />
-              {(lines.length > 1 || l.invoice) && (
-                <button
-                  type="button"
-                  aria-label={`Remove person ${String(i + 1)}`}
-                  onClick={() =>
-                    setLines((ls) =>
-                      ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ to: "", amount: "" }],
-                    )
-                  }
-                  className="px-2 text-faint hover:text-dim"
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {hasInvoice && (
-          <p className="mt-2 text-xs text-faint">
-            Invoices land in each freelancer&apos;s pool account, not a wallet.
-          </p>
-        )}
-        {lines.length < MAX_GROUP_PAYEES && (
+      <div className="mb-4 flex gap-1.5" role="tablist" aria-label="Pay">
+        {(
+          [
+            ["people", "People"],
+            ["pocket", "Pocket"],
+          ] as const
+        ).map(([m, label]) => (
           <button
+            key={m}
             type="button"
-            onClick={() => setLines((ls) => [...ls, { to: "", amount: "" }])}
-            className="mt-2 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => setMode(m)}
+            className={`rounded-full border px-3 py-1 text-sm transition-colors ${mode === m ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
           >
-            + Add person
+            {label}
           </button>
+        ))}
+      </div>
+
+      <Card>
+        {mode === "pocket" ? (
+          <>
+            <p className="mb-4 text-sm text-dim">
+              Keep ZEC on NEAR&apos;s private shard. Spend it later into the pool, to someone on BNB
+              Chain, or back to Zcash.
+            </p>
+            <label className="grid gap-1 text-sm">
+              <span className="text-faint">Fill with</span>
+              <div className="flex items-center gap-2">
+                <input
+                  aria-label="Pocket amount"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={pocketZec}
+                  onChange={(e) => setPocketZec(cleanAmountInput(e.target.value))}
+                  placeholder="0.02"
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3 py-2 text-right font-mono text-sm"
+                />
+                <span className="font-mono text-sm text-faint">ZEC</span>
+              </div>
+            </label>
+          </>
+        ) : (
+          <>
+            <div className="mb-4 flex gap-1.5" role="radiogroup" aria-label="Pay in">
+              {(["USDT", "BNB"] as const).map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  role="radio"
+                  aria-checked={token === x}
+                  disabled={x === "USDT" && hasInvoice}
+                  onClick={() => setToken(x)}
+                  className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${token === x ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+
+            <ul className="grid gap-2">
+              {lines.map((l, i) => (
+                <li key={i} className="flex min-w-0 gap-2">
+                  <input
+                    aria-label={`Person ${String(i + 1)} address`}
+                    spellCheck={false}
+                    autoComplete="off"
+                    value={l.to}
+                    readOnly={l.invoice}
+                    onChange={(e) => {
+                      const next = readLine(e.target.value);
+                      setLines((ls) => ls.map((x, j) => (j === i ? next : x)));
+                      if (next.invoice) setToken("BNB");
+                    }}
+                    placeholder="0x… address or pay link"
+                    className={`min-w-0 flex-1 rounded-lg border bg-transparent px-3 py-2 font-mono text-sm ${l.invoice ? "border-shield-light/40 text-shield-light" : "border-line"}`}
+                  />
+                  <input
+                    aria-label={`Person ${String(i + 1)} amount`}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={l.amount}
+                    readOnly={l.invoice}
+                    onChange={(e) => set(i, { amount: cleanAmountInput(e.target.value) })}
+                    placeholder={token === "USDT" ? "0.30" : "0.001"}
+                    className="w-[5.5rem] min-w-0 shrink-0 rounded-lg border border-line bg-transparent px-2 py-2 text-right font-mono text-sm"
+                  />
+                  {(lines.length > 1 || l.invoice) && (
+                    <button
+                      type="button"
+                      aria-label={`Remove person ${String(i + 1)}`}
+                      onClick={() =>
+                        setLines((ls) =>
+                          ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ to: "", amount: "" }],
+                        )
+                      }
+                      className="px-2 text-faint hover:text-dim"
+                    >
+                      ×
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {hasInvoice && (
+              <p className="mt-2 text-xs text-faint">
+                Invoices land in each freelancer&apos;s pool account, not a wallet.
+              </p>
+            )}
+            {lines.length < MAX_GROUP_PAYEES && (
+              <button
+                type="button"
+                onClick={() => setLines((ls) => [...ls, { to: "", amount: "" }])}
+                className="mt-2 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
+              >
+                + Add person
+              </button>
+            )}
+          </>
         )}
 
         {!z.isConnected && (
@@ -290,7 +359,9 @@ export default function SendPage() {
             </div>
           )}
           <p className="text-xs text-faint">
-            Includes 3% for rate moves. Leftover comes back to you.
+            {mode === "pocket"
+              ? "What you don't spend comes back to you when you empty it."
+              : "Includes 3% for rate moves. Leftover comes back to you."}
           </p>
         </div>
 

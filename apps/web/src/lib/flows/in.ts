@@ -538,6 +538,14 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         switch (swapOutcome(status)) {
           case "success": {
             if (!t.facts.holdAccount) return save(applyEvent(t, "swap_succeeded", Date.now()));
+            // A Pocket: the ZEC stays in the account until the user spends it.
+            if (t.facts.pocket) {
+              return save(
+                applyEvent(t, "pocket_funded", Date.now(), {
+                  note: "The ZEC is in your Pocket on NEAR's private shard.",
+                }),
+              );
+            }
             // Pay a group: no wait, everyone is paid from the account straight away.
             if (t.facts.group) {
               return save(
@@ -574,6 +582,7 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
       case "paying_out":
         return await trackRelease(t, save);
 
+      case "pocket":
       case "paying_group":
         return await payGroup(ctx, t, save);
 

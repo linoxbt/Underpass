@@ -67,6 +67,9 @@ export const IN_STEPS = [
   "paying_out",
   // Pay a group: the ZEC waits in a private-shard account and pays each person from there.
   "paying_group",
+  // A Pocket: the ZEC stays in a private-shard account, spent a part at a time when the user
+  // chooses, into the pool, to a person on BNB Chain, or back to Zcash.
+  "pocket",
   "received",
   "depositing",
   "awaiting_asp",
@@ -114,6 +117,7 @@ export type OutEvent =
 export type InEvent =
   | "link_created"
   | "group_funded"
+  | "pocket_funded"
   | "group_paid"
   | "payment_received"
   | "quote_accepted"
@@ -188,12 +192,15 @@ const IN: Table<InStep, InEvent> = {
     swap_succeeded: "received",
     swap_to_hold: "holding",
     group_funded: "paying_group",
+    pocket_funded: "pocket",
     swap_refunded: "refunded",
   },
   holding: { payout_sent: "paying_out" },
   paying_out: { payout_succeeded: "received", payout_refunded: "holding" },
   // Each person is paid by a signed intent from the private account; the facts track who.
   paying_group: { group_paid: "paid" },
+  // Spends are added to the facts while it stays here; emptying it back to Zcash ends it.
+  pocket: { group_paid: "paid" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: {
@@ -266,6 +273,7 @@ export function needsSweep(t: Transfer): boolean {
       t.resumeStep !== "holding" &&
       t.resumeStep !== "paying_out" &&
       t.resumeStep !== "paying_group" &&
+      t.resumeStep !== "pocket" &&
       // The forward went out and 1Click may still pay or refund: sweeping would end the
       // transfer and nobody would watch for that refund. Retrying tracks it; a refund then
       // offers the sweep.
@@ -308,6 +316,10 @@ export type TransferFacts = {
   groupToken?: GroupToken;
   /** Pay a group: the payer's shielded address, where ZEC left over goes back. */
   groupRestTo?: string;
+  /** A Pocket: the ZEC stays in the private account until the user spends it. */
+  pocket?: boolean;
+  /** Set when the user empties the Pocket: what is left goes back to `groupRestTo`. */
+  pocketClosing?: boolean;
   /** Pay a group: the leftover ZEC's return, once everyone is paid. */
   groupRest?: GroupRest;
   amountIn?: string;
@@ -502,7 +514,7 @@ export function createTransfer<D extends Direction>(
  */
 export function retryTransfer<T extends Transfer>(t: T, now = Date.now()): T {
   const next = applyEvent<Transfer>(t, "retry", now) as T;
-  if (next.step === "paying_group" && next.facts.group) {
+  if ((next.step === "paying_group" || next.step === "pocket") && next.facts.group) {
     const group = next.facts.group.map((p) => {
       const fresh = { ...p };
       delete fresh.attempts;
@@ -609,6 +621,7 @@ export const STEP_LABELS: Record<OutStep | InStep, string> = {
   holding: "Held on the private shard",
   paying_out: "Releasing from the private shard",
   paying_group: "Paying people from the private shard",
+  pocket: "In your Pocket on NEAR's private shard",
   paid: "Paid",
   delivered: "Delivered",
   funding: "Waiting for your ZEC",

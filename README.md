@@ -53,6 +53,7 @@ No install, no key, no wallet.
 - **Not shown yet:** a pay link paid in shielded ZEC from NoirWallet lands as a fresh Privacy Pools note on BNB Chain: pay links are built and unit-tested, but no link has been paid with real funds yet.
 - **Not shown yet:** one shielded ZEC payment from NoirWallet pays three people exact USDT amounts on BNB Chain from NEAR's private shard: Pay people is built and unit-tested; the funded run with three throwaway payees has not happened yet.
 - **Not shown yet:** one shielded ZEC payment from NoirWallet pays two freelancers' pay links, and each lands as that freelancer's own Privacy Pools note on BNB Chain: invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet.
+- **Not shown yet:** a Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends part into the Privacy Pool and part to a person on BNB Chain: the Pocket is built and unit-tested; no funded Pocket has been filled, held and spent yet.
 <!-- unverified:end -->
 <!-- prettier-ignore-end -->
 
@@ -119,6 +120,15 @@ The full list is in [docs/limits.md](docs/limits.md).
 2. NoirWallet pays that sum once, from the shielded balance, into the account on NEAR's private shard.
 3. For each person, the one-time key signs one intent that funds their payout; the browser checks the intent moves at most the held ZEC, only to that quote. Each person is paid by a 1Click solver, so none sees the payer or the others.
 4. Leftover ZEC goes back to the payer's shielded address.
+
+A pasted pay link is an invoice: it fills a row with the freelancer's one-time address and the exact BNB it asks for, and their own Underpass puts that BNB into the pool as their note. An invoice already paid is refused, and one paid by someone else before its turn is skipped.
+
+**Pocket (ZEC kept on NEAR's private shard, spent later)**
+
+1. NoirWallet pays once, from the shielded balance, into a Confidential Intents account owned by a fresh one-time key.
+2. The ZEC stays there. The Pocket shows the balance, read from the account, and how long it has been held.
+3. Each spend is one intent signed by that key: an exact payout in BNB or USDT to a BNB Chain address, an exact amount of ZEC to a shielded address, or BNB to a new pay link of the user's own, which their device deposits into the pool as a fresh note.
+4. **Empty to Zcash** sends what is left back to the shielded address it was filled from.
 
 **Pay link (someone else pays the ZEC)**
 
@@ -228,7 +238,7 @@ To try it: install NoirWallet, open the app, and choose **Connect NoirWallet** i
 
 ## Pages
 
-The landing page (`/`) stands alone. The app (`/app/*`) has a hamburger menu with: Bridge, Activity, Private exit, Pool, Privacy and Settings. A transfer's progress and receipt live at `/app/transfer?id=…`.
+The landing page (`/`) stands alone. The app (`/app/*`) has a hamburger menu with: Bridge, Pay, Activity, Trace and Settings. Pay holds Pay people, invoices and the Pocket. Private exit opens from Activity, and Pool, Privacy and Status are sections of Trace. A transfer's progress and receipt live at `/app/transfer?id=…`.
 
 The landing page takes its direction from the Minta template on the Framer marketplace: a near-black page, a single beam of light through an underpass arch, large display type, mono labels in small pills, grain, and sections that rise into view as you scroll. Everything is rebuilt from scratch; no Minta or Framer assets are used. The app pages are terse on purpose: a bridge card, a timeline, a receipt and the transfer's links. The logo is original: an arch crossing from violet (public BNB Chain) to teal (shielded Zcash) over its own faint reflection, which together read as the U of Underpass.
 

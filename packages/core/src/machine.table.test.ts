@@ -66,11 +66,13 @@ const IN_TABLE: Record<InStep, Partial<Record<InEvent, InStep>>> = {
     swap_succeeded: "received",
     swap_to_hold: "holding",
     group_funded: "paying_group",
+    pocket_funded: "pocket",
     swap_refunded: "refunded",
   },
   holding: { payout_sent: "paying_out" },
   paying_out: { payout_succeeded: "received", payout_refunded: "holding" },
   paying_group: { group_paid: "paid" },
+  pocket: { group_paid: "paid" },
   received: { deposit_sent: "depositing" },
   depositing: { deposit_confirmed: "awaiting_asp" },
   awaiting_asp: {
@@ -117,6 +119,7 @@ const OUT_EVENTS: readonly OutEvent[] = [
 const IN_EVENTS: readonly InEvent[] = [
   "link_created",
   "group_funded",
+  "pocket_funded",
   "group_paid",
   "payment_received",
   "quote_accepted",

@@ -43,6 +43,10 @@ vi.mock("./pay", async (orig) => {
     linkState: (to: string) => Promise.resolve(world.linkStates.get(to) ?? "open"),
   };
 });
+vi.mock("./common", async (orig) => {
+  const actual = await orig<typeof import("./common")>();
+  return { ...actual, poolGasReserve: () => Promise.resolve(225_000_000_000_000n) };
+});
 vi.mock("../confidential", () => ({ readHeldZec: () => Promise.resolve(world.held) }));
 vi.mock("../oneclick", async (orig) => {
   const actual = await orig<typeof import("../oneclick")>();
@@ -92,9 +96,10 @@ vi.mock("../oneclick", async (orig) => {
   };
 });
 
-const { startGroupPay, quoteGroup } = await import("./group");
+const { startGroupPay, quoteGroup, startPocket, addPocketSpend, closePocket } =
+  await import("./group");
 const { advanceBridgeIn } = await import("./in");
-const { loadOneTimeKey, saveTransfer } = await import("../transfers");
+const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
 
 function memoryVault(): Vault {
@@ -322,5 +327,123 @@ describe("pay a group", () => {
     t = await run(t);
     expect(t.facts.group?.[1]?.status).toBe("sent");
     expect(world.quotes.at(-1)).toMatchObject({ recipient: B });
+  });
+});
+
+describe("Pocket", () => {
+  /** Fills a Pocket of 0.01 ZEC and takes it to the pocket step with the ZEC in the account. */
+  async function filled(): Promise<InTransfer> {
+    const t0 = await startPocket({ vault }, { amountZec: 1_000_000n, zcash });
+    expect(world.quotes[0]).toMatchObject({
+      amount: "1000000",
+      recipientType: "CONFIDENTIAL_INTENTS",
+    });
+    world.status.set(t0.facts.oneClickDepositAddress ?? "", "SUCCESS");
+    const t = await run(t0, 2);
+    expect(t.step).toBe("pocket");
+    world.held = 1_000_000n;
+    return t;
+  }
+  const reload = async (t: InTransfer) => (await loadTransfer(vault, t.id)) as InTransfer;
+
+  it("refuses a Pocket below the minimum or without a shielded address", async () => {
+    await expect(startPocket({ vault }, { amountZec: 1_000n, zcash })).rejects.toThrow(/at least/);
+    await expect(
+      startPocket(
+        { vault },
+        {
+          amountZec: 1_000_000n,
+          zcash: { shieldedAddress: null, transparentAddress: "t1x" },
+          allowTransparentRefund: true,
+        },
+      ),
+    ).rejects.toThrow(/shielded/);
+  });
+
+  it("holds the ZEC and sends nothing until the user spends", async () => {
+    let t = await filled();
+    t = await run(t, 3);
+    expect(t.step).toBe("pocket");
+    expect(world.submitted).toBe(0);
+  });
+
+  it("spends to a person in USDT, then to Zcash, each from the private account", async () => {
+    let t = await filled();
+    await addPocketSpend({ vault }, t.id, {
+      kind: "person",
+      to: A,
+      amount: 3n * E17,
+      token: "USDT",
+    });
+    await expect(
+      addPocketSpend({ vault }, t.id, { kind: "zcash", to: ua.full, amount: 200_000n }),
+    ).rejects.toThrow(/last spend/);
+    t = await run(await reload(t));
+    expect(world.quotes.at(-1)).toMatchObject({
+      swapType: "EXACT_OUTPUT",
+      destinationAsset: ONE_CLICK_ASSETS.usdtBsc,
+      recipient: A,
+    });
+    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    expect(t.facts.group?.[0]?.status).toBe("paid");
+
+    await saveTransfer(vault, t);
+    await addPocketSpend({ vault }, t.id, { kind: "zcash", to: ua.full, amount: 200_000n });
+    t = await run(await reload(t));
+    expect(world.quotes.at(-1)).toMatchObject({
+      swapType: "EXACT_INPUT",
+      destinationAsset: ONE_CLICK_ASSETS.zec,
+      amount: "200000",
+      recipientType: "DESTINATION_CHAIN",
+    });
+    expect(t.facts.group?.[1]).toMatchObject({ token: "ZEC", status: "sent" });
+    // A refund is quoted again as ZEC, not as BNB.
+    world.status.set(t.facts.group?.[1]?.depositAddress ?? "", "REFUNDED");
+    t = await run(await run(t));
+    expect(world.quotes.at(-1)).toMatchObject({ destinationAsset: ONE_CLICK_ASSETS.zec });
+    expect(t.step).toBe("pocket");
+  });
+
+  it("spends into the pool by paying the user's own new pay link", async () => {
+    const t = await filled();
+    const after = await addPocketSpend({ vault }, t.id, {
+      kind: "pool",
+      depositWei: 2n * 10n ** 16n,
+    });
+    const spend = after.facts.group?.[0];
+    expect(spend).toMatchObject({
+      pool: true,
+      invoice: true,
+      token: "BNB",
+      amount: "20225000000000000",
+    });
+    const link = (await (await import("../transfers")).loadTransfers(vault)).find(
+      (x) => x.direction === "in" && x.facts.payLink,
+    );
+    expect(link?.facts.oneTimeBscAddress).toBe(spend?.to);
+    expect(link?.step).toBe("requested");
+    await run(after);
+    expect(world.quotes.at(-1)).toMatchObject({
+      destinationAsset: ONE_CLICK_ASSETS.bnb,
+      amount: "20225000000000000",
+      recipient: spend?.to,
+    });
+  });
+
+  it("empties what is left back to the shielded address, then ends", async () => {
+    let t = await filled();
+    await closePocket({ vault }, t.id);
+    await expect(
+      addPocketSpend({ vault }, t.id, { kind: "zcash", to: ua.full, amount: 200_000n }),
+    ).rejects.toThrow(/being emptied/);
+    t = await run(await reload(t));
+    expect(world.quotes.at(-1)).toMatchObject({
+      amount: "1000000",
+      destinationAsset: ONE_CLICK_ASSETS.zec,
+    });
+    world.status.set(t.facts.groupRest?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    expect(t.step).toBe("paid");
   });
 });

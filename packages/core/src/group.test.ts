@@ -165,3 +165,19 @@ describe("group steps", () => {
     expect(r.facts.group?.[0]?.attempts).toBeUndefined();
   });
 });
+
+describe("pocket steps", () => {
+  it("goes funding → swapping → pocket → paid, and keeps a failed spend's held ZEC from a sweep", () => {
+    const id = "p" as TransferId;
+    let t = createTransfer("in", "mainnet", id, 0, { pocket: true, group: [] });
+    t = applyEvent(applyEvent(t, "quote_accepted", 1), "zec_sent", 2);
+    t = applyEvent(t, "pocket_funded", 3);
+    expect(t.step).toBe("pocket");
+    expect(STEP_LABELS.pocket).toMatch(/Pocket/);
+    const failed = applyEvent(t, "fail", 4, { error: "x" });
+    expect(retryTransfer(failed).step).toBe("pocket");
+    t = applyEvent(t, "group_paid", 5);
+    expect(t.step).toBe("paid");
+    expect(IN_TERMINAL).toContain(t.step);
+  });
+});

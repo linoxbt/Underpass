@@ -10,6 +10,9 @@ import { getAddress, isAddress } from "viem";
  */
 export type GroupToken = "BNB" | "USDT";
 
+/** What a Pocket spend pays out in: BNB or USDT on BNB Chain, or ZEC back to Zcash. */
+export type PocketToken = GroupToken | "ZEC";
+
 /** "skipped": an invoice someone else paid first, so nothing was sent to it. */
 export type GroupPayeeStatus = "pending" | "sent" | "paid" | "skipped";
 
@@ -21,6 +24,13 @@ export type GroupPayee = {
   status: GroupPayeeStatus;
   /** Set when this person is an Underpass pay link: the BNB lands in their pool account. */
   invoice?: true;
+  /**
+   * What this payment is in, when it differs from the group's token. "ZEC" pays a shielded
+   * Zcash address an exact amount of ZEC (zatoshis), as a Pocket spend back to Zcash does.
+   */
+  token?: PocketToken;
+  /** A Pocket spend into the pool: `to` is the one-time address of the user's own pay link. */
+  pool?: true;
   /** The payout quote's deposit address, saved before anything is signed. */
   depositAddress?: string;
   quotedAt?: number;

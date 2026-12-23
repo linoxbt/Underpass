@@ -430,6 +430,17 @@
       "status": "UNVERIFIED",
       "why": "invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet",
       "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "pocket_held_spent": {
+      "text": "A Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends part into the Privacy Pool and part to a person on BNB Chain",
+      "value": null,
+      "unit": "",
+      "file": "apps/web/src/lib/flows/group.ts",
+      "command": "pnpm verify",
+      "date": null,
+      "status": "UNVERIFIED",
+      "why": "the Pocket is built and unit-tested; no funded Pocket has been filled, held and spent yet",
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
     }
   },
   "gates": {

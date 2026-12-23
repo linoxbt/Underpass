@@ -33,10 +33,11 @@ import {
   OneClickError,
   submitPayoutIntent,
 } from "../oneclick";
-import { loadOneTimeKey, saveOneTimeKey, saveTransfer } from "../transfers";
+import { withTransferLock } from "../locks";
+import { loadOneTimeKey, loadTransfer, saveOneTimeKey, saveTransfer } from "../transfers";
 import { errorMessage, MINUTE, SECOND, type Advance } from "./common";
 import { IN_FLIGHT, MAX_PAYOUT_ATTEMPTS, payoutMaySettle } from "./hold";
-import { TransparentRefundNeeded, type InContext, type ZcashSender } from "./in";
+import { createPayLink, TransparentRefundNeeded, type InContext, type ZcashSender } from "./in";
 import { linkState } from "./pay";
 import { env } from "../env";
 
@@ -103,6 +104,19 @@ export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<
   if (!groupPayAvailable) throw new Error("Paying a group needs NEAR's private shard.");
   const group = checkGroup(input.payees);
   await checkInvoices(group, input.token);
+  const refunds = refundAddresses(input);
+  const { total } = await quoteGroup(input);
+  return fundPrivateAccount(ctx, total, refunds, input.allowTransparentRefund, {
+    group,
+    groupToken: input.token,
+  });
+}
+
+/** Where refunds go: NoirWallet's shielded address, or a transparent one if the user allows. */
+function refundAddresses(input: Pick<GroupInput, "zcash" | "allowTransparentRefund">): {
+  shielded?: string;
+  transparent?: string;
+} {
   const transparent = input.zcash.transparentAddress;
   const shielded = input.zcash.shieldedAddress
     ? transparent
@@ -111,8 +125,21 @@ export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<
     : undefined;
   if (!shielded && !transparent) throw new Error("Connect a Zcash wallet first.");
   if (!shielded && !input.allowTransparentRefund) throw new TransparentRefundNeeded();
+  return { ...(shielded ? { shielded } : {}), ...(transparent ? { transparent } : {}) };
+}
 
-  const { total } = await quoteGroup(input);
+/**
+ * Quotes one shielded payment of `total` zatoshis into a fresh private-shard account and
+ * records the transfer. The payer then sends the ZEC once, as for a bridge in.
+ */
+async function fundPrivateAccount(
+  ctx: InContext,
+  total: bigint,
+  refunds: { shielded?: string; transparent?: string },
+  allowTransparentRefund: boolean | undefined,
+  facts: Partial<InTransfer["facts"]>,
+): Promise<InTransfer> {
+  const { shielded, transparent } = refunds;
   const id = newTransferId();
   const key: OneTimeKey = newOneTimeKey();
   const account = confidentialAccountId(key.address);
@@ -127,7 +154,7 @@ export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<
   } catch (e) {
     const refundRefused = e instanceof OneClickError && /refund/i.test(e.message);
     if (!shielded || !refundRefused || !transparent) throw e;
-    if (!input.allowTransparentRefund) throw new TransparentRefundNeeded();
+    if (!allowTransparentRefund) throw new TransparentRefundNeeded();
     refundTo = transparent;
     q = await ask(refundTo);
   }
@@ -135,8 +162,7 @@ export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<
 
   await saveOneTimeKey(ctx.vault, id, key);
   let t = createTransfer("in", network.network, id, Date.now(), {
-    group,
-    groupToken: input.token,
+    ...facts,
     holdAccount: account,
     // Leftover ZEC goes back only to a shielded address; a transparent one would show it.
     ...(shielded && refundTo === shielded ? { groupRestTo: shielded } : {}),
@@ -150,6 +176,114 @@ export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<
   });
   await saveTransfer(ctx.vault, t);
   return t;
+}
+
+/** Smallest Pocket: enough to cover a few payout fees and still spend something. */
+export const POCKET_MIN_ZAT = 100_000n;
+
+/**
+ * Fills a Pocket: one shielded payment of `amountZec` zatoshis into a private-shard account
+ * that only this device's one-time key can spend. Nothing leaves it until the user spends.
+ */
+export async function startPocket(
+  ctx: InContext,
+  input: { amountZec: bigint } & Pick<GroupInput, "zcash" | "allowTransparentRefund">,
+): Promise<InTransfer> {
+  if (!groupPayAvailable) throw new Error("A Pocket needs NEAR's private shard.");
+  if (input.amountZec < POCKET_MIN_ZAT) {
+    throw new GroupError(`A Pocket holds at least ${zatsToZecString(POCKET_MIN_ZAT)} ZEC.`);
+  }
+  const refunds = refundAddresses(input);
+  // Emptying the Pocket sends what is left back here, so it has to be shielded.
+  if (!refunds.shielded) throw new GroupError("A Pocket needs a shielded Zcash address.");
+  return fundPrivateAccount(ctx, input.amountZec, refunds, input.allowTransparentRefund, {
+    pocket: true,
+    group: [],
+    groupToken: "BNB",
+  });
+}
+
+export type PocketSpend =
+  | { kind: "person"; to: string; amount: bigint; token: GroupToken }
+  | { kind: "zcash"; to: string; amount: bigint }
+  | { kind: "pool"; depositWei: bigint };
+
+/**
+ * Adds a spend to an open Pocket; the runner pays it from the private account next. A spend
+ * into the pool makes the user's own pay link here and pays it, so the BNB becomes a fresh
+ * note of theirs. Runs under the transfer's lock so it can't race the runner.
+ */
+export async function addPocketSpend(
+  ctx: InContext,
+  id: string,
+  spend: PocketSpend,
+): Promise<InTransfer> {
+  return withTransferLock(id, async () => {
+    const t = await loadTransfer(ctx.vault, id);
+    if (t?.direction !== "in" || !t.facts.pocket || t.step !== "pocket") {
+      throw new Error("This Pocket isn't open.");
+    }
+    if (t.facts.pocketClosing) throw new Error("This Pocket is being emptied.");
+    const group = t.facts.group ?? [];
+    if (group.some((p) => p.status !== "paid" && p.status !== "skipped")) {
+      throw new GroupError("Wait for the last spend to finish.");
+    }
+    let next: GroupPayee;
+    if (spend.kind === "pool") {
+      const link = await createPayLink(ctx, { depositWei: spend.depositWei });
+      next = {
+        to: link.facts.oneTimeBscAddress as string,
+        amount: link.facts.amountOut as string,
+        status: "pending",
+        invoice: true,
+        pool: true,
+        token: "BNB",
+      };
+    } else if (spend.kind === "zcash") {
+      const to = orchardRefundAddress(spend.to, network.network);
+      if (spend.amount <= ZEC_PAYOUT_FEE_ZAT) throw new GroupError("That is less than the fee.");
+      next = { to, amount: spend.amount.toString(), status: "pending", token: "ZEC" };
+    } else {
+      const [checked] = checkGroup([{ to: spend.to, amount: spend.amount }]);
+      if (!checked) throw new GroupError("Add someone to pay.");
+      next = { ...checked, token: spend.token };
+    }
+    const saved: InTransfer = {
+      ...t,
+      facts: { ...t.facts, group: [...group, next] },
+      updatedAt: Date.now(),
+    };
+    await saveTransfer(ctx.vault, saved);
+    return saved;
+  });
+}
+
+/** Empties a Pocket: what is left goes back to the shielded address it was filled from. */
+export async function closePocket(ctx: InContext, id: string): Promise<InTransfer> {
+  return withTransferLock(id, async () => {
+    const t = await loadTransfer(ctx.vault, id);
+    if (t?.direction !== "in" || !t.facts.pocket || t.step !== "pocket") {
+      throw new Error("This Pocket isn't open.");
+    }
+    const saved: InTransfer = {
+      ...t,
+      facts: { ...t.facts, pocketClosing: true },
+      updatedAt: Date.now(),
+    };
+    await saveTransfer(ctx.vault, saved);
+    return saved;
+  });
+}
+
+/** What a payment is, without how far it got: kept across a refund and a new quote. */
+function identity(p: GroupPayee): Pick<GroupPayee, "to" | "amount" | "invoice" | "token" | "pool"> {
+  return {
+    to: p.to,
+    amount: p.amount,
+    ...(p.invoice ? { invoice: true as const } : {}),
+    ...(p.token ? { token: p.token } : {}),
+    ...(p.pool ? { pool: true as const } : {}),
+  };
 }
 
 /** Returns `t` with person `i` replaced by `p`. */
@@ -209,10 +343,19 @@ export async function payGroup(
   }
 
   const i = nextGroupPayee(group);
-  if (i === -1) return finishGroup(t, key, account, save);
+  if (i === -1) {
+    // A Pocket stays open until the user empties it; nothing moves until they spend.
+    if (t.facts.pocket && !t.facts.pocketClosing) {
+      return { transfer: t, waitMs: MINUTE, detail: "In your Pocket" };
+    }
+    return finishGroup(t, key, account, save);
+  }
   const p = group[i];
   if (!p) throw new Error("This group has no such person.");
-  const who = `person ${String(i + 1)} of ${String(group.length)}`;
+  const who = t.facts.pocket
+    ? `spend ${String(i + 1)}`
+    : `person ${String(i + 1)} of ${String(group.length)}`;
+  const spendToken = p.token ?? token;
   const set = (change: Partial<GroupPayee>): InTransfer =>
     withPayee(t, group, i, { ...p, ...change });
 
@@ -232,8 +375,7 @@ export async function payGroup(
         // The refund lands back in the private account; the payment is quoted again.
         return save(
           withPayee(t, group, i, {
-            to: p.to,
-            amount: p.amount,
+            ...identity(p),
             status: "pending",
             attempts: (p.attempts ?? 0) + 1,
           }),
@@ -293,14 +435,23 @@ export async function payGroup(
       detail: "Waiting for the ZEC to show in the private account",
     };
   }
-  const quote: QuoteBody = groupPayoutQuote({
-    dry: false,
-    now: Date.now(),
-    amountOut: BigInt(p.amount),
-    token,
-    account,
-    recipient: p.to,
-  });
+  const quote: QuoteBody =
+    spendToken === "ZEC"
+      ? holdPayoutQuote({
+          dry: false,
+          now: Date.now(),
+          amountZec: BigInt(p.amount),
+          account,
+          zcashRecipient: p.to,
+        })
+      : groupPayoutQuote({
+          dry: false,
+          now: Date.now(),
+          amountOut: BigInt(p.amount),
+          token: spendToken,
+          account,
+          recipient: p.to,
+        });
   const q = await getQuote(quote);
   if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payment.");
   if (q.amountIn > held) {
@@ -312,8 +463,7 @@ export async function payGroup(
     };
   }
   const fresh: GroupPayee = {
-    to: p.to,
-    amount: p.amount,
+    ...identity(p),
     status: "pending",
     depositAddress: q.depositAddress,
     quotedAt: Date.now(),
