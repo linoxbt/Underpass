@@ -20,7 +20,7 @@ const BASE = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://bsc.drpc.org https://bsc-testnet-rpc.publicnode.com https://data-seed-prebsc-1-s1.bnbchain.org:8545 https://api-v2.0xbow.io https://api.blockchair.com https://relayer-v2-prod-149184580131.us-east1.run.app https://gateway.pinata.cloud https://ipfs.filebase.io https://rpc.mainnet.near.org https://*.walletconnect.org https://*.walletconnect.com wss://relay.walletconnect.org wss://relay.walletconnect.com https://api.web3modal.org https://metamask-sdk.api.cx.metamask.io wss://metamask-sdk.api.cx.metamask.io https://mm-sdk-analytics.api.cx.metamask.io",
+  "connect-src 'self' https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://bsc.drpc.org https://bsc-testnet-rpc.publicnode.com https://data-seed-prebsc-1-s1.bnbchain.org:8545 https://api-v2.0xbow.io https://api.blockchair.com https://relayer-v2-prod-149184580131.us-east1.run.app https://gateway.pinata.cloud https://ipfs.filebase.io https://rpc.mainnet.near.org https://archival-rpc.mainnet.near.org https://*.walletconnect.org https://*.walletconnect.com wss://relay.walletconnect.org wss://relay.walletconnect.com https://api.web3modal.org https://metamask-sdk.api.cx.metamask.io wss://metamask-sdk.api.cx.metamask.io https://mm-sdk-analytics.api.cx.metamask.io",
   "img-src 'self' data: blob: https:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",

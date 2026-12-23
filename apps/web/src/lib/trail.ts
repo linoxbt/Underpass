@@ -15,6 +15,14 @@ export type TrailTx = {
   about: string;
   proves: string;
   record: string;
+  /** Plain facts from the record, as label and value. */
+  facts: [string, string][];
+  /** What anyone watching the chains can read from this transaction. */
+  sees: string[];
+  /** What it does not reveal. */
+  hidden: string[];
+  /** NEAR only: the signer, which the NEAR RPC needs to find the transaction. */
+  signer?: string;
 };
 
 export type TrailRun = { title: string; txs: TrailTx[] };
@@ -34,6 +42,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The ZEC that paid both Underpass runs was shielded first, so the payments below spend from the shielded pool.",
         record: "evidence/chain/browser-2026-12-23/1-shield.json",
+        facts: [
+          ["What", "Shield, pressed in NoirWallet"],
+          ["Into the shielded pool", "0.03546400 ZEC"],
+          ["Fee", "0.00003600 ZEC"],
+          ["Block", "3707953"],
+        ],
+        sees: ["The test wallet's public t1 address moving its ZEC into the shielded pool."],
+        hidden: [
+          "Nothing yet: this is the public step. From here on, a payment from this ZEC names no payer.",
+        ],
       },
       {
         n: 2,
@@ -46,6 +64,18 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The payment has no transparent input, so no explorer shows who paid; 1Click reports SUCCESS for this Zcash transaction.",
         record: "evidence/chain/browser-2026-12-23/2-pocket.json",
+        facts: [
+          ["Paid to", "1Click's one-time deposit address t1eZ7T…fzHB"],
+          ["Amount", "0.015 ZEC"],
+          ["Transparent inputs", "0"],
+          ["Fee", "0.00003600 ZEC"],
+          ["Block", "3707970"],
+          ["1Click status", "SUCCESS"],
+        ],
+        sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
+        hidden: [
+          "Who paid: the transaction has 0 transparent inputs, so no explorer can name a payer.",
+        ],
       },
       {
         n: 3,
@@ -57,6 +87,13 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
         record: "evidence/chain/browser-2026-12-23/2-pocket.json",
+        facts: [
+          ["Signer", "omni-relayer.bridge.near"],
+          ["Receiver", "zcash-connector.bridge.near"],
+        ],
+        sees: ["The ZEC arriving on NEAR through the Zcash connector, and its amount."],
+        hidden: ["Who sent it on Zcash: the deposit came out of the shielded pool."],
+        signer: "intents.near",
       },
       {
         n: 4,
@@ -68,6 +105,12 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
         record: "evidence/chain/browser-2026-12-23/2-pocket.json",
+        facts: [["Contract", "intents.near"]],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
       {
         n: 5,
@@ -80,6 +123,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The transfer log moves exactly 1.00 USDT to the payee. Nothing on BNB Chain names the Zcash wallet that paid.",
         record: "evidence/chain/pay-people/payouts.json",
+        facts: [
+          ["Paid by", "NEAR Intents on BNB Chain"],
+          ["Paid to", "0xe602…7263 (a payee)"],
+          ["Amount", "1.00 USDT"],
+          ["Block", "141085109"],
+        ],
+        sees: ["NEAR Intents paying exactly 1.00 USDT to a BNB Chain address."],
+        hidden: [
+          "The Zcash wallet that paid: nothing on BNB Chain points to the Zcash payment or to the other two payees.",
+        ],
       },
       {
         n: 6,
@@ -92,6 +145,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The transfer log moves exactly 2.00 USDT to the payee. Nothing on BNB Chain names the Zcash wallet that paid.",
         record: "evidence/chain/pay-people/payouts.json",
+        facts: [
+          ["Paid by", "NEAR Intents on BNB Chain"],
+          ["Paid to", "0x72d8…6cda (a payee)"],
+          ["Amount", "2.00 USDT"],
+          ["Block", "141085682"],
+        ],
+        sees: ["NEAR Intents paying exactly 2.00 USDT to a BNB Chain address."],
+        hidden: [
+          "The Zcash wallet that paid: nothing on BNB Chain points to the Zcash payment or to the other two payees.",
+        ],
       },
       {
         n: 7,
@@ -104,6 +167,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The transfer log moves exactly 3.00 USDT to the payee. Nothing on BNB Chain names the Zcash wallet that paid.",
         record: "evidence/chain/pay-people/payouts.json",
+        facts: [
+          ["Paid by", "NEAR Intents on BNB Chain"],
+          ["Paid to", "0xb336…b7cc (a payee)"],
+          ["Amount", "3.00 USDT"],
+          ["Block", "141086141"],
+        ],
+        sees: ["NEAR Intents paying exactly 3.00 USDT to a BNB Chain address."],
+        hidden: [
+          "The Zcash wallet that paid: nothing on BNB Chain points to the Zcash payment or to the other two payees.",
+        ],
       },
       {
         n: 8,
@@ -116,6 +189,15 @@ export const TRAIL: TrailRun[] = [
         proves:
           "1Click reports SUCCESS for the return swap, took 0.00660277 ZEC from the Pocket and delivered 0.00596277 ZEC in this Zcash transaction. The Pocket was filled at 18:58:40 UTC and the return was mined at 21:02:15 UTC, 2 h 3 min later.",
         record: "evidence/chain/browser-2026-12-23/5-pocket-empty.json",
+        facts: [
+          ["Paid by", "1Click's address"],
+          ["Into the shielded pool", "0.00603277 ZEC"],
+          ["1Click delivered", "0.00596277 ZEC"],
+          ["Held first", "2 hours on NEAR's private shard"],
+          ["Block", "3708260"],
+        ],
+        sees: ["1Click paying ZEC into the shielded pool."],
+        hidden: ["The recipient: it is a shielded address, so no explorer shows it."],
       },
     ],
   },
@@ -133,6 +215,18 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The payment has no transparent input; 1Click reports SUCCESS for this Zcash transaction into the private shard.",
         record: "evidence/chain/browser-2026-12-23/3-hold-in.json",
+        facts: [
+          ["Paid to", "1Click's one-time deposit address t1LaD1…2ULJ"],
+          ["Amount", "0.01329954 ZEC"],
+          ["Transparent inputs", "0"],
+          ["Fee", "0.00003600 ZEC"],
+          ["Block", "3707981"],
+          ["1Click status", "SUCCESS"],
+        ],
+        sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
+        hidden: [
+          "Who paid: the transaction has 0 transparent inputs, so no explorer can name a payer.",
+        ],
       },
       {
         n: 10,
@@ -145,6 +239,13 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
         record: "evidence/chain/browser-2026-12-23/3-hold-in.json",
+        facts: [
+          ["Signer", "omni-relayer.bridge.near"],
+          ["Receiver", "zcash-connector.bridge.near"],
+        ],
+        sees: ["The ZEC arriving on NEAR through the Zcash connector, and its amount."],
+        hidden: ["Who sent it on Zcash: the deposit came out of the shielded pool."],
+        signer: "intents.near",
       },
       {
         n: 11,
@@ -157,6 +258,12 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
         record: "evidence/chain/browser-2026-12-23/3-hold-in.json",
+        facts: [["Contract", "intents.near"]],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
     ],
   },
@@ -174,6 +281,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "A real mainnet deposit to the official Privacy Pools v2 Entrypoint, made by the live app in a browser.",
         record: "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",
+        facts: [
+          ["From", "0x761b…117c (throwaway test wallet (not the owner's wallet))"],
+          ["To", "Privacy Pools v2 Entrypoint"],
+          ["Amount", "0.02 BNB"],
+          ["Block", "141073288"],
+        ],
+        sees: ["This wallet depositing 0.02 BNB into Privacy Pools."],
+        hidden: [
+          "Which later withdrawal spends this note: the proof says only that it spends one of the pool's deposits.",
+        ],
       },
     ],
   },
@@ -191,6 +308,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "Without the pool, the wallet holding the money signs the transaction that pays the swap: exactly 1 sender to pick from.",
         record: "evidence/chain/bsc-direct-swap.json",
+        facts: [
+          ["From", "0x2755…7d9f (one-time wallet created for the run)"],
+          ["To", "1Click deposit address"],
+          ["Amount", "0.01497665 BNB"],
+          ["Block", "140801980"],
+        ],
+        sees: [
+          "The baseline without the pool: one wallet paying 1Click straight. Anyone can see that wallet paid for the swap.",
+        ],
+        hidden: ["Nothing on BNB Chain. This is why Underpass puts the pool first."],
       },
       {
         n: 14,
@@ -203,6 +330,14 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded, with the signer, receiver and method recorded.",
         record: "evidence/chain/near-private-shard.json",
+        facts: [
+          ["Signer", "omni-relayer.bridge.near"],
+          ["Receiver", "omni.bridge.near"],
+          ["Method", "fin_transfer"],
+        ],
+        sees: ["BNB arriving on NEAR through the Omni bridge."],
+        hidden: ["Nothing about the Zcash side: the swap that follows is confidential."],
+        signer: "omni-relayer.bridge.near",
       },
       {
         n: 15,
@@ -215,6 +350,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded, with the signer, receiver and method recorded.",
         record: "evidence/chain/near-private-shard.json",
+        facts: [
+          ["Signer", "intents.near"],
+          ["Receiver", "intents.near"],
+          ["Method", "execute_intents"],
+        ],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
       {
         n: 16,
@@ -227,6 +372,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded, with the signer, receiver and method recorded.",
         record: "evidence/chain/near-private-shard.json",
+        facts: [
+          ["Signer", "intents.near"],
+          ["Receiver", "intents.near"],
+          ["Method", "execute_intents"],
+        ],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
       {
         n: 17,
@@ -239,6 +394,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "NearBlocks shows the transaction succeeded, with the signer, receiver and method recorded.",
         record: "evidence/chain/near-private-shard.json",
+        facts: [
+          ["Signer", "intents.near"],
+          ["Receiver", "intents.near"],
+          ["Method", "execute_intents"],
+        ],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
       {
         n: 18,
@@ -251,6 +416,14 @@ export const TRAIL: TrailRun[] = [
         proves:
           "Rechecked on Blockchair: the transaction is in block 3703049 and moved 0.01040171 ZEC from 1Click's transparent address into the shielded pool. 1Click's status for the release reports 0.01028171 ZEC delivered (amountOut) and names this transaction. The 0.00012 ZEC difference is inside the shielded part, so no explorer shows it; the same 12,000-zatoshi gap appears on the Dec 18 bridge's payout. Who received it is shielded, so no explorer shows the recipient.",
         record: "evidence/chain/zcash-shielded-payout.json",
+        facts: [
+          ["Paid by", "1Click's address"],
+          ["Into the shielded pool", "0.01040171 ZEC"],
+          ["1Click delivered", "0.01028171 ZEC"],
+          ["Block", "3703049"],
+        ],
+        sees: ["1Click paying ZEC into the shielded pool."],
+        hidden: ["The recipient: shielded."],
       },
     ],
   },
@@ -268,6 +441,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The pool deposit is a real mainnet transaction to the official Privacy Pools v2 Entrypoint, and the pool already held 116 earlier BNB deposits when it landed.",
         record: "evidence/chain/bsc-pool-deposit.json",
+        facts: [
+          ["From", "0x5b86…8b74 (throwaway test wallet (not the owner's wallet))"],
+          ["To", "Privacy Pools v2 Entrypoint"],
+          ["Amount", "0.02 BNB"],
+          ["Block", "140808865"],
+        ],
+        sees: ["This wallet depositing 0.02 BNB into Privacy Pools."],
+        hidden: [
+          "Which later withdrawal spends this note: the proof says only that it spends one of the pool's deposits.",
+        ],
       },
     ],
   },
@@ -285,6 +468,19 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The money starts at a known public wallet. Everything after this step has to be checked for a public link back to it.",
         record: "evidence/chain/bridge-out/1-deposit.json",
+        facts: [
+          [
+            "From",
+            "0x747d…8404 (the project owner's own wallet, published with the owner's consent)",
+          ],
+          ["To", "Privacy Pools v2 Entrypoint"],
+          ["Amount", "0.02 BNB"],
+          ["Block", "140093314"],
+        ],
+        sees: ["The owner's public wallet depositing 0.02 BNB into Privacy Pools."],
+        hidden: [
+          "Which withdrawal spends it. Four days later the withdrawal below spends a note without saying which.",
+        ],
       },
       {
         n: 21,
@@ -297,6 +493,19 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The withdrawal is sent by the relayer, not by the deposit wallet, and pays an address with no earlier history. 7 other BNB deposits entered the pool between step 1 and this one.",
         record: "evidence/chain/bridge-out/2-withdrawal.json",
+        facts: [
+          ["Sent by", "Privacy Pools relayer"],
+          ["Paid to", "0x4587…b07f (one-time address)"],
+          ["Withdrawn", "0.019999919 BNB"],
+          ["Relayer fee", "0.000080919 BNB"],
+          ["Deposits that could have funded it", "119, 40 of them exactly 0.02 BNB"],
+          ["Deposits between deposit and withdrawal", "7"],
+          ["Block", "140856489"],
+        ],
+        sees: [
+          "The relayer withdrawing 0.02 BNB to a fresh one-time address. The depositing wallet signs nothing here.",
+        ],
+        hidden: ["Which of the 119 earlier deposits it spends. That is the link the pool breaks."],
       },
       {
         n: 22,
@@ -309,6 +518,18 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The only spend from the one-time address goes straight into the confidential swap, five seconds after the withdrawal.",
         record: "evidence/chain/bridge-out/3-forward.json",
+        facts: [
+          ["From", "0x4587…b07f (one-time address (the withdrawal recipient))"],
+          ["To", '1Click deposit address of a confidentiality "advanced" quote'],
+          ["Amount", "0.0199169 BNB"],
+          ["Block", "140856500"],
+        ],
+        sees: [
+          "The one-time address paying 1Click's deposit address, 5 seconds after the withdrawal.",
+        ],
+        hidden: [
+          "The depositing wallet: it appears nowhere in this transaction or the one before it.",
+        ],
       },
       {
         n: 23,
@@ -321,6 +542,14 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The BNB arrived on NEAR through the Omni bridge and the swap ran as intents on intents.near.",
         record: "evidence/chain/bridge-out/4-near.json",
+        facts: [
+          ["Signer", "omni-relayer.bridge.near"],
+          ["Receiver", "omni.bridge.near"],
+          ["Method", "fin_transfer"],
+        ],
+        sees: ["BNB arriving on NEAR through the Omni bridge."],
+        hidden: ["Nothing about the Zcash side: the swap that follows is confidential."],
+        signer: "omni-relayer.bridge.near",
       },
       {
         n: 24,
@@ -333,6 +562,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The BNB arrived on NEAR through the Omni bridge and the swap ran as intents on intents.near.",
         record: "evidence/chain/bridge-out/4-near.json",
+        facts: [
+          ["Signer", "intents.near"],
+          ["Receiver", "intents.near"],
+          ["Method", "execute_intents"],
+        ],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
       {
         n: 25,
@@ -345,6 +584,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The BNB arrived on NEAR through the Omni bridge and the swap ran as intents on intents.near.",
         record: "evidence/chain/bridge-out/4-near.json",
+        facts: [
+          ["Signer", "intents.near"],
+          ["Receiver", "intents.near"],
+          ["Method", "execute_intents"],
+        ],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
       {
         n: 26,
@@ -357,6 +606,16 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The BNB arrived on NEAR through the Omni bridge and the swap ran as intents on intents.near.",
         record: "evidence/chain/bridge-out/4-near.json",
+        facts: [
+          ["Signer", "intents.near"],
+          ["Receiver", "intents.near"],
+          ["Method", "execute_intents"],
+        ],
+        sees: ["A NEAR Intents transaction on intents.near that succeeded."],
+        hidden: [
+          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
+        ],
+        signer: "intents.near",
       },
       {
         n: 27,
@@ -368,6 +627,14 @@ export const TRAIL: TrailRun[] = [
         proves:
           "The payout is a Zcash mainnet transaction into the shielded pool. No explorer shows the recipient.",
         record: "evidence/chain/bridge-out/5-zcash.json",
+        facts: [
+          ["Paid by", "1Click's address"],
+          ["Into the shielded pool", "0.01427297 ZEC"],
+          ["1Click delivered", "0.01415297 ZEC"],
+          ["Block", "3704024"],
+        ],
+        sees: ["1Click paying ZEC into the shielded pool."],
+        hidden: ["The recipient: shielded. And the BNB wallet the money left on Dec 18."],
       },
     ],
   },

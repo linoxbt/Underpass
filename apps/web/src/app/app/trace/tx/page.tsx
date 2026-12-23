@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ChainTag, explorerName, explorerUrl, num, txHref } from "@/components/app/trail";
+import { TxCheck } from "@/components/app/tx-check";
 import { Notice } from "@/components/app/ui";
 import { TRAIL, TRAIL_TXS } from "@/lib/trail";
 
@@ -51,6 +52,42 @@ function TrailTxView() {
         )}
       </p>
 
+      <p className="mt-4 text-sm leading-relaxed text-dim">{t.about}</p>
+
+      {t.facts.length > 0 && (
+        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-t border-line pt-4 text-sm">
+          {t.facts.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-faint">{k}</dt>
+              <dd className="font-mono text-xs leading-5 break-all text-fg">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-line p-4">
+          <h2 className="eyebrow">Anyone can see</h2>
+          <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-dim">
+            {t.sees.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-ember/40 p-4">
+          <h2 className="eyebrow">No one can see</h2>
+          <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-dim">
+            {t.hidden.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <TxCheck tx={t} />
+      </div>
+
       <div className="mt-6 rounded-2xl border border-line p-4">
         <p className="font-mono text-xs break-all text-dim">{t.hash}</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -71,32 +108,17 @@ function TrailTxView() {
         </div>
       </div>
 
-      <section className="mt-8 grid gap-6 text-sm leading-relaxed">
-        <div>
-          <h2 className="eyebrow">What it is</h2>
-          <p className="mt-2 text-dim">{t.about}</p>
-        </div>
-        {t.proves && (
-          <div>
-            <h2 className="eyebrow">What it shows</h2>
-            <p className="mt-2 text-dim">{t.proves}</p>
-          </div>
-        )}
-        <div>
-          <h2 className="eyebrow">Part of</h2>
-          <p className="mt-2 text-dim">{run?.title}</p>
-          <p className="mt-1">
-            <a
-              href={REPO + t.record}
-              target="_blank"
-              rel="noreferrer"
-              className="font-mono text-xs text-faint underline underline-offset-4 hover:text-dim"
-            >
-              {t.record} ↗
-            </a>
-          </p>
-        </div>
-      </section>
+      <p className="mt-6 text-sm text-dim">
+        {run?.title} ·{" "}
+        <a
+          href={REPO + t.record}
+          target="_blank"
+          rel="noreferrer"
+          className="font-mono text-xs text-faint underline underline-offset-4 hover:text-dim"
+        >
+          record ↗
+        </a>
+      </p>
 
       <nav className="mt-10 flex justify-between border-t border-line pt-4 font-mono text-xs">
         {prev ? (
