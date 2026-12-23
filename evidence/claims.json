@@ -316,15 +316,15 @@
       "result": "FAIL",
       "passed": 6,
       "total": 8,
-      "file": "evidence/runs/2026-12-23T08-46-41-371Z-browser-FAIL.json",
+      "file": "evidence/runs/2026-12-23T09-36-10-590Z-browser-FAIL.json",
       "command": "node tests/browser/judge-path.cjs",
-      "why": "Desktop and phone: the landing sentence, the headline number, the receipt link and the status page pass. The live rate on /app/bridge fails on both because 1Click quoted no pair on Dec 23 (evidence/runs/2026-12-23T08-39-44Z-oneclick-quote-FAIL.json)."
+      "why": "Desktop and phone: the landing sentence, the headline number, both receipt links (the real bridge's deposit and its Zcash payout) and the status page pass. The live rate on /app/bridge fails on both because 1Click quoted no pair on Dec 23 (evidence/runs/2026-12-23T08-39-44Z-oneclick-quote-FAIL.json)."
     },
     "deploy": {
       "result": "PASS",
       "passed": 4,
       "total": 4,
-      "file": "evidence/runs/2026-12-23T08-44-34-058Z-deploy-PASS.json",
+      "file": "evidence/runs/2026-12-23T09-34-02-139Z-deploy-PASS.json",
       "command": "node tests/deploy/live.mjs"
     },
     "chain": {
@@ -342,6 +342,13 @@
       "file": "evidence/baseline/sender-candidates.json",
       "command": "pnpm verify",
       "why": "Direct send: 1 sender candidate. Through the pool: 117 at deposit (VERIFIED); after payout: UNVERIFIED until the test deposit is withdrawn."
+    },
+    "refusals": {
+      "result": "PASS",
+      "passed": 45,
+      "total": 45,
+      "file": "evidence/runs/2026-12-23T09-20-14-449Z-refusals-PASS.json",
+      "command": "pnpm refusals"
     }
   }
 }
