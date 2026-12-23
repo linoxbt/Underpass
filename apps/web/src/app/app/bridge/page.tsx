@@ -32,6 +32,7 @@ import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
 import { evidenceRows } from "@/lib/evidence";
 import { exitKnown } from "@/lib/flows/exit";
 import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
+import { groupPayAvailable, POCKET_MIN_ZAT, startPocket } from "@/lib/flows/group";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
 import { ago, cleanAmountInput, duration, fmtBnb, fmtZec, fmtOutIn, short } from "@/lib/format";
 import { watchable } from "@/lib/notify";
@@ -120,6 +121,8 @@ function Bridge() {
   const [split, setSplit] = useState(false);
   // Bridge in by pay link: someone else pays the ZEC, so this side needs no Zcash wallet.
   const [byLinkChoice, setByLink] = useState(false);
+  // Bridge in to a Pocket: the ZEC stays on NEAR's private shard until the user spends it.
+  const [pocketChoice, setPocket] = useState(false);
   const [parts, setParts] = useState(3);
   const [moreTo, setMoreTo] = useState<string[]>([]);
   const poolNumbers = usePoolNumbers();
@@ -209,6 +212,8 @@ function Bridge() {
     }
   }, [to]);
   const byLink = dir === "in" && byLinkChoice;
+  const pocketOn = dir === "in" && pocketChoice && !byLink && groupPayAvailable;
+  const pocketZat = pocketOn ? parseAmount(zecText ?? "", ZEC_DECIMALS) : null;
   const splitMost = wei === null ? 1 : maxSplitParts(wei);
   const splitOn = dir === "out" && split && !usdtIn;
   const splitParts = Math.min(parts, Math.max(2, splitMost));
@@ -328,7 +333,8 @@ function Bridge() {
           label: "Connect NoirWallet or paste a refund address",
           run: () => void connectZcash().catch((e: unknown) => setErr(firstLine(e))),
         };
-  else if (dir === "in" && delivery.bad) action = { label: "Check the delivery address" };
+  else if (dir === "in" && !pocketOn && delivery.bad)
+    action = { label: "Check the delivery address" };
   else if (!isConnected) action = { label: "Connect BNB wallet", run: openConnectModal };
   else if (chainId !== network.bsc.id)
     action = {
@@ -344,7 +350,41 @@ function Bridge() {
         : "Unlock",
       run: () => void s.unlock(),
     };
-  else if (dir === "in" && zecText && !amount && !inRate) action = { label: "Getting a rate…" };
+  else if (pocketOn) {
+    if (!pocketZat) action = { label: "Enter an amount" };
+    else if (pocketZat < POCKET_MIN_ZAT)
+      action = { label: `At least ${formatAmount(POCKET_MIN_ZAT, ZEC_DECIMALS)} ZEC` };
+    else if (z.isConnected && zecHave !== null && pocketZat > zecHave)
+      action = { label: "Not enough shielded ZEC" };
+    else if (busy) action = { label: "Locking quote…" };
+    else
+      action = {
+        label: "Fill Pocket",
+        run: () =>
+          go(async () => {
+            if (!s.vault || !pocketZat) throw new Error("Not ready");
+            try {
+              const t = await startPocket(
+                { vault: s.vault },
+                {
+                  amountZec: pocketZat,
+                  zcash: z.isConnected
+                    ? z
+                    : { shieldedAddress: refund.address, transparentAddress: null },
+                },
+              );
+              s.upsert(t);
+              return t;
+            } catch (e) {
+              // Emptying a Pocket sends what is left back to this address: shielded only.
+              if (e instanceof TransparentRefundNeeded) {
+                throw new Error("A Pocket needs a shielded Zcash address.");
+              }
+              throw e;
+            }
+          }),
+      };
+  } else if (dir === "in" && zecText && !amount && !inRate) action = { label: "Getting a rate…" };
   else if (wei === null) action = { label: amount ? "Enter a valid amount" : "Enter an amount" };
   else if (!amountOk) {
     const minZec = dir === "in" ? zecForWei(min) : null;
@@ -574,10 +614,13 @@ function Bridge() {
           aria-label="ZEC amount"
           inputMode="decimal"
           placeholder="0.0"
-          value={zecText ?? (quote ? formatAmount(BigInt(quote.zec), ZEC_DECIMALS, 5) : "")}
+          value={
+            zecText ?? (quote && !pocketOn ? formatAmount(BigInt(quote.zec), ZEC_DECIMALS, 5) : "")
+          }
           onChange={(e) => typeZec(e.target.value)}
           // Once typed, show what the bridge will really take: the quote for the BNB amount.
-          onBlur={() => quote && setZecText(null)}
+          // A Pocket keeps exactly the ZEC typed, so it stays as typed.
+          onBlur={() => quote && !pocketOn && setZecText(null)}
           className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none placeholder:text-faint"
         />
       ) : (
@@ -587,6 +630,17 @@ function Bridge() {
           {quote ? fmtZec(quote.zec, 5).replace(" ZEC", "") : "0.0"}
         </span>
       )}
+      <Unit>ZEC</Unit>
+    </Panel>
+  );
+
+  const pocketPanel = (
+    <Panel side="To" icon={<ZecIcon />} chain="NEAR private shard" tag="Pocket">
+      <span
+        className={`w-full truncate font-display text-4xl tracking-tight ${pocketZat ? "" : "text-faint"}`}
+      >
+        {pocketZat ? formatAmount(pocketZat, ZEC_DECIMALS, 5) : "0.0"}
+      </span>
       <Unit>ZEC</Unit>
     </Panel>
   );
@@ -622,10 +676,27 @@ function Bridge() {
                   Split
                 </button>
               )}
+              {dir === "in" && groupPayAvailable && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPocket((x) => !x);
+                    setByLink(false);
+                  }}
+                  aria-pressed={pocketOn}
+                  title="Keep the ZEC on NEAR's private shard and spend it later"
+                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${pocketOn ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                >
+                  Pocket
+                </button>
+              )}
               {dir === "in" && (
                 <button
                   type="button"
-                  onClick={() => setByLink((x) => !x)}
+                  onClick={() => {
+                    setByLink((x) => !x);
+                    setPocket(false);
+                  }}
                   aria-pressed={byLink}
                   title="Someone else pays the ZEC through a link"
                   className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${byLink ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
@@ -633,7 +704,7 @@ function Bridge() {
                   Pay link
                 </button>
               )}
-              {holdAvailable && !byLink && (
+              {holdAvailable && !byLink && !pocketOn && (
                 <button
                   type="button"
                   onClick={() => setHold((h) => !h)}
@@ -670,38 +741,47 @@ function Bridge() {
             </button>
           </div>
 
-          {dir === "out" ? zecPanel("To") : bnbPanel("To")}
+          {dir === "out" ? zecPanel("To") : pocketOn ? pocketPanel : bnbPanel("To")}
+
+          {pocketOn && (
+            <p className="mt-2 px-3 text-xs text-dim">
+              Kept on NEAR&apos;s private shard. Spend it later into the pool, to someone on BNB
+              Chain, or back to Zcash.
+            </p>
+          )}
 
           {dir === "in" && (
             <div className="mt-2 space-y-2">
-              <div className="flex items-end gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                <label className="grid min-w-0 flex-1 gap-1">
-                  <span className="text-[0.7rem] text-faint">Deliver to (optional)</span>
-                  <input
-                    spellCheck={false}
-                    autoComplete="off"
-                    value={deliverTo}
-                    onChange={(e) => setDeliverTo(e.target.value.trim())}
-                    placeholder="0x… BNB Chain address"
-                    className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
-                  />
-                </label>
-                {network.privacyPools?.usdt && (
-                  <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
-                    {(["BNB", "USDT"] as const).map((tk) => (
-                      <button
-                        key={tk}
-                        type="button"
-                        aria-pressed={(tk === "USDT") === asUsdt}
-                        onClick={() => setAsUsdt(tk === "USDT")}
-                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
-                      >
-                        {tk}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {!pocketOn && (
+                <div className="flex items-end gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                  <label className="grid min-w-0 flex-1 gap-1">
+                    <span className="text-[0.7rem] text-faint">Deliver to (optional)</span>
+                    <input
+                      spellCheck={false}
+                      autoComplete="off"
+                      value={deliverTo}
+                      onChange={(e) => setDeliverTo(e.target.value.trim())}
+                      placeholder="0x… BNB Chain address"
+                      className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
+                    />
+                  </label>
+                  {network.privacyPools?.usdt && (
+                    <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
+                      {(["BNB", "USDT"] as const).map((tk) => (
+                        <button
+                          key={tk}
+                          type="button"
+                          aria-pressed={(tk === "USDT") === asUsdt}
+                          onClick={() => setAsUsdt(tk === "USDT")}
+                          className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+                        >
+                          {tk}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               {byLink && (
                 <p className="px-3 text-xs text-dim">
                   They pay in ZEC. It lands in your pool account.
@@ -840,6 +920,27 @@ function Bridge() {
                   v={readyIn(fast, (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait)}
                 />
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
+              </>
+            ) : pocketOn ? (
+              <>
+                <Line
+                  k="You pay"
+                  v={
+                    pocketZat ? (
+                      z.isConnected && zecHave !== null && pocketZat > zecHave ? (
+                        <span className="text-ember-light">
+                          {fmtZec(pocketZat, 5)} · more than you hold
+                        </span>
+                      ) : (
+                        fmtZec(pocketZat, 5)
+                      )
+                    ) : (
+                      "—"
+                    )
+                  }
+                />
+                <Line k="Lands as" v="Pocket on NEAR's private shard" />
+                <Line k="Spend" v="when you choose" />
               </>
             ) : (
               <>

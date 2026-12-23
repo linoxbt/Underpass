@@ -238,7 +238,7 @@ To try it: install NoirWallet, open the app, and choose **Connect NoirWallet** i
 
 ## Pages
 
-The landing page (`/`) stands alone. The app (`/app/*`) has a hamburger menu with: Bridge, Pay, Activity, Trace and Settings. Pay holds Pay people, invoices and the Pocket. Private exit opens from Activity, and Pool, Privacy and Status are sections of Trace. A transfer's progress and receipt live at `/app/transfer?id=…`.
+The landing page (`/`) stands alone. The app (`/app/*`) has a hamburger menu with: Bridge, Pay, Activity, Trace and Settings. Pay holds Pay people and invoices. The Pocket is a choice on Bridge's From Zcash side, since it moves your own money. Private exit opens from Activity, and Pool, Privacy and Status are sections of Trace. A transfer's progress and receipt live at `/app/transfer?id=…`.
 
 The landing page takes its direction from the Minta template on the Framer marketplace: a near-black page, a single beam of light through an underpass arch, large display type, mono labels in small pills, grain, and sections that rise into view as you scroll. Everything is rebuilt from scratch; no Minta or Framer assets are used. The app pages are terse on purpose: a bridge card, a timeline, a receipt and the transfer's links. The logo is original: an arch crossing from violet (public BNB Chain) to teal (shielded Zcash) over its own faint reflection, which together read as the U of Underpass.
 

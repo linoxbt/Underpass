@@ -9,8 +9,8 @@ The freelancer paid in ZEC who doesn't yet know where the money goes. Fill a Poc
 ## Fill it
 
 <ol class="steps">
-<li>Open <strong>Pay</strong> from the menu and choose <strong>Pocket</strong>.</li>
-<li>Enter how much ZEC to keep, at least 0.001.</li>
+<li>On the Bridge page, switch to <strong>From Zcash</strong> and choose the <strong>Pocket</strong> chip.</li>
+<li>Enter how much ZEC to keep, at least 0.001. The card shows it landing on NEAR's private shard.</li>
 <li>Connect NoirWallet, or paste a shielded <code>u1…</code> address. What you don't spend goes back there.</li>
 <li>Connect your BNB wallet and unlock. It signs free messages and sends nothing.</li>
 <li>Choose <strong>Fill Pocket</strong>, then <strong>Send ZEC</strong> and approve once in NoirWallet.</li>
