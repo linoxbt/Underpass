@@ -18,9 +18,10 @@ const REPO = "https://github.com/linoxbt/Underpass/blob/main/";
 
 export const LIVE_RUNS: LiveRun[] = [
   {
-    title: "Pocket · 0.015 ZEC → three people",
-    at: "Dec 23, 18:58–20:09 UTC",
-    stage: "Held 62 min on NEAR's private shard, then paid 1, 2 and 3 USDT on BNB Chain",
+    title: "Pocket · 0.015 ZEC → three people, then back to Zcash",
+    at: "Dec 23, 18:58–21:02 UTC",
+    stage:
+      "Held on NEAR's private shard, paid 1, 2 and 3 USDT on BNB Chain, then after 2 h sent the rest back to shielded Zcash",
     note: "Paid from the shielded pool: the Zcash transaction has no transparent input.",
     links: [
       {
@@ -38,6 +39,10 @@ export const LIVE_RUNS: LiveRun[] = [
       {
         label: "3 USDT",
         href: bscTx("0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7"),
+      },
+      {
+        label: "Back to Zcash",
+        href: zecTx("e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399"),
       },
       { label: "Record", href: `${REPO}evidence/chain/pay-people/payouts.json` },
     ],

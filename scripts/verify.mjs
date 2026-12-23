@@ -191,9 +191,12 @@ const CHECKS = {
     if (!r.ok) throw new Error(`1Click status HTTP ${r.status}`);
     const st = await r.json();
     if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
-    const took = (st.swapDetails?.originChainTxHashes ?? []).map((h) => h.hash);
-    if (!took.includes(rec.oneClick.zcashTx))
-      throw new Error(`1Click took ${took.join(", ") || "nothing"}, not ${rec.oneClick.zcashTx}`);
+    // A swap paid in from Zcash names the Zcash payment it took; one paid out to Zcash, the payout.
+    const side = rec.oneClick.zcashTx ? "originChainTxHashes" : "destinationChainTxHashes";
+    const want = rec.oneClick.zcashTx ?? rec.oneClick.payoutTx;
+    const seen = (st.swapDetails?.[side] ?? []).map((h) => h.hash);
+    if (!seen.includes(want))
+      throw new Error(`1Click lists ${seen.join(", ") || "nothing"}, not ${want}`);
     return at(st, c.check.field);
   },
   // Token payouts on BNB Chain: each recorded transaction succeeded and moved exactly the recorded

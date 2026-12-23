@@ -1,0 +1,28 @@
+{
+  "what": "Underpass empties a Pocket after it held ZEC for 2 hours on NEAR's private shard: pressing Empty to Zcash in the browser sends what is left back to the shielded address it was filled from, through its own 1Click swap.",
+  "proves": "1Click reports SUCCESS for the return swap, took 0.00660277 ZEC from the Pocket and delivered 0.00596277 ZEC in this Zcash transaction. The Pocket was filled at 18:58:40 UTC and the return was mined at 21:02:15 UTC, 2 h 3 min later.",
+  "chainId": "zcash:mainnet",
+  "txid": "e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399",
+  "explorer": "https://blockchair.com/zcash/transaction/e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399",
+  "block": 3708260,
+  "time": "2026-12-23T21:02:15Z",
+  "shieldedValueDeltaZats": 603277,
+  "feeZats": 15000,
+  "filledAt": "2026-12-23T18:58:40Z",
+  "fill": "evidence/chain/browser-2026-12-23/2-pocket.json",
+  "oneClick": {
+    "depositAddress": "c8f3555467941bf22e9fc61f1c33529ce6a92489660a147e86c682b2ece6dca8",
+    "payoutTx": "e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399",
+    "status": "SUCCESS",
+    "amountIn": "660277",
+    "amountInFormatted": "0.00660277 ZEC",
+    "amountOut": "596277",
+    "amountOutFormatted": "0.00596277 ZEC",
+    "updatedAt": "2026-12-23T21:02:32Z"
+  },
+  "cost": "0.00064 ZEC of the 0.00660277 went to 1Click's swap and Zcash fee, about 10% of so small a return.",
+  "recipient": "withheld: the test NoirWallet's shielded address",
+  "screens": ["screens/9-pocket-empty-pressed.png"],
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension and the throwaway BNB Chain test wallet 0x761bC7Ad577f38b14d77a3C64927330364cA117C",
+  "run": "evidence/runs/2026-12-23T21-25Z-pocket-empty-PASS.json"
+}

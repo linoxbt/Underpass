@@ -1,0 +1,36 @@
+{
+  "label": "POCKET_EMPTY",
+  "status": "PASS",
+  "date": "2026-12-23",
+  "site": "https://underpass.linoxbt.tech",
+  "commit": "99f2923",
+  "steps": [
+    {
+      "at": "2026-12-23T21:00:43Z",
+      "what": "Opened the Pocket's transfer link in the browser and unlocked the vault: 0.006602 ZEC left, held 2 h on NEAR's private shard, three USDT payments paid.",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-23T21:00:52Z",
+      "what": "Pressed Empty to Zcash. The page showed 'Returning the leftover ZEC'.",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-23T21:02:15Z",
+      "what": "Zcash transaction e82ebb5a\u20267399 mined in block 3708260, paying 0.00596277 ZEC to the shielded address the Pocket was filled from.",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-23T21:02:52Z",
+      "what": "The Pocket showed Paid and 0 ZEC left.",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-23T21:20:00Z",
+      "what": "On-chain proof listed no row for the return: the app stored its 1Click deposit address but did not show it. Added the row (commit fa10a95), deployed, and read the link from the live page.",
+      "result": "FIXED"
+    }
+  ],
+  "record": "evidence/chain/browser-2026-12-23/5-pocket-empty.json",
+  "notProven": "The Pocket has not spent into the Privacy Pool: the pool takes at least 0.02 BNB, about 0.0126 ZEC, and the Pocket held 0.0066 ZEC after paying three people."
+}

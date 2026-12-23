@@ -434,14 +434,14 @@
       "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
     },
     "pocket_held_spent": {
-      "text": "A Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends part into the Privacy Pool and part to a person on BNB Chain",
+      "text": "A Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends into the Privacy Pool",
       "value": null,
       "unit": "",
       "file": "apps/web/src/lib/flows/group.ts",
       "command": "pnpm verify",
       "date": null,
       "status": "UNVERIFIED",
-      "why": "a Pocket held ZEC on NEAR's private shard for 62 minutes and paid three people on BNB Chain on Dec 23; it has not held for two hours or spent into the pool yet",
+      "why": "a Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC)",
       "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
     },
     "browser_pocket_transparent_inputs": {
@@ -539,6 +539,20 @@
         "type": "gap-minutes"
       },
       "tracks": ["NEAR Intents"]
+    },
+    "pocket_returned": {
+      "text": "ZEC an emptied Pocket sent back to shielded Zcash, after holding it 2 hours on NEAR's private shard and paying three people",
+      "value": "596277",
+      "unit": "zatoshis (0.00596277 ZEC)",
+      "file": "evidence/chain/browser-2026-12-23/5-pocket-empty.json",
+      "command": "pnpm verify",
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "oneclick-deposit",
+        "field": "swapDetails.amountOut"
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet"]
     }
   },
   "gates": {

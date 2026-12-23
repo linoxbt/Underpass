@@ -56,6 +56,14 @@ const ROWS = [
     (c) => rec(c.file),
   ],
   [
+    "pocket_returned",
+    "Dec 23",
+    "After 2 hours on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
+    (c) => zats(c.value),
+    (c) =>
+      `${link("Zcash transaction", zec("e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399"))} · ${rec(c.file)}`,
+  ],
+  [
     "browser_pocket_paid",
     "Dec 23",
     "Paid in a browser on the live site with one NoirWallet approval: ZEC 1Click took into a Pocket on NEAR's private shard",
@@ -271,6 +279,14 @@ const HEADLINE = [
     "Minutes the ZEC sat on NEAR's private shard before the first payout",
     (c) => n(c.value),
     () => link("trace it yourself", "https://underpass.linoxbt.tech/app/trace#live-runs"),
+  ],
+  [
+    "pocket_returned",
+    "Dec 23",
+    "After 2 hours on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
+    (c) => zats(c.value),
+    (c) =>
+      `${link("Zcash transaction", zec("e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399"))} · ${rec(c.file)}`,
   ],
   [
     "bridge_out_unlinked",
