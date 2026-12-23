@@ -339,8 +339,8 @@ function Nav() {
           <a href="#privacy" className="hover:text-white">
             Privacy
           </a>
-          <Link href="/app/pool" className="hover:text-white">
-            Pool
+          <Link href="/app/trace" className="hover:text-white">
+            Trace
           </Link>
           <a href="#faq" className="hover:text-white">
             FAQ
@@ -640,15 +640,14 @@ function Footer() {
       [
         ["Bridge", "/app/bridge"],
         ["Activity", "/app/activity"],
-        ["Pool", "/app/pool"],
-        ["Private exit", "/app/exit"],
+        ["Trace", "/app/trace"],
       ],
     ],
     [
       "Learn",
       [
         ["How it works", "#how"],
-        ["Privacy model", "/app/privacy"],
+        ["Privacy model", "/app/trace#privacy"],
         ["FAQ", "#faq"],
         ["Docs", "/docs/"],
       ],

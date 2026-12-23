@@ -11,7 +11,14 @@ import { useSession } from "@/lib/session";
 export default function ActivityPage() {
   return (
     <>
-      <PageHead title="Activity" />
+      <PageHead
+        title="Activity"
+        aside={
+          <Link href="/app/exit" className="text-sm text-faint hover:text-dim">
+            Private exit →
+          </Link>
+        }
+      />
       <RequireUnlock needsBridge={false}>
         <ActivityList />
       </RequireUnlock>

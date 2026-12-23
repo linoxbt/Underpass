@@ -14,7 +14,7 @@ The Private exit page shows the wait's progress for each note: **Later deposits*
 ## Exit
 
 <ol class="steps">
-<li>Open <strong>Private exit</strong> from the menu, or choose <strong>Exit privately</strong> on a transfer that is <em>In the pool</em>.</li>
+<li>Open <strong>Private exit</strong> at the top of <strong>Activity</strong>, or choose <strong>Exit privately</strong> on a transfer that is <em>In the pool</em>.</li>
 <li>Enter the recipient: a BNB address that has never been linked to you. A brand-new address is best.</li>
 <li>Choose <strong>Exit</strong>. Your browser builds a zero-knowledge proof, then the relayer submits the withdrawal and pays the gas.</li>
 </ol>

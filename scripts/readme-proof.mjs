@@ -116,7 +116,7 @@ const ROWS = [
     "Hourly NEAR Intents status runs of the live site, failures kept",
     (c) => `${n(c.value)} (4 with 1Click quoting down)`,
     (c) =>
-      `${link("status page", "https://underpass.linoxbt.tech/app/status")} · ${rec(c.file, "runs")}`,
+      `${link("status page", "https://underpass.linoxbt.tech/app/trace#status")} · ${rec(c.file, "runs")}`,
   ],
   [
     "private_shard_up",

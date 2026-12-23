@@ -7,7 +7,7 @@
 ## December 21, 2026
 
 - **Split release from the private shard.** A large held payout leaves NEAR's private shard in 2 or 3 parts of random size at random times, so no single payout matches the swap that funded it. See [Split release](/privacy/timing-and-amounts#the-optional-delay).
-- **Live checks of the confidential path.** Every hour, Underpass asks 1Click for signed `advanced` quotes into and out of a private account, reads the private shard's nonce salt from `intents.near`, and signs in to a new private account. Results and two weeks of history are on the [Status](https://underpass.linoxbt.tech/app/status) page and at `/api/near/health`. See [NEAR Intents and confidentiality](/reference/near-intents).
+- **Live checks of the confidential path.** Every hour, Underpass asks 1Click for signed `advanced` quotes into and out of a private account, reads the private shard's nonce salt from `intents.near`, and signs in to a new private account. Results and two weeks of history are on the [status section](https://underpass.linoxbt.tech/app/trace#status) of the Trace page and at `/api/near/health`. See [NEAR Intents and confidentiality](/reference/near-intents).
 - **A recorded mainnet run.** `pnpm evidence:near` runs the bridge-out path with real funds and writes every transaction hash to `evidence/runs/`.
 
 ## December 20, 2026 (later)

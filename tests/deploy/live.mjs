@@ -30,7 +30,7 @@ await check("landing shows the one sentence and the headline number", "/", [
   `>${headline.value}<`,
 ]);
 await check("bridge page loads", "/app/bridge");
-await check("status page loads", "/app/status");
+await check("trace page loads", "/app/trace");
 await check("docs load", "/docs/");
 
 const pass = results.every((r) => r.ok);

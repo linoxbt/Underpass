@@ -66,6 +66,24 @@
   force = true
 
 [[redirects]]
+  from = "/app/pool"
+  to = "/app/trace#pool"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/app/privacy"
+  to = "/app/trace#privacy"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/app/status"
+  to = "/app/trace#status"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/app/bridge-in"
   to = "/app/bridge?dir=in"
   status = 301

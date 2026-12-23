@@ -3,6 +3,24 @@
 import type { ReactNode } from "react";
 import { plainError } from "@/lib/errors";
 
+/** A section of a page that holds several, with an anchor for links. */
+export function SectionHead({
+  id,
+  title,
+  aside,
+}: {
+  id: string;
+  title: ReactNode;
+  aside?: ReactNode;
+}) {
+  return (
+    <header id={id} className="mt-14 mb-6 flex scroll-mt-24 items-end justify-between gap-4">
+      <h2 className="font-display text-2xl font-medium tracking-[-0.02em]">{title}</h2>
+      {aside}
+    </header>
+  );
+}
+
 /** App pages carry a title and nothing else; the landing page does the explaining. */
 export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
   return (

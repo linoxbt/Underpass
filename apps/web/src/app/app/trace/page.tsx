@@ -1,5 +1,8 @@
 "use client";
 
+import { PoolSection } from "@/components/app/sections/pool";
+import { PrivacySection } from "@/components/app/sections/privacy";
+import { StatusSection } from "@/components/app/sections/status";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { bscAddress, bscTx, duration, fmtBnb, fmtZec, short } from "@/lib/format";
@@ -315,6 +318,10 @@ export default function TracePage() {
 
       {error !== null && <ErrorNotice error={error} onRetry={() => void go(wallet, zcashTx)} />}
       {trace && <Result t={trace} wallet={wallet} zcashTx={zcashTx} />}
+
+      <PoolSection />
+      <PrivacySection />
+      <StatusSection />
     </>
   );
 }

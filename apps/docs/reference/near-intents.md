@@ -44,7 +44,7 @@ Every hour a scheduled function runs the confidential path up to the point where
 4. The private shard's current nonce salt, read from `intents.near` on NEAR mainnet.
 5. A sign-in to the new private account with an ERC-191 message, and a read of its (empty) balance.
 
-Every quote is dry and every account is new, so a run moves nothing and carries nothing about any user. The latest results, the pass rate of each check over two weeks and the last 48 runs are on the [Status](https://underpass.linoxbt.tech/app/status) page. The raw results are at [`/api/near/health`](https://underpass.linoxbt.tech/api/near/health).
+Every quote is dry and every account is new, so a run moves nothing and carries nothing about any user. The latest results, the pass rate of each check over two weeks and the last 48 runs are on the [status section](https://underpass.linoxbt.tech/app/trace#status) of the Trace page. The raw results are at [`/api/near/health`](https://underpass.linoxbt.tech/api/near/health).
 
 ## A recorded mainnet run
 
@@ -72,7 +72,7 @@ The deposit to the shielded payout took about two minutes, because this run rele
 
 ## Verify in 3 minutes
 
-1. Open [Status](https://underpass.linoxbt.tech/app/status): five checks, run hourly against mainnet.
+1. Open the [status section](https://underpass.linoxbt.tech/app/trace#status) of Trace: five checks, run hourly against mainnet.
 2. Open [`/api/near/health`](https://underpass.linoxbt.tech/api/near/health) and look at `detail` for the two quote checks: `signed, advanced`.
 3. Open `evidence/runs/2026-12-22-near-confidential-run.json` in the repository and follow the BscScan link and the 1Click status links. The hold's status shows the swap into the private account with no public destination transaction; the release's status shows the Zcash payout.
 4. Read the checks in the code: `packages/core/src/oneclick.ts` (quote bodies), `packages/core/src/oneclick-response.ts` (echo check), `packages/core/src/hold.ts` (`checkPayoutIntent`, sign-in, split release), `apps/push/src/near-health.ts` (the live checks).

@@ -21,7 +21,7 @@ Both count from your deposit's time on-chain. They are read from the ASP's publi
 
 The 24 hours are fixed. The 5 deposits depend on other people.
 
-The quickest way is the **Pool** page in the app. Its **New deposit waits** figure is this estimate for a deposit made now, worked out from the last 30 days' rate (shown under **Last 30 days**, for example _0.90 a day_).
+The quickest way is the **Pool** section of the Trace page in the app. Its **New deposit waits** figure is this estimate for a deposit made now, worked out from the last 30 days' rate (shown under **Last 30 days**, for example _0.90 a day_).
 
 To work it out yourself:
 
