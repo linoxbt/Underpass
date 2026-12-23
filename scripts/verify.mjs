@@ -104,6 +104,45 @@ const CHECKS = {
     readdirSync(join(ROOT, c.check.pattern)).filter((f) =>
       [c.check.contains].flat().every((s) => f.includes(s)),
     ).length,
+  // NEAR transactions, from the NearBlocks API: each one exists and succeeded, with the recorded
+  // signer, receiver and action. Returns how many match.
+  "near-txs": async (c) => {
+    const rec = readJson(c.file);
+    let ok = 0;
+    for (const want of rec.nearTxs) {
+      const r = await fetch(`https://api.nearblocks.io/v1/txns/${want.hash}`, {
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!r.ok) throw new Error(`NearBlocks HTTP ${r.status} for ${want.hash}`);
+      const t = (await r.json()).txns?.[0];
+      if (!t) throw new Error(`NEAR transaction ${want.hash} not found`);
+      const got = {
+        signer: t.signer_account_id,
+        receiver: t.receiver_account_id,
+        method: t.actions?.[0]?.method,
+        success: t.outcomes?.status === true,
+      };
+      for (const k of Object.keys(got))
+        if (String(got[k]) !== String(want[k]))
+          throw new Error(`${want.hash} ${k}: chain says ${got[k]}, file says ${want[k]}`);
+      ok++;
+    }
+    return ok;
+  },
+  // A Zcash transaction, from the Blockchair API: the recorded block, and how much it moved into the
+  // shielded pool (shielded_value_delta, in zatoshis). The recipient is shielded, so no explorer shows it.
+  "zcash-tx": async (c) => {
+    const rec = readJson(c.file);
+    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${rec.txid}`, {
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!r.ok) throw new Error(`Blockchair HTTP ${r.status}`);
+    const t = (await r.json()).data?.[rec.txid]?.transaction;
+    if (!t) throw new Error(`Zcash transaction ${rec.txid} not found`);
+    if (t.block_id !== rec.block)
+      throw new Error(`block: chain says ${t.block_id}, file says ${rec.block}`);
+    return t.shielded_value_delta;
+  },
   // The live site answers 200 and shows the given strings.
   http: async (c) => {
     const r = await fetch(c.check.url, { signal: AbortSignal.timeout(30000) });
@@ -114,7 +153,7 @@ const CHECKS = {
     return c.value;
   },
 };
-const NETWORK = new Set(["bsc-tx", "direct-sender", "pool-crowd", "http"]);
+const NETWORK = new Set(["bsc-tx", "direct-sender", "pool-crowd", "http", "near-txs", "zcash-tx"]);
 
 let pass = 0;
 let fail = 0;

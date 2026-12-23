@@ -1,11 +1,14 @@
 {
   "what": "The same run's payout: 0.01028171 ZEC to a shielded Zcash address.",
   "chainId": "zcash:mainnet",
-  "hash": "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
   "explorer": "https://mainnet.zcashexplorer.app/transactions/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
   "value": "0.01028171 ZEC",
   "recipient": "withheld (shielded; it is the owner's address)",
-  "status": "UNVERIFIED",
-  "why": "Hash comes from the 1Click status API's destinationChainTxHashes. verify.mjs cannot recheck it yet: no Zcash explorer was reachable from the build environment.",
-  "run": "evidence/runs/2026-12-22-near-confidential-run.json"
+  "status": "VERIFIED",
+  "why": "Rechecked on Blockchair: the transaction is in block 3703049 and moved 0.01040171 ZEC from a transparent input into the shielded pool. The run had recorded 0.01028171 ZEC, which was the 1Click quote's estimate (zecOut), not the amount paid. Who received it is shielded, so no explorer shows the recipient.",
+  "run": "evidence/runs/2026-12-22-near-confidential-run.json",
+  "txid": "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
+  "block": 3703049,
+  "time": "2026-12-22T08:38:50Z",
+  "shieldedValueDeltaZats": 1040171
 }

@@ -5,17 +5,46 @@
     "Fq7JUmhE9QCEFaeGUxzKdAmchJJTqsyQWqcVrPAKbQfo",
     "FQc4mWxZzcQCsVJ2x6jE1jYAfBSxgj9LB2wx4cQmTkhv"
   ],
-  "nearTxHashes": [
-    "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
-    "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw",
-    "7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz",
-    "HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a"
-  ],
   "explorer": [
     "https://nearblocks.io/txns/8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
     "https://nearblocks.io/txns/7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz"
   ],
-  "status": "UNVERIFIED",
-  "why": "Recorded from the 1Click status API during the run. verify.mjs cannot recheck it yet: no NEAR explorer was reachable from the build environment.",
-  "run": "evidence/runs/2026-12-22-near-confidential-run.json"
+  "status": "VERIFIED",
+  "why": "Each transaction is rechecked on NearBlocks: it exists, succeeded, and has the signer, receiver and method recorded here. What the \"what\" lines say is from the run record and 1Click, not from the chain; the amounts inside a confidential intent are not public.",
+  "run": "evidence/runs/2026-12-22-near-confidential-run.json",
+  "nearTxs": [
+    {
+      "hash": "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
+      "signer": "omni-relayer.bridge.near",
+      "receiver": "omni.bridge.near",
+      "method": "fin_transfer",
+      "success": true,
+      "what": "the BNB arrives on NEAR through the Omni bridge"
+    },
+    {
+      "hash": "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw",
+      "signer": "intents.near",
+      "receiver": "intents.near",
+      "method": "execute_intents",
+      "success": true,
+      "what": "the swap settles into the Confidential Intents account"
+    },
+    {
+      "hash": "7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz",
+      "signer": "intents.near",
+      "receiver": "intents.near",
+      "method": "execute_intents",
+      "success": true,
+      "what": "the signed release"
+    },
+    {
+      "hash": "HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a",
+      "signer": "intents.near",
+      "receiver": "intents.near",
+      "method": "execute_intents",
+      "success": true,
+      "what": "the release settles toward the Zcash withdrawal"
+    }
+  ],
+  "verifiedAt": "2026-12-23"
 }

@@ -56,24 +56,28 @@
       }
     },
     "shielded_payout": {
-      "text": "Shielded ZEC paid out by that swap",
-      "value": "0.01028171",
-      "unit": "ZEC",
+      "text": "Shielded ZEC paid out at the end of the Dec 22 confidential-intents run, moved into Zcash's shielded pool",
+      "value": 1040171,
+      "unit": "zatoshis (0.01040171 ZEC)",
       "file": "evidence/chain/zcash-shielded-payout.json",
       "command": "pnpm verify",
-      "date": "2026-12-22",
-      "status": "UNVERIFIED",
-      "why": "no Zcash explorer is reachable from the build environment, so verify.mjs cannot recheck it"
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx"
+      }
     },
     "private_shard_hold": {
-      "text": "ZEC held on NEAR's private shard, then released by a signed intent",
+      "text": "NEAR mainnet transactions of the Dec 22 confidential-intents run that exist and succeeded",
       "value": 4,
-      "unit": "NEAR transactions",
+      "unit": "transactions",
       "file": "evidence/chain/near-private-shard.json",
       "command": "pnpm verify",
-      "date": "2026-12-22",
-      "status": "UNVERIFIED",
-      "why": "no NEAR explorer is reachable from the build environment, so verify.mjs cannot recheck it"
+      "date": "2026-12-23",
+      "status": "VERIFIED",
+      "check": {
+        "type": "near-txs"
+      }
     },
     "payout_unlinked": {
       "text": "The test deposit's payout reaches Zcash with no on-chain link to the deposit wallet",
@@ -126,5 +130,44 @@
       }
     }
   },
-  "gates": {}
+  "gates": {
+    "unit": {
+      "result": "PASS",
+      "passed": 1319,
+      "total": 1319,
+      "file": "evidence/runs/2026-12-23T08-31-unit-PASS.json",
+      "command": "node tests/unit/run.mjs"
+    },
+    "browser": {
+      "result": "FAIL",
+      "passed": 6,
+      "total": 8,
+      "file": "evidence/runs/2026-12-23T08-46-41-371Z-browser-FAIL.json",
+      "command": "node tests/browser/judge-path.cjs",
+      "why": "Desktop and phone: the landing sentence, the headline number, the receipt link and the status page pass. The live rate on /app/bridge fails on both because 1Click quoted no pair on Dec 23 (evidence/runs/2026-12-23T08-39-44Z-oneclick-quote-FAIL.json)."
+    },
+    "deploy": {
+      "result": "PASS",
+      "passed": 4,
+      "total": 4,
+      "file": "evidence/runs/2026-12-23T08-44-34-058Z-deploy-PASS.json",
+      "command": "node tests/deploy/live.mjs"
+    },
+    "chain": {
+      "result": "FAIL",
+      "passed": 0,
+      "total": 1,
+      "file": "evidence/runs/2026-12-23T08-40-53-319Z-chain-fork-FAIL.json",
+      "command": "node tests/chain/fork-deposit-ragequit.cjs",
+      "why": "Stopped before the deposit: no 1Click rate, so the bridge cannot start. The mainnet deposit itself is VERIFIED (pool_deposit)."
+    },
+    "baseline": {
+      "result": "PASS",
+      "passed": 1,
+      "total": 1,
+      "file": "evidence/baseline/sender-candidates.json",
+      "command": "pnpm verify",
+      "why": "Direct send: 1 sender candidate. Through the pool: 117 at deposit (VERIFIED); after payout: UNVERIFIED until the test deposit is withdrawn."
+    }
+  }
 }
