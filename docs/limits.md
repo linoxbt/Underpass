@@ -13,7 +13,7 @@ What Underpass has not shown, what is simulated, and what it does not claim. Eve
 - **The bridge in (ZEC → BNB) is paid, not finished.** On Dec 23 NoirWallet paid 0.01329954 ZEC with no transparent input (`evidence/chain/browser-2026-12-23/3-hold-in.json`). It is held on NEAR's private shard for a random 2–12 hours; the 0.02 BNB it buys has not reached the pool yet, and no note from it has been withdrawn.
 - **The Pocket has paid people, not the pool.** It took 0.015 ZEC from NoirWallet on Dec 23 and 62 minutes later paid three people 1.00, 2.00 and 3.00 USDT (`evidence/chain/pay-people/payouts.json`). Those payments come from the NEAR Intents contract on BNB Chain, not from a Privacy Pools note. It has not held for two hours and spent into the pool yet.
 - **Pay links and invoices** are built and unit-tested, but no link has been paid with real funds.
-- **USDT pay-in, split withdrawals and private exit** are built and unit-tested, never run with real funds. Split and Fast are not offered on the app's first screen.
+- **USDT pay-in, split withdrawals and private exit** are built and unit-tested, never run with real funds.
 - **The chain test on a mainnet fork** (`tests/chain/fork-deposit-ragequit.cjs`) did not pass in this round: on Dec 23, 2026, NEAR Intents' 1Click service was not quoting any pair, so the app never reached the deposit step (`evidence/runs/*-chain-fork-FAIL.json`). 1Click was quoting again by 10:19 UTC, but the test has not been rerun: it needs anvil to fork BNB Chain, which this build environment lacks.
 
 ## Simulated or mocked
