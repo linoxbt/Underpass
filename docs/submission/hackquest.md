@@ -15,7 +15,7 @@ Underpass enters three tracks: **NEAR Intents (Confidential Intents, confidentia
 
 **One sentence.** Move money between BNB Chain and your own shielded Zcash without linking the two wallets.
 
-**One person.** Someone paid in BNB who cashes out to their own shielded Zcash address.
+**One person.** A freelancer paid in BNB who doesn't want that wallet to become their Zcash balance.
 
 ## NEAR Intents · Confidential payments
 

@@ -9,7 +9,16 @@ import { createHash } from "node:crypto";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LIMITS_END, LIMITS_START, current, render, renderUnverified } from "./readme-proof.mjs";
+import {
+  ALL_END,
+  ALL_START,
+  LIMITS_END,
+  LIMITS_START,
+  current,
+  render,
+  renderAll,
+  renderUnverified,
+} from "./readme-proof.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OFFLINE = process.argv.includes("--offline");

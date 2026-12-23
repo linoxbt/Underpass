@@ -177,35 +177,95 @@ export function renderUnverified(claims) {
   return [LIMITS_START, ...items, LIMITS_END].join("\n");
 }
 
-export function render(claims) {
-  const C = claims.claims;
-  const rows = ROWS.filter(([id]) => C[id]?.status === "VERIFIED").map(
-    ([id, date, text, value, proof]) => `| ${date} | ${text} | ${value(C[id])} | ${proof(C[id])} |`,
-  );
-  const missing = ROWS.filter(([id]) => C[id]?.status !== "VERIFIED").map(([id]) => id);
+// The first screen: the bridge, what it delivered, the baseline, and the limit on its crowd.
+const HEADLINE = [
+  [
+    "bridge_out_unlinked",
+    "Dec 18–22",
+    "A bridge out in the live app, BNB Chain → Privacy Pools v2 → confidential NEAR Intents swap → shielded ZEC: addresses on its payout path that are the depositing wallet",
+    (c) => `${c.value} of 4`,
+    () =>
+      `${link("deposit", bsc(DEPOSIT))} · ${link("withdrawal", bsc(WITHDRAWAL))} · ${link("forward", bsc(FORWARD))} · ${link("record", "evidence/runs/bridge-out.json")}`,
+  ],
+  [
+    "bridge_out_delivered",
+    "Dec 22",
+    "Shielded ZEC 1Click delivered for its 0.02 BNB, with confidentiality `advanced`",
+    (c) => zats(c.value),
+    () =>
+      `${link("Zcash transaction", zec(PAYOUT))} · ${link("NEAR transaction", near("4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF"))}`,
+  ],
+  [
+    "baseline_sender_candidates",
+    "Dec 22",
+    "Baseline: the same swap without the pool, wallets it traces to",
+    (c) => n(c.value),
+    () =>
+      `${link("BscScan", bsc(DIRECT))} · ${link("observer baseline", "evidence/baseline/observer.md")}`,
+  ],
+  [
+    "bridge_out_same_size",
+    "Dec 18–22",
+    "The limit on that privacy: deposits of exactly 0.02 BNB the withdrawal could have spent, its own included, in a pool that takes about 1 BNB deposit a day",
+    (c, C) => `${n(c.value)} same size; ${n(C.pool_deposits_30d.value)} deposits in 30 days`,
+    () => link("trace it yourself", "https://underpass.linoxbt.tech/app/trace"),
+  ],
+];
+
+export const ALL_START =
+  "<!-- prettier-ignore-start -->\n<!-- results:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->";
+export const ALL_END = "<!-- results:end -->\n<!-- prettier-ignore-end -->";
+
+function rowsOf(list, C) {
+  const missing = list.filter(([id]) => C[id]?.status !== "VERIFIED").map(([id]) => id);
   if (missing.length)
     throw new Error(`README rows without a VERIFIED claim: ${missing.join(", ")}`);
+  return list.map(
+    ([id, date, text, value, proof]) =>
+      `| ${date} | ${text} | ${value(C[id], C)} | ${proof(C[id])} |`,
+  );
+}
+
+export function render(claims) {
+  const C = claims.claims;
   if (C.bridge_out_unlinked.value !== 0)
     throw new Error("the lead line assumes 0 shared addresses");
   if (C.bridge_out_confidential.value !== "advanced")
     throw new Error("the lead line assumes a confidential swap");
   const lead =
-    `On BNB Chain mainnet, 0.02 BNB left a public wallet on Dec 18, 2026, went through Privacy ` +
-    `Pools and a confidential NEAR Intents swap, and arrived as ${zats(C.bridge_out_delivered.value)} ` +
-    `shielded on Dec 22. None of the 4 addresses that carried it out is that wallet, and ` +
-    `${n(C.bridge_out_candidates.value)} earlier deposits could have funded the withdrawal.`;
+    `0.02 BNB left a public BNB Chain wallet on Dec 18, 2026 and arrived as ` +
+    `${zats(C.bridge_out_delivered.value)} shielded on Dec 22. None of the 4 addresses that ` +
+    `carried it out is that wallet, and the withdrawal could have spent any of ` +
+    `${n(C.bridge_out_same_size.value)} deposits of that exact size. The same swap without the pool traces to ` +
+    `${n(C.baseline_sender_candidates.value)} wallet.`;
   return [
     START,
     "",
     `**${lead}**`,
     "",
-    "Every row is a VERIFIED claim in [the claims file](evidence/claims.json). `pnpm verify` rechecks each one against BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks and Blockchair, with no wallet and no key, and exits 1 if any differs.",
+    "| Date | Result | Value | Proof |",
+    "| --- | --- | --- | --- |",
+    ...rowsOf(HEADLINE, C),
+    "",
+    "Each row is a VERIFIED claim in [the claims file](evidence/claims.json); every checked result is [after Limits](#every-checked-result).",
+    "",
+    END,
+  ].join("\n");
+}
+
+/** Every VERIFIED result, rechecked by pnpm verify, for the section after Limits. */
+export function renderAll(claims) {
+  const C = claims.claims;
+  return [
+    ALL_START,
+    "",
+    "`pnpm verify` rechecks each row against BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks and Blockchair, with no wallet and no key, and exits 1 if any differs.",
     "",
     "| Date | Result | Value | Proof |",
     "| --- | --- | --- | --- |",
-    ...rows,
+    ...rowsOf(ROWS, C),
     "",
-    END,
+    ALL_END,
   ].join("\n");
 }
 

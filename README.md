@@ -2,7 +2,7 @@
 
 **Move money between BNB Chain and your own shielded Zcash without linking the two wallets.**
 
-For someone paid in BNB who cashes out to their own shielded Zcash address. Today the payer's public BNB history follows the money: a plain bridge or swap shows anyone on BscScan where it went, so the payer's history becomes their Zcash balance. Tomorrow they bridge once through Underpass, and the receipt shows what an observer can still pair and what they can't.
+For a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance. Today a client can follow a plain bridge or swap on BscScan straight to their savings. Tomorrow they bridge once through Underpass, and the receipt shows what an observer can still pair and what they can't.
 
 **Live app:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) · **Video:** not published yet · **Code:** [github.com/linoxbt/Underpass](https://github.com/linoxbt/Underpass) · **Verify:** [what `pnpm verify` checks, and its output](evidence/verify.md) · **Trace it yourself:** [underpass.linoxbt.tech/app/trace](https://underpass.linoxbt.tech/app/trace)
 
@@ -11,9 +11,54 @@ For someone paid in BNB who cashes out to their own shielded Zcash address. Toda
 <!-- prettier-ignore-start -->
 <!-- proof:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
 
-**On BNB Chain mainnet, 0.02 BNB left a public wallet on Dec 18, 2026, went through Privacy Pools and a confidential NEAR Intents swap, and arrived as 0.01415297 ZEC shielded on Dec 22. None of the 4 addresses that carried it out is that wallet, and 119 earlier deposits could have funded the withdrawal.**
+**0.02 BNB left a public BNB Chain wallet on Dec 18, 2026 and arrived as 0.01415297 ZEC shielded on Dec 22. None of the 4 addresses that carried it out is that wallet, and the withdrawal could have spent any of 40 deposits of that exact size. The same swap without the pool traces to 1 wallet.**
 
-Every row is a VERIFIED claim in [the claims file](evidence/claims.json). `pnpm verify` rechecks each one against BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks and Blockchair, with no wallet and no key, and exits 1 if any differs.
+| Date | Result | Value | Proof |
+| --- | --- | --- | --- |
+| Dec 18–22 | A bridge out in the live app, BNB Chain → Privacy Pools v2 → confidential NEAR Intents swap → shielded ZEC: addresses on its payout path that are the depositing wallet | 0 of 4 | [deposit](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167) · [withdrawal](https://bscscan.com/tx/0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7) · [forward](https://bscscan.com/tx/0x4b03f18e1cdaec8bd43ad30aefdde7209f3dc8e9063c769cd2508efda0dfb29c) · [record](evidence/runs/bridge-out.json) |
+| Dec 22 | Shielded ZEC 1Click delivered for its 0.02 BNB, with confidentiality `advanced` | 0.01415297 ZEC | [Zcash transaction](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644) · [NEAR transaction](https://nearblocks.io/txns/4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF) |
+| Dec 22 | Baseline: the same swap without the pool, wallets it traces to | 1 | [BscScan](https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276) · [observer baseline](evidence/baseline/observer.md) |
+| Dec 18–22 | The limit on that privacy: deposits of exactly 0.02 BNB the withdrawal could have spent, its own included, in a pool that takes about 1 BNB deposit a day | 40 same size; 32 deposits in 30 days | [trace it yourself](https://underpass.linoxbt.tech/app/trace) |
+
+Each row is a VERIFIED claim in [the claims file](evidence/claims.json); every checked result is [after Limits](#every-checked-result).
+
+<!-- proof:end -->
+<!-- prettier-ignore-end -->
+
+## 4 clicks for judges
+
+No install, no key, no wallet.
+
+1. **The shielded ZEC it delivered.** [Zcash transaction 53ee577e…](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644): 1Click's transparent address pays into the shielded pool on Dec 22. No explorer shows the recipient.
+2. **The BNB it started as.** [BNB Chain transaction 0x1ecccc…](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167): a public wallet deposits 0.02 BNB into the Privacy Pools v2 entrypoint on Dec 18.
+3. **It runs live.** [Status](https://underpass.linoxbt.tech/app/status) checks the NEAR Intents confidential path against mainnet every hour and shows every result, outages included.
+4. **Try to link them.** [Trace](https://underpass.linoxbt.tech/app/trace) starts from that wallet and that Zcash transaction and reads only public data. It finds no event that names both and a payout that names no recipient. The closest it gets is a withdrawal just before the payout, which could have spent any of 40 deposits of its size.
+
+## Limits
+
+- **This bridge is public on purpose.** It was made from the project owner's own wallet, and this README publishes its deposit and its payout side by side. A user's transfer has no such page.
+- **The crowd is a count, not a proof of anonymity.** 119 earlier BNB deposits could have funded the withdrawal, but 40 of them were the same 0.02 BNB, and ragequits and already-spent notes are not subtracted. Matching amounts and timing leaves fewer candidates.
+- **The pool is quiet.** It took 32 BNB deposits in the 30 days to Dec 23, about 1 a day, so the 5 later deposits the wait asks for take 3 to 5 days. It is not a same-day crowd. Fast mode skips the wait, and its receipt says the crowd was smaller.
+- **The Dec 22 run skipped the pool and the wait.** One wallet paid 1Click straight and the ZEC sat on NEAR's private shard for under a minute. It shows the NEAR and Zcash half only; the full path is the Dec 18 bridge above.
+- **The private-shard hold** is on at underpass.linoxbt.tech. A build of this repo has it off unless `NEXT_PUBLIC_ENABLE_HOLD=true`.
+- **Bridge in (ZEC → BNB), USDT, split withdrawals and private exit** are built and unit-tested but have not run with real funds.
+- **1Click quoted no pair on the morning of Dec 23, 2026 (UTC)**; it was quoting again by 10:19 UTC. The mainnet-fork deposit test failed during that window and has not been rerun. Its failure is kept.
+- **Not audited.** No contracts of its own: it uses the official Privacy Pools v2 contracts.
+
+<!-- prettier-ignore-start -->
+<!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
+- **Not shown yet:** the throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet: its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.
+<!-- unverified:end -->
+<!-- prettier-ignore-end -->
+
+The full list is in [docs/limits.md](docs/limits.md).
+
+## Every checked result
+
+<!-- prettier-ignore-start -->
+<!-- results:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
+
+`pnpm verify` rechecks each row against BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks and Blockchair, with no wallet and no key, and exits 1 if any differs.
 
 | Date | Result | Value | Proof |
 | --- | --- | --- | --- |
@@ -36,36 +81,8 @@ Every row is a VERIFIED claim in [the claims file](evidence/claims.json). `pnpm 
 | Dec 23 | Unit tests passing | 1,319 in 49 files | [run](evidence/runs/2026-12-23T08-31-unit-PASS.json) |
 | Dec 17–22 | Failed live runs kept, never deleted | 3 | [runs](evidence/runs/) |
 
-<!-- proof:end -->
+<!-- results:end -->
 <!-- prettier-ignore-end -->
-
-## 4 clicks for judges
-
-No install, no key, no wallet.
-
-1. **The shielded ZEC it delivered.** [Zcash transaction 53ee577e…](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644): 1Click's transparent address pays into the shielded pool on Dec 22. No explorer shows the recipient.
-2. **The BNB it started as.** [BNB Chain transaction 0x1ecccc…](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167): a public wallet deposits 0.02 BNB into the Privacy Pools v2 entrypoint on Dec 18.
-3. **It runs live.** [Status](https://underpass.linoxbt.tech/app/status) checks the NEAR Intents confidential path against mainnet every hour and shows every result, outages included.
-4. **Try to link them.** [Trace](https://underpass.linoxbt.tech/app/trace) starts from that wallet and that Zcash transaction and reads only public data. It finds no event that names both, a recipient the payout never names, and 119 deposits that could have paid for the withdrawal timing points at.
-
-## Limits
-
-- **This bridge is public on purpose.** It was made from the project owner's own wallet, and this README publishes its deposit and its payout side by side. A user's transfer has no such page.
-- **The crowd is a count, not a proof of anonymity.** 119 earlier BNB deposits could have funded the withdrawal, but 40 of them were the same 0.02 BNB, and ragequits and already-spent notes are not subtracted. Matching amounts and timing leaves fewer candidates.
-- **The pool is quiet.** It took 32 BNB deposits in the 30 days to Dec 23, about 1 a day, so the 5 later deposits the wait asks for take 3 to 5 days. It is not a same-day crowd. Fast mode skips the wait, and its receipt says the crowd was smaller.
-- **The Dec 22 run skipped the pool and the wait.** One wallet paid 1Click straight and the ZEC sat on NEAR's private shard for under a minute. It shows the NEAR and Zcash half only; the full path is the Dec 18 bridge above.
-- **The private-shard hold** is on at underpass.linoxbt.tech. A build of this repo has it off unless `NEXT_PUBLIC_ENABLE_HOLD=true`.
-- **Bridge in (ZEC → BNB), USDT, split withdrawals and private exit** are built and unit-tested but have not run with real funds.
-- **1Click quoted no pair on the morning of Dec 23, 2026 (UTC)**; it was quoting again by 10:19 UTC. The mainnet-fork deposit test failed during that window and has not been rerun. Its failure is kept.
-- **Not audited.** No contracts of its own: it uses the official Privacy Pools v2 contracts.
-
-<!-- prettier-ignore-start -->
-<!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
-- **Not shown yet:** the throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet: its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.
-<!-- unverified:end -->
-<!-- prettier-ignore-end -->
-
-The full list is in [docs/limits.md](docs/limits.md).
 
 ## How it works
 
@@ -134,20 +151,20 @@ Residual risks:
 
 Each criterion, and where a judge can check it: a link, the function that does the work, or a number from the claims file.
 
-| Track · criterion                                  | Link                                                                                                                      | Function                                                                                                                                                                  | Number                                                               |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| **Privacy Pools** · real-world usefulness (30%)    | [the Dec 18 bridge](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167)            | `advanceBridgeOut` in `apps/web/src/lib/flows/out.ts`                                                                                                                     | 0 of 4 payout addresses are the depositing wallet                    |
-| **Privacy Pools** · use of v2 features (25%)       | [the relayed withdrawal](https://bscscan.com/tx/0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7)       | the SDK session in `apps/web/src/lib/pools.ts`; deposit, relayed withdrawal and ragequit in `apps/web/src/lib/flows/out.ts`                                               | 7 deposits between deposit and withdrawal                            |
-| **Privacy Pools** · user experience (20%)          | [bridge page](https://underpass.linoxbt.tech/app/bridge)                                                                  | state machine in `packages/core/src/machine.ts`, resumed across reloads                                                                                                   | 4 clicks on phone and desktop in the browser test                    |
-| **Privacy Pools** · privacy design (15%)           | [trace page](https://underpass.linoxbt.tech/app/trace), [observer baseline](evidence/baseline/observer.md)                | `evaluateGate` in `packages/core/src/gate.ts`                                                                                                                             | 119 funders, 40 of the same size; 1 sender without the pool          |
-| **Privacy Pools** · technical execution (10%)      | [live app](https://underpass.linoxbt.tech)                                                                                | `pnpm verify` in `scripts/verify.mjs`                                                                                                                                     | every row above rechecked from public data                           |
-| **NEAR Intents** · originality                     | [the confidential swap](https://nearblocks.io/txns/4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF)                          | confidential quote, then the private-shard hold and signed release in `packages/core/src/hold.ts`                                                                         | confidentiality `advanced`, from 1Click's own status                 |
-| **NEAR Intents** · real-world use and target user  | this README's second line                                                                                                 |                                                                                                                                                                           | one person, one action                                               |
-| **NEAR Intents** · production readiness            | [status page](https://underpass.linoxbt.tech/app/status)                                                                  | `verifyQuoteSignature` in `apps/web/src/lib/oneclick.ts` and `checkQuote` in `packages/core/src/oneclick-response.ts`; `checkPayoutIntent` in `packages/core/src/hold.ts` | 37 hourly runs kept, 4 with 1Click down; 37 of 37 bad inputs refused |
-| **Zcash × NoirWallet** · functionality             | [Zcash payout](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644) | `shieldedPayoutAddress` in `packages/core/src/zcash.ts`                                                                                                                   | 0.01415297 ZEC delivered, shielded                                   |
-| **Zcash × NoirWallet** · practical ZEC adoption    | [trace page](https://underpass.linoxbt.tech/app/trace)                                                                    | transparent receivers stripped from unified addresses (ZIP 316, 60 test vectors)                                                                                          | the payout names no recipient                                        |
-| **Zcash × NoirWallet** · value to BNB Chain        | [Privacy Pools deposit](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167)        | bridge in to a private BNB pool note in `apps/web/src/lib/flows/in.ts`                                                                                                    | 111 BNB deposits in the pool it joined                               |
-| **Zcash × NoirWallet** · UX and adoption potential | [bridge page](https://underpass.linoxbt.tech/app/bridge)                                                                  | NoirWallet through the Zcash Wallet Adapter in `apps/web/src/lib/zcash.tsx`                                                                                               | bridge in not yet run with real funds (Limits)                       |
+| Track · criterion                                  | Link                                                                                                                                                                                         | Function                                                                                                                                                                  | Number                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **Privacy Pools** · real-world usefulness (30%)    | [the Dec 18 bridge](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167)                                                                               | `advanceBridgeOut` in `apps/web/src/lib/flows/out.ts`                                                                                                                     | 0 of 4 payout addresses are the depositing wallet                                |
+| **Privacy Pools** · use of v2 features (25%)       | [the relayed withdrawal](https://bscscan.com/tx/0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7)                                                                          | the SDK session in `apps/web/src/lib/pools.ts`; deposit, relayed withdrawal and ragequit in `apps/web/src/lib/flows/out.ts`                                               | 7 deposits between deposit and withdrawal                                        |
+| **Privacy Pools** · user experience (20%)          | [bridge page](https://underpass.linoxbt.tech/app/bridge)                                                                                                                                     | state machine in `packages/core/src/machine.ts`, resumed across reloads                                                                                                   | 4 clicks on phone and desktop in the browser test                                |
+| **Privacy Pools** · privacy design (15%)           | [trace page](https://underpass.linoxbt.tech/app/trace), [observer baseline](evidence/baseline/observer.md)                                                                                   | `evaluateGate` in `packages/core/src/gate.ts`                                                                                                                             | 119 funders, 40 of the same size; 1 sender without the pool                      |
+| **Privacy Pools** · technical execution (10%)      | [live app](https://underpass.linoxbt.tech)                                                                                                                                                   | `pnpm verify` in `scripts/verify.mjs`                                                                                                                                     | every row above rechecked from public data                                       |
+| **NEAR Intents** · originality                     | [the confidential swap](https://nearblocks.io/txns/4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF)                                                                                             | confidential quote, then the private-shard hold and signed release in `packages/core/src/hold.ts`                                                                         | confidentiality `advanced`, from 1Click's own status                             |
+| **NEAR Intents** · real-world use and target user  | [the bridge's swap on NEAR](https://nearblocks.io/txns/4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF): a freelancer's BNB pay crossing to Zcash without the swap's two sides printed together | `bridgeOutQuote` in `packages/core/src/oneclick.ts`, which sets `DEFAULT_CONFIDENTIALITY` (`advanced`, in `packages/core/src/intents.ts`)                                 | 0.02 BNB in, 0.01415297 ZEC out, confidentiality `advanced` from 1Click's status |
+| **NEAR Intents** · production readiness            | [status page](https://underpass.linoxbt.tech/app/status)                                                                                                                                     | `verifyQuoteSignature` in `apps/web/src/lib/oneclick.ts` and `checkQuote` in `packages/core/src/oneclick-response.ts`; `checkPayoutIntent` in `packages/core/src/hold.ts` | 37 hourly runs kept, 4 with 1Click down; 37 of 37 bad inputs refused             |
+| **Zcash × NoirWallet** · functionality             | [Zcash payout](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644)                                                                    | `shieldedPayoutAddress` in `packages/core/src/zcash.ts`                                                                                                                   | 0.01415297 ZEC delivered, shielded                                               |
+| **Zcash × NoirWallet** · practical ZEC adoption    | [trace page](https://underpass.linoxbt.tech/app/trace)                                                                                                                                       | transparent receivers stripped from unified addresses (ZIP 316, 60 test vectors)                                                                                          | the payout names no recipient                                                    |
+| **Zcash × NoirWallet** · value to BNB Chain        | [Privacy Pools deposit](https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167)                                                                           | bridge in to a private BNB pool note in `apps/web/src/lib/flows/in.ts`                                                                                                    | 111 BNB deposits in the pool it joined                                           |
+| **Zcash × NoirWallet** · UX and adoption potential | [bridge page](https://underpass.linoxbt.tech/app/bridge)                                                                                                                                     | NoirWallet through the Zcash Wallet Adapter in `apps/web/src/lib/zcash.tsx`                                                                                               | bridge in not yet run with real funds (Limits)                                   |
 
 Why each sponsor is load-bearing:
 
