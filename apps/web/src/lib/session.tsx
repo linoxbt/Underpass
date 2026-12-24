@@ -186,7 +186,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const kept = fresh ? null : readUnlock(address);
         const sig = kept?.vault ?? (await signVault());
         if (size(sig) !== 65) throw new Error("The wallet returned a non-standard signature.");
-        writeUnlock(address, { ...kept, vault: sig });
         if (fresh) {
           setConfirming(true);
           const again = await signVault();
@@ -194,6 +193,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (!signaturesMatch(sig, again)) throw new UnstableSignatureError();
         }
         v = await Vault.open(address, sig);
+        // Kept only once the vault opened with it, so a reload never reuses a bad signature.
+        writeUnlock(address, { ...kept, vault: sig });
         setVault(v);
         setTransfers(await loadTransfers(v));
         setPaused(await pausedTransfers(v));
