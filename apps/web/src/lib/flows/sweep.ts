@@ -192,7 +192,8 @@ export type Extra = { amount: bigint; token: "BNB" | "USDT" };
  */
 export async function extraOnOneTime(t: Transfer): Promise<Extra | null> {
   const at = t.facts.oneTimeBscAddress as Address | undefined;
-  if (!at || t.facts.extraSweepTx) return null;
+  if (!at) return null;
+  if (t.facts.extraSweepTx && !(await extraSweepLost(at, t.facts.extraSweepTx as Hex))) return null;
   if (t.direction === "out") {
     if (t.facts.payToken !== "USDT" || t.step !== "delivered") return null;
     const amount = await usdtBalance(at);
@@ -200,6 +201,8 @@ export async function extraOnOneTime(t: Transfer): Promise<Extra | null> {
     return amount > 10n ** 16n ? { amount, token: "USDT" } : null;
   }
   if (!(t.facts.depositTx || t.facts.noteCommitment)) return null;
+  // Until the deposit is mined, the balance still holds the money it is putting in the pool.
+  if (!(await depositMined(t))) return null;
   const [balance, reserve, gas] = await Promise.all([
     publicClient.getBalance({ address: at }),
     poolGasReserve(),
@@ -208,6 +211,26 @@ export async function extraOnOneTime(t: Transfer): Promise<Extra | null> {
   const extra = balance - reserve - gas;
   // Below a few cents it isn't worth a transaction.
   return extra > 10n ** 15n ? { amount: extra, token: "BNB" } : null;
+}
+
+/** True once the bridge in's pool deposit is mined, so its value has left the one-time address. */
+async function depositMined(t: Transfer): Promise<boolean> {
+  if (t.facts.noteCommitment) return true;
+  const hash = t.facts.depositTx as Hex | undefined;
+  if (!hash) return false;
+  const receipt = await publicClient.getTransactionReceipt({ hash }).catch(() => null);
+  return receipt?.status === "success";
+}
+
+/**
+ * True when a recorded sweep of the extra never landed and is no longer waiting to: it was
+ * never broadcast (the page closed first), was dropped, or reverted. The extra is then offered
+ * again; a new signing uses the address's next nonce, so at most one of the two can land.
+ */
+async function extraSweepLost(at: Address, hash: Hex): Promise<boolean> {
+  const receipt = await publicClient.getTransactionReceipt({ hash }).catch(() => null);
+  if (receipt) return receipt.status !== "success";
+  return !(await hasPendingTx(at));
 }
 
 /**
@@ -239,6 +262,12 @@ export async function sweepExtra(vault: Vault, t: Transfer, recipient: string): 
     updatedAt: Date.now(),
   };
   await saveTransfer(vault, recorded);
-  await broadcast(signed.raw);
+  try {
+    await broadcast(signed.raw);
+  } catch (e) {
+    // Nothing was sent: forget the record so the extra is offered again.
+    await saveTransfer(vault, { ...t, updatedAt: Date.now() });
+    throw e;
+  }
   return recorded;
 }

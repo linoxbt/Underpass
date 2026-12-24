@@ -24,6 +24,8 @@ const world = {
   receipt: "success" as "success" | "reverted" | null,
   rebroadcast: "sent" as "sent" | "dropped",
   nonces: [] as (number | undefined)[],
+  receipts: {} as Record<string, "success" | "reverted">,
+  broadcastFails: false,
 };
 
 vi.mock("../transfers", () => ({
@@ -40,6 +42,7 @@ vi.mock("./common", () => ({
   checkSignedSend: () => Promise.resolve(world.check),
   hasPendingTx: () => Promise.resolve(world.pending),
   transferGasReserve: () => Promise.resolve(21_000n * 1_000_000_000n),
+  poolGasReserve: () => Promise.resolve(1_000_000_000_000_000n),
   signTransfer: (
     _k: unknown,
     to: Address,
@@ -52,6 +55,7 @@ vi.mock("./common", () => ({
   },
   rawNonce: () => 7,
   broadcast: (raw: string) => {
+    if (world.broadcastFails) return Promise.reject(new Error("network down"));
     world.broadcasts.push(raw);
     return Promise.resolve();
   },
@@ -66,10 +70,14 @@ vi.mock("./common", () => ({
     estimateGas: () => Promise.resolve(21_000n),
     getCode: ({ address }: { address: Address }) =>
       Promise.resolve(address === CONTRACT ? "0x6080" : undefined),
+    getTransactionReceipt: ({ hash }: { hash: string }) => {
+      const r = world.receipts[hash];
+      return r ? Promise.resolve({ status: r }) : Promise.reject(new Error("not found"));
+    },
   },
 }));
 
-const { sweepOneTime } = await import("./sweep");
+const { extraOnOneTime, sweepExtra, sweepOneTime } = await import("./sweep");
 const vault = { owner: getAddress("0x00000000000000000000000000000000000000aa") } as never;
 
 function refunded(): Transfer {
@@ -88,6 +96,8 @@ beforeEach(() => {
     receipt: "success",
     rebroadcast: "sent",
     nonces: [],
+    receipts: {},
+    broadcastFails: false,
   });
 });
 
@@ -199,5 +209,41 @@ describe("sweepOneTime", () => {
     world.balance = 0n;
     const r = await sweepOneTime(vault, signed);
     expect(r.status).toBe("swept");
+  });
+});
+
+describe("extra BNB on a bridge in's one-time address", () => {
+  const DEPOSIT = `0x${"d".repeat(64)}`;
+  function depositing(): Transfer {
+    const t = createTransfer("in", "mainnet", newTransferId(), 1);
+    return {
+      ...t,
+      step: "depositing",
+      facts: { ...t.facts, oneTimeBscAddress: ONE_TIME, depositTx: DEPOSIT },
+    } as Transfer;
+  }
+
+  it("offers nothing while the deposit is unmined, since the balance still holds it", async () => {
+    expect(await extraOnOneTime(depositing())).toBeNull();
+    world.receipts[DEPOSIT] = "success";
+    const extra = await extraOnOneTime(depositing());
+    // 0.01 BNB on the address, less the pool's gas reserve and one transfer's gas.
+    expect(extra).toEqual({ amount: 9_000_000_000_000_000n - 21_000_000_000_000n, token: "BNB" });
+  });
+
+  it("offers the extra again when its sweep was never sent, and not while one is in flight", async () => {
+    world.receipts[DEPOSIT] = "success";
+    world.broadcastFails = true;
+    await expect(sweepExtra(vault, depositing(), FRESH)).rejects.toThrow("network down");
+    // The record was cleared, so nothing claims a sweep that never left.
+    expect(world.saved.at(-1)?.facts.extraSweepTx).toBeUndefined();
+    // A record left by a page that closed before broadcasting: no receipt, nothing pending.
+    const lost = { ...depositing(), facts: { ...depositing().facts, extraSweepTx: "0xlost" } };
+    expect(await extraOnOneTime(lost as Transfer)).not.toBeNull();
+    world.pending = true;
+    expect(await extraOnOneTime(lost as Transfer)).toBeNull();
+    world.pending = false;
+    world.receipts["0xlost"] = "success";
+    expect(await extraOnOneTime(lost as Transfer)).toBeNull();
   });
 });
