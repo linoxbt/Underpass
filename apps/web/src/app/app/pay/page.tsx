@@ -40,6 +40,8 @@ export default function PayPage() {
   const [otherWallet, setOtherWallet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  // A failed background check: it clears itself once a later check succeeds.
+  const [pollErr, setPollErr] = useState<unknown>(null);
   const z = useZcashWallet();
   const connect = useConnectZcash();
   const shielded = useShieldedBalance();
@@ -85,9 +87,14 @@ export default function PayPage() {
     if (!link) return;
     let live = true;
     const tick = () =>
-      void refresh().catch((e: unknown) => {
-        if (live) setErr(e);
-      });
+      void refresh().then(
+        () => {
+          if (live) setPollErr(null);
+        },
+        (e: unknown) => {
+          if (live) setPollErr(e);
+        },
+      );
     tick();
     const id = setInterval(tick, 15_000);
     return () => {
@@ -159,9 +166,9 @@ export default function PayPage() {
         Pay in shielded ZEC. It lands in their private pool account.
       </p>
 
-      {err !== null && (
+      {(err ?? pollErr) !== null && (
         <div className="mb-4">
-          <ErrorNotice error={err} />
+          <ErrorNotice error={err ?? pollErr} />
         </div>
       )}
 
