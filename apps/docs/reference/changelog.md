@@ -1,5 +1,18 @@
 # Changelog
 
+## December 24, 2026
+
+- **Find who paid.** A new page, [underpass.linoxbt.tech/replay](https://underpass.linoxbt.tech/replay), replays a real payment to three people and lets anyone look for the payer in the public records. It needs no wallet.
+- **Pay up to 20 people, spread out.** Paste a whole list of addresses and amounts. A random 5 to 30 minutes passes before each person, so a payroll is harder to tie together. **All at once** and **Pay the rest now** skip the waits. See [Pay people](/guides/pay-people).
+- **The wait depends on your amount.** The estimate and the 5-deposit count now use only deposits big enough to hide yours, and leave out deposits taken back in public. Larger amounts show a longer, truer wait.
+- **See what you hide among.** Keep shows how many open deposits are the same size as yours and warns when an amount is rare. The default is now 0.02 BNB, the most common size.
+- **Ready notifications know the amount.** Your device checks that later deposits are big enough before it says a transfer is ready.
+- **WalletConnect loads only when you connect.** Opening Underpass no longer contacts WalletConnect's servers. They are reached once you open WalletConnect in the wallet list, or if it was the last wallet you used.
+- **What 1Click ran, not only what we asked for.** A transfer's receipt shows the confidentiality 1Click's own status reports for the swap.
+- **Corrected crowd numbers.** The Dec 18 withdrawal could have spent 73 earlier deposits, 30 of them 0.02 BNB. Earlier text said 119 and 40, which counted deposits already taken back in public.
+- **Trace is called Trace** in the menu too.
+- **Security updates** to five packages used inside wallet and proving libraries.
+
 ## December 23, 2026
 
 - **No more "bridge".** Keep lives at `/app/keep`, and old `/app/bridge` links still open it with their transfer. The title, landing page, notifications and receipts say Keep, Spend, Bring back and Withdraw.

@@ -39,7 +39,7 @@ Last, it renders the README's results block from `claims.json` and fails if the 
 
 Any mismatch prints FAIL and the command exits 1. Claims marked UNVERIFIED are listed as SKIP and never counted.
 
-## Output on Dec 23, 2026
+## Output on Dec 24, 2026
 
 The last online run, `NODE_USE_ENV_PROXY=1 node scripts/verify.mjs`, exit code 0:
 
@@ -56,15 +56,15 @@ PASS  private_shard_up: 37 of 37 runs
 PASS  bridge_out_unlinked: 0 of 4 addresses (relayer, one-time recipient, forward sender, 1Click deposit address)
 PASS  bridge_out_crowd_at_deposit: 111 earlier deposits
 PASS  bridge_out_deposits_between: 7 deposits
-PASS  bridge_out_candidates: 119 deposits
-PASS  bridge_out_same_size: 40 deposits
+PASS  bridge_out_candidates: 73 deposits
+PASS  bridge_out_same_size: 30 deposits
 PASS  bridge_out_forward: 19916900000000000 wei (0.0199169 BNB)
 PASS  bridge_out_near: 4 transactions
 PASS  bridge_out_confidential: advanced confidentiality
 PASS  bridge_out_delivered: 1415297 zatoshis (0.01415297 ZEC)
 PASS  bridge_out_payout: 1427297 zatoshis (0.01427297 ZEC)
 SKIP  test_deposit_unlinked: UNVERIFIED (its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it)
-PASS  unit_tests: 1319 tests in 49 files
+PASS  unit_tests: 1661 tests in 57 files
 PASS  frozen_set: 91a4c9086612bd6909ed6d718843461a23a6275045c8bfe34c30a210dc99804b sha256
 PASS  refusals: 37 of 37 refused for the right reason; 8 of 8 good inputs accepted
 PASS  refusal_set: 375240f8ff85c49a57dca24501d166d8d3d60a614fe4030a33f4eebf28b15749 sha256

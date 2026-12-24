@@ -6,7 +6,7 @@ titleTemplate: false
 hero:
   name: Underpass Docs
   text: "Earn it where everyone looks.<br>Keep it where no one can.<br>Spend it without a trail."
-  tagline: Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet. Everything you need to keep it, spend it, and see exactly what stays private.
+  tagline: Pay people on BNB Chain from shielded Zcash. No payment names your wallet, or anyone else you paid. Everything you need to keep it, spend it, and see exactly what stays private.
   image:
     src: /logo.svg
     alt: Underpass

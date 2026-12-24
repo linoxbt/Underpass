@@ -19,17 +19,25 @@ Both count from your deposit's time on-chain. They are read from the ASP's publi
 
 ## Estimating when yours opens
 
-The 24 hours are fixed. The 5 deposits depend on other people.
+The 24 hours are fixed. The 5 deposits depend on other people, and only deposits at least as large as yours count, so larger amounts wait longer. At the pool's rate in late December 2026:
 
-The quickest way is the **Pool** section of the Trace page in the app. Its **New deposit waits** figure is this estimate for a deposit made now, worked out from the last 30 days' rate (shown under **Last 30 days**, for example _0.90 a day_).
+| You keep | Typical wait  | Open deposits of the same size |
+| -------- | ------------- | ------------------------------ |
+| 0.02 BNB | 4 to 5 days   | 34                             |
+| 0.05 BNB | About 15 days | 3                              |
+| 0.1 BNB  | About 25 days | 5                              |
+
+Keep shows both numbers, live, for the amount you type.
+
+For 0.02 BNB, you can also look at the **Pool** section of the Trace page in the app. Its **Smallest deposit waits** figure is this estimate for a deposit made now, worked out from the last 30 days' rate (shown under **Last 30 days**, for example _0.90 a day_).
 
 To work it out yourself:
 
-1. Take the pool's recent rate of BNB deposits per day.
+1. Take the pool's recent rate of BNB deposits per day, counting only those at least as large as yours.
 2. Divide 5 by that rate.
 3. Take whichever is longer: that result or 24 hours.
 
-In mid-December 2026, the BNB pool was getting roughly one to two deposits a day. That puts a typical bridge at about **3 to 6 days**. A busy week is faster.
+In mid-December 2026, the BNB pool was getting roughly one to two deposits a day. That puts a 0.02 BNB bridge at about **3 to 6 days**. A busy week is faster.
 
 ::: info Example
 A deposit at 15:59 UTC on Dec 18 passes the 24-hour mark at 15:59 UTC on Dec 19. At about one BNB deposit a day, the fifth later deposit arrives around Dec 22 or 23, and that is when the wait ends.

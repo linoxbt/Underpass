@@ -3,8 +3,8 @@
 Underpass is judged by people who give it about 90 seconds. Every change serves one test: can a stranger check the claim from public evidence without trusting us?
 
 **One sentence:** Earn it where everyone looks. Keep it where no one can. Spend it without a trail.
-**Job line:** Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
-**One person:** a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance.
+**Job line:** Pay people on BNB Chain from shielded Zcash. No payment names your wallet, or anyone else you paid.
+**One person:** someone who pays freelancers in USDT or BNB and doesn't want each of them to see their wallet, its balance and everyone else they pay.
 
 ## Proof
 

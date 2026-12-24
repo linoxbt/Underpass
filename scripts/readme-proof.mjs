@@ -228,9 +228,9 @@ const ROWS = [
   ],
   [
     "unit_tests",
-    "Dec 23",
+    "Dec 24",
     "Unit tests passing",
-    (c) => `${n(c.value)} in 49 files`,
+    (c) => `${n(c.value)} ${c.unit.replace("tests ", "")}`,
     (c) => rec(c.file, "run"),
   ],
   [

@@ -1,7 +1,7 @@
 {
   "oneSentence": "Earn it where everyone looks. Keep it where no one can. Spend it without a trail.",
-  "headline": "bridge_out_unlinked",
-  "updated": "2026-12-23",
+  "headline": "browser_pocket_transparent_inputs",
+  "updated": "2026-12-24",
   "claims": {
     "crowd_at_deposit": {
       "text": "BNB deposits already in the pool when the live app's test deposit landed",
@@ -176,8 +176,8 @@
       "tracks": ["Privacy Pools"]
     },
     "bridge_out_candidates": {
-      "text": "BNB deposits made before the withdrawal that hold enough to fund it",
-      "value": 119,
+      "text": "BNB deposits made before the withdrawal that hold enough to fund it and had not been taken back in public",
+      "value": 73,
       "unit": "deposits",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
       "command": "pnpm verify",
@@ -191,7 +191,7 @@
     },
     "bridge_out_same_size": {
       "text": "Of those, deposits of exactly 0.02 BNB, the same size as the bridged deposit",
-      "value": 40,
+      "value": 30,
       "unit": "deposits",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
       "command": "pnpm verify",
@@ -285,11 +285,11 @@
     },
     "unit_tests": {
       "text": "Unit tests passing (pnpm -r test)",
-      "value": 1319,
-      "unit": "tests in 49 files",
-      "file": "evidence/runs/2026-12-23T08-31-unit-PASS.json",
-      "command": "pnpm -r test",
-      "date": "2026-12-23",
+      "value": 1661,
+      "unit": "tests in 57 files",
+      "file": "evidence/runs/2026-12-24T01-34-22-516Z-unit-PASS.json",
+      "command": "node tests/unit/run.mjs",
+      "date": "2026-12-24",
       "status": "VERIFIED",
       "check": {
         "type": "json",
@@ -558,25 +558,26 @@
   "gates": {
     "unit": {
       "result": "PASS",
-      "passed": 1319,
-      "total": 1319,
-      "file": "evidence/runs/2026-12-23T08-31-unit-PASS.json",
+      "passed": 1661,
+      "total": 1661,
+      "file": "evidence/runs/2026-12-24T01-34-22-516Z-unit-PASS.json",
       "command": "node tests/unit/run.mjs"
     },
     "browser": {
-      "result": "PASS",
+      "result": "FAIL",
       "passed": 12,
-      "total": 12,
-      "file": "evidence/runs/2026-12-23T10-20-30-438Z-browser-PASS.json",
-      "command": "node tests/browser/judge-path.cjs",
-      "why": "Desktop and phone, against the live site: the sentence and headline, the Zcash payout link, the BNB deposit link, the status page, the trace page's verdict from live data, and a live 1Click rate. Earlier runs that day failed on the rate: 1Click quoted no pair that morning (it was quoting again by 10:19 UTC), and the test also looked for the amount and its unit in one element, which the page splits. Both failures are kept."
+      "total": 14,
+      "file": "evidence/runs/2026-12-24T01-42-15-020Z-browser-FAIL.json",
+      "command": "node tests/browser/judge-path.cjs http://localhost:4173",
+      "why": "Desktop and phone, against a local build of the new pages, not the live site. Both failures are the live rate: 1Click refuses confidential quotes without the partner key, which only the live site has. The live site's rate loaded in the run of 01:35 UTC the same day. That run failed on the landing and trace steps, because the live site still showed the earlier pages and crowd numbers. The last full pass on the live site is evidence/runs/2026-12-23T10-20-30-438Z-browser-PASS.json."
     },
     "deploy": {
       "result": "PASS",
       "passed": 4,
       "total": 4,
-      "file": "evidence/runs/2026-12-23T09-34-02-139Z-deploy-PASS.json",
-      "command": "node tests/deploy/live.mjs"
+      "file": "evidence/runs/2026-12-24T01-41-07-237Z-deploy-PASS.json",
+      "command": "node tests/deploy/live.mjs http://localhost:4173",
+      "why": "Against a local build of the new pages, not the live site."
     },
     "chain": {
       "result": "FAIL",
@@ -598,7 +599,7 @@
       "result": "PASS",
       "passed": 45,
       "total": 45,
-      "file": "evidence/runs/2026-12-23T09-20-14-449Z-refusals-PASS.json",
+      "file": "evidence/runs/2026-12-24T01-34-51-668Z-refusals-PASS.json",
       "command": "pnpm refusals"
     }
   }

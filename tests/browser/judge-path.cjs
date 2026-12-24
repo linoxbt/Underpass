@@ -9,10 +9,11 @@ const ROOT = path.join(__dirname, "../..");
 const BASE = process.argv[2] || "https://underpass.linoxbt.tech";
 const claims = JSON.parse(fs.readFileSync(path.join(ROOT, "evidence/claims.json"), "utf8"));
 const headline = claims.claims[claims.headline];
-const RECEIPT =
-  "https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167";
-const PAYOUT =
-  "https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644";
+const payouts = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "evidence/chain/pay-people/payouts.json"), "utf8"),
+);
+const PAYMENT = `https://blockchair.com/zcash/transaction/${payouts.fill.txid}`;
+const PAYOUT = payouts.payouts[0].explorer;
 
 const VIEWPORTS = [
   ["desktop", { viewport: { width: 1280, height: 800 } }],
@@ -37,18 +38,32 @@ async function steps(page) {
       .first()
       .waitFor({ state: "visible", timeout: 10000 });
   });
-  await step("click 1: the landing page links the shielded Zcash payout", async () => {
-    const out = await page.getByRole("link", { name: "shielded ZEC" }).first().getAttribute("href");
-    if (out !== PAYOUT) throw new Error(`payout link is ${out}`);
-  });
-  await step("click 2: the landing page links the BNB Chain pool deposit", async () => {
+  await step("click 1: the landing page links the shielded Zcash payment", async () => {
     const href = await page
-      .getByRole("link", { name: "0.02 BNB went in" })
+      .getByRole("link", { name: "one shielded Zcash payment" })
       .first()
       .getAttribute("href");
-    if (href !== RECEIPT) throw new Error(`deposit link is ${href}`);
+    if (href !== PAYMENT) throw new Error(`payment link is ${href}`);
   });
-  await step("click 3: status page shows the live confidential-intents checks", async () => {
+  await step("click 2: the landing page links a payout on BNB Chain", async () => {
+    const href = await page
+      .getByRole("link", { name: "three people" })
+      .first()
+      .getAttribute("href");
+    if (href !== PAYOUT) throw new Error(`payout link is ${href}`);
+  });
+  await step("click 3: the replay finds a payee but not the payer, from live data", async () => {
+    await page.goto(BASE + "/replay", { waitUntil: "domcontentloaded", timeout: 60000 });
+    const verdict = page.getByTestId("verdict");
+    for (const [suspect, want] of [
+      ["Person 1", "In 1 of 3 payouts."],
+      ["The payer's own BNB wallet", "In 0 of 3 payouts."],
+    ]) {
+      await page.getByRole("button", { name: suspect }).click();
+      await verdict.getByText(want).waitFor({ state: "visible", timeout: 30000 });
+    }
+  });
+  await step("also: status page shows the live confidential-intents checks", async () => {
     await page.goto(BASE + "/app/status", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page
       .getByText(/confidential/i)
@@ -96,16 +111,17 @@ async function steps(page) {
 
 (async () => {
   const browser = await chromium.launch();
-  const results = [];
-  for (const [name, opts] of VIEWPORTS) {
-    const context = await browser.newContext(opts);
-    const page = await context.newPage();
-    const s = await steps(page);
-    const shot = `/tmp/judge-path-${name}.png`;
-    await page.screenshot({ path: shot }).catch(() => {});
-    results.push({ viewport: name, steps: s });
-    await context.close();
-  }
+  const results = await Promise.all(
+    VIEWPORTS.map(async ([name, opts]) => {
+      const context = await browser.newContext(opts);
+      const page = await context.newPage();
+      const s = await steps(page);
+      const shot = `/tmp/judge-path-${name}.png`;
+      await page.screenshot({ path: shot }).catch(() => {});
+      await context.close();
+      return { viewport: name, steps: s };
+    }),
+  );
   await browser.close();
   const all = results.flatMap((r) => r.steps);
   const pass = all.every((s) => s.ok);

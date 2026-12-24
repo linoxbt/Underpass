@@ -122,8 +122,9 @@ const CHECKS = {
     ).length;
   },
   // Native BNB deposits made before a withdrawal that hold at least what it drew from its note,
-  // optionally only those of one exact size. The withdrawal itself must be in the snapshot with
-  // the recorded amounts.
+  // optionally only those of one exact size. A deposit its owner had taken back in public (a
+  // ragequit, which names the deposit's commitment) can't have funded it and is left out. The
+  // withdrawal itself must be in the snapshot with the recorded amounts.
   "pool-candidates": async (c) => {
     const pool = readJson(c.check.poolFrom).pool;
     const w = readJson(c.file);
@@ -134,10 +135,12 @@ const CHECKS = {
     if (t.withdrawnValue !== w.withdrawnValueWei || t.relayFee !== w.relayFeeWei)
       throw new Error(`amounts: snapshot says ${t.withdrawnValue} + ${t.relayFee}`);
     const drawn = BigInt(t.withdrawnValue);
+    const backAt = new Map(s.ragequits.map((r) => [r.commitment, Number(r.blockNumber)]));
     return s.deposits.filter(
       (d) =>
         lc(d.asset) === pool.nativeAsset &&
         Number(d.blockNumber) < w.block &&
+        !(backAt.get(d.outputCommitment) < w.block) &&
         (c.check.exactWei
           ? d.depositedValue === c.check.exactWei
           : BigInt(d.depositedValue) >= drawn),
