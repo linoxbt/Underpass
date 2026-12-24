@@ -766,6 +766,8 @@ async function advanceBridgeOutStep(
           if (swapOutcome(status) === "success" || IN_FLIGHT.has(status) || held === 0n) {
             return save(
               applyEvent(t, "payout_sent", Date.now(), {
+                // It counts as an attempt, so a later retry quotes afresh instead of reusing it.
+                facts: { payoutAttempts: (t.facts.payoutAttempts ?? 0) + 1 },
                 note: "Found the payout already under way after a reload.",
               }),
               { waitMs: 15 * SECOND },
@@ -1629,23 +1631,28 @@ async function trackPayout(
 ): Promise<Advance<OutTransfer>> {
   const deposit = t.facts.payoutDepositAddress;
   if (!deposit) throw new Error("This transfer has no payout deposit address.");
-  const { status, payoutTxHash: zcashTx } = await getStatus(deposit);
+  const { status, payoutTxHash: zcashTx, amountOut: settledOut } = await getStatus(deposit);
   switch (swapOutcome(status)) {
     case "success": {
       const parts = t.facts.payoutParts ?? [];
+      const before = (t.facts.payoutsDone ?? []).reduce((a, p) => a + BigInt(p.amountOut), 0n);
+      // What this payout delivered: 1Click's settled amount when it reports one, else the quote.
+      // A payout found after a reload has no quote of its own on the transfer.
+      const partOut = settledOut ?? BigInt(t.facts.amountOut ?? "0") - before;
+      const amountOut = (before + partOut).toString();
       if (parts.length > 1) {
         // A part of a split release landed. Record it, then wait for the next part's time.
         const now = Date.now();
         const rest = parts.slice(1);
-        const before = (t.facts.payoutsDone ?? []).reduce((a, p) => a + BigInt(p.amountOut), 0n);
         const part: PaidPart = {
           depositAddress: deposit,
-          amountOut: (BigInt(t.facts.amountOut ?? "0") - before).toString(),
+          amountOut: partOut.toString(),
           ...(zcashTx ? { zcashTx } : {}),
         };
         return save(
           applyEvent(t, "payout_part_paid", now, {
             facts: {
+              amountOut,
               payoutParts: rest,
               payoutsDone: [...(t.facts.payoutsDone ?? []), part],
               payoutAt: Math.max(rest[0]?.at ?? now, now + PART_GAP_MS),
@@ -1664,15 +1671,15 @@ async function trackPayout(
       }
       // The last part of a split release joins the paid parts, so they list every payout.
       const done = t.facts.payoutsDone;
-      const before = (done ?? []).reduce((a, p) => a + BigInt(p.amountOut), 0n);
       const last: PaidPart = {
         depositAddress: deposit,
-        amountOut: (BigInt(t.facts.amountOut ?? "0") - before).toString(),
+        amountOut: partOut.toString(),
         ...(zcashTx ? { zcashTx } : {}),
       };
       return save(
         applyEvent(t, "payout_succeeded", Date.now(), {
           facts: {
+            amountOut,
             ...(zcashTx ? { zcashTx } : {}),
             ...(done ? { payoutsDone: [...done, last] } : {}),
           },
