@@ -344,7 +344,9 @@ function Bridge() {
   );
 
   // One button walks the user through whatever is missing, like any bridge.
-  let action: { label: string; run?: (() => void) | undefined } = { label: "Bridge" };
+  let action: { label: string; run?: (() => void) | undefined } = {
+    label: dir === "out" ? "Keep in Zcash" : "Bring back to BNB Chain",
+  };
   if (!canBridge(network)) action = { label: "Mainnet only" };
   else if (zcashWrongNetwork) action = { label: `Switch NoirWallet to ${network.network}` };
   else if (dir === "in" && !byLink && !z.isConnected && !refund.address)

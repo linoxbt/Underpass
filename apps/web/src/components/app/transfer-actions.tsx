@@ -297,7 +297,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
           onClick={() => setConfirmBack(true)}
         >
-          Don&apos;t want to bridge anymore? Withdraw your {token}
+          Changed your mind? Withdraw your {token}
         </button>
       )}
     </div>

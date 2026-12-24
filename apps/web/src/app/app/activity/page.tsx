@@ -33,7 +33,7 @@ function ActivityList() {
       <Card className="max-w-xl">
         <p className="text-dim">No transfers yet.</p>
         <Link href="/app/keep" className="btn btn-primary mt-5">
-          Bridge
+          Keep
         </Link>
       </Card>
     );

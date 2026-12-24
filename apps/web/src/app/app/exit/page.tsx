@@ -45,7 +45,7 @@ function ExitList() {
       <Card className="max-w-xl">
         <p className="text-dim">No private balances yet.</p>
         <Link href="/app/keep?dir=in" className="btn btn-primary mt-5">
-          Bridge from Zcash
+          Bring back to BNB Chain
         </Link>
       </Card>
     );
