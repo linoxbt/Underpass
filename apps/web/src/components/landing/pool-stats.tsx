@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { network } from "@/lib/network";
 import { usePoolNumbers, type AssetStats } from "@/lib/pool-stats";
-import { FALLBACK_RELAYER_FEE_BPS } from "@/lib/estimate";
-import { relayerFeeBps } from "@/lib/relayer-details";
+import { FALLBACK_RELAYER_FEE_BPS, relayerFeeBps } from "@/lib/relayer-details";
 
 const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
 

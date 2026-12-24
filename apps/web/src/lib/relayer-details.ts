@@ -1,6 +1,9 @@
 import { isAddressEqual, type Address } from "viem";
 import { network } from "./network";
 
+/** The relayer's fee for BNB, in basis points, shown until its own details answer. */
+export const FALLBACK_RELAYER_FEE_BPS = 10;
+
 /*
  * The relayer's public details, without the Privacy Pools SDK, so pages that only show the
  * fee (the landing page) don't load the SDK. relayer.ts turns them into the SDK's form.

@@ -2,10 +2,10 @@ import { bridgeInQuote, bridgeOutQuote, throwawayTransparentAddress } from "@und
 import { newOneTimeKey } from "./keys";
 import { network } from "./network";
 import { getQuote } from "./oneclick";
+import { FALLBACK_RELAYER_FEE_BPS } from "./relayer-details";
 import { relayerFeeBps } from "./relayer";
 
 /** Fallback relayer fee when its details can't be read (its published value on Dec 17: 10 bps). */
-export const FALLBACK_RELAYER_FEE_BPS = 10;
 
 /**
  * Dry quotes for the forms. Every address in them is a throwaway, never the user's own, so
