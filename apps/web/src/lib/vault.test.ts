@@ -247,7 +247,8 @@ describe("backup and restore", () => {
     const { owner, sig } = await wallet();
     const v = await Vault.open(owner, sig);
     await v.put("transfer/t1", 1);
-    const { ownerTag: _tag, ...rest } = await v.exportBackup();
+    const { ownerTag, ...rest } = await v.exportBackup();
+    expect(ownerTag).toBeTruthy();
     globalThis.indexedDB = new IDBFactory();
     const fresh = await Vault.open(owner, sig);
     expect(await fresh.restoreBackup({ ...rest, version: 1, owner })).toEqual({

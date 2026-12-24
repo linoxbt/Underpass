@@ -142,7 +142,19 @@ describe("checkStatus", () => {
       amountOut: 6_613_323n,
       refundedAmount: undefined,
       payoutTxHash: "abc",
+      confidentiality: undefined,
     });
+  });
+
+  it("reads the confidentiality of the quote 1Click ran, and nothing odd in its place", () => {
+    const st = (confidentiality: unknown) =>
+      checkStatus({ status: "SUCCESS", quoteResponse: { quoteRequest: { confidentiality } } })
+        .confidentiality;
+    expect(st("advanced")).toBe("advanced");
+    expect(st("public")).toBe("public");
+    expect(st("[x](https://evil.example)")).toBeUndefined();
+    expect(st(7)).toBeUndefined();
+    expect(checkStatus({ status: "SUCCESS", quoteResponse: "?" }).status).toBe("SUCCESS");
   });
   it("reads a refund", () => {
     const s = checkStatus({ status: "REFUNDED", swapDetails: { refundedAmount: "42" } });

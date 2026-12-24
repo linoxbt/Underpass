@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   checkGroup,
+  GROUP_GAP,
+  GROUP_SPREAD_MARGIN_BPS,
   groupFundAmount,
+  groupSpreadRange,
   groupTotal,
   MAX_GROUP_PAYEES,
   nextGroupPayee,
+  parsePayList,
+  pickGroupGap,
   readInvoice,
   updatePayee,
 } from "./group";
@@ -30,7 +35,7 @@ describe("checkGroup", () => {
         to: `0x${String(i + 1).padStart(40, "0")}`,
         amount: 1n,
       })),
-      /at most 5/,
+      /at most 20/,
     ],
     [[{ to: "0x1234", amount: 1n }], /not a BNB Chain address/],
     [[{ to: A.replace("aAcde", "aacde"), amount: 1n }], /typo/],
@@ -48,9 +53,51 @@ describe("checkGroup", () => {
   });
 });
 
+describe("per-token limits", () => {
+  it("lets a salary through in USDT and still stops a typo", () => {
+    const pay = (amount: bigint, token?: "BNB" | "USDT") => () =>
+      checkGroup([{ to: A, amount }], token);
+    expect(pay(2_500n * E18, "USDT")).not.toThrow();
+    expect(pay(5_001n * E18, "USDT")).toThrow(/too large/);
+    expect(pay(11n * E18, "BNB")).toThrow(/too large/);
+  });
+});
+
+describe("spread-out payments", () => {
+  it("draws each gap between 5 and 30 minutes", () => {
+    expect(pickGroupGap(1_000, 0)).toBe(1_000 + GROUP_GAP.minMs);
+    expect(pickGroupGap(1_000, 0.999_999)).toBeLessThan(1_000 + GROUP_GAP.maxMs);
+    expect(() => pickGroupGap(0, 1)).toThrow(RangeError);
+    expect(groupSpreadRange(3)).toEqual({ minMs: 15 * 60_000, maxMs: 90 * 60_000 });
+  });
+});
+
+describe("parsePayList", () => {
+  it("reads addresses and amounts split by commas, tabs, semicolons or spaces", () => {
+    const text = `${A},25\r\n${B}\t0.5 USDT\n\n ${A} ; 3 bnb\n${B} .25`;
+    expect(parsePayList(text)).toEqual([
+      { to: A, amount: "25" },
+      { to: B, amount: "0.5" },
+      { to: A, amount: "3" },
+      { to: B, amount: ".25" },
+    ]);
+  });
+  it("asks about an amount it can't read instead of guessing", () => {
+    for (const amount of ["1,000", "1.000,50", "ten", "1e3", "-5", "$25"]) {
+      const [row] = parsePayList(`${A}, ${amount}`);
+      expect(row?.amount).toBe("");
+      expect(row?.bad).toMatch(/plain amount/);
+    }
+  });
+  it("keeps an address with no amount, so the form can ask for one", () => {
+    expect(parsePayList(A)).toEqual([{ to: A, amount: "" }]);
+  });
+});
+
 describe("group helpers", () => {
-  it("adds a 3% margin, rounded up", () => {
+  it("adds a 3% margin, or 5% when spread out, rounded up", () => {
     expect(groupFundAmount(10_000n)).toBe(10_300n);
+    expect(groupFundAmount(10_000n, GROUP_SPREAD_MARGIN_BPS)).toBe(10_500n);
     expect(groupFundAmount(1n)).toBe(2n);
   });
   it("finds the next unpaid person and totals the group", () => {

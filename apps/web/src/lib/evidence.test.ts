@@ -6,6 +6,16 @@ const H = (c: string) => `0x${c.repeat(64)}`;
 const NOW = Date.parse("2026-12-18T16:00:00Z");
 
 describe("evidenceRows", () => {
+  it("shows the confidentiality 1Click reports once it has", () => {
+    const t = createTransfer("out", "mainnet", "c" as TransferId, 0, {
+      oneClickDepositAddress: "0xdep",
+      swapConfidentiality: "advanced",
+    });
+    expect(evidenceRows(t).map((r) => r.step)).toContain(
+      "1Click swap (1Click reports confidentiality: advanced)",
+    );
+  });
+
   it("lists a finished bridge out in order, with explorer links", () => {
     const t = {
       ...createTransfer("out", "mainnet", "t1" as TransferId, NOW, {

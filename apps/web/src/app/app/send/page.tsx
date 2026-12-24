@@ -4,9 +4,11 @@ import {
   canBridge,
   checkGroup,
   formatAmount,
+  groupSpreadRange,
   MAX_GROUP_PAYEES,
   orchardRefundAddress,
   parseAmount,
+  parsePayList,
   readInvoice,
   ZEC_DECIMALS,
   type GroupToken,
@@ -32,7 +34,7 @@ type Payee = { to: string; amount: bigint; invoice?: boolean };
 type Parsed = { group: Payee[] | null; problem: string | null };
 
 /** The filled-in lines as a group, or the first thing wrong with them. */
-function parseLines(lines: readonly Line[]): Parsed {
+function parseLines(lines: readonly Line[], token: GroupToken): Parsed {
   const filled = lines.filter((l) => l.to.trim() || l.amount.trim());
   if (filled.length === 0) return { group: null, problem: "Add someone to pay" };
   const payees: Payee[] = [];
@@ -46,7 +48,7 @@ function parseLines(lines: readonly Line[]): Parsed {
     payees.push({ to: l.to, amount, ...(l.invoice ? { invoice: true } : {}) });
   }
   try {
-    checkGroup(payees);
+    checkGroup(payees, token);
     return { group: payees, problem: null };
   } catch (e) {
     return { group: null, problem: first(e) };
@@ -65,6 +67,21 @@ function readLine(text: string): Line {
   }
 }
 
+/** A pasted list, one person per line, as rows. A pay link brings its own amount. */
+function readList(text: string): Line[] {
+  return parsePayList(text).map((r) => {
+    const line = readLine(r.to);
+    if (line.invoice || line.bad) return line;
+    return { ...line, amount: r.amount, ...(r.bad ? { bad: r.bad } : {}) };
+  });
+}
+
+/** "10 min" or "2.5 h", for how long spread-out payments take. */
+const spell = (ms: number) =>
+  ms < 90 * 60_000
+    ? `${String(Math.round(ms / 60_000))} min`
+    : `${String(Math.round(ms / 1_800_000) / 2)} h`;
+
 /** A pasted refund address has no transparent fallback: it must be one 1Click refunds to. */
 function parseRefund(refundTo: string): { address: string | null; bad: boolean } {
   if (!refundTo) return { address: null, bad: false };
@@ -76,9 +93,10 @@ function parseRefund(refundTo: string): { address: string | null; bad: boolean }
 }
 
 /**
- * Pay a group from shielded ZEC: one approval in NoirWallet pays up to five people on BNB
+ * Pay a group from shielded ZEC: one approval in NoirWallet pays up to twenty people on BNB
  * Chain an exact amount each, in BNB or USDT. The ZEC lands in a private-shard account on
- * NEAR first; each person is paid from there by a 1Click solver.
+ * NEAR first; each person is paid from there by a 1Click solver, at a random time unless the
+ * payer asks for all at once.
  */
 export default function SendPage() {
   const router = useRouter();
@@ -91,27 +109,28 @@ export default function SendPage() {
   const { switchChain, isPending: switching } = useSwitchChain();
   const [token, setToken] = useState<GroupToken>("USDT");
   const [lines, setLines] = useState<Line[]>([{ to: "", amount: "" }]);
+  const [spread, setSpread] = useState(true);
   const [refundTo, setRefundTo] = useState("");
   const [askTransparent, setAskTransparent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [cost, setCost] = useState<{ key: string; zat: bigint | null; err?: string } | null>(null);
 
-  const parsed = useMemo(() => parseLines(lines), [lines]);
+  const parsed = useMemo(() => parseLines(lines, token), [lines, token]);
   const hasInvoice = lines.some((l) => l.invoice);
 
   const refund = useMemo(() => parseRefund(refundTo), [refundTo]);
 
   // What the group costs today, asked again a moment after the inputs settle.
   const costKey = parsed.group
-    ? `${token}|${parsed.group.map((p) => `${p.to}:${p.amount.toString()}`).join(",")}`
+    ? `${token}|${String(spread)}|${parsed.group.map((p) => `${p.to}:${p.amount.toString()}`).join(",")}`
     : null;
   useEffect(() => {
     if (!costKey || !parsed.group || !groupPayAvailable) return;
     const group = parsed.group;
     let live = true;
     const id = setTimeout(() => {
-      quoteGroup({ payees: group, token })
+      quoteGroup({ payees: group, token, spread })
         .then((r) => live && setCost({ key: costKey, zat: r.total }))
         .catch((e: unknown) => live && setCost({ key: costKey, zat: null, err: first(e) }));
     }, 500);
@@ -119,7 +138,7 @@ export default function SendPage() {
       live = false;
       clearTimeout(id);
     };
-  }, [costKey, parsed.group, token]);
+  }, [costKey, parsed.group, token, spread]);
   const zat = cost?.key === costKey ? cost.zat : undefined;
 
   const start = (allowTransparentRefund = false) => {
@@ -133,6 +152,7 @@ export default function SendPage() {
       {
         payees,
         token,
+        spread,
         zcash: z.isConnected ? z : { shieldedAddress: refund.address, transparentAddress: null },
         allowTransparentRefund,
       },
@@ -176,14 +196,12 @@ export default function SendPage() {
   else if (busy) action = { label: "Locking quote…" };
   else action = { label: `Pay ${String(n)} ${n === 1 ? "person" : "people"}`, run: () => start() };
 
-  const set = (i: number, change: Partial<Line>) =>
-    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...change } : l)));
-
   return (
     <>
       <PageHead title="Spend" />
       <p className="mb-6 max-w-xl text-dim">
-        Up to {String(MAX_GROUP_PAYEES)} people or invoices on BNB Chain, one NoirWallet approval.
+        Pay up to {String(MAX_GROUP_PAYEES)} people on BNB Chain with one NoirWallet approval. No
+        transaction names your wallet.
       </p>
 
       <Card>
@@ -217,6 +235,15 @@ export default function SendPage() {
                   setLines((ls) => ls.map((x, j) => (j === i ? next : x)));
                   if (next.invoice) setToken("BNB");
                 }}
+                onPaste={(e) => {
+                  // Several lines are a list: it fills this row and the ones after it.
+                  const text = e.clipboardData.getData("text");
+                  if (l.invoice || !/\S\s*\n\s*\S/.test(text)) return;
+                  e.preventDefault();
+                  const rows = readList(text);
+                  setLines((ls) => [...ls.slice(0, i), ...rows, ...ls.slice(i + 1)]);
+                  if (rows.some((r) => r.invoice)) setToken("BNB");
+                }}
                 placeholder="0x… address or pay link"
                 className={`min-w-0 flex-1 rounded-lg border bg-transparent px-3 py-2 font-mono text-sm ${l.invoice ? "border-shield-light/40 text-shield-light" : "border-line"}`}
               />
@@ -226,7 +253,21 @@ export default function SendPage() {
                 autoComplete="off"
                 value={l.amount}
                 readOnly={l.invoice}
-                onChange={(e) => set(i, { amount: cleanAmountInput(e.target.value) })}
+                onChange={(e) =>
+                  setLines((ls) =>
+                    ls.map((x, j) => {
+                      if (j !== i) return x;
+                      // Typing an amount settles one the pasted list couldn't read.
+                      const { to, invoice } = x;
+                      return {
+                        to,
+                        amount: cleanAmountInput(e.target.value),
+                        ...(invoice ? { invoice } : {}),
+                        ...(x.bad && readLine(to).bad ? { bad: x.bad } : {}),
+                      };
+                    }),
+                  )
+                }
                 placeholder={token === "USDT" ? "0.30" : "0.001"}
                 className="w-[5.5rem] min-w-0 shrink-0 rounded-lg border border-line bg-transparent px-2 py-2 text-right font-mono text-sm"
               />
@@ -253,14 +294,44 @@ export default function SendPage() {
           </p>
         )}
         {lines.length < MAX_GROUP_PAYEES && (
-          <button
-            type="button"
-            onClick={() => setLines((ls) => [...ls, { to: "", amount: "" }])}
-            className="mt-2 text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
-          >
-            + Add person
-          </button>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-xs text-faint">
+            <button
+              type="button"
+              onClick={() => setLines((ls) => [...ls, { to: "", amount: "" }])}
+              className="text-sm underline-offset-4 hover:text-dim hover:underline"
+            >
+              + Add person
+            </button>
+            or paste a list: address, amount, one per line
+          </p>
         )}
+
+        <div className="mt-5">
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Timing">
+            {(
+              [
+                [true, "Spread out"],
+                [false, "All at once"],
+              ] as const
+            ).map(([v, name]) => (
+              <button
+                key={name}
+                type="button"
+                role="radio"
+                aria-checked={spread === v}
+                onClick={() => setSpread(v)}
+                className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${spread === v ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-dim" data-testid="timing-note">
+            {spread
+              ? `A random 5 to 30 minutes before each person, so they are harder to tie together. ${n > 0 ? `${spell(groupSpreadRange(n).minMs)} to ${spell(groupSpreadRange(n).maxMs)} in all. ` : ""}Payments go out while Underpass is open.`
+              : "Everyone is paid within minutes. Someone watching can group the payments by time."}
+          </p>
+        </div>
 
         {!z.isConnected && (
           <label className="mt-5 grid gap-1 text-sm">
@@ -290,7 +361,7 @@ export default function SendPage() {
             </div>
           )}
           <p className="text-xs text-faint">
-            Includes 3% for rate moves. Leftover comes back to you.
+            Includes {spread ? "5" : "3"}% for rate moves. Leftover comes back to you.
           </p>
         </div>
 
