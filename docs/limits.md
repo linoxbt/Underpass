@@ -21,7 +21,7 @@ What Underpass has not shown, what is simulated, and what it does not claim. Eve
 
 ## Simulated or mocked
 
-- **Unit tests** (1,636) use in-memory fakes for the chain, 1Click, the ASP and the relayer. They test Underpass's own rules (state machine, withdrawal wait, split plan, quote and intent checks, address codecs), not those services.
+- **Unit tests** (1,670) use in-memory fakes for the chain, 1Click, the ASP and the relayer. They test Underpass's own rules (state machine, withdrawal wait, split plan, quote and intent checks, address codecs), not those services.
 - **The chain test runs on a local fork** of BNB Chain mainnet (anvil). The wallet is a fresh key with fork-only BNB. 1Click, the ASP, the relayer and the proving circuits it calls are the real services.
 - **Testnet cannot run transfers.** Privacy Pools has no BNB Chain testnet deployment and 1Click serves no testnet chains.
 

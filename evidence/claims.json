@@ -1,7 +1,7 @@
 {
   "oneSentence": "Earn it where everyone looks. Keep it where no one can. Spend it without a trail.",
   "headline": "bridge_out_unlinked",
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "claims": {
     "crowd_at_deposit": {
       "text": "BNB deposits already in the pool when the live app's test deposit landed",
@@ -302,9 +302,9 @@
     },
     "unit_tests": {
       "text": "Unit tests passing (pnpm -r test)",
-      "value": 1636,
-      "unit": "tests in 56 files",
-      "file": "evidence/runs/2026-12-24T01-49-28-032Z-unit-PASS.json",
+      "value": 1670,
+      "unit": "tests in 59 files",
+      "file": "evidence/runs/2026-12-24T08-07-54-959Z-unit-PASS.json",
       "command": "pnpm -r test",
       "date": "2026-12-24",
       "status": "VERIFIED",
@@ -589,9 +589,9 @@
   "gates": {
     "unit": {
       "result": "PASS",
-      "passed": 1319,
-      "total": 1319,
-      "file": "evidence/runs/2026-12-23T08-31-unit-PASS.json",
+      "passed": 1670,
+      "total": 1670,
+      "file": "evidence/runs/2026-12-24T08-07-54-959Z-unit-PASS.json",
       "command": "node tests/unit/run.mjs"
     },
     "browser": {
@@ -629,7 +629,7 @@
       "result": "PASS",
       "passed": 45,
       "total": 45,
-      "file": "evidence/runs/2026-12-23T09-20-14-449Z-refusals-PASS.json",
+      "file": "evidence/runs/2026-12-24T08-06-53-933Z-refusals-PASS.json",
       "command": "pnpm refusals"
     }
   }

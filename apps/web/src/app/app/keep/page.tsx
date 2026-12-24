@@ -961,7 +961,7 @@ function Bridge() {
                           {sized.crowd} deposits this size or more · try less
                         </span>
                       ) : same !== null ? (
-                        `${String(same)} the same size · ${String(sized.crowd)} this size or more`
+                        `${String(same)} same size · ${String(sized.crowd)} larger or equal`
                       ) : (
                         `${String(sized.crowd)} deposits this size or more`
                       )

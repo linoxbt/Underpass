@@ -1,0 +1,27 @@
+{
+  "run": "pnpm -r test (vitest)",
+  "at": "2026-12-24T08:07:54.959Z",
+  "result": "PASS",
+  "suites": {
+    "packages/core": {
+      "tests": 1388,
+      "files": 25
+    },
+    "packages/live": {
+      "tests": 6,
+      "files": 1
+    },
+    "apps/push": {
+      "tests": 34,
+      "files": 7
+    },
+    "apps/web": {
+      "tests": 242,
+      "files": 26
+    }
+  },
+  "total": {
+    "tests": 1670,
+    "files": 59
+  }
+}
