@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Underpass",
   description:
-    "Earn it where everyone looks. Keep it where no one can. Spend it without a trail. Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.",
+    "Earn it where everyone looks. Keep it where no one can. Spend it without a trail. Pay people on BNB Chain from shielded Zcash. No payment names your wallet, or anyone else you paid.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

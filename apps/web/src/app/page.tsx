@@ -24,11 +24,11 @@ const FAQ = [
   ],
   [
     "What exactly is private?",
-    "Which BNB Chain wallet funds which Zcash wallet. Deposits on BNB Chain are public, and so are the relayer's withdrawal and the swap's deposit. The Zcash payout is shielded.",
+    "When you pay people: which Zcash wallet paid, and who else it paid. The payouts and their amounts are public. When you keep BNB in Zcash: which BNB Chain wallet funds which Zcash wallet. Your deposit, the relayer's withdrawal and the swap's deposit are public.",
   ],
   [
     "Why do I have to wait?",
-    "A withdrawal right after your deposit is easy to match. Underpass holds your note until at least 5 more deposits and 24 hours have passed, and shows you the live count.",
+    "Only when you keep BNB in Zcash; paying people from shielded Zcash has no such wait. A withdrawal soon after a deposit is easy to match to it, so a fast bridge gives itself away. Underpass holds your note until at least 5 more deposits big enough to hide it and 24 hours have passed, and shows you the live count.",
   ],
   [
     "Who holds my funds?",
@@ -63,36 +63,36 @@ export default function Landing() {
             <span className="block text-balance">Spend it without a trail.</span>
           </h1>
           <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
-            Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
+            Pay people on BNB Chain from shielded Zcash. No payment names your wallet, or anyone
+            else you paid.
           </p>
           <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
             On mainnet:{" "}
             <a
-              href="https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167"
+              href="https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0"
               className="underline decoration-white/25 underline-offset-2 hover:text-white"
               target="_blank"
               rel="noreferrer"
             >
-              0.02 BNB went in
+              one shielded Zcash payment
             </a>{" "}
-            on Dec 18 and came out as{" "}
+            paid{" "}
             <a
-              href="https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644"
+              href="https://bscscan.com/tx/0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae"
               className="underline decoration-white/25 underline-offset-2 hover:text-white"
               target="_blank"
               rel="noreferrer"
             >
-              shielded ZEC
+              three people
             </a>{" "}
-            on Dec 22. <span className="text-white/80">0 of 4</span> addresses in between link the
-            two ends.
+            on Dec 23. It lists <span className="text-white/80">0</span> senders.
           </p>
           <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
-            <Link href="/app/keep" className="lp-pill">
-              Launch app
+            <Link href="/replay" className="lp-pill">
+              Find who paid
             </Link>
-            <Link href="/app/trace" className="px-3 text-[0.82rem] text-white/60 hover:text-white">
-              Trace it yourself
+            <Link href="/app/send" className="px-3 text-[0.82rem] text-white/60 hover:text-white">
+              Launch app
             </Link>
           </div>
         </div>
@@ -118,29 +118,29 @@ export default function Landing() {
       <Section
         id="what"
         label="What Underpass does"
-        title="One pass. Three steps."
-        sub="Break the link between your BNB Chain wallet and your Zcash wallet, without trusting a server."
+        title="Pay people. Keep the rest private."
+        sub="Pay from shielded Zcash, and move BNB into it without a public link back to your wallet."
         align="left"
       >
         <div className="grid gap-4 md:grid-cols-3">
           <Feature
-            icon={<IconLink />}
-            label="Break the link"
-            body="Your BNB goes into Privacy Pools. No transaction links what comes out to your wallet."
+            icon={<IconShield />}
+            label="Pay up to 20 people"
+            body="Approve once in NoirWallet. Each person gets exact BNB or USDT, minutes apart, in a transaction that doesn't name you."
             delay={0}
           >
-            <BrokenLink />
+            <PaidPeople />
           </Feature>
           <Feature
             icon={<IconCrowd />}
-            label="Blend into the crowd"
-            body="Your note waits for 5 more deposits and 24 hours. You see the live count."
+            label="Fill it from BNB"
+            body="Your BNB waits in Privacy Pools for 5 more deposits and 24 hours. You see how many others it hides among."
             delay={120}
           >
             <Gate />
           </Feature>
           <Feature
-            icon={<IconShield />}
+            icon={<IconLink />}
             label="Arrive shielded"
             body="ZEC lands in your shielded address. Zcash doesn't show who received it."
             delay={240}
@@ -256,11 +256,16 @@ export default function Landing() {
           <div className="mt-14 grid gap-8 sm:grid-cols-3">
             <Disclosure
               title="Hidden"
-              items={["Which BNB wallet funds which Zcash wallet", "Your Zcash address"]}
+              items={[
+                "Which Zcash wallet paid someone, and who else it paid",
+                "Which BNB wallet funds which Zcash wallet",
+                "Your Zcash address",
+              ]}
             />
             <Disclosure
               title="Public"
               items={[
+                "Each payout: who got it, how much and when",
                 "Your deposit and its amount on BNB Chain",
                 "The relayer's withdrawal to a one-time address",
                 "1Click's payout into the Zcash shielded pool, and its amount",
@@ -340,6 +345,9 @@ function Nav() {
           <a href="#privacy" className="hover:text-white">
             Privacy
           </a>
+          <Link href="/replay" className="hover:text-white">
+            Find who paid
+          </Link>
           <Link href="/app/trace" className="hover:text-white">
             Trace
           </Link>
@@ -350,7 +358,7 @@ function Nav() {
             Docs
           </a>
         </div>
-        <Link href="/app/keep" className="text-[0.82rem] font-medium hover:text-white/70">
+        <Link href="/app/send" className="text-[0.82rem] font-medium hover:text-white/70">
           Launch app
         </Link>
       </nav>
@@ -457,17 +465,21 @@ function Chip({ children, tone }: { children: ReactNode; tone: "public" | "shiel
   );
 }
 
-function BrokenLink() {
+function PaidPeople() {
   return (
-    <div className="flex w-full items-center justify-center gap-2 px-5">
-      <Chip tone="public">0x3f…a91c</Chip>
-      <svg viewBox="0 0 90 10" className="w-20 shrink" aria-hidden>
-        <path d="M0 5 H34" stroke="rgb(255 255 255 / 0.3)" strokeDasharray="3 3" />
-        <path d="M56 5 H90" stroke="rgb(255 255 255 / 0.3)" strokeDasharray="3 3" />
-        <circle cx="45" cy="5" r="3.5" fill="#ff7a2e" />
-        <circle cx="45" cy="5" r="8" fill="#ff7a2e" opacity="0.25" />
-      </svg>
-      <Chip tone="shield">u1qz…7m4e</Chip>
+    <div className="w-60 space-y-2">
+      {[
+        ["0x3f…a91c", "250"],
+        ["0x81…c07e", "400"],
+        ["0xd2…5b10", "180"],
+      ].map(([to, usdt]) => (
+        <div key={to} className="flex items-center justify-between gap-3">
+          <Chip tone="shield">from: not listed</Chip>
+          <span className="lp-mono text-[0.7rem] whitespace-nowrap text-white/60">
+            {usdt} → {to}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -643,6 +655,7 @@ function Footer() {
         ["Spend", "/app/send"],
         ["Activity", "/app/activity"],
         ["Trace", "/app/trace"],
+        ["Find who paid", "/replay"],
       ],
     ],
     [
