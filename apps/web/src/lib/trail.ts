@@ -202,7 +202,7 @@ export const TRAIL: TrailRun[] = [
     ],
   },
   {
-    title: "Dec 23 · shielded ZEC → 0.02 BNB, held on NEAR",
+    title: "Dec 23–24 · shielded ZEC → 0.02 BNB, held on NEAR for 6 h 54 min",
     txs: [
       {
         n: 9,
@@ -264,6 +264,31 @@ export const TRAIL: TrailRun[] = [
           "The amounts and the account inside the confidential intent: they are not published on NEAR.",
         ],
         signer: "intents.near",
+      },
+      {
+        n: 28,
+        chain: "bnb",
+        hash: "0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765",
+        label: "Released into the pool",
+        at: "2026-12-24T01:58:27Z",
+        about:
+          "6 h 54 min after the ZEC payment, the hold ends: the BNB lands at a one-time address the browser made for this transfer, which deposits 0.02 BNB into Privacy Pools v2 as a new private balance.",
+        proves:
+          "BscScan shows a 0.02 BNB deposit to the Privacy Pools v2 Entrypoint from 0xf46d…f3aa, the address the app's page for this transfer names as its private account.",
+        record: "evidence/chain/browser-2026-12-23/6-hold-in-release.json",
+        facts: [
+          ["From", "0xf46d…f3aa (one-time address)"],
+          ["To", "Privacy Pools v2 Entrypoint"],
+          ["Amount", "0.02 BNB"],
+          ["Block", "141132706"],
+        ],
+        sees: [
+          "A one-time address depositing 0.02 BNB into the pool, 6 h 54 min after the Zcash payment.",
+        ],
+        hidden: [
+          "The Zcash wallet that paid: the BNB came out of NEAR's private shard, and the address sent nothing before.",
+          "Which later withdrawal spends it: that is what the pool hides.",
+        ],
       },
     ],
   },

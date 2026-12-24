@@ -86,6 +86,14 @@ const ROWS = [
     (c) => `${link("Zcash transaction", zec(HOLD_ZEC))} · ${rec(c.file)}`,
   ],
   [
+    "browser_hold_in_released",
+    "Dec 24",
+    "That transfer released 6 h 54 min later, with the tab left open: BNB deposited into Privacy Pools v2 from a one-time address",
+    () => "0.02 BNB",
+    (c) =>
+      `${link("BscScan", bsc("0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765"))} · ${rec(c.file)} · ${rec("evidence/runs/2026-12-24T01-58Z-hold-in-release-PASS.json", "run")}`,
+  ],
+  [
     "browser_hold_in_transparent_inputs",
     "Dec 23",
     "Transparent inputs of that payment",

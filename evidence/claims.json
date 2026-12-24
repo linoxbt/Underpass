@@ -517,6 +517,20 @@
       },
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
     },
+    "browser_hold_in_released": {
+      "text": "The held Bring back transfer, released 6 h 54 min later as BNB into Privacy Pools v2 from a one-time address, by the live app in the same browser",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/browser-2026-12-23/6-hold-in-release.json",
+      "command": "pnpm verify",
+      "date": "2026-12-24",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
+    },
     "browser_shield": {
       "text": "ZEC that NoirWallet's Shield moved into the shielded pool before those payments",
       "value": 3546400,

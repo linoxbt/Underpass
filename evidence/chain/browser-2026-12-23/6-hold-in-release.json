@@ -1,0 +1,31 @@
+{
+  "what": "The Bring back transfer paid on Dec 23 (0.01329954 ZEC, Zcash transaction fea6c23e\u2026) was held on NEAR's private shard for 6 h 54 min, then released as BNB to a one-time address the browser made, which deposited 0.02 BNB into Privacy Pools v2.",
+  "proves": "The release happened and the BNB entered the pool as a new note. The depositor is a one-time address that sent nothing before the release; it is not the test wallet or the Zcash wallet.",
+  "chainId": 56,
+  "hash": "0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765",
+  "explorer": "https://bscscan.com/tx/0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765",
+  "block": 141132706,
+  "time": "2026-12-24T01:58:27Z",
+  "status": "success",
+  "from": "0xf46d1c15779420e8e611ff6f23a79c0bd351f3aa",
+  "fromRole": "one-time address made in the browser for this transfer (the app shows it as the transfer's Private account 0xf46d\u2026f3aa)",
+  "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+  "toRole": "Privacy Pools v2 Entrypoint",
+  "valueWei": "20000000000000000",
+  "value": "0.02 BNB",
+  "heldFrom": "2026-12-23T19:04:17Z",
+  "heldMinutes": 414,
+  "zcashTx": "fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce",
+  "paidIn": "evidence/chain/browser-2026-12-23/3-hold-in.json",
+  "transferPageLinks": [
+    "https://mainnet.zcashexplorer.app/transactions/fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce",
+    "https://explorer.near-intents.org/transactions/t1LaD1pBNDZe5NtaojM5yPMLHTJU6UC2ULJ",
+    "https://explorer.near-intents.org/transactions/c20b54fbcff09fc195fa88d30a33f8661f11103ac74eb147b6ad7b99b004184d",
+    "https://bscscan.com/tx/0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765"
+  ],
+  "transferPageNote": "The live app's page for this transfer, read in the same browser at 02:14 UTC, lists these four links and says: Held on the private shard, Releasing from the private shard, BNB received, Depositing into the pool, all done; Waiting for the pool check.",
+  "next": "The pool check, then a withdrawal, are recorded in their own run when they happen.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "run": "evidence/runs/2026-12-24T01-58Z-hold-in-release-PASS.json"
+}

@@ -1,0 +1,33 @@
+{
+  "label": "BROWSER_HOLD_IN_RELEASE",
+  "date": "2026-12-24",
+  "status": "PASS",
+  "what": "The held Bring back transfer from the Dec 23 browser run was released by the live app, in the same browser, with the tab kept open. Nothing was pressed: the app releases a hold on its own when the random 2\u201312 h is up.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "steps": [
+    {
+      "at": "2026-12-23T19:04:17Z",
+      "step": "Bring back: 0.01329954 ZEC paid by one NoirWallet approval, held on NEAR's private shard",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-23/3-hold-in.json"
+    },
+    {
+      "at": "2026-12-24T01:54:38Z",
+      "step": "The transfer page says: Held on NEAR's private shard; released in about 3 min",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-24T01:58:27Z",
+      "step": "Released: 0.02 BNB deposited into Privacy Pools v2 from the transfer's one-time address",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-23/6-hold-in-release.json"
+    },
+    {
+      "at": "2026-12-24T02:14:59Z",
+      "step": "The transfer page shows every step done up to Waiting for the pool check",
+      "result": "PASS"
+    }
+  ],
+  "heldMinutes": 414
+}
