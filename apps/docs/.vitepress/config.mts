@@ -20,7 +20,7 @@ const gettingStarted: DefaultTheme.SidebarItem[] = [
 
 const guides: DefaultTheme.SidebarItem[] = [
   {
-    text: "Before you bridge",
+    text: "Before you start",
     items: [
       { text: "Wallets", link: "/guides/wallets" },
       { text: "Fees, minimums and gas", link: "/guides/fees" },
@@ -29,16 +29,16 @@ const guides: DefaultTheme.SidebarItem[] = [
   {
     text: "Move funds",
     items: [
-      { text: "Keep: BNB or USDT to shielded ZEC", link: "/guides/bridge-out" },
-      { text: "Bring back: shielded ZEC to BNB", link: "/guides/bridge-in" },
+      { text: "Keep: BNB or USDT to shielded ZEC", link: "/guides/keep" },
+      { text: "Bring back: shielded ZEC to BNB", link: "/guides/bring-back" },
       { text: "Invoice: get paid in ZEC", link: "/guides/pay-link" },
       { text: "Spend: pay people from shielded ZEC", link: "/guides/pay-people" },
       { text: "Keep ZEC in a Pocket", link: "/guides/pocket" },
-      { text: "Withdraw", link: "/guides/private-exit" },
+      { text: "Withdraw", link: "/guides/withdraw" },
     ],
   },
   {
-    text: "After you bridge",
+    text: "After it arrives",
     items: [
       { text: "Track a transfer", link: "/guides/tracking" },
       { text: "Verify a transfer", link: "/guides/verify" },
@@ -106,7 +106,7 @@ export default defineConfig({
         link: "/introduction",
         activeMatch: "^/(introduction|how-it-works|quickstart)",
       },
-      { text: "Guides", link: "/guides/bridge-out", activeMatch: "^/guides/" },
+      { text: "Guides", link: "/guides/keep", activeMatch: "^/guides/" },
       { text: "Privacy", link: "/privacy/model", activeMatch: "^/privacy/" },
       { text: "Reference", link: "/reference/timings", activeMatch: "^/reference/" },
       { text: "Launch app", link: `${SITE}/app/keep`, target: "_self" },

@@ -47,6 +47,14 @@ export type GroupPayee = {
   confidentiality?: string;
   /** Set when the user cancelled this payment before anything was signed (status "skipped"). */
   cancelled?: true;
+  /**
+   * The ZEC (zatoshi) this payment cost when it was planned: its quote when the group was
+   * funded, or when the Pocket spend was added. A live quote that costs more than this plus
+   * the tolerance is not signed; it waits for the rate.
+   */
+  quotedIn?: string;
+  /** Epoch ms a live quote first came in over its limit; the payment waits from then. */
+  floorSince?: number;
 };
 
 /** The leftover ZEC going back to the payer's shielded address, tracked like a payee. */

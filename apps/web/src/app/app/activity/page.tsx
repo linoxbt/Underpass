@@ -1,5 +1,6 @@
 "use client";
 
+import type { Transfer } from "@underpass/core";
 import Link from "next/link";
 import { RequireUnlock } from "@/components/app/unlock";
 import { Card, PageHead } from "@/components/app/ui";
@@ -7,6 +8,15 @@ import { StepBadge } from "@/components/app/timeline";
 import { groupAttention, listed } from "@/lib/split-view";
 import { ago, fmtBnb, fmtOutIn, fmtZec, inTitle } from "@/lib/format";
 import { useSession } from "@/lib/session";
+
+/** A short badge for what a transfer is: Keep, Spend (pay people), Pocket, a pay link, or Bring back. */
+function badge(t: Transfer): { label: string; shielded: boolean } {
+  if (t.direction === "out") return { label: "KEEP", shielded: true };
+  if (t.facts.group) return { label: "PAY", shielded: true };
+  if (t.facts.pocket) return { label: "HOLD", shielded: true };
+  if (t.facts.payLink) return { label: "LINK", shielded: false };
+  return { label: "BACK", shielded: false };
+}
 
 export default function ActivityPage() {
   return (
@@ -53,9 +63,9 @@ function ActivityList() {
               className="grid grid-cols-[auto_1fr_auto] items-center gap-4 px-6 py-5 hover:bg-fg/[0.03]"
             >
               <span
-                className={`grid size-10 place-items-center rounded-full border font-mono text-xs ${t.direction === "out" ? "border-shield/60 text-shield-light" : "border-public/70 text-public-light"}`}
+                className={`grid size-10 place-items-center rounded-full border font-mono text-[0.6rem] ${badge(t).shielded ? "border-shield/60 text-shield-light" : "border-public/70 text-public-light"}`}
               >
-                {t.direction === "out" ? "OUT" : "IN"}
+                {badge(t).label}
               </span>
               <span className="min-w-0">
                 <span className="block font-display tracking-tight">

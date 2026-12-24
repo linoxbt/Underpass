@@ -99,13 +99,17 @@ export function How() {
       </ol>
 
       <div className="mt-12 flex flex-col items-center gap-4">
-        <Link href="/app/keep" className="lp-pill">
+        <Link prefetch={false} href="/app/keep" className="lp-pill">
           Keep in Zcash
         </Link>
         <p className="lp-sub max-w-md text-center text-[0.8rem] leading-relaxed">
           Need it back on BNB Chain? Send ZEC from NoirWallet, and it lands as a private balance in
           the pool that you can withdraw to any address.{" "}
-          <Link href="/app/keep?dir=in" className="underline underline-offset-2 hover:text-white">
+          <Link
+            prefetch={false}
+            href="/app/keep?dir=in"
+            className="underline underline-offset-2 hover:text-white"
+          >
             Bring it back
           </Link>
         </p>

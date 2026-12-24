@@ -367,10 +367,14 @@ const CHECKS = {
       signal: AbortSignal.timeout(30000),
     });
     if (!r.ok) throw new Error(`Blockchair HTTP ${r.status}`);
-    const t = (await r.json()).data?.[rec.txid]?.transaction;
+    const d = (await r.json()).data?.[rec.txid];
+    const t = d?.transaction;
     if (!t) throw new Error(`Zcash transaction ${rec.txid} not found`);
-    if (t.block_id !== rec.block)
+    if (String(t.block_id) !== String(rec.block))
       throw new Error(`block: chain says ${t.block_id}, file says ${rec.block}`);
+    // A record that names the address it spent from is checked against the chain's inputs too.
+    if (rec.from && !(d.inputs ?? []).some((i) => i.recipient === rec.from))
+      throw new Error(`no input from ${rec.from}: the chain shows other inputs`);
     return c.check.field ? t[c.check.field] : t.shielded_value_delta;
   },
   // The live site answers 200 and shows the given strings.
@@ -424,7 +428,13 @@ try {
     throw new Error(
       "README.md's unverified list differs from evidence/claims.json (run pnpm readme)",
     );
-  console.log("PASS  readme: results block matches evidence/claims.json");
+  if (current(readme, ALL_START, ALL_END) !== renderAll(claims))
+    throw new Error(
+      "README.md's results table differs from evidence/claims.json (run pnpm readme)",
+    );
+  console.log(
+    "PASS  readme: headline, results table and unverified list match evidence/claims.json",
+  );
   pass++;
 } catch (e) {
   console.log(`FAIL  readme: ${e.message}`);

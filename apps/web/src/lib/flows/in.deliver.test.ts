@@ -19,7 +19,11 @@ const world = {
     laterTimes?: number[];
   },
   exits: [] as { to: string; force: boolean | undefined }[],
+  /** The most BNB the relayer swaps to USDT; null when it isn't swapping. */
+  swapLimit: (10n ** 18n) as bigint | null,
 };
+
+vi.mock("../relayer-details", () => ({ swapLimitWei: () => Promise.resolve(world.swapLimit) }));
 
 vi.mock("../network", async () => {
   const { getNetworkConfig } = await import("@underpass/core");
@@ -72,6 +76,7 @@ function memoryVault(): Vault {
 let vault: Vault;
 beforeEach(() => {
   vault = memoryVault();
+  world.swapLimit = 10n ** 18n;
   world.gate = null;
   world.exits = [];
 });
@@ -189,6 +194,25 @@ describe("setDelivery", () => {
     expect(t.facts.deliverTo).not.toBe(OTHER.toLowerCase());
     expect(t.facts.releaseDelaySeconds).toBeGreaterThanOrEqual(3600);
     await expect(setDelivery({ vault }, t, "0x1234")).rejects.toThrow(/Not a BSC address/);
+  });
+
+  it("checks the relayer's USDT limit again when the address changes", async () => {
+    const big = note({
+      deliverTo: DEST,
+      deliverToken: "USDT",
+      noteValue: (2n * 10n ** 18n).toString(),
+    });
+    world.swapLimit = 10n ** 18n;
+    await expect(setDelivery({ vault }, big, OTHER.toLowerCase())).rejects.toThrow(
+      /USDT delivery takes up to/,
+    );
+    world.swapLimit = null;
+    await expect(setDelivery({ vault }, big, OTHER.toLowerCase())).rejects.toThrow(
+      /isn't swapping to USDT/,
+    );
+    world.swapLimit = 10n ** 19n;
+    const t = await setDelivery({ vault }, big, OTHER.toLowerCase());
+    expect(t.facts.deliverToken).toBe("USDT");
   });
 
   it("refuses once the exit has started", async () => {

@@ -28,6 +28,10 @@ const world = {
   linkStates: new Map<string, "open" | "paid" | "collected">(),
   /** When set, 1Click's intent asks for this much ZEC whatever the quote said. */
   greedy: undefined as bigint | undefined,
+  /** 1Click's guaranteed minimum, as a share of its quoted amount in basis points. */
+  minOutBps: 9_900n,
+  /** How long the intent 1Click builds stays valid, past now. */
+  intentLifeMs: 600_000,
 };
 
 vi.mock("../env", async (orig) => {
@@ -64,6 +68,7 @@ vi.mock("../oneclick", async (orig) => {
         depositAddress,
         amountIn,
         amountOut: BigInt(body.amount as string),
+        minAmountOut: (BigInt(body.amount as string) * world.minOutBps) / 10_000n,
         deadline: new Date(Date.now() + 3_600_000).toISOString(),
         seconds: 60,
       });
@@ -78,7 +83,7 @@ vi.mock("../oneclick", async (orig) => {
         JSON.stringify({
           verifying_contract: "intents.far",
           signer_id: account,
-          deadline: new Date(Date.now() + 600_000).toISOString(),
+          deadline: new Date(Date.now() + world.intentLifeMs).toISOString(),
           nonce: "n",
           intents: [
             {
@@ -137,6 +142,8 @@ beforeEach(() => {
   world.perPayout = 500_000n;
   world.linkStates = new Map();
   world.greedy = undefined;
+  world.minOutBps = 9_900n;
+  world.intentLifeMs = 600_000;
 });
 
 const zcash = { shieldedAddress: ua.full, transparentAddress: null };
@@ -320,6 +327,62 @@ describe("pay a group", () => {
     t = await run(t);
     expect(t.step).toBe("paid");
     expect(t.facts.groupRest?.status).toBe("paid");
+  });
+
+  it("signs no payout that costs far more than planned, then goes after a day", async () => {
+    let t = await funded();
+    expect(t.facts.group?.[0]?.quotedIn).toBe("500000");
+    // The rate moved 10% against the payer; the account still covers it, but the plan said
+    // 500,000 zat a person.
+    world.perPayout = 550_000n;
+    t = await run(t);
+    expect(world.submitted).toBe(0);
+    expect(t.facts.group?.[0]?.status).toBe("pending");
+    expect(t.facts.group?.[0]?.floorSince).toBeTypeOf("number");
+    // Within 3% it goes.
+    world.perPayout = 510_000n;
+    t = await run(t);
+    expect(world.submitted).toBe(1);
+
+    // A day on, the wider limit applies to the next person.
+    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    world.perPayout = 550_000n;
+    t = await run(t);
+    expect(world.submitted).toBe(1);
+    const group = (t.facts.group ?? []).map((p, i) =>
+      i === 1 ? { ...p, floorSince: Date.now() - 25 * 3_600_000 } : p,
+    );
+    t = { ...t, facts: { ...t.facts, group } };
+    await saveTransfer(vault, t);
+    t = await run(t);
+    expect(world.submitted).toBe(2);
+  });
+
+  it("returns no leftover that 1Click would deliver far less of", async () => {
+    let t = await funded();
+    const everyonePaid = (t.facts.group ?? []).map((p) => ({ ...p, status: "paid" as const }));
+    t = { ...t, facts: { ...t.facts, group: everyonePaid } };
+    await saveTransfer(vault, t);
+    world.held = 1_000_000n;
+    world.minOutBps = 8_000n; // far below the amount less 1Click's fee
+    t = await run(t);
+    expect(t.facts.groupRest?.status).not.toBe("sent");
+    expect(t.facts.groupRestFloorSince).toBeTypeOf("number");
+    expect(world.submitted).toBe(0);
+    world.minOutBps = 9_900n;
+    t = await run(t);
+    expect(t.facts.groupRest?.status).toBe("sent");
+  });
+
+  it("signs no payout intent that stays valid after its quote ends", async () => {
+    let t = await funded();
+    // The quote runs an hour; an intent valid for a day could pay the person twice.
+    world.intentLifeMs = 24 * 3_600_000;
+    t = await run(t);
+    expect(world.submitted).toBe(0);
+    expect(t.step).toBe("failed");
+    expect(t.error).toMatch(/stays valid after its quote expires/);
   });
 
   it("re-quotes a refunded payment, counting the attempt", async () => {
@@ -572,6 +635,29 @@ describe("Pocket", () => {
     t = await run(await run(t));
     expect(world.quotes.at(-1)).toMatchObject({ destinationAsset: ONE_CLICK_ASSETS.zec });
     expect(t.step).toBe("pocket");
+  });
+
+  it("sends no Zcash spend that would deliver far less than it spends", async () => {
+    let t = await filled();
+    await addPocketSpend({ vault }, t.id, { kind: "zcash", to: ua.full, amount: 200_000n });
+    world.minOutBps = 3_000n; // far below the amount less 1Click's fee
+    t = await run(await reload(t));
+    expect(t.facts.group?.[0]?.status).toBe("pending");
+    expect(world.submitted).toBe(0);
+    world.minOutBps = 9_900n;
+    t = await run(t);
+    expect(t.facts.group?.[0]?.status).toBe("sent");
+  });
+
+  it("keeps what a spend to a person cost when it was added", async () => {
+    const t = await filled();
+    const { pocket } = await addPocketSpend({ vault }, t.id, {
+      kind: "person",
+      to: A,
+      amount: E17,
+      token: "BNB",
+    });
+    expect(pocket.facts.group?.[0]?.quotedIn).toBe("500000");
   });
 
   it("spends into the pool by paying the user's own new pay link", async () => {

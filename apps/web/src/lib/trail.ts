@@ -62,7 +62,7 @@ export const TRAIL: TrailRun[] = [
         about:
           "Underpass fills a Pocket: one NoirWallet approval in the browser pays 0.015 ZEC from the shielded pool to 1Click's deposit address, and 1Click credits it to a private account on NEAR's private shard.",
         proves:
-          "The payment has no transparent input, so no explorer shows who paid; 1Click reports SUCCESS for this Zcash transaction.",
+          "The payment has no transparent input, so no Zcash explorer shows who paid; 1Click reports SUCCESS for this Zcash transaction.",
         record: "evidence/chain/browser-2026-12-23/2-pocket.json",
         facts: [
           ["Paid to", "1Click's one-time deposit address t1eZ7T…fzHB"],
@@ -74,7 +74,7 @@ export const TRAIL: TrailRun[] = [
         ],
         sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
         hidden: [
-          "Who paid: the transaction has 0 transparent inputs, so no explorer can name a payer.",
+          "Who paid: the transaction has 0 transparent inputs, so no Zcash explorer can name a payer.",
         ],
       },
       {
@@ -85,7 +85,7 @@ export const TRAIL: TrailRun[] = [
         at: "2026-12-23T18:58:40Z",
         about: "1Click's swap of the Pocket's ZEC into a private account on NEAR's private shard.",
         proves:
-          "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
+          "NearBlocks shows the transaction succeeded, and what the intent asked for, its Zcash recipient included. The private account's balance is not public.",
         record: "evidence/chain/browser-2026-12-23/2-pocket.json",
         facts: [
           ["Signer", "omni-relayer.bridge.near"],
@@ -103,7 +103,7 @@ export const TRAIL: TrailRun[] = [
         at: "2026-12-23T18:58:40Z",
         about: "1Click's swap of the Pocket's ZEC into a private account on NEAR's private shard.",
         proves:
-          "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
+          "NearBlocks shows the transaction succeeded, and what the intent asked for, its Zcash recipient included. The private account's balance is not public.",
         record: "evidence/chain/browser-2026-12-23/2-pocket.json",
         facts: [["Contract", "intents.near"]],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
@@ -197,7 +197,9 @@ export const TRAIL: TrailRun[] = [
           ["Block", "3708260"],
         ],
         sees: ["1Click paying ZEC into the shielded pool."],
-        hidden: ["The recipient: it is a shielded address, so no explorer shows it."],
+        hidden: [
+          "What the recipient holds and pays later: it is a shielded address. 1Click's public status does name it.",
+        ],
       },
     ],
   },
@@ -225,7 +227,7 @@ export const TRAIL: TrailRun[] = [
         ],
         sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
         hidden: [
-          "Who paid: the transaction has 0 transparent inputs, so no explorer can name a payer.",
+          "Who paid: the transaction has 0 transparent inputs, so no Zcash explorer can name a payer.",
         ],
       },
       {
@@ -237,7 +239,7 @@ export const TRAIL: TrailRun[] = [
         about:
           "1Click's swap into a private account on NEAR's private shard, where the ZEC waits a random 2–12 hours before it pays 0.02 BNB into the pool.",
         proves:
-          "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
+          "NearBlocks shows the transaction succeeded, and what the intent asked for, its Zcash recipient included. The private account's balance is not public.",
         record: "evidence/chain/browser-2026-12-23/3-hold-in.json",
         facts: [
           ["Signer", "omni-relayer.bridge.near"],
@@ -256,7 +258,7 @@ export const TRAIL: TrailRun[] = [
         about:
           "1Click's swap into a private account on NEAR's private shard, where the ZEC waits a random 2–12 hours before it pays 0.02 BNB into the pool.",
         proves:
-          "NearBlocks shows the transaction succeeded. The amounts inside a confidential intent are not public.",
+          "NearBlocks shows the transaction succeeded, and what the intent asked for, its Zcash recipient included. The private account's balance is not public.",
         record: "evidence/chain/browser-2026-12-23/3-hold-in.json",
         facts: [["Contract", "intents.near"]],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
@@ -653,7 +655,7 @@ export const TRAIL: TrailRun[] = [
         at: "2026-12-22T15:28:59Z",
         about: "Step 5: the ZEC payout to the owner's shielded Zcash address.",
         proves:
-          "The payout is a Zcash mainnet transaction into the shielded pool. No explorer shows the recipient.",
+          "The payout is a Zcash mainnet transaction into the shielded pool. Zcash explorers don't show the recipient; 1Click's public status and NearBlocks do.",
         record: "evidence/chain/bridge-out/5-zcash.json",
         facts: [
           ["Paid by", "1Click's address"],

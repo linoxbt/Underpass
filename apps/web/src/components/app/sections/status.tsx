@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Card, ErrorNotice, Notice, SectionHead, Row } from "@/components/app/ui";
+import { utcTime } from "@/lib/format";
 
 /** What /api/near/health returns: the hourly live checks of the confidential path. */
 type Check = {
@@ -62,7 +63,7 @@ export function StatusSection() {
         <div className="space-y-6">
           <Notice tone={up ? "ok" : "warn"}>
             {up ? "Confidential intents: all checks passing" : "Some checks are failing"} · checked{" "}
-            {new Date(health.lastRun).toLocaleString()}
+            {utcTime(health.lastRun)}
           </Notice>
           <Card>
             <p className="eyebrow mb-2">NEAR Intents, live every hour</p>
@@ -95,7 +96,7 @@ export function StatusSection() {
                   return (
                     <span
                       key={r.at}
-                      title={new Date(r.at).toLocaleString()}
+                      title={utcTime(r.at)}
                       className={`h-5 w-2 rounded-sm ${ok ? "bg-shield-light" : "bg-bad"}`}
                     />
                   );

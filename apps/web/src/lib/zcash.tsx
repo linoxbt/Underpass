@@ -20,23 +20,28 @@ export const NOIR_WALLET = "noir-zcash-wallet";
  */
 function makeAdapters() {
   if (typeof window === "undefined") return [];
-  const adapters = [new NoirZcashWalletAdapter({ network: network.zcash.name })];
+  const noir = new NoirZcashWalletAdapter({ network: network.zcash.name });
+  // The adapter points at an icon on rhea.finance, which this site's CSP doesn't load (and which
+  // would tell that host who opened the chooser): use NoirWallet's own icon, served from here.
+  Object.defineProperty(noir, "icon", { value: "/wallets/noirwallet.png" });
+  const adapters = [noir];
   const projectId = env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
   if (projectId && network.network === "mainnet") {
-    return [
-      ...adapters,
-      new WalletConnectZcashWalletAdapter({
-        projectId,
-        customStoragePrefix: "underpass-zcash",
-        metadata: {
-          name: "Underpass",
-          description:
-            "Keep BNB earnings as shielded Zcash, unlinked from the wallet that earned them",
-          url: window.location.origin,
-          icons: [`${window.location.origin}/icon.svg`],
-        },
-      }),
-    ];
+    const qr = new WalletConnectZcashWalletAdapter({
+      projectId,
+      customStoragePrefix: "underpass-zcash",
+      metadata: {
+        name: "Underpass",
+        description:
+          "Keep BNB earnings as shielded Zcash, unlinked from the wallet that earned them",
+        url: window.location.origin,
+        icons: [`${window.location.origin}/icon.svg`],
+      },
+    });
+    Object.defineProperty(qr, "displayName", {
+      value: "NoirWallet app or another Zcash wallet (QR code)",
+    });
+    return [...adapters, qr];
   }
   return adapters;
 }
@@ -139,7 +144,15 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
       <ChooserCtx.Provider value={adapters.length > 1 ? choose : null}>
         {children}
         {adapters.length > 1 && (
-          <WalletSelectorModal open={open} onClose={() => setOpen(false)} theme="dark" />
+          <WalletSelectorModal
+            open={open}
+            onClose={() => setOpen(false)}
+            theme="dark"
+            labels={{
+              installed: "Ready",
+              dialogDescription: "Connect the wallet that holds your shielded ZEC.",
+            }}
+          />
         )}
       </ChooserCtx.Provider>
     </WalletProvider>

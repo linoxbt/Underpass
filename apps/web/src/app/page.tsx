@@ -51,9 +51,10 @@ const FAQ = [
   ],
 ] as const;
 
-/** The headline from evidence/claims.json, as "0 of 3": the count, then what it is out of. */
+/** The headline from evidence/claims.json: how many addresses sit between the two ends. */
 const head = claims.claims.bridge_out_unlinked;
-const unlinked = `${String(head.value)} ${head.unit.split(" ").slice(0, 2).join(" ")}`;
+if (head.value !== 0) throw new Error("the hero assumes none of the addresses is the wallet");
+const between = head.unit.match(/of (\d+)/)?.[1] ?? "";
 
 /* The receipts the landing shows, all read from evidence/: nothing on this page is made up. */
 const day = (iso: string) =>
@@ -66,12 +67,12 @@ const RECEIPT = {
   depositUrl: deposit.explorer,
   depositDay: day(deposit.time),
   between: Number(claims.claims.bridge_out_deposits_between.value),
-  payoutZec: zec(Number(claims.claims.bridge_out_payout.value)),
+  payoutZec: zec(Number(claims.claims.bridge_out_delivered.value)),
   payoutUrl: zcashPayout.explorer,
   payoutDay: day(zcashPayout.time),
   spendDay: day(payPeople.payouts[0]?.time ?? ""),
   spends: payPeople.payouts.map((x, i) => ({
-    who: `Person ${String(i + 1)}`,
+    who: `Test account ${String(i + 1)}`,
     amount: x.amount,
     url: x.explorer,
   })),
@@ -81,281 +82,293 @@ export default function Landing() {
   return (
     <div className="lp relative overflow-x-clip">
       <div className="lp-grain" aria-hidden />
+      {/* Without JavaScript nothing scrolls into view, so show every section at once. */}
+      <noscript>
+        <style>{".reveal{opacity:1;filter:none;transform:none}"}</style>
+      </noscript>
       <Nav />
-
-      {/* hero */}
-      <section className="relative flex min-h-[100svh] flex-col items-center justify-end px-5 pb-[12vh]">
-        <Beam className="absolute inset-0" />
-        <div className="relative max-w-5xl text-center">
-          <h1 className="lp-h lp-rise text-[clamp(2.1rem,5.2vw,4rem)] [animation-delay:200ms]">
-            <span className="block text-balance">Earn it where everyone looks.</span>
-            <span className="block text-balance">Keep it where no one can.</span>
-            <span className="block text-balance">Spend it without a trail.</span>
-          </h1>
-          <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
-            Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
-          </p>
-          <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
-            On mainnet:{" "}
-            <a
-              href={RECEIPT.depositUrl}
-              className="underline decoration-white/25 underline-offset-2 hover:text-white"
-              target="_blank"
-              rel="noreferrer"
-            >
-              0.02 BNB went in
-            </a>{" "}
-            on Dec 18 and came out as{" "}
-            <a
-              href={RECEIPT.payoutUrl}
-              className="underline decoration-white/25 underline-offset-2 hover:text-white"
-              target="_blank"
-              rel="noreferrer"
-            >
-              shielded ZEC
-            </a>{" "}
-            on Dec 22. <span className="text-white/80">{unlinked}</span> addresses in between link
-            the two ends.
-          </p>
-          <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
-            <Link href="/app/keep" className="lp-pill">
-              Launch app
-            </Link>
-            <Link href="/app/trace" className="px-3 text-[0.82rem] text-white/60 hover:text-white">
-              Trace it yourself
-            </Link>
+      <main>
+        {/* hero */}
+        <section className="relative flex min-h-[100svh] flex-col items-center justify-end px-5 pb-[12vh]">
+          <Beam className="absolute inset-0" />
+          <div className="relative max-w-5xl text-center">
+            <h1 className="lp-h lp-rise text-[clamp(2.1rem,5.2vw,4rem)] [animation-delay:200ms]">
+              <span className="block text-balance">Earn it where everyone looks.</span>
+              <span className="block text-balance">Keep it where no one can.</span>
+              <span className="block text-balance">Spend it without a trail.</span>
+            </h1>
+            <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
+              Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
+            </p>
+            <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
+              On mainnet:{" "}
+              <a
+                href={RECEIPT.depositUrl}
+                className="underline decoration-white/25 underline-offset-2 hover:text-white"
+                target="_blank"
+                rel="noreferrer"
+              >
+                0.02 BNB went in
+              </a>{" "}
+              on Dec 18 and came out as{" "}
+              <a
+                href={RECEIPT.payoutUrl}
+                className="underline decoration-white/25 underline-offset-2 hover:text-white"
+                target="_blank"
+                rel="noreferrer"
+              >
+                shielded ZEC
+              </a>{" "}
+              on Dec 22. None of the <span className="text-white/80">{between}</span> addresses in
+              between is that wallet.
+            </p>
+            <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
+              <Link prefetch={false} href="/app/keep" className="lp-pill">
+                Launch app
+              </Link>
+              <Link
+                prefetch={false}
+                href="/app/trace"
+                className="px-3 text-[0.82rem] text-white/60 hover:text-white"
+              >
+                Trace it yourself
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* echo and stats */}
-      <section className="mx-auto max-w-4xl px-5 pt-16 pb-36">
-        <Reveal>
-          <p className="lp-sub text-center text-sm leading-relaxed">
-            Earn it where everyone looks.
-            <br />
-            Keep it where no one can.
-            <br />
-            Spend it without a trail.
-          </p>
-        </Reveal>
-        <Reveal className="mt-14" delay={120}>
-          <Stats />
-        </Reveal>
-      </section>
-
-      {/* what it does */}
-      <Section
-        id="what"
-        label="What Underpass does"
-        title="Earn. Keep. Spend."
-        sub="Each step below happened on mainnet. Open any of them and check it yourself."
-        align="left"
-      >
-        <div className="grid gap-4 md:grid-cols-3">
-          <Feature
-            icon={<IconChain />}
-            label="Earn it where everyone looks"
-            body="Clients pay your BNB Chain wallet. It is public, and it can stay that way."
-            delay={0}
-          >
-            <EarnProof />
-          </Feature>
-          <Feature
-            icon={<IconCrowd />}
-            label="Keep it where no one can"
-            body="Underpass puts it in Privacy Pools, waits for the crowd, and lands it in your shielded Zcash."
-            delay={120}
-          >
-            <KeepProof />
-          </Feature>
-          <Feature
-            icon={<IconShield />}
-            label="Spend it without a trail"
-            body="Pay people on BNB Chain from shielded ZEC. No payment names your wallet, or the others you paid."
-            delay={240}
-          >
-            <SpendProof />
-          </Feature>
-        </div>
-      </Section>
-
-      {/* how it works */}
-      <Section
-        id="how"
-        label="How it works"
-        title="Under, across, and out."
-        sub="Four steps from your BNB wallet to your shielded Zcash. Your wallet signs to unlock and to deposit; your browser runs the rest."
-      >
-        <How />
-      </Section>
-
-      {/* the app */}
-      <Section
-        id="app"
-        label="The app"
-        title="Everything happens in your browser."
-        sub="No account, and no server that holds keys or funds."
-      >
-        <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
+        {/* echo and stats */}
+        <section className="mx-auto max-w-4xl px-5 pt-16 pb-36">
           <Reveal>
-            <KeepCard />
+            <p className="lp-sub text-center text-sm leading-relaxed">
+              Earn it where everyone looks.
+              <br />
+              Keep it where no one can.
+              <br />
+              Spend it without a trail.
+            </p>
           </Reveal>
-          <Reveal delay={120}>
-            <ul className="space-y-8">
-              <Point icon={<IconKey />} title="Your keys stay with you">
-                One-time keys and records are encrypted with a key only your wallet&apos;s signature
-                unlocks.
-              </Point>
-              <Point icon={<IconLayers />} title="Nothing new to trust">
-                Contracts and public protocols do the work. No Underpass server holds keys or funds;
-                its small quote relay sees only your IP and the request.
-              </Point>
-              <Point icon={<IconReturn />} title="Always recoverable">
-                If a deposit is declined, ragequit returns it. Refunds can be swept to any address.
-              </Point>
-            </ul>
+          <Reveal className="mt-14" delay={120}>
+            <Stats />
           </Reveal>
-        </div>
-      </Section>
+        </section>
 
-      {/* what each chain sees */}
-      <Section
-        id="ledgers"
-        label="What each chain sees"
-        title="Three ledgers. No single story."
-        sub={`Each chain saw one piece of the ${RECEIPT.depositDay} transfer. None of them saw who sent what to whom.`}
-      >
-        <Reveal>
-          <Fan />
-        </Reveal>
-        <ul className="mt-16 grid gap-8 sm:grid-cols-3">
-          <Point icon={<IconChain />} title="BNB Chain">
-            A deposit into a shared pool, then a relayer&apos;s withdrawal to a fresh address.
-          </Point>
-          <Point icon={<IconSwap />} title="NEAR Intents">
-            A swap from a one-time address. The quote is confidential.
-          </Point>
-          <Point icon={<IconShield />} title="Zcash">
-            A payout into a shielded address. The recipient isn&apos;t public.
-          </Point>
-        </ul>
-      </Section>
+        {/* what it does */}
+        <Section
+          id="what"
+          label="What Underpass does"
+          title="Earn. Keep. Spend."
+          sub="Each step below happened on mainnet. Open any of them and check it yourself."
+          align="left"
+        >
+          <div className="grid gap-4 md:grid-cols-3">
+            <Feature
+              icon={<IconChain />}
+              label="Earn it where everyone looks"
+              body="Clients pay your BNB Chain wallet. It is public, and it can stay that way."
+              delay={0}
+            >
+              <EarnProof />
+            </Feature>
+            <Feature
+              icon={<IconCrowd />}
+              label="Keep it where no one can"
+              body="Underpass puts it in Privacy Pools, waits for the crowd, and lands it in your shielded Zcash."
+              delay={120}
+            >
+              <KeepProof />
+            </Feature>
+            <Feature
+              icon={<IconShield />}
+              label="Spend it without a trail"
+              body="Pay people on BNB Chain from shielded ZEC. No payment names your wallet, or the others you paid."
+              delay={240}
+            >
+              <SpendProof />
+            </Feature>
+          </div>
+        </Section>
 
-      {/* built on */}
-      <Section
-        id="stack"
-        label="Built on"
-        title="Proven protocols. Nothing new to trust."
-        sub="Underpass connects them in your browser. It adds no custody and no new contract."
-      >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {BUILT_ON.map(([name, by, role], i) => (
-            <Reveal key={name} delay={i * 60}>
-              <div className="lp-card flex h-full min-h-48 flex-col justify-between p-5">
-                <p className="text-[1.05rem] leading-snug tracking-tight">{role}</p>
-                <div className="mt-8 border-t border-white/[0.07] pt-4">
-                  <p className="text-sm">{name}</p>
-                  <p className="lp-sub text-xs">{by}</p>
+        {/* how it works */}
+        <Section
+          id="how"
+          label="How it works"
+          title="Under, across, and out."
+          sub="Four steps from your BNB wallet to your shielded Zcash. Your wallet signs to unlock and to deposit; your browser runs the rest."
+        >
+          <How />
+        </Section>
+
+        {/* the app */}
+        <Section
+          id="app"
+          label="The app"
+          title="Everything happens in your browser."
+          sub="No account, and no server that holds keys or funds."
+        >
+          <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
+            <Reveal>
+              <KeepCard />
+            </Reveal>
+            <Reveal delay={120}>
+              <ul className="space-y-8">
+                <Point icon={<IconKey />} title="Your keys stay with you">
+                  One-time keys and records are encrypted with a key only your wallet&apos;s
+                  signature unlocks.
+                </Point>
+                <Point icon={<IconLayers />} title="Nothing new to trust">
+                  Contracts and public protocols do the work. No Underpass server holds keys or
+                  funds; its small quote relay sees only your IP and the request.
+                </Point>
+                <Point icon={<IconReturn />} title="Always recoverable">
+                  If a deposit is declined, ragequit returns it. Refunds can be swept to any
+                  address.
+                </Point>
+              </ul>
+            </Reveal>
+          </div>
+        </Section>
+
+        {/* what each chain sees */}
+        <Section
+          id="ledgers"
+          label="What each chain sees"
+          title="Three ledgers. No single story."
+          sub={`Each chain saw one piece of the ${RECEIPT.depositDay} transfer. None of them saw who sent what to whom.`}
+        >
+          <Reveal>
+            <Fan />
+          </Reveal>
+          <ul className="mt-16 grid gap-8 sm:grid-cols-3">
+            <Point icon={<IconChain />} title="BNB Chain">
+              A deposit into a shared pool, then a relayer&apos;s withdrawal to a fresh address.
+            </Point>
+            <Point icon={<IconSwap />} title="NEAR Intents">
+              A swap from a one-time address. The quote is confidential.
+            </Point>
+            <Point icon={<IconShield />} title="Zcash">
+              A payout into a shielded address. The recipient isn&apos;t public.
+            </Point>
+          </ul>
+        </Section>
+
+        {/* built on */}
+        <Section
+          id="stack"
+          label="Built on"
+          title="Proven protocols. Nothing new to trust."
+          sub="Underpass connects them in your browser. It adds no custody and no new contract."
+        >
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {BUILT_ON.map(([name, by, role], i) => (
+              <Reveal key={name} delay={i * 60}>
+                <div className="lp-card flex h-full min-h-48 flex-col justify-between p-5">
+                  <p className="text-[1.05rem] leading-snug tracking-tight">{role}</p>
+                  <div className="mt-8 border-t border-white/[0.07] pt-4">
+                    <p className="text-sm">{name}</p>
+                    <p className="lp-sub text-xs">{by}</p>
+                  </div>
                 </div>
+              </Reveal>
+            ))}
+          </div>
+        </Section>
+
+        {/* privacy model */}
+        <section id="privacy" className="relative scroll-mt-20 overflow-hidden px-5 py-36">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute top-1/3 left-1/2 h-24 w-[140vw] -translate-x-1/2 -rotate-[14deg] bg-[linear-gradient(90deg,transparent,rgb(255_122_46/0.35),rgb(255_220_190/0.25),transparent)] blur-3xl"
+          />
+          <div className="relative mx-auto max-w-5xl">
+            <Reveal className="text-center">
+              <p className="lp-label">Privacy model</p>
+              <h2 className="lp-h mt-5 text-4xl sm:text-5xl">
+                One link broken. The rest, disclosed.
+              </h2>
+              <p className="lp-sub mx-auto mt-4 max-w-md text-[0.95rem]">
+                Privacy you can check, not a promise to take on faith.
+              </p>
+              <div className="mx-auto mt-12 w-fit">
+                <ArchIcon />
               </div>
             </Reveal>
-          ))}
-        </div>
-      </Section>
-
-      {/* privacy model */}
-      <section id="privacy" className="relative scroll-mt-20 overflow-hidden px-5 py-36">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute top-1/3 left-1/2 h-24 w-[140vw] -translate-x-1/2 -rotate-[14deg] bg-[linear-gradient(90deg,transparent,rgb(255_122_46/0.35),rgb(255_220_190/0.25),transparent)] blur-3xl"
-        />
-        <div className="relative mx-auto max-w-5xl">
-          <Reveal className="text-center">
-            <p className="lp-label">Privacy model</p>
-            <h2 className="lp-h mt-5 text-4xl sm:text-5xl">
-              One link broken. The rest, disclosed.
-            </h2>
-            <p className="lp-sub mx-auto mt-4 max-w-md text-[0.95rem]">
-              Privacy you can check, not a promise to take on faith.
-            </p>
-            <div className="mx-auto mt-12 w-fit">
-              <ArchIcon />
+            <div className="mt-14 grid gap-8 sm:grid-cols-3">
+              <Disclosure
+                title="Hidden"
+                items={[
+                  "Which BNB wallet funds which Zcash wallet",
+                  "Which Zcash wallet paid someone, and who else it paid",
+                  "What your Zcash wallet holds",
+                ]}
+              />
+              <Disclosure
+                title="Public"
+                items={[
+                  "Your deposit and its amount on BNB Chain",
+                  "The relayer's withdrawal to a one-time address",
+                  "1Click's payout into the Zcash shielded pool, and its amount",
+                  "Where each swap paid, on 1Click's public status page",
+                  "When you spend: each payout, who got it, how much and when",
+                ]}
+              />
+              <Disclosure
+                title="Seen by services"
+                items={[
+                  "1Click: the one-time address and your shielded address",
+                  "RPC, ASP and host: your IP address",
+                ]}
+              />
             </div>
-          </Reveal>
-          <div className="mt-14 grid gap-8 sm:grid-cols-3">
-            <Disclosure
-              title="Hidden"
-              items={[
-                "Which BNB wallet funds which Zcash wallet",
-                "Which Zcash wallet paid someone, and who else it paid",
-                "Your Zcash address",
-              ]}
-            />
-            <Disclosure
-              title="Public"
-              items={[
-                "Your deposit and its amount on BNB Chain",
-                "The relayer's withdrawal to a one-time address",
-                "1Click's payout into the Zcash shielded pool, and its amount",
-                "When you spend: each payout, who got it, how much and when",
-              ]}
-            />
-            <Disclosure
-              title="Seen by services"
-              items={[
-                "1Click: the one-time address and your shielded address",
-                "RPC, ASP and host: your IP address",
-              ]}
-            />
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* faq */}
-      <section id="faq" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-28">
-        <div className="grid gap-10 md:grid-cols-[1fr_1.6fr]">
+        {/* faq */}
+        <section id="faq" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-28">
+          <div className="grid gap-10 md:grid-cols-[1fr_1.6fr]">
+            <Reveal>
+              <p className="lp-label">FAQ</p>
+              <h2 className="lp-h mt-5 text-4xl">Everything you need to know.</h2>
+              <p className="lp-sub mt-3 text-sm">Still curious? The code is open.</p>
+            </Reveal>
+            <Reveal delay={120} className="space-y-2.5">
+              {FAQ.map(([q, a]) => (
+                <details key={q} className="group lp-card rounded-lg px-4 py-3">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-sm">
+                    {q}
+                    <span className="text-white/50 transition-transform group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <p className="lp-sub mt-3 text-sm leading-relaxed">{a}</p>
+                </details>
+              ))}
+            </Reveal>
+          </div>
+        </section>
+
+        {/* closing call */}
+        <section className="relative px-5 pt-20 pb-32 text-center">
           <Reveal>
-            <p className="lp-label">FAQ</p>
-            <h2 className="lp-h mt-5 text-4xl">Everything you need to know.</h2>
-            <p className="lp-sub mt-3 text-sm">Still curious? The code is open.</p>
+            <div className="relative mx-auto grid size-24 place-items-center rounded-[1.6rem] border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] shadow-[0_0_80px_-10px_rgb(255_122_46/0.55)]">
+              <LogoMark size={52} />
+            </div>
+            <h2 className="lp-h mx-auto mt-10 max-w-2xl text-4xl sm:text-5xl">
+              <span className="block">Keep it where no one can.</span>
+              <span className="block">Spend it without a trail.</span>
+            </h2>
+            <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
+              {network.network === "mainnet"
+                ? "Live on BNB Chain mainnet."
+                : "Running on BNB Chain testnet."}{" "}
+              Open source, no accounts.
+            </p>
+            <Link prefetch={false} href="/app/keep" className="lp-pill mt-8">
+              Launch app
+            </Link>
           </Reveal>
-          <Reveal delay={120} className="space-y-2.5">
-            {FAQ.map(([q, a]) => (
-              <details key={q} className="group lp-card rounded-lg px-4 py-3">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-sm">
-                  {q}
-                  <span className="text-white/50 transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <p className="lp-sub mt-3 text-sm leading-relaxed">{a}</p>
-              </details>
-            ))}
-          </Reveal>
-        </div>
-      </section>
-
-      {/* closing call */}
-      <section className="relative px-5 pt-20 pb-32 text-center">
-        <Reveal>
-          <div className="relative mx-auto grid size-24 place-items-center rounded-[1.6rem] border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] shadow-[0_0_80px_-10px_rgb(255_122_46/0.55)]">
-            <LogoMark size={52} />
-          </div>
-          <h2 className="lp-h mx-auto mt-10 max-w-2xl text-4xl sm:text-5xl">
-            <span className="block">Keep it where no one can.</span>
-            <span className="block">Spend it without a trail.</span>
-          </h2>
-          <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
-            {network.network === "mainnet"
-              ? "Live on BNB Chain mainnet."
-              : "Running on BNB Chain testnet."}{" "}
-            Open source, no accounts.
-          </p>
-          <Link href="/app/keep" className="lp-pill mt-8">
-            Launch app
-          </Link>
-        </Reveal>
-      </section>
-
+        </section>
+      </main>
       <Footer />
     </div>
   );
@@ -378,7 +391,7 @@ function Nav() {
           <Link href="/replay" className="hover:text-white">
             Find who paid
           </Link>
-          <Link href="/app/trace" className="hover:text-white">
+          <Link prefetch={false} href="/app/trace" className="hover:text-white">
             Trace
           </Link>
           <a href="#faq" className="hover:text-white">
@@ -388,7 +401,11 @@ function Nav() {
             Docs
           </a>
         </div>
-        <Link href="/app/keep" className="text-[0.82rem] font-medium hover:text-white/70">
+        <Link
+          prefetch={false}
+          href="/app/keep"
+          className="text-[0.82rem] font-medium hover:text-white/70"
+        >
           Launch app
         </Link>
       </nav>
@@ -550,7 +567,7 @@ function SpendProof() {
         ))}
       </ul>
       <p className="lp-mono mt-3 text-center text-[0.68rem] text-white/50">
-        {RECEIPT.spendDay}, from one NoirWallet payment
+        {RECEIPT.spendDay}, from one NoirWallet payment, to the owner&apos;s own test accounts
       </p>
     </div>
   );

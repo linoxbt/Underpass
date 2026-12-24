@@ -47,8 +47,24 @@ import {
 } from "../transfers";
 import { exitKnown } from "./exit";
 import { errorMessage, MINUTE, SECOND, type Advance } from "./common";
-import { IN_FLIGHT, MAX_PAYOUT_ATTEMPTS, payoutMaySettle, secureRandom01 } from "./hold";
-import { createPayLink, TransparentRefundNeeded, type InContext, type ZcashSender } from "./in";
+import {
+  holdFloorApplies,
+  holdOutFloor,
+  HOLD_LATE_FLOOR_BPS,
+  HOLD_OUT_FLOOR_BPS,
+  IN_FLIGHT,
+  MAX_PAYOUT_ATTEMPTS,
+  payoutMaySettle,
+  quoteEnd,
+  secureRandom01,
+} from "./hold";
+import {
+  createPayLink,
+  HOLD_IN_FLOOR_BPS,
+  TransparentRefundNeeded,
+  type InContext,
+  type ZcashSender,
+} from "./in";
 import { linkState } from "./pay";
 import { env } from "../env";
 
@@ -132,6 +148,31 @@ export async function quoteGroup(
 }
 
 /**
+ * The most ZEC a payment planned at `planned` zatoshis may cost before it waits for the rate:
+ * the plan plus the tolerance a held release gets (3%), or the wider one (15%) once it has
+ * waited a day. A quote above it is never signed on its own.
+ */
+export function costCeiling(planned: bigint, late = false): bigint {
+  const bps = late ? HOLD_LATE_FLOOR_BPS : HOLD_IN_FLOOR_BPS;
+  return planned + (planned * bps) / 10_000n;
+}
+
+/** What paying `amount` of `token` to `to` from a private account costs today, in zatoshis. */
+async function costToday(to: string, amount: bigint, token: GroupToken): Promise<bigint> {
+  const q = await getQuote(
+    groupPayoutQuote({
+      dry: true,
+      now: Date.now(),
+      amountOut: amount,
+      token,
+      account: confidentialAccountId(newOneTimeKey().address),
+      recipient: to,
+    }),
+  );
+  return q.amountIn;
+}
+
+/**
  * Invoices are pay links: they take BNB, and each one is paid once. One that already holds
  * BNB, or whose owner has moved it on, is refused before anything is quoted.
  */
@@ -156,9 +197,14 @@ export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<
   await refuseLinkedRecipients(ctx, group);
   await checkInvoices(group, input.token);
   const refunds = refundAddresses(input);
-  const { total } = await quoteGroup(input);
+  const { perPerson, total } = await quoteGroup(input);
+  // Each person's cost today is kept, so a payout quoted far above it later isn't signed.
+  const planned = group.map((p, i) => {
+    const cost = perPerson[i];
+    return cost && cost > 0n ? { ...p, quotedIn: cost.toString() } : p;
+  });
   return fundPrivateAccount(ctx, total, refunds, input.allowTransparentRefund, {
-    group,
+    group: planned,
     groupToken: input.token,
     ...(input.spread ? { groupSpread: true } : {}),
   });
@@ -287,13 +333,16 @@ export async function addPocketSpend(
     let link: InTransfer | undefined;
     if (spend.kind === "pool") {
       link = await createPayLink(ctx, { depositWei: spend.depositWei, pocketOf: id });
+      const to = link.facts.oneTimeBscAddress as string;
+      const amount = link.facts.amountOut as string;
       next = {
-        to: link.facts.oneTimeBscAddress as string,
-        amount: link.facts.amountOut as string,
+        to,
+        amount,
         status: "pending",
         invoice: true,
         pool: true,
         token: "BNB",
+        quotedIn: (await costToday(to, BigInt(amount), "BNB")).toString(),
       };
     } else if (spend.kind === "zcash") {
       const to = orchardRefundAddress(spend.to, network.network);
@@ -303,7 +352,8 @@ export async function addPocketSpend(
       const [checked] = checkGroup([{ to: spend.to, amount: spend.amount }], spend.token);
       if (!checked) throw new GroupError("Add someone to pay.");
       await refuseLinkedRecipients(ctx, [checked]);
-      next = { ...checked, token: spend.token };
+      const cost = await costToday(checked.to, BigInt(checked.amount), spend.token);
+      next = { ...checked, token: spend.token, quotedIn: cost.toString() };
     }
     const saved: InTransfer = {
       ...t,
@@ -433,13 +483,16 @@ export async function payRestNow(ctx: InContext, id: string): Promise<InTransfer
 }
 
 /** What a payment is, without how far it got: kept across a refund and a new quote. */
-function identity(p: GroupPayee): Pick<GroupPayee, "to" | "amount" | "invoice" | "token" | "pool"> {
+function identity(
+  p: GroupPayee,
+): Pick<GroupPayee, "to" | "amount" | "invoice" | "token" | "pool" | "quotedIn"> {
   return {
     to: p.to,
     amount: p.amount,
     ...(p.invoice ? { invoice: true as const } : {}),
     ...(p.token ? { token: p.token } : {}),
     ...(p.pool ? { pool: true as const } : {}),
+    ...(p.quotedIn ? { quotedIn: p.quotedIn } : {}),
   };
 }
 
@@ -475,15 +528,26 @@ type Save = (
 /** Leftover ZEC worth sending back: more than two payout fees, so the fee doesn't eat it. */
 const REST_MIN_ZAT = 2n * ZEC_PAYOUT_FEE_ZAT;
 
-/** Signs and submits the intent that funds `quote` from the private account. */
+/**
+ * Signs and submits the intent that funds `quote` from the private account. The intent may
+ * not outlive its quote: after the quote ends the payment is quoted again, and an intent still
+ * valid then could pay it twice.
+ */
 async function fundFromAccount(
   key: OneTimeKey,
   account: string,
   depositAddress: string,
   maxAmount: bigint,
+  quoteDeadline: number,
 ): Promise<string> {
   const payload = await generatePayoutIntent(depositAddress, account);
-  checkPayoutIntent(payload, { signerId: account, depositAddress, maxAmount, now: Date.now() });
+  checkPayoutIntent(payload, {
+    signerId: account,
+    depositAddress,
+    maxAmount,
+    now: Date.now(),
+    quoteDeadline,
+  });
   const signature = await oneTimeAccount(key).signMessage({ message: payload });
   return submitPayoutIntent(payload, encodeErc191Signature(signature));
 }
@@ -654,6 +718,28 @@ export async function payGroup(
       detail: `Paying ${who} needs ${zatsToZecString(q.amountIn)} ZEC; the account holds ${zatsToZecString(held)}. Waiting for the rate.`,
     };
   }
+  // Nothing is signed on its own at a price far from the plan: a ZEC spend must deliver close
+  // to what it sends, and a payout may cost little more than it did when it was planned. The
+  // payment waits for the rate (a day at the close limit, then a wider one) or for the user
+  // to cancel it; nothing was signed, so it can be.
+  const late = !holdFloorApplies(p.floorSince);
+  let refusal: string | null = null;
+  if (spendToken === "ZEC") {
+    const floor = holdOutFloor(BigInt(p.amount), late ? HOLD_LATE_FLOOR_BPS : HOLD_OUT_FLOOR_BPS);
+    if (q.minAmountOut < floor) {
+      refusal = `Sending ${who} would deliver ${zatsToZecString(q.minAmountOut)} ZEC, below the ${zatsToZecString(floor)} expected.`;
+    }
+  } else if (p.quotedIn) {
+    const ceiling = costCeiling(BigInt(p.quotedIn), late);
+    if (q.amountIn > ceiling) {
+      refusal = `Paying ${who} now costs ${zatsToZecString(q.amountIn)} ZEC, more than the ${zatsToZecString(BigInt(p.quotedIn))} planned.`;
+    }
+  }
+  if (refusal) {
+    const detail = `${refusal} Waiting for the rate; cancel it to keep the ZEC.`;
+    if (p.floorSince !== undefined) return { transfer: t, waitMs: 10 * MINUTE, detail };
+    return save(set({ floorSince: Date.now() }), { waitMs: 10 * MINUTE, detail });
+  }
   const fresh: GroupPayee = {
     ...identity(p),
     status: "pending",
@@ -666,7 +752,13 @@ export async function payGroup(
   await saveTransfer(ctx.vault, quoted);
   // The intent may move only what this payment costs, never the rest of the account.
   const cap = spendToken === "ZEC" ? BigInt(p.amount) : q.amountIn;
-  const intentHash = await fundFromAccount(key, account, q.depositAddress, cap);
+  const intentHash = await fundFromAccount(
+    key,
+    account,
+    q.depositAddress,
+    cap,
+    quoteEnd(fresh.quotedAt ?? Date.now(), q.deadline),
+  );
   const sent = withPayee(quoted, quoted.facts.group ?? group, i, {
     ...fresh,
     status: "sent",
@@ -759,6 +851,21 @@ async function finishGroup(
     holdPayoutQuote({ dry: false, now: Date.now(), amountZec: held, account, zcashRecipient: to }),
   );
   if (!q.depositAddress) throw new Error("1Click returned no deposit address for the return.");
+  // ZEC back to ZEC loses only 1Click's fee: a return quoted for much less waits, as a held
+  // payout does, a day at the close limit and then at a wider one.
+  const since = t.facts.groupRestFloorSince;
+  const floor = holdOutFloor(
+    held,
+    holdFloorApplies(since) ? HOLD_OUT_FLOOR_BPS : HOLD_LATE_FLOOR_BPS,
+  );
+  if (q.minAmountOut < floor) {
+    const detail = `Returning the leftover would deliver ${zatsToZecString(q.minAmountOut)} ZEC, below the ${zatsToZecString(floor)} expected. Waiting for a better quote.`;
+    if (since !== undefined) return { transfer: t, waitMs: 10 * MINUTE, detail };
+    return save(
+      { ...t, facts: { ...t.facts, groupRestFloorSince: Date.now() }, updatedAt: Date.now() },
+      { waitMs: 10 * MINUTE, detail },
+    );
+  }
   const pending: GroupRest = {
     amount: held.toString(),
     depositAddress: q.depositAddress,
@@ -773,7 +880,13 @@ async function finishGroup(
     updatedAt: Date.now(),
   };
   await save(quoted);
-  const intentHash = await fundFromAccount(key, account, q.depositAddress, held);
+  const intentHash = await fundFromAccount(
+    key,
+    account,
+    q.depositAddress,
+    held,
+    quoteEnd(pending.quotedAt ?? Date.now(), q.deadline),
+  );
   return save(
     {
       ...quoted,

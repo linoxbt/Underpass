@@ -1,7 +1,7 @@
 {
   "name": "underpass",
   "private": true,
-  "description": "Underpass moves money between BNB Chain and Zcash without leaving a public link between the wallet it left and the wallet it reached.",
+  "description": "Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.",
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",
   "engines": {

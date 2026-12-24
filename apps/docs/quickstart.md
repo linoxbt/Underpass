@@ -45,4 +45,4 @@ Your keys never leave your browser, so the last step runs only while an Underpas
 
 - [Back up your vault](/guides/recovery#back-up-your-vault) so a cleared browser can't strand funds.
 - [Track your transfer](/guides/tracking) from the Keep page or Activity.
-- Going the other way? See [Bring back shielded ZEC to BNB](/guides/bridge-in).
+- Going the other way? See [Bring back shielded ZEC to BNB](/guides/bring-back).

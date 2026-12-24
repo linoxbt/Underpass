@@ -44,8 +44,6 @@ Any mismatch prints FAIL and the command exits 1. Claims marked UNVERIFIED are l
 The last online run, `NODE_USE_ENV_PROXY=1 node scripts/verify.mjs`, exit code 0 (the variable only makes Node use this sandbox's proxy; elsewhere `pnpm verify` is enough):
 
 ```
-(node:10061) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
-(Use `node --trace-warnings ...` to show where the warning was created)
 PASS  crowd_at_deposit: 116 earlier deposits (from public data)
 PASS  pool_deposit: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  baseline_sender_candidates: 1 wallet (from public data)
@@ -53,7 +51,7 @@ PASS  direct_swap: 14976650000000000 wei (0.01497665 BNB) (from public data)
 PASS  shielded_payout: 1040171 zatoshis (0.01040171 ZEC) (from public data)
 PASS  hold_run_delivered: 1028171 zatoshis (0.01028171 ZEC) (from public data)
 PASS  private_shard_hold: 4 transactions (from public data)
-PASS  near_status_runs: 37 runs (33 all green, 4 with 1Click quoting down) (from a file in this repo)
+PASS  near_status_runs: 37 runs (33 all green; 4 with a failure, in 2 outages: Dec 22 10:23 and Dec 23 08:23 with its two reruns) (from a file in this repo)
 PASS  private_shard_up: 37 of 37 runs (from a file in this repo)
 PASS  bridge_out_unlinked: 0 of 3 addresses on the payout path (relayer, one-time address, 1Click deposit address) (from public data)
 PASS  bridge_out_crowd_at_deposit: 111 earlier deposits (from public data)
@@ -89,13 +87,16 @@ PASS  browser_shield: 3546400 zatoshis (from public data)
 PASS  browser_bridge_out_deposit: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  pocket_wait_minutes: 62 minutes (from public data)
 PASS  pocket_returned: 596277 zatoshis (0.00596277 ZEC) (from public data)
-PASS  readme: results block matches evidence/claims.json
+PASS  readme: headline, results table and unverified list match evidence/claims.json
 
 40 passed, 0 failed, 4 skipped
 ```
 
 ## Not verified
 
-| Claim                   | Why not                                                                                                                                                                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test_deposit_unlinked` | The throwaway test deposit (Dec 22) has not been withdrawn yet. It waits for the pool's wait: 24 hours and 5 later deposits, then a random 1–12 hours. The end-to-end bridge that is shown is the owner's own (`bridge_out_*`). |
+| Claim                   | Why not                                                                                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test_deposit_unlinked` | Its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.                                                      |
+| `pay_link_paid`         | Pay links are built and unit-tested, but no link has been paid with real funds yet.                                                                                           |
+| `invoices_paid`         | Invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet.                                                                          |
+| `pocket_held_spent`     | A Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC). |

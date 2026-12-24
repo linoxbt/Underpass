@@ -1,6 +1,7 @@
 import type { Config } from "../src/netlify";
 import { sendHello } from "../src/send";
 import { deleteOwnSubscription, hasSubscription, saveSubscription, vapidKeys } from "../src/store";
+import { crossSite } from "../src/origin";
 import { isCurvePoint, parseSubscription, subscriptionKey } from "../src/subscription";
 
 const MAX_BODY = 4096;
@@ -11,6 +12,11 @@ const MAX_BODY = 4096;
  * Removing or replacing one needs its keys, which only the subscribing browser holds.
  */
 export default async (req: Request) => {
+  // Only Underpass's own pages subscribe, and only as JSON: a page elsewhere can't fill the
+  // store with real subscriptions from its visitors' browsers.
+  if (crossSite(req, new URL(req.url))) return new Response("Not allowed", { status: 403 });
+  if (!(req.headers.get("content-type") ?? "").startsWith("application/json"))
+    return new Response("Expected JSON", { status: 415 });
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > MAX_BODY) return new Response("Too large", { status: 413 });
   const text = await req.text();
@@ -45,5 +51,6 @@ export default async (req: Request) => {
 export const config: Config = {
   path: "/api/push/subscription",
   method: ["POST", "DELETE"],
-  rateLimit: { windowLimit: 30, windowSize: 60, aggregateBy: ["ip", "domain"] },
+  // A browser subscribes once and renews at most daily, so a few a minute is plenty.
+  rateLimit: { windowLimit: 6, windowSize: 60, aggregateBy: ["ip", "domain"] },
 };

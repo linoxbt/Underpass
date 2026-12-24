@@ -189,6 +189,30 @@ describe("retryTransfer", () => {
     expect(back.facts.payoutAttempts).toBeUndefined();
   });
 
+  it("gives a group's leftover return a fresh set of attempts", () => {
+    let t: InTransfer = createTransfer("in", "mainnet", id, 1);
+    for (const e of ["quote_accepted", "zec_sent", "group_funded"] as const) {
+      t = applyEvent(t, e, 2);
+    }
+    t = {
+      ...t,
+      facts: {
+        ...t.facts,
+        group: [{ to: "0xabc", amount: "1", status: "paid", attempts: 1 }],
+        groupRestAttempts: 2,
+        groupRest: { amount: "900000", depositAddress: "d", status: "sent", attempts: 2 },
+      },
+    };
+    const failed = applyEvent(t, "fail", 3, { error: "return refunded 3 times" });
+    const back = retryTransfer(failed, 4);
+    expect(back.step).toBe("paying_group");
+    expect(back.facts.groupRestAttempts).toBeUndefined();
+    expect(back.facts.groupRest?.attempts).toBeUndefined();
+    // The return is still tracked, so a refund is seen before it is quoted again.
+    expect(back.facts.groupRest?.depositAddress).toBe("d");
+    expect(back.facts.group?.[0]?.attempts).toBeUndefined();
+  });
+
   it("leaves other facts alone when the retry is not into a held payout", () => {
     let t = createTransfer("out", "mainnet", id, 1);
     t = applyEvent(t, "deposit_sent", 2);

@@ -11,6 +11,7 @@ import {
   encodeErc191Signature,
   encodeVersionedNonce,
   heldZec,
+  PAYOUT_INTENT_MARGIN_MS,
   pickPayoutAt,
 } from "./hold";
 import { applyEvent, createTransfer } from "./machine";
@@ -81,6 +82,22 @@ describe("checkPayoutIntent", () => {
     expect(() => {
       checkPayoutIntent(payload(), expectation);
     }).not.toThrow();
+  });
+  it("refuses an intent that stays valid after its quote expires", () => {
+    const quoteDeadline = NOW + 30 * 60_000;
+    const until = (ms: number) => payload({ deadline: new Date(ms).toISOString() });
+    expect(() => {
+      checkPayoutIntent(until(quoteDeadline + PAYOUT_INTENT_MARGIN_MS), {
+        ...expectation,
+        quoteDeadline,
+      });
+    }).not.toThrow();
+    expect(() => {
+      checkPayoutIntent(until(quoteDeadline + PAYOUT_INTENT_MARGIN_MS + 1), {
+        ...expectation,
+        quoteDeadline,
+      });
+    }).toThrow(/stays valid after its quote expires/);
   });
   it("accepts plain ZEC and a smaller amount", () => {
     expect(() => {

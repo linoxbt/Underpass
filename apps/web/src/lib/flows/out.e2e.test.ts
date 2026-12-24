@@ -6,6 +6,7 @@
  */
 import {
   applyEvent,
+  needsSweep,
   CONFIDENTIAL_VERIFIER,
   ONE_CLICK_ASSETS,
   confidentialAccountId,
@@ -382,6 +383,13 @@ const {
   acceptLowQuote,
   advanceBridgeOut,
   canGoFast,
+  canStopForward,
+  canStopQuote,
+  hasWaitingPart,
+  resumeQuoteOut,
+  stopForwardOut,
+  stopQuoteOut,
+  stopStep,
   discardDraftOut,
   goFast,
   ragequitOut,
@@ -391,7 +399,7 @@ const {
   startBridgeOut,
   withdrawOutTo,
 } = await import("./out");
-const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
+const { loadOneTimeKey, loadTransfer, loadTransfers, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
 
 /** The vault's interface over a plain map, with values copied in and out like IndexedDB. */
@@ -727,8 +735,11 @@ describe("bridge out, end to end", () => {
     expect(r.transfer.step).toBe("splitting");
     r = await tick(t.id); // part 1 made (its time is now)
     const part = `${t.id}-part1`;
-    // A part on the pool blocks the withdrawal.
+    // A part whose withdrawal may be on its way blocks the withdrawal.
+    const made = (await loadTransfer(vault, part)) as OutTransfer;
+    await saveTransfer(vault, { ...made, step: "withdrawing" });
     await expect(withdrawOutTo(ctx(), r.transfer, OWNER)).rejects.toThrow(/leaving the pool/);
+    await saveTransfer(vault, made);
     await tick(part); // part 1 leaves the pool
     const wallet = "0x00000000000000000000000000000000000000bb" as Address;
     const done = await withdrawOutTo(
@@ -777,8 +788,11 @@ describe("bridge out, end to end", () => {
     await tick(t.id);
     const r = await tick(t.id); // part 1 made
     expect(r.transfer.step).toBe("splitting");
-    // A part on the pool blocks taking the rest back.
+    // A part whose withdrawal may be on its way blocks taking the rest back.
+    const made = (await loadTransfer(vault, `${t.id}-part1`)) as OutTransfer;
+    await saveTransfer(vault, { ...made, step: "withdrawing" });
     await expect(ragequitOut(ctx(), r.transfer)).rejects.toThrow(/leaving the pool/);
+    await saveTransfer(vault, made);
     await tick(`${t.id}-part1`);
     const back = await ragequitOut(ctx(), (await loadTransfer(vault, t.id)) as OutTransfer);
     expect(back.step).toBe("exited");
@@ -1906,5 +1920,254 @@ describe("bridge out, end to end", () => {
     expect(done.facts.exitMinOut).toBe(USDT_OUT_MIN.toString());
     expect(world.usdtRelayed).toEqual([{ recipient: elsewhere, extraGas: false }]);
     expect(world.usdt.get(elsewhere.toLowerCase())).toBeGreaterThan(0n);
+  });
+});
+
+describe("a bridge out that waits before the withdrawal can always stop", () => {
+  /** A deposit through the gate, waiting at `quoting` for a rate above the user's floor. */
+  async function waitingForRate() {
+    const { t, commitment, nowSec } = await depositedAndApproved(false, {
+      zecOut: 1_000_000n,
+      swapIn: SWAP_IN,
+    });
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    expect(r.transfer.facts.lowQuoteOut).toBeDefined();
+    return { t: r.transfer, commitment };
+  }
+
+  it("stops waiting for a rate: the note waits at the gate until the user picks", async () => {
+    const { t } = await waitingForRate();
+    expect(canStopQuote(t)).toBe(true);
+    const stopped = await stopQuoteOut(vault, t);
+    expect(stopped.step).toBe("gated");
+    expect(stopped.facts.quoteStopped).toBe(true);
+    expect(stopped.facts.lowQuoteOut).toBeUndefined();
+    // The runner leaves it at the gate: nothing quoted, nothing withdrawn.
+    const quotes = world.quotes.length;
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.detail).toMatch(/Stopped before the swap/);
+    expect(world.quotes).toHaveLength(quotes);
+    expect(world.relayed).toEqual([]);
+    // Quote again: back to waiting for the rate.
+    await resumeQuoteOut(vault, r.transfer as OutTransfer);
+    expect((await tick(t.id)).transfer.step).toBe("quoting");
+  });
+
+  it("takes the deposit back publicly from a wait for the rate", async () => {
+    const { t } = await waitingForRate();
+    const back = await ragequitOut(ctx(), t);
+    expect(back.step).toBe("exited");
+    expect(pool.rageQuit).toHaveBeenCalledTimes(1);
+    expect(world.relayed).toEqual([]);
+  });
+
+  it("withdraws to the user's own wallet from a wait for the rate", async () => {
+    const { t } = await waitingForRate();
+    const done = await withdrawOutTo(ctx(), t, OWNER, { force: true });
+    expect(done.step).toBe("withdrawn");
+    expect(world.relayed).toEqual([OWNER]);
+  });
+
+  it("takes a deposit back from a failure at the quote", async () => {
+    const { t } = await waitingForRate();
+    const failed = applyEvent(t, "fail", Date.now(), { error: "1Click is down" });
+    await saveTransfer(vault, failed);
+    expect(stopStep(failed)).toBe("quoting");
+    expect(canStopQuote(failed)).toBe(true);
+    const back = await ragequitOut(ctx(), failed);
+    expect(back.step).toBe("exited");
+  });
+
+  it("goes back to the gate when the ASP shows the note can't be spent at the quote", async () => {
+    const { t, commitment } = await waitingForRate();
+    world.notes.get(commitment.toLowerCase())!.status = "REJECTED";
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("rejected");
+    const back = await ragequitOut(ctx(), r.transfer as OutTransfer);
+    expect(back.step).toBe("exited");
+  });
+
+  it("finishes a deposit that was already taken back when the gate checks it", async () => {
+    const { t, commitment } = await waitingForRate();
+    world.notes.get(commitment.toLowerCase())!.status = "EXITED";
+    let r = await tick(t.id);
+    if (r.transfer.step === "gated") r = await tick(t.id);
+    expect(r.transfer.step).toBe("exited");
+  });
+
+  it("stops a forward at a low rate, leaving the BNB to recover", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    await saveTransfer(vault, {
+      ...r.transfer,
+      facts: {
+        ...r.transfer.facts,
+        oneClickDeadline: new Date(Date.now() + 60_000).toISOString(),
+        minZecPerBnb: (10n ** 30n).toString(),
+      },
+    });
+    r = await tick(t.id);
+    expect(r.transfer.facts.lowQuoteOut).toBeDefined();
+    expect(canStopForward(r.transfer)).toBe(true);
+    const stopped = await stopForwardOut(vault, r.transfer as OutTransfer);
+    expect(stopped.step).toBe("failed");
+    expect(needsSweep(stopped)).toBe(true);
+    expect(world.forwarded.size).toBe(0);
+    // Once a forward is signed, it can't be stopped.
+    expect(
+      canStopForward({ ...r.transfer, facts: { ...r.transfer.facts, forwardTx: "0x1" } }),
+    ).toBe(false);
+  });
+
+  it("forwards what the one-time address holds when a different withdrawal landed", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("swapping");
+    // An earlier withdrawal for less landed, not the one the quote was for.
+    const addr = r.transfer.facts.oneTimeBscAddress!.toLowerCase();
+    const landed = BigInt(r.transfer.facts.withdrawAmount!) - 10n ** 15n;
+    world.balances.set(addr, landed);
+    r = await tick(t.id);
+    expect(r.transfer.facts.forwardTx).toBeUndefined();
+    expect(r.transfer.facts.amountIn).toBe((landed - GAS_RESERVE).toString());
+    expect(world.quotes.at(-1)?.amount).toBe((landed - GAS_RESERVE).toString());
+    r = await tick(t.id);
+    expect(r.transfer.facts.forwardTx).toBeDefined();
+    expect(world.forwarded.get(r.transfer.facts.oneClickDepositAddress!.toLowerCase())).toBe(
+      landed - GAS_RESERVE,
+    );
+  });
+});
+
+describe("a split that stops", () => {
+  async function splitting() {
+    const send = vi.fn(() => {
+      const h = hex(3000 + seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: NOTE,
+        zcashRecipient: "",
+        estimate: EST,
+        split: { parts: 2, recipients: [ua.full] },
+      },
+      send,
+    );
+    const commitment = t.facts.noteCommitment as Hex;
+    world.notes.get(commitment.toLowerCase())!.label = "7";
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    const nowSec = Math.floor(Date.now() / 1000);
+    world.deposits.push({
+      commitment,
+      asset: NATIVE,
+      timestamp: nowSec - 40 * 3600,
+      txHash: t.facts.depositTx as Hex,
+    });
+    addLaterDeposits(5, nowSec - 30 * 3600);
+    await saveTransfer(vault, {
+      ...(await loadTransfer(vault, t.id))!,
+      facts: { ...t.facts, releaseDelaySeconds: 60 },
+    } as OutTransfer);
+    await tick(t.id);
+    await tick(t.id);
+    const r = await tick(t.id); // part 1 made
+    expect(r.transfer.step).toBe("splitting");
+    return { t: r.transfer as OutTransfer, commitment };
+  }
+
+  it("takes back a part waiting to leave, then the whole deposit", async () => {
+    const { t } = await splitting();
+    const part = `${t.id}-part1`;
+    expect(hasWaitingPart(t, await loadTransfers(vault))).toBe(true);
+    const back = await ragequitOut(ctx(), t);
+    expect(back.step).toBe("exited");
+    expect(await loadTransfer(vault, part)).toBeUndefined();
+    expect(back.facts.splitChildren ?? []).not.toContain(part);
+    expect(world.relayed).toEqual([]);
+  });
+
+  it("withdraws nothing for a part its split took back while the runner held it", async () => {
+    const { t } = await splitting();
+    const part = (await loadTransfer(vault, `${t.id}-part1`)) as OutTransfer;
+    await ragequitOut(ctx(), t);
+    // The runner had read the part before it was taken back.
+    const r = await advanceBridgeOut(ctx(), part);
+    expect(world.relayed).toEqual([]);
+    expect(r.transfer.step).toBe(part.step);
+    expect(await loadTransfer(vault, part.id)).toBeUndefined();
+  });
+
+  it("takes back a part waiting to leave, to withdraw the deposit to a wallet", async () => {
+    const { t } = await splitting();
+    const done = await withdrawOutTo(ctx(), t, OWNER, { force: true });
+    expect(done.step).toBe("withdrawn");
+    expect(world.relayed).toEqual([OWNER]);
+  });
+
+  it("ends a split whose rest is too little for a part, instead of retrying for good", async () => {
+    const { t, commitment } = await splitting();
+    // Part 1 left; what is left in the pool is a few gwei of change.
+    await tick(`${t.id}-part1`);
+    for (const n of world.notes.values()) if (n.label === "7") n.status = "SPENT";
+    const dust = hex(777_777);
+    world.notes.set(dust.toLowerCase(), {
+      commitment: dust,
+      value: numberToHex(5_000_000_000n),
+      status: "ACTIVE",
+      label: "7",
+    });
+    expect(world.notes.get(commitment.toLowerCase())!.status).toBe("SPENT");
+    // Part 2's time has come.
+    const parent = (await loadTransfer(vault, t.id)) as OutTransfer;
+    const plan = (parent.facts.splitPlan ?? []).map((p) => ({ ...p, at: Date.now() - 1 }));
+    await saveTransfer(vault, { ...parent, facts: { ...parent.facts, splitPlan: plan } });
+    let r = await tick(t.id);
+    for (let i = 0; i < 3 && r.transfer.step === "splitting"; i++) r = await tick(t.id);
+    expect(r.transfer.step).toBe("split");
+    expect(r.transfer.history.at(-1)?.note).toMatch(/too little to withdraw/);
+  });
+
+  it("finishes a split whose withdrawal to a wallet, given up on, landed after all", async () => {
+    const { t } = await splitting();
+    await tick(`${t.id}-part1`);
+    // The rest went to the wallet although the relayer never said so; a few gwei are left.
+    const rest = [...world.notes.values()].find((n) => n.label === "7" && n.status === "ACTIVE")!;
+    rest.status = "SPENT";
+    const dust = hex(777_778);
+    world.notes.set(dust.toLowerCase(), {
+      commitment: dust,
+      value: numberToHex(5_000_000_000n),
+      status: "ACTIVE",
+      label: "7",
+    });
+    const parent = (await loadTransfer(vault, t.id)) as OutTransfer;
+    const plan = (parent.facts.splitPlan ?? []).map((p) => ({ ...p, at: Date.now() - 1 }));
+    await saveTransfer(vault, {
+      ...parent,
+      facts: { ...parent.facts, splitPlan: plan, exitRecipient: OWNER, splitNote: rest.commitment },
+    });
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("withdrawn");
+    expect(await loadTransfer(vault, `${t.id}-part2`)).toBeUndefined();
   });
 });

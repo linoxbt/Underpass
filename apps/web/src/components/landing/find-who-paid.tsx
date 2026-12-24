@@ -21,7 +21,7 @@ import {
 const SUSPECTS = [
   ["The contract that paid", PAID_BY],
   ["The relayer", RELAYER],
-  ["Person 1", PAYOUTS[0].to],
+  ["Test account 1", PAYOUTS[0].to],
   ["The payer's own BNB wallet", SIGNED_IN],
 ] as const;
 

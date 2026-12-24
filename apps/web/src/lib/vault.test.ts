@@ -243,6 +243,29 @@ describe("backup and restore", () => {
     expect(await pc.get("transfer/t1")).toMatchObject({ step: "done" });
   });
 
+  it("takes a newer transfer's deposit record with it", async () => {
+    const { owner, sig } = await wallet();
+    const phone = await Vault.open(owner, sig);
+    // The deposit record sorts before the transfer, as in a real backup.
+    await phone.put("deposit/t1", { tx: "0xdeposit" });
+    await phone.put("transfer/t1", { id: "t1", step: "received", updatedAt: 1 });
+    const old = await phone.exportBackup();
+    await phone.put("deposit/t1", { tx: "0xdeposit", txHash: "0xsent" });
+    await phone.put("transfer/t1", { id: "t1", step: "depositing", updatedAt: 2 });
+    const newer = await phone.exportBackup();
+    globalThis.indexedDB = new IDBFactory();
+    const pc = await Vault.open(owner, sig);
+    await pc.restoreBackup(old);
+    expect(await pc.restoreBackup(newer)).toEqual({ added: 0, kept: 0, updated: 2 });
+    expect(await pc.get("deposit/t1")).toEqual({ tx: "0xdeposit", txHash: "0xsent" });
+    // A deposit signed only on this device is never replaced by a record without it.
+    await pc.put("transfer/t1", { id: "t1", step: "depositing", updatedAt: 0 });
+    await pc.put("deposit/t1", { tx: "0xdeposit", txHash: "0xmine" });
+    await pc.restoreBackup(old);
+    expect(await pc.get("deposit/t1")).toEqual({ tx: "0xdeposit", txHash: "0xmine" });
+    expect(await pc.get("transfer/t1")).toMatchObject({ step: "received" });
+  });
+
   it("still restores a version 1 backup that named the owner", async () => {
     const { owner, sig } = await wallet();
     const v = await Vault.open(owner, sig);

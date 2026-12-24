@@ -47,7 +47,6 @@ import {
   recordDepositSent,
   restoreDepositSecret,
   settleDeposit,
-  type DepositRecord,
 } from "../deposit";
 import { deriveOneTimeProtocolKeys, newOneTimeKey, type OneTimeKey } from "../keys";
 import { duration } from "../format";
@@ -72,6 +71,7 @@ import {
   errorMessage,
   zcashCertainlyNotSent,
   zcashErrorText,
+  rawNonce,
   rebroadcast,
   signTransfer,
   oneTimeWallet,
@@ -248,13 +248,32 @@ export async function cancelPayLink(ctx: InContext, id: string): Promise<InTrans
       throw new Error("Only a pay link that is still waiting can be cancelled.");
     }
     const to = t.facts.oneTimeBscAddress as Address | undefined;
-    if (to && (await publicClient.getBalance({ address: to })) > 0n) {
+    const [balance, reserve] = to
+      ? await Promise.all([publicClient.getBalance({ address: to }), poolGasReserve()])
+      : [0n, 0n];
+    // Only a full payment goes into the pool. Part of one can't, so the link can still be
+    // cancelled and what arrived recovered.
+    if (payLinkPaid(t, balance, reserve)) {
       throw new Error("BNB has already arrived for this link; it goes into the pool instead.");
     }
-    const next = applyEvent(t, "link_cancelled", Date.now(), { note: "Pay link cancelled." });
+    const next = applyEvent(t, "link_cancelled", Date.now(), {
+      note:
+        balance > 0n ? "Pay link cancelled. Recover the BNB that arrived." : "Pay link cancelled.",
+    });
     await saveTransfer(ctx.vault, next);
     return next;
   });
+}
+
+/**
+ * Whether a pay link got all it asked for: what it named (the deposit plus the gas set aside
+ * then), or the deposit plus today's gas. Part of a payment is never deposited: an odd amount
+ * would stand out in the pool.
+ */
+function payLinkPaid(t: InTransfer, balance: bigint, reserve: bigint): boolean {
+  const value = BigInt(t.facts.noteValue ?? "0");
+  const asked = t.facts.amountOut ? BigInt(t.facts.amountOut) : value + reserve;
+  return value > 0n && (balance >= asked || balance - reserve >= value);
 }
 
 /** The link a receiver shares, on this site. */
@@ -418,17 +437,29 @@ export async function fundBridgeIn(
   const zats = t.facts.amountIn;
   if (t.step !== "funding" || !deposit || !zats)
     throw new Error("This transfer is not waiting for ZEC.");
+  // A payment asked for already may still reach this deposit address: never a second one.
+  if (fundingInFlight(t)) {
+    throw new Error("Your first payment may still be on its way. Underpass is looking for it.");
+  }
   // A shielded payment takes minutes to reach 1Click; one sent near the deadline would arrive
   // after it and be refunded.
-  if (
-    t.facts.oneClickDeadline &&
-    Date.parse(t.facts.oneClickDeadline) - Date.now() < FUNDING_MIN_QUOTE_LIFE_MS
-  ) {
-    const expired = applyEvent(t, "quote_expired", Date.now(), {
-      note: "The quote was too close to its deadline to send ZEC.",
-    });
-    await saveTransfer(ctx.vault, expired);
-    return expired;
+  if (fundingClosed(t)) {
+    // A payment asked for earlier can still land: the transfer keeps watching for it.
+    if (t.facts.fundingRequestedAt !== undefined) {
+      throw new Error(
+        "The quote ends too soon to pay again. Underpass keeps looking for your ZEC.",
+      );
+    }
+    // Only once 1Click says nothing arrived does the transfer go back to a draft.
+    const { status } = await getStatus(deposit);
+    const next =
+      status === "PENDING_DEPOSIT"
+        ? applyEvent(t, "quote_expired", Date.now(), {
+            note: "The quote was too close to its deadline to send ZEC.",
+          })
+        : applyEvent(t, "zec_sent", Date.now(), { note: `1Click has the ZEC (${status}).` });
+    await saveTransfer(ctx.vault, next);
+    return next;
   }
   let asked: InTransfer = t;
   const txid = await sendShieldedZec(zcash, deposit, BigInt(zats), {
@@ -473,10 +504,30 @@ export async function markFundingSent(ctx: InContext, t: InTransfer): Promise<In
 /** How long after a wallet request the app keeps checking 1Click before offering to pay again. */
 export const FUNDING_CHECK_MS = 20 * 60_000;
 
-/** Whether the wallet was asked to pay recently enough that paying again could pay twice. */
+/** How long past the quote's deadline a payment asked for may still reach 1Click. */
+const FUNDING_LATE_MS = 10 * MINUTE;
+
+/** The quote's deadline; with none on record, an hour after the quote was taken. */
+function fundingDeadline(t: InTransfer): number {
+  const parsed = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
+  if (Number.isFinite(parsed)) return parsed;
+  const quotedAt = t.history.find((h) => h.event === "quote_accepted")?.at ?? t.createdAt;
+  return quotedAt + 60 * MINUTE;
+}
+
+/**
+ * Whether a payment was asked for and may still reach 1Click, so paying again could pay
+ * twice: for 20 minutes after the request, and until the quote's deadline plus a margin.
+ */
 export function fundingInFlight(t: InTransfer, now = Date.now()): boolean {
   const at = t.facts.fundingRequestedAt;
-  return at !== undefined && now - at < FUNDING_CHECK_MS;
+  if (at === undefined) return false;
+  return now - at < FUNDING_CHECK_MS || now < fundingDeadline(t) + FUNDING_LATE_MS;
+}
+
+/** Whether the quote ends too soon for a payment sent now to reach 1Click in time. */
+export function fundingClosed(t: InTransfer, now = Date.now()): boolean {
+  return fundingDeadline(t) - now < FUNDING_MIN_QUOTE_LIFE_MS;
 }
 
 export function advanceBridgeIn(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
@@ -500,7 +551,7 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
           publicClient.getBalance({ address: to }),
           poolGasReserve(),
         ]);
-        if (depositAmount(balance, BigInt(t.facts.noteValue ?? "0"), reserve) !== null) {
+        if (payLinkPaid(t, balance, reserve)) {
           return save(
             applyEvent(t, "payment_received", Date.now(), { note: "The payer's BNB arrived." }),
           );
@@ -515,7 +566,10 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         return {
           transfer: t,
           waitMs,
-          detail: balance > 0n ? "Part of the payment arrived" : "Waiting for the payer",
+          detail:
+            balance > 0n
+              ? "Part of the payment arrived. Cancel the link to recover it."
+              : "Waiting for the payer",
         };
       }
 
@@ -525,10 +579,7 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         const deposit = t.facts.oneClickDepositAddress;
         if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
         const { status } = await getStatus(deposit);
-        // No deadline on record counts as expired an hour after the quote was taken.
-        const quotedAt = t.history.find((h) => h.event === "quote_accepted")?.at ?? t.createdAt;
-        const parsed = t.facts.oneClickDeadline ? Date.parse(t.facts.oneClickDeadline) : NaN;
-        const deadline = Number.isFinite(parsed) ? parsed : quotedAt + 60 * MINUTE;
+        const deadline = fundingDeadline(t);
         if (status === "INCOMPLETE_DEPOSIT") {
           // Less ZEC than quoted arrived: 1Click refunds it after the deadline. Paying the
           // full amount again would not complete it, so the payment request steps aside.
@@ -782,6 +833,14 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
           "one-time address; retry when gas is cheaper.",
       );
     }
+    // A pay link deposits the round amount it asked for, or nothing: gas that rose since the
+    // link was made would otherwise leave an odd amount in the pool, easy to pick out.
+    if (t.facts.payLink && amount !== value) {
+      throw new Error(
+        `Gas now costs more than this link set aside, so the ${formatEther(value)} BNB deposit ` +
+          "doesn't fit. The BNB is on the one-time address: recover it, or try again when gas is cheaper.",
+      );
+    }
     // Registers the one-time keystore if needed, proves the deposit and saves the note.
     record = await prepareDeposit(ctx.vault, t.id, pool, amount);
   }
@@ -810,10 +869,24 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
     }
     case "rebroadcast":
       if ((await rebroadcast(record.rawTx as Hex)) === "dropped") {
-        // The nonce is unused, so signing again with it is safe; only one can land.
-        const cleared: DepositRecord = { pendingNote: record.pendingNote, tx: record.tx };
-        await ctx.vault.put(`deposit/${t.id}`, cleared);
-        return { transfer: t, waitMs: SECOND, detail: "Signing the pool deposit again" };
+        // The nonce is unused, so signing again with that same nonce is safe: only one of the
+        // two can land. A nonce read from the node could be the next one if the first is
+        // still in some mempool, and then both could.
+        const nonce = rawNonce(record.rawTx as Hex);
+        if (nonce === undefined) throw new Error("The saved pool deposit can't be read.");
+        const signed = await signTransfer(
+          key,
+          record.tx.to,
+          hexToBigInt(record.tx.value),
+          record.tx.data,
+          { nonce },
+        );
+        record = await recordDepositSent(ctx.vault, t.id, record, signed.hash, signed.raw);
+        await broadcast(signed.raw);
+        return save(sentFacts(signed.hash), {
+          waitMs: 15 * SECOND,
+          detail: "Pool deposit signed again",
+        });
       }
       return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit sent again" };
     case "wait":
@@ -1030,12 +1103,15 @@ export async function setDelivery(
     delete facts.deliverTo;
     delete facts.deliverToken;
   } else {
-    const check = checkExitRecipient(
-      to,
-      exitKnown(await loadTransfers(ctx.vault), ctx.vault.owner),
-    );
-    if (!check.ok) throw new Error(check.reason);
-    facts.deliverTo = getAddress(to);
+    // The same checks as when the delivery was first set, the relayer's USDT limit included:
+    // a note above it would wait at the exit for a swap the relayer refuses.
+    const deliverTo = await checkDelivery(ctx, {
+      depositWei: BigInt(t.facts.noteValue ?? "0"),
+      deliverTo: to,
+      ...(facts.deliverToken ? { deliverToken: facts.deliverToken } : {}),
+    });
+    if (!deliverTo) throw new Error("Name an address to deliver to.");
+    facts.deliverTo = deliverTo;
     if (facts.releaseDelaySeconds === undefined)
       facts.releaseDelaySeconds = pickReleaseDelaySeconds(secureRandom01());
   }

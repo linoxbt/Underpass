@@ -54,5 +54,5 @@ You can use any Zcash wallet as the Keep in Zcash recipient by pasting its unifi
 ## Wallet privacy tips
 
 - Use a Zcash address that has never been linked to your identity.
-- For a [Withdraw](/guides/private-exit), use a brand-new BNB address, not the wallet you deposited from.
+- For a [Withdraw](/guides/withdraw), use a brand-new BNB address, not the wallet you deposited from.
 - Your wallet's RPC and the services your browser talks to can see your IP address. Use a VPN or Tor if that matters to you. See [What each service sees](/privacy/model#what-each-service-sees).

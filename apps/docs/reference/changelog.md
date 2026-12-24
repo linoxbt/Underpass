@@ -36,7 +36,7 @@
 
 ## December 22, 2026
 
-- **Split the payout.** A Keep in Zcash transfer can leave the pool in 2 to 5 parts of random size, at random times 30 minutes to 4 hours apart, to up to 5 shielded Zcash addresses. Each part is a partial withdrawal through the relayer with its own one-time address and swap, so no withdrawal matches the deposit. See [Split the payout](/guides/bridge-out#split-the-payout).
+- **Split the payout.** A Keep in Zcash transfer can leave the pool in 2 to 5 parts of random size, at random times 30 minutes to 4 hours apart, to up to 5 shielded Zcash addresses. Each part is a partial withdrawal through the relayer with its own one-time address and swap, so no withdrawal matches the deposit. See [Split the payout](/guides/keep#split-the-payout).
 
 ## December 21, 2026
 
@@ -64,17 +64,17 @@
 - **Bring back refunds go to your Orchard receiver.** 1Click could not save a confidential quote whose refund was a full unified address, so every Bring back transfer from Zcash stopped at the quote with "Error saving a quote to DB". Underpass now sends the Orchard part of your own unified address as the refund address: same wallet, still shielded, and short enough for 1Click to store.
 - **A finished transfer drops its last status line.** "Waiting for the ASP to review the deposit" no longer shows under a transfer that has already exited.
 - **Wait estimates.** The Bridge card shows **Ready in**: the likely wait for the anonymity wait at the pool's recent deposit rate, for BNB or ppUSDT, or "after ASP review" with **Fast**. The Pool page switches between BNB and ppUSDT.
-- **Pay in USDT.** A Keep in Zcash transfer can start from 11 USDT. It enters the pool as ppUSDT, the busiest BNB Chain asset, earns Aave yield while it waits, and the relayer unwraps it to USDT with a gas top-up for the swap to ZEC. See [Pay in USDT](/guides/bridge-out#pay-in-usdt).
-- **Exit as USDT.** A Withdraw, or a one-step delivery, can pay the recipient in USDT instead of BNB. The relayer withdraws and swaps in one transaction through the Privacy Pools v2 swap contract, with a LI.FI quote fetched through Underpass's server. See [Receive USDT instead of BNB](/guides/private-exit#receive-usdt-instead-of-bnb).
-- **Bring back from any Zcash wallet.** Paste a shielded refund address instead of connecting NoirWallet, then pay with a ZIP-321 QR code. See [Pay from any Zcash wallet](/guides/bridge-in#pay-from-any-zcash-wallet).
-- **One-step delivery.** Name a BNB address when starting a Bring back transfer and the note exits there privately on its own once the wait ends, or once the ASP approves with **Fast**. See [Deliver to an address](/guides/bridge-in#deliver-to-an-address).
+- **Pay in USDT.** A Keep in Zcash transfer can start from 11 USDT. It enters the pool as ppUSDT, the busiest BNB Chain asset, earns Aave yield while it waits, and the relayer unwraps it to USDT with a gas top-up for the swap to ZEC. See [Pay in USDT](/guides/keep#pay-in-usdt).
+- **Exit as USDT.** A Withdraw, or a one-step delivery, can pay the recipient in USDT instead of BNB. The relayer withdraws and swaps in one transaction through the Privacy Pools v2 swap contract, with a LI.FI quote fetched through Underpass's server. See [Receive USDT instead of BNB](/guides/withdraw#receive-usdt-instead-of-bnb).
+- **Bring back from any Zcash wallet.** Paste a shielded refund address instead of connecting NoirWallet, then pay with a ZIP-321 QR code. See [Pay from any Zcash wallet](/guides/bring-back#pay-from-any-zcash-wallet).
+- **One-step delivery.** Name a BNB address when starting a Bring back transfer and the note exits there privately on its own once the wait ends, or once the ASP approves with **Fast**. See [Deliver to an address](/guides/bring-back#deliver-to-an-address).
 - **The private-shard delay works for Bring back too.** The ZEC waits 2–12 hours in a confidential NEAR account, then all of it becomes BNB on the one-time address. The ZEC payment no longer pairs with the BNB arrival. Off on the live app until a funded test, like the bridge-out delay.
-- **Fast mode for Keep in Zcash.** Choose **Fast** to pay out once the ASP approves, without waiting for 5 later deposits and 24 hours. A waiting transfer can switch too. The receipt marks the smaller crowd. See [Fast mode](/guides/bridge-out#fast-mode).
+- **Fast mode for Keep in Zcash.** Choose **Fast** to pay out once the ASP approves, without waiting for 5 later deposits and 24 hours. A waiting transfer can switch too. The receipt marks the smaller crowd. See [Fast mode](/guides/keep#fast-mode).
 - **On-chain proof on every transfer.** The transfer page lists each step with its explorer link: BscScan, the Zcash explorer and the NEAR Intents explorer. **Copy as table** copies them as markdown. See [Verify a transfer](/guides/verify).
 
 ## December 19, 2026 (later)
 
-- **Stop a Keep in Zcash transfer and choose where the BNB goes.** **Don't want to bridge anymore? Withdraw your BNB** returns it to the wallet you deposited from (a public ragequit) or, once the ASP approves, withdraws it privately to an address you paste. A withdrawal before the wait ends asks for your OK first. See [Stop a Keep in Zcash transfer](/guides/bridge-out#stop-a-keep-in-zcash-transfer).
+- **Stop a Keep in Zcash transfer and choose where the BNB goes.** **Don't want to bridge anymore? Withdraw your BNB** returns it to the wallet you deposited from (a public ragequit) or, once the ASP approves, withdraws it privately to an address you paste. A withdrawal before the wait ends asks for your OK first. See [Stop a Keep in Zcash transfer](/guides/keep#stop-a-keep-in-zcash-transfer).
 
 ## December 19, 2026
 

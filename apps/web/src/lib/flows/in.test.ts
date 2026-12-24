@@ -251,7 +251,7 @@ describe("fundBridgeIn", () => {
         t,
         wallet(() => Promise.reject(new Error("socket hang up"))),
       ),
-    ).rejects.toThrow(/checks 1Click for it for 20 minutes/);
+    ).rejects.toThrow(/checks 1Click for it until the quote ends/);
   });
 
   it("marks a payment made from another wallet so it isn't offered again", async () => {
@@ -260,6 +260,70 @@ describe("fundBridgeIn", () => {
     expect(fundingInFlight(next)).toBe(true);
     const after = (await loadTransfer(vault, t.id)) as InTransfer;
     expect(after.facts.fundingRequestedAt).toBeDefined();
+  });
+
+  it("never offers a second payment while the first may still reach 1Click", async () => {
+    const t0 = await started();
+    const send = vi.fn(() => Promise.resolve("second"));
+    // Asked 25 minutes ago; the quote runs another half hour.
+    const asked: InTransfer = {
+      ...t0,
+      facts: {
+        ...t0.facts,
+        fundingRequestedAt: Date.now() - 25 * 60_000,
+        oneClickDeadline: new Date(Date.now() + 30 * 60_000).toISOString(),
+      },
+    };
+    expect(fundingInFlight(asked)).toBe(true);
+    await expect(fundBridgeIn({ vault }, asked, wallet(send))).rejects.toThrow(/on its way/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps watching for a payment asked for, instead of dropping to a draft, near the deadline", async () => {
+    const t0 = await started();
+    const send = vi.fn(() => Promise.resolve("second"));
+    // Asked long ago; the quote ended 15 minutes ago, past the margin a payment gets.
+    const asked: InTransfer = {
+      ...t0,
+      facts: {
+        ...t0.facts,
+        fundingRequestedAt: Date.now() - 90 * 60_000,
+        oneClickDeadline: new Date(Date.now() - 15 * 60_000).toISOString(),
+      },
+    };
+    expect(fundingInFlight(asked)).toBe(false);
+    await expect(fundBridgeIn({ vault }, asked, wallet(send))).rejects.toThrow(/too soon/);
+    expect(send).not.toHaveBeenCalled();
+    expect((await loadTransfer(vault, t0.id))?.step).toBe("funding");
+  });
+
+  it("goes back to a draft near the deadline only once 1Click has seen nothing", async () => {
+    const t0 = await started();
+    const late: InTransfer = {
+      ...t0,
+      facts: { ...t0.facts, oneClickDeadline: new Date(Date.now() + 5 * 60_000).toISOString() },
+    };
+    world.status = "PROCESSING";
+    try {
+      const paid = await fundBridgeIn(
+        { vault },
+        late,
+        wallet(() => Promise.resolve("x")),
+      );
+      expect(paid.step).toBe("swapping");
+    } finally {
+      world.status = "PENDING_DEPOSIT";
+    }
+    const t1 = await started();
+    const none = await fundBridgeIn(
+      { vault },
+      {
+        ...t1,
+        facts: { ...t1.facts, oneClickDeadline: new Date(Date.now() + 5 * 60_000).toISOString() },
+      },
+      wallet(() => Promise.resolve("x")),
+    );
+    expect(none.step).toBe("draft");
   });
 
   it("refuses a wallet on the other Zcash network before asking it", async () => {

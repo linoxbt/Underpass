@@ -356,6 +356,8 @@ export type TransferFacts = {
   groupLeft?: string;
   /** How many times 1Click refunded the leftover return; the next quote carries it on. */
   groupRestAttempts?: number;
+  /** Epoch ms the leftover's return was first quoted below its floor; it waits from then. */
+  groupRestFloorSince?: number;
   /** Extra BNB moved off a bridge in's one-time address after its deposit (see sweepExtra). */
   extraSweepTx?: string;
   amountIn?: string;
@@ -385,6 +387,11 @@ export type TransferFacts = {
   laterDepositsAtSpend?: number;
   /** How old the note's deposit was, in seconds, when it was spent. */
   ageAtSpendSeconds?: number;
+  /**
+   * Bridge out: the wei the relayed withdrawal pays the one-time address. A different balance
+   * there means another withdrawal landed, so the forward is quoted again for what is there.
+   */
+  withdrawAmount?: string;
   /** Bridge out: the one-time address's transfer into the 1Click deposit address. */
   forwardTx?: string;
   /** The same transfer, signed and saved before broadcast so a reload can send it again. */
@@ -472,6 +479,11 @@ export type TransferFacts = {
   /** A live quote below that floor, waiting for the user's OK: zatoshi out and wei in. */
   lowQuoteOut?: string;
   lowQuoteIn?: string;
+  /**
+   * Bridge out: the user stopped waiting for a quote. The note waits at the gate, nothing is
+   * withdrawn, until they take it back, withdraw it to a wallet, or ask for a quote again.
+   */
+  quoteStopped?: boolean;
   /**
    * Bridge out, split withdrawal (the parent): how many parts, and the shielded addresses they
    * go to. `zcashRecipient` is the first of them.
@@ -564,7 +576,15 @@ export function retryTransfer<T extends Transfer>(t: T, now = Date.now()): T {
       delete fresh.attempts;
       return fresh;
     });
-    return { ...next, facts: { ...next.facts, group } };
+    const facts = { ...next.facts, group };
+    // The leftover's return counts its refunds too; without a fresh count it fails again.
+    delete facts.groupRestAttempts;
+    if (facts.groupRest) {
+      const rest = { ...facts.groupRest };
+      delete rest.attempts;
+      facts.groupRest = rest;
+    }
+    return { ...next, facts };
   }
   if (next.step !== "holding" && next.step !== "paying_out") return next;
   const facts = { ...next.facts };

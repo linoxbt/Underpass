@@ -106,7 +106,7 @@
     "near_status_runs": {
       "text": "Hourly NEAR Intents status runs of the live site, Dec 21 22:23 to Dec 23 08:23 UTC, failures kept",
       "value": 37,
-      "unit": "runs (33 all green, 4 with 1Click quoting down)",
+      "unit": "runs (33 all green; 4 with a failure, in 2 outages: Dec 22 10:23 and Dec 23 08:23 with its two reruns)",
       "file": "evidence/runs/2026-12-23T09-20-32Z-near-health-PARTIAL.json",
       "command": "curl https://underpass.linoxbt.tech/api/near/health",
       "date": "2026-12-23",

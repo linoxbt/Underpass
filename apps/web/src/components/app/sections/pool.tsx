@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { DepositChart, type DayCount } from "@/components/app/deposit-chart";
 import { Card, ErrorNotice, Notice, SectionHead, Stat } from "@/components/app/ui";
 import { loadPoolActivity, type PoolActivity } from "@/lib/asp";
-import { duration, fmtBnb, fmtPpUsdt } from "@/lib/format";
+import { duration, fmtBnb, fmtPpUsdt, utcTime } from "@/lib/format";
 import { network } from "@/lib/network";
 
 /** The window the pool section counts deposits over, and the wait estimate's pace. */
@@ -118,7 +118,7 @@ export function PoolSection() {
               <Stat
                 label="Snapshot"
                 value={a ? `#${a.snapshotBlock.toString()}` : "…"}
-                sub={a ? new Date(a.generatedAt).toLocaleString() : undefined}
+                sub={a ? utcTime(a.generatedAt) : undefined}
               />
             </Card>
           </div>

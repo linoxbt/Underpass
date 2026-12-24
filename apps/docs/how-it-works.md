@@ -29,7 +29,7 @@
 <li><strong>Swap.</strong> 1Click swaps the ZEC and sends BNB to the one-time address. This usually takes 5 to 10 minutes.</li>
 <li><strong>Deposit.</strong> The one-time address deposits the BNB into the pool from a one-time pool account. Your own BNB wallet never appears.</li>
 <li><strong>ASP review.</strong> The ASP reviews the deposit, as above.</li>
-<li><strong>Withdraw, when you want.</strong> Once the note is approved and the anonymity wait is over, <a href="/docs/guides/private-exit">Withdraw</a> has the relayer withdraw it to any address you choose.</li>
+<li><strong>Withdraw, when you want.</strong> Once the note is approved and the anonymity wait is over, <a href="/docs/guides/withdraw">Withdraw</a> has the relayer withdraw it to any address you choose.</li>
 </ol>
 
 ## Where your funds are at each moment

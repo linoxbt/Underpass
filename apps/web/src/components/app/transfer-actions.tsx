@@ -19,6 +19,7 @@ import { bscTx, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
 import {
   cancelPayLink,
   fundBridgeIn,
+  fundingClosed,
   fundingInFlight,
   markFundingSent,
   ragequitIn,
@@ -27,10 +28,17 @@ import {
 import {
   acceptLowQuote,
   canGoFast,
+  canStopForward,
+  canStopQuote,
   discardDraftOut,
   goFast,
+  hasWaitingPart,
   ragequitOut,
   resumeDraftDeposit,
+  resumeQuoteOut,
+  stopForwardOut,
+  stopQuoteOut,
+  stopStep,
   withdrawOutTo,
 } from "@/lib/flows/out";
 import { withTransferLock } from "@/lib/locks";
@@ -93,7 +101,11 @@ export function TransferActions({ t }: { t: Transfer }) {
   const sweepCheck = sweepTo ? checkExitRecipient(sweepTo, exitKnown(s.transfers, s.owner)) : null;
   const stopCheck = stopTo ? checkExitRecipient(stopTo, exitKnown(s.transfers, s.owner)) : null;
   const commitment = t.facts.noteCommitment;
-  const wantsGate = confirmBack && stopMode === "other" && t.step === "gated" && !!commitment;
+  /** The step a stop acts from (a failure's or a quote's goes back to it first). */
+  const outStop = stopStep(t);
+  /** Past the pool check: the note can go privately to another wallet. */
+  const pastCheck = outStop === "gated" || outStop === "quoting";
+  const wantsGate = confirmBack && stopMode === "other" && pastCheck && !!commitment;
   useEffect(() => {
     if (!wantsGate || !commitment) return;
     let live = true;
@@ -165,10 +177,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     !s.pool ||
     !s.owner ||
     (stopMode === "other" &&
-      (t.step !== "gated" ||
-        !stopCheck?.ok ||
-        stopGate === undefined ||
-        (!gateOpen && !stopForce)));
+      (!pastCheck || !stopCheck?.ok || stopGate === undefined || (!gateOpen && !stopForce)));
   const doStop = () => {
     if (stopMode === "back") {
       doRagequit();
@@ -248,7 +257,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               Public: anyone can link it to your deposit.
               {token === "USDT" ? " It comes back as ppUSDT, the pool's USDT share." : ""}
             </Notice>
-          ) : t.step !== "gated" ? (
+          ) : !pastCheck ? (
             <Notice tone="warn">Available once the pool check approves your deposit.</Notice>
           ) : (
             <>
@@ -526,7 +535,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               </>,
             )
           : null}
-        {t.direction === "out" && t.resumeStep === "splitting" && takeBack}
+        {outStop === "splitting" ? takeBack : outStop ? stopOut : null}
         {t.resumeStep === "holding" || t.resumeStep === "paying_out"
           ? keyReveal(
               <>
@@ -592,7 +601,11 @@ export function TransferActions({ t }: { t: Transfer }) {
   } else if (t.direction === "in" && t.step === "draft") {
     body = (
       <>
-        <Notice tone="warn">The quote expired before any ZEC arrived. Nothing was sent.</Notice>
+        <Notice tone="warn">
+          {t.facts.fundingRequestedAt !== undefined
+            ? "1Click saw no ZEC before the quote ended. ZEC that arrives late goes back to your refund address."
+            : "The quote expired before any ZEC arrived. Nothing was sent."}
+        </Notice>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link className="btn btn-primary" href="/app/keep?dir=in">
             Start again
@@ -668,7 +681,12 @@ export function TransferActions({ t }: { t: Transfer }) {
           </p>
         ) : fundingInFlight(t as InTransfer) && !busy ? (
           <p className="mt-4 text-sm text-dim">
-            Looking for your ZEC at 1Click. Don&apos;t pay again for 20 minutes.
+            Looking for your ZEC at 1Click. Don&apos;t pay again.
+          </p>
+        ) : fundingClosed(t as InTransfer) && !busy ? (
+          <p className="mt-4 text-sm text-dim">
+            The quote ends too soon to pay. Underpass checks 1Click once more, then you can start
+            again.
           </p>
         ) : z.isConnected && !payAnyWallet ? (
           <>
@@ -754,14 +772,49 @@ export function TransferActions({ t }: { t: Transfer }) {
           1Click offers {fmtZec(t.facts.lowQuoteOut, 4)} ZEC, below the rate you started with.
           Underpass keeps checking for a better one.
         </Notice>
-        <button
-          type="button"
-          className="btn btn-ghost mt-4"
-          disabled={busy}
-          onClick={() => run(() => acceptLowQuote(vault, t as OutTransfer))}
-        >
-          Accept {fmtZec(t.facts.lowQuoteOut, 4)} ZEC
-        </button>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={() => run(() => acceptLowQuote(vault, t as OutTransfer))}
+          >
+            Accept {fmtZec(t.facts.lowQuoteOut, 4)} ZEC
+          </button>
+          {canStopQuote(t) && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => run(() => stopQuoteOut(vault, t as OutTransfer))}
+            >
+              Stop waiting
+            </button>
+          )}
+          {canStopForward(t) && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => run(() => stopForwardOut(vault, t as OutTransfer))}
+            >
+              Stop and recover
+            </button>
+          )}
+        </div>
+        {t.step === "quoting" && t.facts.splitOf ? (
+          <p className="mt-4 text-sm text-dim">
+            Nothing has left the pool for this part.{" "}
+            <Link
+              className="underline underline-offset-4 hover:text-fg"
+              href={`/app/transfer?id=${t.facts.splitOf}`}
+            >
+              Stop the split
+            </Link>
+          </p>
+        ) : t.step === "quoting" ? (
+          stopOut
+        ) : null}
       </>
     );
   } else if (t.step === "rejected") {
@@ -871,22 +924,38 @@ export function TransferActions({ t }: { t: Transfer }) {
     body = (
       <>
         <SplitParts t={t} />
-        {t.step === "splitting" && (t.facts.splitPlan?.length ?? 0) > 0 && (
-          <>
-            {restOut}
-            {takeBack}
-          </>
-        )}
+        {t.step === "splitting" &&
+          ((t.facts.splitPlan?.length ?? 0) > 0 || hasWaitingPart(t, s.transfers)) && (
+            <>
+              {restOut}
+              {takeBack}
+            </>
+          )}
+      </>
+    );
+  } else if (t.direction === "out" && t.step === "gated" && t.facts.quoteStopped) {
+    body = (
+      <>
+        <Notice tone="warn">Stopped before the swap. Nothing has left the pool.</Notice>
+        <button
+          type="button"
+          className="btn btn-ghost mt-4"
+          disabled={busy}
+          onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
+        >
+          Quote again
+        </button>
+        {stopOut}
       </>
     );
   } else if (
     t.direction === "out" &&
     !t.facts.splitOf &&
-    (t.step === "awaiting_asp" || t.step === "gated")
+    (t.step === "awaiting_asp" || t.step === "gated" || t.step === "quoting")
   ) {
     body = (
       <>
-        {fastOut}
+        {t.step !== "quoting" && fastOut}
         {stopOut}
       </>
     );

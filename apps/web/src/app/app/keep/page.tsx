@@ -582,7 +582,6 @@ function Bridge() {
               aria-pressed={(tk === "USDT") === payUsdt}
               onClick={() => {
                 if ((tk === "USDT") === payUsdt) return;
-                if ((tk === "USDT") === payUsdt) return;
                 setPayUsdt(tk === "USDT");
                 // An amount in the other unit means nothing here; keep only an empty field's default.
                 setAmount((a) =>

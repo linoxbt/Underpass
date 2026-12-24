@@ -31,7 +31,7 @@ await check("landing shows the one sentence and the headline number", "/", [
   // The page writes the number with its unit's count, as in "0 of 4".
   `>${headline.value} ${headline.unit.split(" ").slice(0, 2).join(" ")}<`,
 ]);
-await check("Keep page serves the app's menu", "/app/keep", ["Keep", "Spend", "Check the trail"]);
+await check("Keep page serves the app's menu", "/app/keep", ["Keep", "Spend", "Withdraw", "Trace"]);
 await check("trace page serves its two tools", "/app/trace", [
   "Trace it yourself",
   "Replay the Dec 18–22 transfer",

@@ -91,3 +91,15 @@ export function cleanAmountInput(raw: string): string {
   if (!mixed && repeated) return s.replace(/[.,]/g, "");
   return s.slice(0, last).replace(/[.,]/g, "") + "." + s.slice(last + 1).replace(/[.,]/g, "");
 }
+
+/** A public record's time, in UTC like the evidence files, e.g. "Dec 24, 14:13 UTC". */
+export function utcTime(at: string | number): string {
+  return `${new Date(at).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "UTC",
+  })} UTC`;
+}

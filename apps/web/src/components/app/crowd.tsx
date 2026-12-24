@@ -29,12 +29,17 @@ export function AmountPresets({
             key={v.toString()}
             type="button"
             aria-pressed={wei === v}
-            aria-label={`${label(v)} BNB${same === null ? "" : `, ${String(same)} open deposits the same size`}`}
             onClick={() => onPick(label(v))}
             className={`rounded-full border px-2.5 py-1 font-mono text-[0.7rem] transition-colors ${wei === v ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
           >
             {label(v)}
-            {same !== null && <span className="ml-1.5 text-faint">· {same} others</span>}
+            <span className="sr-only"> BNB</span>
+            {same !== null && (
+              // No one else at this size: the deposit would stand out, so say so in the warning tone.
+              <span className={`ml-1.5 ${same === 0 ? "text-public-light" : "text-faint"}`}>
+                · {same} others
+              </span>
+            )}
           </button>
         );
       })}

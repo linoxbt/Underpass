@@ -17,6 +17,10 @@ const world = {
   signedBy: [] as string[],
   submitted: 0,
   bnbOut: 21_500_000_000_000_000n,
+  /** 1Click's guaranteed minimum, as a share of its quoted amount in basis points. */
+  minOutBps: 9_900n,
+  /** How long the intent 1Click builds stays valid, past now. */
+  intentLifeMs: 600_000,
 };
 
 vi.mock("../env", async (orig) => {
@@ -44,10 +48,13 @@ vi.mock("../oneclick", async (orig) => {
       // The direct swap's price, used to size the hold: 1.4 ZEC per quote.
       const amountIn =
         body.swapType === "EXACT_OUTPUT" ? 1_400_000n : BigInt(body.amount as string);
+      const amountOut = body.destinationAsset === ONE_CLICK_ASSETS.bnb ? world.bnbOut : amountIn;
       return Promise.resolve({
         depositAddress: `deposit-${String(n)}`,
         amountIn,
-        amountOut: body.destinationAsset === ONE_CLICK_ASSETS.bnb ? world.bnbOut : amountIn,
+        amountOut,
+        // 1Click's guaranteed minimum at the 1% slippage Underpass asks for.
+        minAmountOut: (amountOut * world.minOutBps) / 10_000n,
         deadline: new Date(Date.now() + 3_600_000).toISOString(),
         seconds: 60,
       });
@@ -59,7 +66,7 @@ vi.mock("../oneclick", async (orig) => {
         JSON.stringify({
           verifying_contract: "intents.far",
           signer_id: account,
-          deadline: new Date(Date.now() + 600_000).toISOString(),
+          deadline: new Date(Date.now() + world.intentLifeMs).toISOString(),
           nonce: "n",
           intents: [
             {
@@ -103,6 +110,8 @@ beforeEach(() => {
   world.signedBy = [];
   world.submitted = 0;
   world.bnbOut = 21_500_000_000_000_000n;
+  world.minOutBps = 9_900n;
+  world.intentLifeMs = 600_000;
 });
 
 const wallet = {
@@ -199,6 +208,45 @@ describe("bridge in with the hold", () => {
     const after = await advanceBridgeIn({ vault }, late);
     expect(after.transfer.step).toBe("paying_out");
     expect(world.submitted).toBe(1);
+  });
+
+  it("holds the release to 1Click's guaranteed minimum, not its quoted amount", async () => {
+    const t0 = await startBridgeIn(
+      { vault },
+      { depositWei: 20_000_000_000_000_000n, zcash: wallet, hold: true },
+    );
+    world.held = 1_428_000n;
+    // The quoted 0.0215 BNB clears the 3% floor, but 1Click only guarantees 90% of it.
+    world.minOutBps = 9_000n;
+    const t: InTransfer = {
+      ...t0,
+      step: "holding",
+      facts: { ...t0.facts, payoutAt: Date.now() - 1 },
+    };
+    await saveTransfer(vault, t);
+    const r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("holding");
+    expect(world.submitted).toBe(0);
+  });
+
+  it("refuses to sign a release intent that outlives its quote", async () => {
+    const t0 = await startBridgeIn(
+      { vault },
+      { depositWei: 20_000_000_000_000_000n, zcash: wallet, hold: true },
+    );
+    world.held = 1_428_000n;
+    // The quote runs an hour; an intent valid for a day could still fund it after a new quote.
+    world.intentLifeMs = 24 * 3_600_000;
+    const t: InTransfer = {
+      ...t0,
+      step: "holding",
+      facts: { ...t0.facts, payoutAt: Date.now() - 1 },
+    };
+    await saveTransfer(vault, t);
+    const r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("failed");
+    expect(r.transfer.error).toMatch(/stays valid after its quote expires/);
+    expect(world.submitted).toBe(0);
   });
 
   it("deposits a held arrival on a round grid", () => {

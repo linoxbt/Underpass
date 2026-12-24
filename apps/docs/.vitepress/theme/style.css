@@ -181,6 +181,14 @@ h4,
   width: 100%;
 }
 
+/* On a phone a wide table scrolls inside itself instead of pushing the page sideways. */
+@media (max-width: 640px) {
+  .vp-doc table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 .vp-doc th {
   font-family: var(--vp-font-family-mono);
   font-size: 11.5px;

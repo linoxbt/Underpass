@@ -386,8 +386,9 @@ export class Vault {
 
   /**
    * Adds the records of a backup that this browser lacks. Every record must decrypt under
-   * this wallet's key and its own name before anything is written; records already here are
-   * kept, since the local copy of a transfer is never older than a backup of it.
+   * this wallet's key and its own name before anything is written. Records already here are
+   * kept, except a transfer the backup has a later copy of, which comes with its deposit
+   * record.
    */
   async restoreBackup(input: unknown): Promise<RestoreResult> {
     const backup = parseBackup(input);
@@ -414,22 +415,38 @@ export class Vault {
       else checked.push({ name: r.name, sealed, value });
     }
     if (!hasCheck) throw new Error("This backup has no check record. Nothing restored.");
+    // A transfer that moved on another device: take the copy that changed last, so a backup
+    // made after a step finished elsewhere brings this device up to date. Decided for every
+    // transfer first, since its deposit record goes with it whatever order the backup has.
+    const newer = new Set<string>();
+    for (const { name, value } of checked) {
+      if (!name.startsWith("transfer/")) continue;
+      const here = await this.getSealed(name);
+      if (!here) continue;
+      const mine = await this.tryOpen<{ updatedAt?: number }>(name, here);
+      const theirs = value as { updatedAt?: number } | null;
+      if ((theirs?.updatedAt ?? 0) > (mine?.updatedAt ?? 0)) {
+        newer.add(name.slice("transfer/".length));
+      }
+    }
     let added = 0;
     let kept = 0;
     let updated = 0;
     for (const { name, sealed, value } of checked) {
       const here = await this.getSealed(name);
       if (here) {
-        // A transfer that moved on another device: take the copy that changed last, so a
-        // backup made after a step finished elsewhere brings this device up to date.
-        if (name.startsWith("transfer/")) {
-          const mine = await this.tryOpen<{ updatedAt?: number }>(name, here);
-          const theirs = value as { updatedAt?: number } | null;
-          if ((theirs?.updatedAt ?? 0) > (mine?.updatedAt ?? 0)) {
-            await tx(this.db, "readwrite", (s) => s.put(sealed, this.id(name)));
-            updated++;
-            continue;
-          }
+        const take =
+          (name.startsWith("transfer/") && newer.has(name.slice("transfer/".length))) ||
+          (name.startsWith("deposit/") &&
+            newer.has(name.slice("deposit/".length)) &&
+            // The deposit record of a newer transfer comes with it: a local one may be from
+            // before the deposit was signed elsewhere. One that holds a signed deposit the
+            // backup's lacks is kept, so a send is never forgotten.
+            !(await this.depositSentOnlyHere(name, here, value)));
+        if (take) {
+          await tx(this.db, "readwrite", (s) => s.put(sealed, this.id(name)));
+          updated++;
+          continue;
         }
         kept++;
         continue;
@@ -438,6 +455,12 @@ export class Vault {
       added++;
     }
     return { added, kept, updated };
+  }
+
+  /** Whether this device's deposit record names a sent deposit that the backup's doesn't. */
+  private async depositSentOnlyHere(name: string, here: Sealed, theirs: unknown): Promise<boolean> {
+    const mine = await this.tryOpen<{ txHash?: string }>(name, here);
+    return Boolean(mine?.txHash) && !(theirs as { txHash?: string } | null)?.txHash;
   }
 }
 

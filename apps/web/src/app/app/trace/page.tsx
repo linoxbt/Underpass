@@ -302,6 +302,11 @@ export default function TracePage() {
       <p className="mb-6 max-w-2xl text-dim">
         Pick a BNB wallet and a Zcash payout. What links them, from public data only?
       </p>
+      <p className="-mt-4 mb-6 max-w-2xl text-xs text-faint">
+        The wallet and transaction you type here are looked up on a public BNB Chain node and on
+        Blockchair, which see them and your IP. To keep your own wallet out of their logs, use a VPN
+        or Tor.
+      </p>
 
       <Card className="mb-6">
         <form
@@ -340,7 +345,16 @@ export default function TracePage() {
       </Card>
 
       {error !== null && <ErrorNotice error={error} onRetry={() => void go(wallet, zcashTx)} />}
-      {trace && <Result t={trace} wallet={wallet} zcashTx={zcashTx} />}
+      {trace ? (
+        <Result t={trace} wallet={wallet} zcashTx={zcashTx} />
+      ) : (
+        busy && (
+          // Holds the result's place while public data loads, so the page below doesn't jump.
+          <Card className="mb-6 min-h-[36rem] animate-pulse">
+            <p className="text-sm text-dim">Reading public data…</p>
+          </Card>
+        )
+      )}
 
       <Replay />
       <TimingSection />
@@ -461,10 +475,14 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
             The withdrawal and the swap deposit, which share a one-time address. That link is
             public.
           </li>
-          <li>The swap and this payout, by timing. 1Click knows which swap paid which address.</li>
           <li>
-            Amount and timing on a quiet pool: deposits of the same size made around the same time
-            narrow the {String(t.laterLargeEnough)} candidates.
+            The swap and this payout. 1Click&apos;s public status page, given the swap&apos;s
+            deposit address, names the Zcash address it paid.
+          </li>
+          <li>
+            Where this wallet&apos;s deposit went: only by guessing among the{" "}
+            {String(t.laterLargeEnough)} later withdrawals no larger than it. On a quiet pool,
+            matching amount and timing can narrow that.
           </li>
         </ul>
       </Card>

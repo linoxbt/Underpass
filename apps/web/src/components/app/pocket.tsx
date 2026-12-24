@@ -10,7 +10,7 @@ import {
   type Transfer,
 } from "@underpass/core";
 import { useEffect, useState } from "react";
-import { ErrorNotice, ExtLink } from "@/components/app/ui";
+import { ErrorNotice, ExtLink, onRadioKeys } from "@/components/app/ui";
 import { readHeldZec } from "@/lib/confidential";
 import { poolGasReserve } from "@/lib/flows/common";
 import {
@@ -242,13 +242,19 @@ export function PocketPanel({
 
       {open && (
         <div className="mt-5 rounded-xl border border-line p-4">
-          <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Spend">
+          <div
+            className="mb-3 flex flex-wrap gap-1.5"
+            role="radiogroup"
+            aria-label="Spend"
+            onKeyDown={onRadioKeys}
+          >
             {KINDS.map(([k, label]) => (
               <button
                 key={k}
                 type="button"
                 role="radio"
                 aria-checked={kind === k}
+                tabIndex={kind === k ? 0 : -1}
                 onClick={() => {
                   setKind(k);
                   setAmount("");
@@ -290,13 +296,19 @@ export function PocketPanel({
               className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3 py-2 text-right font-mono text-sm"
             />
             {kind === "person" ? (
-              <div className="flex gap-1" role="radiogroup" aria-label="Paid in">
+              <div
+                className="flex gap-1"
+                role="radiogroup"
+                aria-label="Paid in"
+                onKeyDown={onRadioKeys}
+              >
                 {(["BNB", "USDT"] as const).map((x) => (
                   <button
                     key={x}
                     type="button"
                     role="radio"
                     aria-checked={token === x}
+                    tabIndex={token === x ? 0 : -1}
                     onClick={() => setToken(x)}
                     className={`rounded-full border px-2 py-1 font-mono text-xs ${token === x ? "border-shield-light/60 text-shield-light" : "border-line text-faint"}`}
                   >

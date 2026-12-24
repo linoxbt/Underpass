@@ -136,7 +136,7 @@ To try it: install NoirWallet, open the app, and choose **Connect NoirWallet** i
 
 ## Pages
 
-The landing page (`/`) and the recorded payment (`/replay`) stand alone and load no wallet code. The app (`/app/*`) has a hamburger menu with: Keep, Spend, Activity, Check the trail and Settings. Spend pays people from shielded ZEC. The Pocket is a choice on Keep's Bring back side, since it moves your own money. Withdraw opens from Activity, and Pool, Privacy and Status are sections of Check the trail. A transfer's progress and receipt live at `/app/transfer?id=…`.
+The landing page (`/`) and the recorded payment (`/replay`) stand alone and load no wallet code, and their links into the app don't prefetch it. The app (`/app/*`) has a hamburger menu with: Keep, Spend, Activity, Withdraw, Trace and Settings. Spend pays people from shielded ZEC. The Pocket is a choice on Keep's Bring back side, since it moves your own money. Withdraw is in the menu and opens from Activity, and Pool, Privacy and Status are sections of Trace. A transfer's progress and receipt live at `/app/transfer?id=…`.
 
 The landing page takes its direction from the Minta template on the Framer marketplace: a near-black page, a single beam of light through an underpass arch, large display type, mono labels in small pills, grain, and sections that rise into view as you scroll. Everything is rebuilt from scratch; no Minta or Framer assets are used. The app pages are terse on purpose: a Keep card, a timeline, a receipt and the transfer's links. The logo is original: an arch crossing from violet (public BNB Chain) to teal (shielded Zcash) over its own faint reflection, which together read as the U of Underpass.
 

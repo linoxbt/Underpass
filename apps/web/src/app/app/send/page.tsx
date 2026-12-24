@@ -17,7 +17,7 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
-import { Card, ErrorNotice, Notice, PageHead } from "@/components/app/ui";
+import { Card, ErrorNotice, Notice, PageHead, onRadioKeys } from "@/components/app/ui";
 import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
 import { cleanAmountInput, fmtZec } from "@/lib/format";
@@ -228,13 +228,19 @@ export default function SendPage() {
       </div>
 
       <Card>
-        <div className="mb-4 flex gap-1.5" role="radiogroup" aria-label="Pay in">
+        <div
+          className="mb-4 flex gap-1.5"
+          role="radiogroup"
+          aria-label="Pay in"
+          onKeyDown={onRadioKeys}
+        >
           {(["USDT", "BNB"] as const).map((x) => (
             <button
               key={x}
               type="button"
               role="radio"
               aria-checked={token === x}
+              tabIndex={token === x ? 0 : -1}
               disabled={x === "USDT" && hasInvoice}
               onClick={() => setToken(x)}
               className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${token === x ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
@@ -330,7 +336,12 @@ export default function SendPage() {
         )}
 
         <div className="mt-5">
-          <div className="flex gap-1.5" role="radiogroup" aria-label="Timing">
+          <div
+            className="flex gap-1.5"
+            role="radiogroup"
+            aria-label="Timing"
+            onKeyDown={onRadioKeys}
+          >
             {(
               [
                 [true, "Spread out"],
@@ -342,6 +353,7 @@ export default function SendPage() {
                 type="button"
                 role="radio"
                 aria-checked={spread === v}
+                tabIndex={spread === v ? 0 : -1}
                 onClick={() => setSpread(v)}
                 className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${spread === v ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
               >
@@ -412,6 +424,10 @@ export default function SendPage() {
             {action.label}
           </button>
         )}
+        {/* A disabled button can't be focused, so say what it is waiting for out loud. */}
+        <p className="sr-only" aria-live="polite">
+          {!action.run && !askTransparent ? action.label : ""}
+        </p>
         {err !== null && (
           <div className="mt-4">
             <ErrorNotice error={err} />

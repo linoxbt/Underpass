@@ -60,7 +60,7 @@ const ROWS = [
   [
     "pocket_returned",
     "Dec 23",
-    "After 2 hours on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
+    "After its hold on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
     (c) => zats(c.value),
     (c) =>
       `${link("Zcash transaction", zec("e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399"))} · ${rec(c.file)}`,
@@ -90,7 +90,7 @@ const ROWS = [
   [
     "browser_hold_in_released",
     "Dec 24",
-    "That transfer released 6 h 54 min later, with the tab left open: BNB deposited into Privacy Pools v2 from a one-time address",
+    "That transfer released later, with the tab left open: BNB deposited into Privacy Pools v2 from a one-time address",
     (c) => bnb(c.value),
     (c) =>
       `${link("BscScan", bsc("0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765"))} · ${rec(c.file)} · ${rec("evidence/runs/2026-12-24T01-58Z-hold-in-release-PASS.json", "run")}`,
@@ -120,14 +120,14 @@ const ROWS = [
     "bridge_out_unlinked",
     "Dec 18–22",
     "A Keep in Zcash transfer in the live app: BNB Chain wallet → Privacy Pools v2 → relayed withdrawal → confidential NEAR Intents swap → shielded ZEC. Addresses on its payout path that are the depositing wallet",
-    (c) => `${c.value} of 4`,
+    (c) => `${c.value} of ${c.unit.match(/of (\d+)/)[1]}`,
     (c) =>
       `${link("deposit", bsc(DEPOSIT))} · ${link("withdrawal", bsc(WITHDRAWAL))} · ${link("forward", bsc(FORWARD))} · ${link("payout", zec(PAYOUT))} · ${rec(c.file)}`,
   ],
   [
     "bridge_out_delivered",
     "Dec 22",
-    "ZEC that 1Click reports it delivered to the shielded address (the transaction moved 0.00012 ZEC more into the shielded pool)",
+    "ZEC that 1Click reports it delivered to the shielded address (the Zcash transaction moved a little more into the shielded pool: its change)",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(PAYOUT))} · ${rec(c.file)}`,
   ],
@@ -209,8 +209,8 @@ const ROWS = [
   [
     "near_status_runs",
     "Dec 21–23",
-    "Hourly NEAR Intents status runs of the live site, failures kept",
-    (c) => `${n(c.value)} (4 with 1Click quoting down)`,
+    "NEAR Intents status runs of the live site, hourly from Dec 21 (the last two are reruns 15 seconds apart), failures kept",
+    (c) => `${n(c.value)} (${c.unit.match(/\((.*)\)/)[1]})`,
     (c) =>
       `${link("status page", "https://underpass.linoxbt.tech/app/trace#status")} · ${rec(c.file, "runs")}`,
   ],
@@ -218,7 +218,7 @@ const ROWS = [
     "private_shard_up",
     "Dec 21–23",
     "Of those, runs where a private account signed in and read its balance",
-    (c) => `${n(c.value)} of 37`,
+    (c) => `${n(c.value)} ${c.unit}`,
     (c) => rec(c.file, "runs"),
   ],
   [
@@ -252,7 +252,7 @@ const ROWS = [
   ],
   [
     "early_failures",
-    "Dec 17–22",
+    "Dec 22",
     "Failed live runs kept, never deleted",
     (c) => n(c.value),
     () => link("runs", "evidence/runs/"),
@@ -300,7 +300,7 @@ const HEADLINE = [
   [
     "pocket_returned",
     "Dec 23",
-    "After 2 hours on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
+    "After its hold on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
     (c) => zats(c.value),
     (c) =>
       `${link("Zcash transaction", zec("e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399"))} · ${rec(c.file)}`,
@@ -309,7 +309,7 @@ const HEADLINE = [
     "bridge_out_unlinked",
     "Dec 18–22",
     "A Keep in Zcash transfer in the live app, BNB Chain → Privacy Pools v2 → confidential NEAR Intents swap → shielded ZEC: addresses on its payout path that are the depositing wallet",
-    (c) => `${c.value} of 4`,
+    (c) => `${c.value} of ${c.unit.match(/of (\d+)/)[1]}`,
     () =>
       `${link("deposit", bsc(DEPOSIT))} · ${link("withdrawal", bsc(WITHDRAWAL))} · ${link("forward", bsc(FORWARD))} · ${link("record", "evidence/runs/bridge-out.json")}`,
   ],
@@ -389,7 +389,7 @@ export function render(claims) {
   const lead =
     `On Dec 23, 2026 one approval in NoirWallet spent shielded ZEC into a Pocket on NEAR's private shard. ` +
     `${n(C.pocket_wait_minutes.value)} minutes later it paid three people on BNB Chain exactly ${C.group_paid.value.replace(/, (?=[^,]*$)/, " and ")} USDT. ` +
-    `The Zcash payment has ${n(C.browser_pocket_transparent_inputs.value)} transparent inputs, so no explorer names who paid. ` +
+    `The Zcash payment has ${n(C.browser_pocket_transparent_inputs.value)} transparent inputs, so no Zcash explorer names who paid. ` +
     `Before that, on Dec 18, 0.02 BNB left a public wallet and arrived on Dec 22 as ${zats(C.bridge_out_delivered.value)} shielded, ` +
     `through ${C.bridge_out_unlinked.unit.match(/of (\d+)/)[1]} addresses, none of them that wallet.`;
   return [
@@ -413,7 +413,7 @@ export function renderAll(claims) {
   return [
     ALL_START,
     "",
-    "`pnpm verify` rechecks each row against BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks and Blockchair, with no wallet and no key, and exits 1 if any differs.",
+    `\`pnpm verify\` rechecks each row, with no wallet and no key, and exits 1 if any differs. ${sourceCounts(claims).public} rows are read from public data (BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks, Blockchair); the other ${sourceCounts(claims).files} are read from run records and frozen files in this repo.`,
     "",
     "| Date | Result | Value | Proof |",
     "| --- | --- | --- | --- |",

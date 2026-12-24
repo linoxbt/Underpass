@@ -24,11 +24,11 @@ hero:
 features:
   - title: Keep in Zcash, BNB → shielded ZEC
     details: Deposit BNB into Privacy Pools and receive ZEC at a shielded Zcash address, with no on-chain link between the two wallets.
-    link: /guides/bridge-out
+    link: /guides/keep
     linkText: Keep in Zcash
   - title: Bring back, shielded ZEC → BNB
     details: Pay from NoirWallet's shielded balance and receive a private BNB note in the pool, ready to exit to any address.
-    link: /guides/bridge-in
+    link: /guides/bring-back
     linkText: Bring back
   - title: Understand the wait
     details: Why a transfer takes days, not minutes. The ASP review, the anonymity wait, and how to estimate when yours finishes.
@@ -39,17 +39,17 @@ features:
 ## Use cases
 
 <div class="cards">
-  <a class="card" href="/docs/guides/bridge-out">
+  <a class="card" href="/docs/guides/keep">
     <span class="card-kicker violet">BNB Chain → Zcash</span>
     <strong>Move savings into shielded ZEC</strong>
     <span class="card-body">Fund a private Zcash wallet from a public BNB wallet without tying the two together.</span>
   </a>
-  <a class="card" href="/docs/guides/bridge-in">
+  <a class="card" href="/docs/guides/bring-back">
     <span class="card-kicker">Zcash → BNB Chain</span>
     <strong>Spend shielded ZEC on BNB Chain</strong>
     <span class="card-body">Turn shielded ZEC into BNB that lands at a fresh address, not one linked to your Zcash wallet.</span>
   </a>
-  <a class="card" href="/docs/guides/private-exit">
+  <a class="card" href="/docs/guides/withdraw">
     <span class="card-kicker ember">Pool → any address</span>
     <strong>Exit the pool privately</strong>
     <span class="card-body">Withdraw a pool note through a relayer to an address that has never touched your wallet.</span>
@@ -66,7 +66,7 @@ features:
 | Learn                                         | Use                                     | Fix                                        |
 | --------------------------------------------- | --------------------------------------- | ------------------------------------------ |
 | [Introduction](/introduction)                 | [Connect your wallets](/guides/wallets) | [Troubleshooting](/guides/troubleshooting) |
-| [How Underpass works](/how-it-works)          | [Keep in Zcash](/guides/bridge-out)     | [Backups and recovery](/guides/recovery)   |
+| [How Underpass works](/how-it-works)          | [Keep in Zcash](/guides/keep)           | [Backups and recovery](/guides/recovery)   |
 | [ASP review](/privacy/asp-review)             | [Track a transfer](/guides/tracking)    | [FAQ](/guides/faq)                         |
 | [The anonymity wait](/privacy/anonymity-wait) | [Fees, minimums and gas](/guides/fees)  | [Transfer stages](/reference/stages)       |
 

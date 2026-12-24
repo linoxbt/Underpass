@@ -35,6 +35,9 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    # A site that opens Underpass in a new window gets no handle on it, so it can't later send
+    # that tab to a look-alike page. Wallet popups that Underpass opens still work.
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
 
 # Hashed build assets never change; cache them for a year.
 [[headers]]
@@ -63,6 +66,50 @@
 
 # The two directions share one page, Keep.
 # Keep moved from /app/bridge; Netlify passes the query string on.
+# Browsers ask for /favicon.ico on their own; the site's icon is an SVG.
+[[redirects]]
+  from = "/favicon.ico"
+  to = "/icon.svg"
+  status = 301
+  force = true
+
+# The guides were renamed from bridge words to the product's own (Keep, Bring back, Withdraw).
+[[redirects]]
+  from = "/docs/guides/bridge-out"
+  to = "/docs/guides/keep"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/docs/guides/bridge-out.html"
+  to = "/docs/guides/keep"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/docs/guides/bridge-in"
+  to = "/docs/guides/bring-back"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/docs/guides/bridge-in.html"
+  to = "/docs/guides/bring-back"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/docs/guides/private-exit"
+  to = "/docs/guides/withdraw"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/docs/guides/private-exit.html"
+  to = "/docs/guides/withdraw"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/app/bridge"
   to = "/app/keep"

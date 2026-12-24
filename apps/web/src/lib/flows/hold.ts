@@ -1,5 +1,6 @@
 import {
   checkPayoutIntent,
+  PAYOUT_INTENT_MARGIN_MS,
   QUOTE_DEADLINE_MS,
   encodeErc191Signature,
   type QuoteBody,
@@ -57,8 +58,26 @@ export function holdFloorApplies(payoutAt: number | undefined, now = Date.now())
 
 export type HeldPayout = { depositAddress: string; intentHash: string; amountOut: bigint };
 
-/** Time past a payout quote's deadline before an intent signed for it is taken as dead. */
-export const PAYOUT_EXPIRY_MARGIN_MS = 5 * 60_000;
+/**
+ * Time past a payout quote's deadline before an intent signed for it is taken as dead. An
+ * intent that stays valid longer than this is refused before it is signed.
+ */
+export const PAYOUT_EXPIRY_MARGIN_MS = PAYOUT_INTENT_MARGIN_MS;
+
+/** When a payout quote stops being payable: its deadline, and never before the one asked for. */
+export function quoteEnd(quotedAt: number, deadline?: string): number {
+  const parsed = deadline ? Date.parse(deadline) : NaN;
+  return Math.max(quotedAt + QUOTE_DEADLINE_MS, Number.isFinite(parsed) ? parsed : 0);
+}
+
+/** Basis points a ZEC-to-ZEC payout may lose beyond 1Click's flat fee before it waits. */
+export const HOLD_OUT_FLOOR_BPS = 100n;
+
+/** The least ZEC a ZEC-to-ZEC payout may deliver: the amount, less two flat fees and 1%. */
+export function holdOutFloor(held: bigint, bps: bigint = HOLD_OUT_FLOOR_BPS): bigint {
+  const floor = held - 2n * ZEC_PAYOUT_FEE_ZAT - (held * bps) / 10_000n;
+  return floor > 0n ? floor : 0n;
+}
 
 /**
  * Whether a payout quoted earlier could still land. After a reload its intent may have been
@@ -75,9 +94,7 @@ export function payoutMaySettle(
   deadline?: string,
 ): boolean {
   if (quotedAt === undefined) return false;
-  const parsed = deadline ? Date.parse(deadline) : NaN;
-  const end = Math.max(quotedAt + QUOTE_DEADLINE_MS, Number.isFinite(parsed) ? parsed : 0);
-  return now < end + PAYOUT_EXPIRY_MARGIN_MS;
+  return now < quoteEnd(quotedAt, deadline) + PAYOUT_EXPIRY_MARGIN_MS;
 }
 
 /**
@@ -105,9 +122,11 @@ export async function sendHeldZec(opts: {
   }
   if (amount <= ZEC_PAYOUT_FEE_ZAT) throw new Error("The held ZEC does not cover 1Click's fee.");
 
+  const quotedAt = Date.now();
   const q = await getQuote(opts.quote);
   if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payout.");
-  if (opts.minOut !== undefined && q.amountOut < opts.minOut) {
+  // On 1Click's guaranteed minimum, not its quoted amount: the swap may settle down to it.
+  if (opts.minOut !== undefined && q.minAmountOut < opts.minOut) {
     throw new HoldBelowFloor(q.amountOut, opts.minOut);
   }
   await opts.onQuoted(q.depositAddress, q.deadline);
@@ -118,6 +137,7 @@ export async function sendHeldZec(opts: {
     depositAddress: q.depositAddress,
     maxAmount: amount,
     now: Date.now(),
+    quoteDeadline: quoteEnd(quotedAt, q.deadline),
   });
   const signature = await oneTimeAccount(key).signMessage({ message: payload });
   const intentHash = await submitPayoutIntent(payload, encodeErc191Signature(signature));

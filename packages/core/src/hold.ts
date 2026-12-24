@@ -139,7 +139,19 @@ export type PayoutIntentExpectation = {
   /** The quote's input amount in ZEC base units; the intent may not move more. */
   maxAmount: bigint;
   now: number;
+  /**
+   * Epoch ms the quote stops being payable. The intent may not outlive it by more than
+   * {@link PAYOUT_INTENT_MARGIN_MS}: after that the app quotes again, and an intent still
+   * live then could fund the old quote as well as the new one.
+   */
+  quoteDeadline?: number;
 };
+
+/**
+ * How long past its quote's deadline a payout intent may stay valid. The app waits this long
+ * after the deadline before it takes a quote as dead and quotes again.
+ */
+export const PAYOUT_INTENT_MARGIN_MS = 5 * 60_000;
 
 /**
  * Checks the intent 1Click asks the one-time key to sign before the key signs it. The
@@ -168,6 +180,11 @@ export function checkPayoutIntent(payload: string, expect: PayoutIntentExpectati
   const deadline = typeof p.deadline === "string" ? Date.parse(p.deadline) : NaN;
   if (!Number.isFinite(deadline) || deadline <= expect.now) fail("its deadline has passed");
   if (deadline > expect.now + 7 * 86_400_000) fail("its deadline is more than a week away");
+  if (
+    expect.quoteDeadline !== undefined &&
+    deadline > expect.quoteDeadline + PAYOUT_INTENT_MARGIN_MS
+  )
+    fail("it stays valid after its quote expires");
   if (!Array.isArray(p.intents) || p.intents.length !== 1) fail("it is not a single intent");
   const intent = (p.intents as unknown[])[0] as {
     intent?: unknown;

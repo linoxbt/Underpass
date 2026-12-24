@@ -19,7 +19,11 @@ export default function ReplayPage() {
         <Link href="/" aria-label="Underpass home">
           <Logo />
         </Link>
-        <Link href="/app/keep" className="text-[0.82rem] font-medium hover:text-white/70">
+        <Link
+          prefetch={false}
+          href="/app/keep"
+          className="text-[0.82rem] font-medium hover:text-white/70"
+        >
           Launch app
         </Link>
       </header>
@@ -29,17 +33,19 @@ export default function ReplayPage() {
         <h1 className="lp-h mt-5 text-4xl sm:text-5xl">Three people got paid. Find who paid.</h1>
         <p className="lp-sub mt-4 max-w-xl text-[0.95rem] leading-relaxed">
           On Dec 23, 2026 one approval in NoirWallet paid three people on BNB Chain. Each step shows
-          what the payer did, then what anyone can see.
+          what the payer did, then what anyone can see. The three are the owner&apos;s own test
+          accounts; no one else has used Underpass yet.
         </p>
 
         <Replay />
         <FindWhoPaid />
 
         <div className="mt-14 flex flex-wrap items-center gap-3">
-          <Link href="/app/send" className="lp-pill">
+          <Link prefetch={false} href="/app/send" className="lp-pill">
             Spend
           </Link>
           <Link
+            prefetch={false}
             href="/app/trace"
             className="px-3 text-[0.82rem] text-white/60 underline-offset-4 hover:text-white hover:underline"
           >

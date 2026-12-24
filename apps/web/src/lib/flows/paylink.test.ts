@@ -123,7 +123,7 @@ describe("the receiver's link", () => {
     world.balance = RESERVE;
     const partial = await advanceBridgeIn({ vault }, t);
     expect(partial.transfer.step).toBe("requested");
-    expect(partial.detail).toBe("Part of the payment arrived");
+    expect(partial.detail).toMatch(/Part of the payment arrived/);
     world.balance = DEPOSIT + RESERVE;
     const paid = await advanceBridgeIn({ vault }, t);
     expect((paid.transfer as InTransfer).step).toBe("received");

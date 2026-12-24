@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { plainError } from "@/lib/errors";
 
 /** A section of a page that holds several, with an anchor for links. */
@@ -120,4 +120,27 @@ export function ExtLink({ href, children }: { href: string; children: ReactNode 
       {children}
     </a>
   );
+}
+
+/**
+ * Arrow keys move the choice in a radio group (`role="radiogroup"`), as for native radio
+ * buttons: the next enabled option is focused and chosen.
+ */
+export function onRadioKeys(e: KeyboardEvent<HTMLElement>) {
+  const step =
+    e.key === "ArrowRight" || e.key === "ArrowDown"
+      ? 1
+      : e.key === "ArrowLeft" || e.key === "ArrowUp"
+        ? -1
+        : 0;
+  if (!step) return;
+  const radios = [
+    ...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+  ];
+  if (!radios.length) return;
+  e.preventDefault();
+  const at = radios.findIndex((r) => r === document.activeElement);
+  const next = radios[(at + step + radios.length) % radios.length];
+  next?.focus();
+  next?.click();
 }

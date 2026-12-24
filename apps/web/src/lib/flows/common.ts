@@ -163,7 +163,7 @@ export function zcashErrorText(e: unknown): string {
     return "Not enough shielded ZEC in NoirWallet. Nothing was sent.";
   if (/locked/i.test(msg)) return "Unlock NoirWallet, then try again. Nothing was sent.";
   if (zcashCertainlyNotSent(e)) return "NoirWallet refused the payment. Nothing was sent.";
-  return "NoirWallet didn't confirm the payment. Underpass checks 1Click for it for 20 minutes before offering to pay again.";
+  return "NoirWallet didn't confirm the payment. Underpass checks 1Click for it until the quote ends before offering to pay again.";
 }
 
 /** Whether `address` has a transaction in the mempool that hasn't been mined yet. */

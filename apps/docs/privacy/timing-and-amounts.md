@@ -9,7 +9,7 @@ Amounts on BNB Chain are public. A deposit of 0.0731 BNB followed later by a wit
 - Prefer **common amounts** such as 0.02, 0.05 or 0.1 BNB.
 - Underpass warns you on the Keep page when an amount looks distinctive.
 - Whole-note withdrawals leave only a tiny remainder (dust) in the pool.
-- **Split the payout** to break the amount link entirely: the note leaves in 2 to 5 parts of random size, at random times, so no withdrawal equals your deposit. See [Split the payout](/guides/bridge-out#split-the-payout).
+- **Split the payout** to break the amount link entirely: the note leaves in 2 to 5 parts of random size, at random times, so no withdrawal equals your deposit. See [Split the payout](/guides/keep#split-the-payout).
 
 ## Timing
 
