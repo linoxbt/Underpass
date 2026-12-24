@@ -1,6 +1,6 @@
 # The anonymity wait
 
-<p class="lead">Underpass withdraws your note only once it has company: at least 24 hours after your deposit and after 5 other BNB deposits. This is what usually decides how long a bridge takes.</p>
+<p class="lead">Underpass withdraws your note only once it has company: at least 24 hours after your deposit and after 5 other BNB deposits. This is what usually decides how long a transfer takes.</p>
 
 ## Why it exists
 
@@ -29,7 +29,7 @@ To work it out yourself:
 2. Divide 5 by that rate.
 3. Take whichever is longer: that result or 24 hours.
 
-In mid-December 2026, the BNB pool was getting roughly one to two deposits a day. That puts a typical bridge at about **3 to 6 days**. A busy week is faster.
+In mid-December 2026, the BNB pool was getting roughly one to two deposits a day. That puts a typical transfer at about **3 to 6 days**. A busy week is faster.
 
 ::: info Example
 A deposit at 15:59 UTC on Dec 18 passes the 24-hour mark at 15:59 UTC on Dec 19. At about one BNB deposit a day, the fifth later deposit arrives around Dec 22 or 23, and that is when the wait ends.
@@ -49,10 +49,10 @@ The withdrawal is your deposit less the relayer's fee, so a distinctive amount w
 
 ## Leaving early
 
-| Transfer       | Early exit?                                                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Keep in Zcash  | Yes, with **Privacy: Fast** on the Bridge card or **Go once the ASP approves** on a waiting transfer. The payout then waits only for the ASP's review. |
-| Bridge-in note | Yes, with **Exit early (smaller crowd)** on the Withdraw page. The [privacy receipt](/privacy/receipt) records how small the crowd was.                |
+| Transfer        | Early exit?                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep in Zcash   | Yes, with **Privacy: Fast** on the Keep card or **Go once the ASP approves** on a waiting transfer. The payout then waits only for the ASP's review. |
+| Bring back note | Yes, with **Exit early (smaller crowd)** on the Withdraw page. The [privacy receipt](/privacy/receipt) records how small the crowd was.              |
 
 ## Why not lower it?
 

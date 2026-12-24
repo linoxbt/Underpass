@@ -1,10 +1,10 @@
 # Ready notifications
 
-<p class="lead">A bridge spends most of its time waiting for the pool. Turn on notifications and you can close Underpass: your phone or computer tells you when the bridge is ready to finish.</p>
+<p class="lead">A transfer spends most of its time waiting for the pool. Turn on notifications and you can close Underpass: your phone or computer tells you when the transfer is ready to finish.</p>
 
 ## Turn them on
 
-1. Start a bridge. While it waits for ASP review or the anonymity wait, the Bridge page shows **Notify me when it's ready**.
+1. Start a transfer. While it waits for ASP review or the anonymity wait, the Keep page shows **Notify me when it's ready**.
 2. Press it and allow notifications when your browser asks.
 
 You can also switch them on or off in **Settings → Notifications**. Each device is set up on its own.
@@ -15,18 +15,18 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 
 ## What you'll get
 
-| Notification                   | When                                                                  |
-| ------------------------------ | --------------------------------------------------------------------- |
-| Bridge waiting for the pool    | Quietly, when the pool changes or every few hours. It shows progress. |
-| Your bridge is ready to finish | When the 24 hours have passed and 5 later deposits have arrived.      |
-| Your bridge may be ready       | The same, for a deposit the ASP hadn't approved when you last looked. |
-| Ready for a Withdraw           | When a Bring back note has waited the same way.                       |
+| Notification                       | When                                                                  |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| A transfer is waiting for the pool | Quietly, when the pool changes or every few hours. It shows progress. |
+| Your transfer is ready to finish   | When the 24 hours have passed and 5 later deposits have arrived.      |
+| Your transfer may be ready         | The same, for a deposit the ASP hadn't approved when you last looked. |
+| Ready for a Withdraw               | When a Bring back note has waited the same way.                       |
 
-The ready notification rings again every 6 hours while the bridge is still waiting for you.
+The ready notification rings again every 6 hours while the transfer is still waiting for you.
 
 The service sends every later deposit, because it doesn't know which are yours. Your device does: it keeps the times of your own later deposits next to each watch and leaves them out, the same way the app's wait does. A deposit the ASP hasn't listed yet can still be counted once, so the app checks the wait again when you open it and keeps waiting if the crowd is short.
 
-## Finishing the bridge
+## Finishing the transfer
 
 Tap the notification. Underpass opens on that transfer.
 
@@ -44,10 +44,10 @@ Underpass runs one small service for this, on Netlify.
 
 Your device's list holds only each transfer's id, its kind and when its deposit was made. It stays on the device, outside the vault, because the browser needs it while the vault is locked. Deposit times are public, so someone who gets into the device could match them to your deposit and the wallet that made it. Each watch is removed once its transfer moves past the wait, and turning notifications off removes them all.
 
-The subscription doesn't start and stop with each bridge: that would show the service when your deposits and withdrawals happen. Once nothing is waiting, it lapses on its own after a random 2 to 5 days, with quiet notifications until then. Turning notifications off removes the subscription and the list at once.
+The subscription doesn't start and stop with each transfer: that would show the service when your deposits and withdrawals happen. Once nothing is waiting, it lapses on its own after a random 2 to 5 days, with quiet notifications until then. Turning notifications off removes the subscription and the list at once.
 
 Only the browser that subscribed can remove or replace its subscription: the service checks the subscription's keys, which only that browser holds.
 
 ::: warning Timing
-Subscribing just after your deposit, from the same IP address, hints that you made one of the deposits around then. If that matters, turn notifications on before you bridge or later in the wait, or use a VPN.
+Subscribing just after your deposit, from the same IP address, hints that you made one of the deposits around then. If that matters, turn notifications on before you start a transfer or later in the wait, or use a VPN.
 :::

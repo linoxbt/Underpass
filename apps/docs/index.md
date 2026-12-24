@@ -22,16 +22,16 @@ hero:
       link: https://underpass.linoxbt.tech/app/keep
 
 features:
-  - title: Bridge BNB → shielded ZEC
+  - title: Keep in Zcash, BNB → shielded ZEC
     details: Deposit BNB into Privacy Pools and receive ZEC at a shielded Zcash address, with no on-chain link between the two wallets.
     link: /guides/bridge-out
     linkText: Keep in Zcash
-  - title: Bridge shielded ZEC → BNB
+  - title: Bring back, shielded ZEC → BNB
     details: Pay from NoirWallet's shielded balance and receive a private BNB note in the pool, ready to exit to any address.
     link: /guides/bridge-in
     linkText: Bring back
   - title: Understand the wait
-    details: Why a bridge takes days, not minutes. The ASP review, the anonymity wait, and how to estimate when yours finishes.
+    details: Why a transfer takes days, not minutes. The ASP review, the anonymity wait, and how to estimate when yours finishes.
     link: /privacy/anonymity-wait
     linkText: Timings
 ---
@@ -78,7 +78,7 @@ features:
     <span class="card-body">Usually under an hour. Seven days is the upper limit.</span>
   </a>
   <a class="card" href="/docs/privacy/anonymity-wait">
-    <strong>When will my bridge finish?</strong>
+    <strong>When will my transfer finish?</strong>
     <span class="card-body">At least 24 hours, and after 5 more deposits by other people.</span>
   </a>
   <a class="card" href="/docs/guides/fees">
@@ -93,11 +93,11 @@ features:
 
 ## What's new
 
-| Date         | Area   | Change                                                                                    |
-| ------------ | ------ | ----------------------------------------------------------------------------------------- |
-| Dec 18, 2026 | App    | The Bridge page shows your transfers and their stages beside the bridge card.             |
-| Dec 18, 2026 | Wallet | The Zcash wallet stays connected when you refresh the page.                               |
-| Dec 18, 2026 | Bridge | A deposit no longer sits at "Depositing" when the RPC can't read its receipt.             |
-| Dec 18, 2026 | Bridge | The gas reserve follows the live gas price, so 0.021 BNB is enough for a 0.02 BNB bridge. |
+| Date         | Area   | Change                                                                                      |
+| ------------ | ------ | ------------------------------------------------------------------------------------------- |
+| Dec 18, 2026 | App    | The Keep page shows your transfers and their stages beside the Keep card.                   |
+| Dec 18, 2026 | Wallet | The Zcash wallet stays connected when you refresh the page.                                 |
+| Dec 18, 2026 | Keep   | A deposit no longer sits at "Depositing" when the RPC can't read its receipt.               |
+| Dec 18, 2026 | Keep   | The gas reserve follows the live gas price, so 0.021 BNB is enough for a 0.02 BNB transfer. |
 
 See the full [changelog](/reference/changelog).

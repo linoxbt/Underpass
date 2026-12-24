@@ -14,19 +14,19 @@ What Underpass has not shown, what is simulated, and what it does not claim. Eve
 - **The Pocket has paid people, not the pool.** It took 0.015 ZEC from NoirWallet on Dec 23 and 62 minutes later paid three people 1.00, 2.00 and 3.00 USDT (`evidence/chain/pay-people/payouts.json`). Those payments come from the NEAR Intents contract on BNB Chain, not from a Privacy Pools note. It has not held for two hours and spent into the pool yet.
 - **Pay links and invoices** are built and unit-tested, but no link has been paid with real funds.
 - **USDT pay-in, split withdrawals and Withdraw** are built and unit-tested, never run with real funds.
-- **The chain test on a mainnet fork** (`tests/chain/fork-deposit-ragequit.cjs`) did not pass in this round: on Dec 23, 2026, NEAR Intents' 1Click service was not quoting any pair, so the app never reached the deposit step (`evidence/runs/*-chain-fork-FAIL.json`). 1Click was quoting again by 10:19 UTC, but the test has not been rerun: it needs anvil to fork BNB Chain, which this build environment lacks.
+- **The chain test on a mainnet fork** (`tests/chain/fork-deposit-ragequit.cjs`) passed on Dec 24, 2026 (`evidence/runs/2026-12-24T00-55-52-277Z-chain-fork-PASS.json`): deposit and ragequit, simulated on a local fork. Three earlier runs failed and are kept: on Dec 23 1Click quoted no pair; on Dec 24 the test first looked for the button's old label, then could not see its own deposit because the ASP snapshot was newer than the fork.
 
 ## Simulated or mocked
 
 - **Unit tests** (1,319) use in-memory fakes for the chain, 1Click, the ASP and the relayer. They test Underpass's own rules (state machine, withdrawal wait, split plan, quote and intent checks, address codecs), not those services.
 - **The chain test runs on a local fork** of BNB Chain mainnet (anvil). The wallet is a fresh key with fork-only BNB. 1Click, the ASP, the relayer and the proving circuits it calls are the real services.
-- **Testnet cannot bridge.** Privacy Pools has no BNB Chain testnet deployment and 1Click serves no testnet chains.
+- **Testnet cannot run transfers.** Privacy Pools has no BNB Chain testnet deployment and 1Click serves no testnet chains.
 
 ## Out of scope
 
-- Hiding that a bridge happened, the amounts on BNB Chain, or a user's IP address from the RPC, ASP, relayer, 1Click and the site host. See the threat model in the README.
+- Hiding that a transfer happened, the amounts on BNB Chain, or a user's IP address from the RPC, ASP, relayer, 1Click and the site host. See the threat model in the README.
 - Timing correlation on a quiet pool: the BNB pool takes in about one deposit a day, so the withdrawal can be paired with the payout by timing, at best among the deposits made in the meantime.
-- Finishing a bridge while the user is away. Proofs need the ASP's latest root and the user's keys, so the last step needs the user to open the app (a push notification says when).
+- Finishing a transfer while the user is away. Proofs need the ASP's latest root and the user's keys, so the last step needs the user to open the app (a push notification says when).
 
 ## Not audited
 

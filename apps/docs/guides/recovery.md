@@ -49,7 +49,7 @@ Records already in this browser are kept; only missing ones are added.
 | You need to act outside Underpass        | On the transfer page, open **One-time key** and **Show key**. Import the key into a wallet to move the funds yourself.                                                                                       |
 
 ::: warning Recovering to your own wallet links it
-Sending recovered BNB to the wallet you bridged from links the two publicly. Choose a fresh address unless you no longer need the privacy.
+Sending recovered BNB to the wallet you sent from links the two publicly. Choose a fresh address unless you no longer need the privacy.
 :::
 
 ## Why deposits survive a crash

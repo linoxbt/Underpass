@@ -1,0 +1,70 @@
+{
+  "run": "tests/chain/fork-deposit-ragequit.cjs",
+  "at": "2026-12-24T00:52:21.626Z",
+  "site": "https://underpass.linoxbt.tech",
+  "chainId": 56,
+  "fork": true,
+  "wallet": "0x57e33E0f8CCe2e82F68D956e01EeCF04bd91E46C",
+  "forkBlock": 141123614,
+  "before": {
+    "walletBnb": "1"
+  },
+  "after": {
+    "walletBnb": "0.979097823"
+  },
+  "txs": [
+    {
+      "hash": "0xa48e7989e3bcff1dfed6b506ab92f4f120946226dba9729b9556f45cd9c77054",
+      "status": "success",
+      "to": "0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+      "gasUsed": "288607"
+    },
+    {
+      "hash": "0x47fe160e3d83a9a5449ec9d890fd6a58579fe863bff24044684806b88bd6dac6",
+      "status": "success",
+      "to": "0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+      "gasUsed": "50693"
+    },
+    {
+      "hash": "0x68a130250bac2490aca5c3c26ed38ebd07c1cb5f48b99ad4d4adf922b0cfaa06",
+      "status": "success",
+      "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+      "gasUsed": "562877"
+    }
+  ],
+  "result": "FAIL",
+  "why": "See log.",
+  "log": [
+    "00:52:21 test wallet 0x57e33E0f8CCe2e82F68D956e01EeCF04bd91E46C BNB 1",
+    "00:52:26 loaded; button: Unlock",
+    "00:52:26 connected; button: Unlock",
+    "00:52:26 wallet: personal_sign",
+    "00:52:26 wallet: personal_sign",
+    "00:52:26 wallet: signTypedData PoolAccount",
+    "00:52:26 wallet: signTypedData PoolAccount",
+    "00:52:27 unlocked; button: Enter a Zcash address",
+    "00:52:28 form ready: Keep in Zcash | Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1–12 h Ready in ~5 days Swap ~3 min",
+    "00:52:28 bridge clicked; proving and depositing…",
+    "00:52:30 wallet: sent tx 0xa48e7989e3bcff1dfed6b506ab92f4f120946226dba9729b9556f45cd9c77054 to 0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71 value 0",
+    "00:52:30 wallet: sent tx 0x47fe160e3d83a9a5449ec9d890fd6a58579fe863bff24044684806b88bd6dac6 to 0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71 value 0",
+    "00:52:35 wallet: sent tx 0x68a130250bac2490aca5c3c26ed38ebd07c1cb5f48b99ad4d4adf922b0cfaa06 to 0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3 value 0.02",
+    "00:52:37 after deposit: 0.02 BNB → ZEC WAITING FOR THE POOL CHECK ✓ Depositing into the pool 2 Waiting for the pool check Often hours; can take up to 7 days. just now 3 Waiting for more deposits 4 Getting a swap quote 5 Relayer withdrawing 6 Swapping through NEAR Intents 7 Delivered Go once the ASP approves → Don't want to bridge anymore? Withdraw your BNB ON-CHAIN PROOF SHOW Details → New transfer Saved. Runs while Underpass is open. Notify me when it’s ready Activity All → 0.02 BNB → ZEC WAITING FOR THE POOL CHECK 8s ago",
+    "00:52:38 proof links on card: (none)",
+    "00:52:39 stop panel: ",
+    "00:52:40 confirm button: Withdraw BNB",
+    "00:52:40 ragequit attempt 1 at +0s",
+    "00:52:42 ragequit error: Failed to build ragequit witness: Leaf 0x028e02adff6aa4a292811f938a2d9ef04001ec38f4412dffb1fa8241aa863cdd not found in tree ON-CHAIN PROOF SHOW Details → New transfer Saved.",
+    "00:53:02 ragequit attempt 2 at +22s",
+    "00:53:04 ragequit error: Failed to build ragequit witness: Leaf 0x028e02adff6aa4a292811f938a2d9ef04001ec38f4412dffb1fa8241aa863cdd not found in tree ON-CHAIN PROOF SHOW Details → New transfer Saved.",
+    "00:53:24 ragequit attempt 3 at +44s",
+    "00:53:27 ragequit error: Failed to build ragequit witness: Leaf 0x028e02adff6aa4a292811f938a2d9ef04001ec38f4412dffb1fa8241aa863cdd not found in tree ON-CHAIN PROOF SHOW Details → New transfer Saved.",
+    "00:53:47 ragequit attempt 4 at +66s",
+    "00:53:49 ragequit error: Failed to build ragequit witness: Leaf 0x028e02adff6aa4a292811f938a2d9ef04001ec38f4412dffb1fa8241aa863cdd not found in tree ON-CHAIN PROOF SHOW Details → New transfer Saved.",
+    "00:54:09 ragequit attempt 5 at +89s",
+    "00:54:11 ragequit error: Failed to build ragequit witness: Leaf 0x028e02adff6aa4a292811f938a2d9ef04001ec38f4412dffb1fa8241aa863cdd not found in tree ON-CHAIN PROOF SHOW Details → New transfer Saved.",
+    "00:54:11 after ragequit: 0.02 BNB → ZEC WAITING FOR THE POOL CHECK ✓ Depositing into the pool 2 Waiting for the pool check Often hours; can take up to 7 days. 1 min so far 3 Waiting for more deposits 4 Getting a swap quote 5 Relayer withdrawing 6 Swapping through NEAR Intents 7 Delivered Go once the ASP approves → Wallet I deposited from Another wallet Public: anyone can link it to your deposit. Withdraw BNB Keep waiting Failed to build ragequit witness: Leaf 0x028e02adff6aa4a292811f938a2d9ef04001ec38f4412dffb1fa8241aa8",
+    "00:54:11 tx 0xa48e7989e3bcff1dfed6b506ab92f4f120946226dba9729b9556f45cd9c77054 success to 0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+    "00:54:11 tx 0x47fe160e3d83a9a5449ec9d890fd6a58579fe863bff24044684806b88bd6dac6 success to 0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+    "00:54:11 tx 0x68a130250bac2490aca5c3c26ed38ebd07c1cb5f48b99ad4d4adf922b0cfaa06 success to 0xca1e072236d231130059eea6bfceb7f4e9a1f0c3"
+  ]
+}

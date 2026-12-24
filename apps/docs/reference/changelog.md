@@ -1,5 +1,12 @@
 # Changelog
 
+## December 24, 2026
+
+- **Replay a real transfer.** Trace plays the owner's Dec 18–22 Keep in Zcash transfer step by step from its public records, with every other deposit that entered the pool while it waited, and marks the 24 hours and the fifth later deposit. No wallet needed.
+- **What a quick withdrawal gives away.** A panel on Trace measures every BNB deposit of the last 90 days from the ASP's snapshot: withdrawn 35 minutes later, more than half would have had no other deposit in between; withdrawn after Underpass's wait, none. It also shows what the wait costs: a median of about 3 days.
+- **The mainnet-fork test passes.** Deposit and ragequit on a local fork of BNB Chain mainnet, driven through the live site. The failed runs before it are kept.
+- **No "bridge" in the docs.** The guides and reference pages say Keep in Zcash, Bring back and transfer. Old links still work.
+
 ## December 23, 2026
 
 - **No more "bridge".** Keep lives at `/app/keep`, and old `/app/bridge` links still open it with their transfer. The title, landing page, notifications and receipts say Keep, Spend, Bring back and Withdraw.

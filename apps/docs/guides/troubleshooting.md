@@ -2,11 +2,11 @@
 
 <p class="lead">The messages you may see, what causes them, and what to do.</p>
 
-## Before you bridge
+## Before you start
 
 ### "Not enough BNB"
 
-Your balance doesn't cover the amount plus the gas reserve. The reserve follows the live gas price and is at least 0.0005 BNB, so a 0.02 BNB bridge needs about 0.0205 BNB. Lower the amount or add BNB. See [The gas reserve](/guides/fees#the-gas-reserve).
+Your balance doesn't cover the amount plus the gas reserve. The reserve follows the live gas price and is at least 0.0005 BNB, so a 0.02 BNB transfer needs about 0.0205 BNB. Lower the amount or add BNB. See [The gas reserve](/guides/fees#the-gas-reserve).
 
 ### "Minimum 0.02 BNB"
 
@@ -24,7 +24,7 @@ Underpass needs a regular wallet (an EOA). Smart-contract wallets can't promise 
 
 A public BNB Chain RPC refused a request. Underpass retries each request five times with growing pauses and then tries a second RPC, so this should now be rare. Wait a moment and try again. If it keeps happening, your network may be blocking the RPC.
 
-## During a bridge
+## During a transfer
 
 ### The deposit stays at "Depositing into the pool"
 
@@ -35,7 +35,7 @@ Check the deposit on BscScan from the transfer's **Details**.
 
 ### My wallet asks me to deposit again
 
-Cancel it if your first deposit went through. Check your wallet's history or BscScan. Underpass adopts a deposit your wallet sent even when the page never heard back, and the Bridge button reads **Finish your open deposit** until it does. Don't press **Check deposit** on a draft whose deposit you can't find on-chain unless you want to send it.
+Cancel it if your first deposit went through. Check your wallet's history or BscScan. Underpass adopts a deposit your wallet sent even when the page never heard back, and the main button reads **Finish your open deposit** until it does. Don't press **Check deposit** on a draft whose deposit you can't find on-chain unless you want to send it.
 
 ### "Another Underpass tab is working on this transfer"
 
@@ -55,7 +55,7 @@ A step failed in a way Underpass won't retry by itself. The transfer page shows 
 
 ### "Couldn't read the pool … Trying again in 2 minutes"
 
-While a bridge waits for the ASP or the anonymity wait, Underpass only reads. If a read fails (a busy BNB node, a slow ASP), it tries again on its own every 2 minutes. Nothing has moved and nothing needs doing. A transfer that showed **Needs attention** for this reason before the fix resumes by itself the next time you open Underpass.
+While a transfer waits for the ASP or the anonymity wait, Underpass only reads. If a read fails (a busy BNB node, a slow ASP), it tries again on its own every 2 minutes. Nothing has moved and nothing needs doing. A transfer that showed **Needs attention** for this reason before the fix resumes by itself the next time you open Underpass.
 
 ### A swap quote expired or 1Click was unavailable
 

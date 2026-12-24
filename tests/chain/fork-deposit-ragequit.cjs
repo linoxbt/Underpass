@@ -132,12 +132,18 @@ async function walletRequest(method, params) {
     } catch {
       return route.continue();
     }
-    if (host === "api-v2.0xbow.io" && req.url().includes("/public/event-snapshot") && false) {
+    // The ASP's snapshot is taken at a newer mainnet block than the fork's own blocks, so the app
+    // would seed its tree past them and never read the fork's deposit. Pin it to the fork block:
+    // the app then reads every later block, the fork's included, from the fork.
+    if (host === "api-v2.0xbow.io" && req.url().includes("/public/event-snapshot")) {
+      const res = await route.fetch();
+      if (res.status() !== 200) return route.fulfill({ response: res });
+      const snap = await res.json();
+      snap.snapshotBlockNumber = String(record.forkBlock);
       return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "access-control-allow-origin": "*" },
-        body: fs.readFileSync(__dirname + "/snapshot.json", "utf8"),
+        response: res,
+        headers: { ...res.headers(), etag: `"fork-${String(record.forkBlock)}"` },
+        body: JSON.stringify(snap),
       });
     }
     if (!RPC_HOSTS.has(host) || req.method() !== "POST") return route.continue();
@@ -265,15 +271,15 @@ async function walletRequest(method, params) {
       .first()
       .click();
   }
-  await waitBtn(/Unlock|Enter|Bridge|Minimum|Not enough/, 60000);
+  await waitBtn(/Unlock|Enter|Keep in Zcash|Minimum|Not enough/, 60000);
   log("connected; button:", await btn().innerText());
   if (/Unlock/.test(await btn().innerText())) {
     await btn().click();
   }
-  await waitBtn(/^(Enter|Bridge|Minimum|Not enough|Getting|Open pool)/, 180000);
+  await waitBtn(/^(Enter|Keep in Zcash|Minimum|Not enough|Getting|Open pool)/, 180000);
   if (/Open pool/.test(await btn().innerText())) {
     await btn().click();
-    await waitBtn(/^(Enter|Bridge|Minimum|Not enough|Getting)/, 180000);
+    await waitBtn(/^(Enter|Keep in Zcash|Minimum|Not enough|Getting)/, 180000);
   }
   log("unlocked; button:", await btn().innerText());
   await shot("1-unlocked");
@@ -281,10 +287,10 @@ async function walletRequest(method, params) {
   const amt = page.locator("main input").first();
   await amt.fill("0.02");
   await page.getByLabel("Zcash recipient").fill(UA);
-  const ready = await waitBtn(/Bridge to Zcash|Not enough|Minimum|No rate/, 90000);
+  const ready = await waitBtn(/Keep in Zcash$|Not enough|Minimum|No rate/, 90000);
   log("form ready:", ready, "|", (await mainText()).match(/Relayer fee.*?Swap \S+ \S+/)?.[0]);
   await shot("2-form");
-  if (!/Bridge to Zcash/.test(ready)) throw new Error("cannot bridge: " + ready);
+  if (!/^Keep in Zcash$/.test(ready)) throw new Error("cannot start Keep in Zcash: " + ready);
   await btn().click();
   log("bridge clicked; proving and depositing…");
 

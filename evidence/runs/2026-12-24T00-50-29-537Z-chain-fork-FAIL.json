@@ -1,0 +1,25 @@
+{
+  "run": "tests/chain/fork-deposit-ragequit.cjs",
+  "at": "2026-12-24T00:50:29.537Z",
+  "site": "https://underpass.linoxbt.tech",
+  "chainId": 56,
+  "fork": true,
+  "wallet": "0x48D27fb22A83f44e6faEBB0A763eB8266Df17921",
+  "forkBlock": 141123614,
+  "before": {
+    "walletBnb": "1"
+  },
+  "result": "FAIL",
+  "why": "button never matched /Bridge to Zcash|Not enough|Minimum|No rate/; last: Keep in Zcash | Keep SPLIT DELAY 2–12 H From Balance 1 · Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.01241 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1–12 h Ready in ~5 days Swap ~3 min Keep in Zcash Activity No transfers yet.",
+  "log": [
+    "00:50:29 test wallet 0x48D27fb22A83f44e6faEBB0A763eB8266Df17921 BNB 1",
+    "00:50:34 loaded; button: Unlock",
+    "00:50:34 connected; button: Unlock",
+    "00:50:34 wallet: personal_sign",
+    "00:50:34 wallet: personal_sign",
+    "00:50:34 wallet: signTypedData PoolAccount",
+    "00:50:34 wallet: signTypedData PoolAccount",
+    "00:50:35 unlocked; button: Enter a Zcash address",
+    "00:52:05 FAILED: button never matched /Bridge to Zcash|Not enough|Minimum|No rate/; last: Keep in Zcash | Keep SPLIT DELAY 2–12 H From Balance 1 · Max BNB Chain BNB USDT To Live rate Zcash SHIELDED 0.01241 ZEC Zcash recipient Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1–12 h R"
+  ]
+}

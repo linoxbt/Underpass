@@ -1,22 +1,22 @@
 # Introduction
 
-<p class="lead">Underpass is a private bridge between BNB Chain and shielded Zcash. Nobody watching either chain can tell which BNB wallet funds which Zcash wallet.</p>
+<p class="lead">Underpass keeps BNB earnings as shielded Zcash, and brings them back to BNB Chain, without linking the two wallets. Nobody watching either chain can tell which BNB wallet funds which Zcash wallet.</p>
 
 ## What Underpass does
 
-Most bridges are transparent: anyone can see that the wallet that sent funds on one chain is the wallet that received them on the other. Underpass breaks that link. It joins three systems that already exist and are already used:
+Most cross-chain transfers are transparent: anyone can see that the wallet that sent funds on one chain is the wallet that received them on the other. Underpass breaks that link. It joins three systems that already exist and are already used:
 
-| System                                      | Role in Underpass                                                                                         |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Privacy Pools v2** by 0xbow, on BNB Chain | Breaks the link between your BNB wallet and the funds that leave it.                                      |
-| **NEAR Intents 1Click**                     | Swaps BNB and ZEC with confidential intents, so the swap is not published on NEAR.                        |
-| **Zcash's shielded pool**                   | Receives bridge-out payouts directly and funds bridge-in payments, so amounts and parties stay encrypted. |
+| System                                      | Role in Underpass                                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Privacy Pools v2** by 0xbow, on BNB Chain | Breaks the link between your BNB wallet and the funds that leave it.                                              |
+| **NEAR Intents 1Click**                     | Swaps BNB and ZEC with confidential intents, so the swap is not published on NEAR.                                |
+| **Zcash's shielded pool**                   | Receives Keep in Zcash payouts directly and pays for Bring back transfers, so amounts and parties stay encrypted. |
 
 <span class="pill public">BNB Chain</span> is the public side. <span class="pill shielded">Zcash</span> is the shielded side. The pool in between is where the trail ends.
 
 ## What stays private, and what doesn't
 
-That a bridge happened is public. Who is on each side is not.
+That a transfer happened is public. Who is on each side is not.
 
 | Hidden                                    | Public                                                      |
 | ----------------------------------------- | ----------------------------------------------------------- |

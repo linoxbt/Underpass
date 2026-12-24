@@ -40,4 +40,4 @@ Native BNB deposits use the asset address `0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeee
 
 ## Testnet
 
-A testnet build (`NEXT_PUBLIC_NETWORK=testnet`, BNB Chain chain 97) covers wallets, the vault and Zcash shielding. Privacy Pools and 1Click have no confirmed testnet deployment, so the bridge itself runs on mainnet only; the testnet app says so instead of calling a guessed address.
+A testnet build (`NEXT_PUBLIC_NETWORK=testnet`, BNB Chain chain 97) covers wallets, the vault and Zcash shielding. Privacy Pools and 1Click have no confirmed testnet deployment, so transfers run on mainnet only; the testnet app says so instead of calling a guessed address.

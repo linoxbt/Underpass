@@ -147,7 +147,7 @@ describe("notificationFor", () => {
 
   it("only says 'may be ready' for a deposit still in the ASP's review", () => {
     const n = notificationFor([evaluateWatch({ ...watch(dep), inReview: true }, tick, NOW)]);
-    expect(n).toMatchObject({ title: "Your bridge may be ready", urgent: true });
+    expect(n).toMatchObject({ title: "Your transfer may be ready", urgent: true });
     expect(n?.body).toMatch(/check the ASP has approved it/);
   });
 

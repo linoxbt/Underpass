@@ -7,7 +7,7 @@
 Amounts on BNB Chain are public. A deposit of 0.0731 BNB followed later by a withdrawal of about 0.0731 BNB is easy to pair, even in a large pool.
 
 - Prefer **common amounts** such as 0.02, 0.05 or 0.1 BNB.
-- Underpass warns you on the Bridge page when an amount looks distinctive.
+- Underpass warns you on the Keep page when an amount looks distinctive.
 - Whole-note withdrawals leave only a tiny remainder (dust) in the pool.
 - **Split the payout** to break the amount link entirely: the note leaves in 2 to 5 parts of random size, at random times, so no withdrawal equals your deposit. See [Split the payout](/guides/bridge-out#split-the-payout).
 
@@ -37,7 +37,7 @@ Underpass can add a random 2 to 12 hour delay by holding the ZEC in a confidenti
 
 Without the delay, the ZEC payment and the BNB arrival pair by amount and time. With it, the BNB arrival pairs with any swap in the 2–12 hour window, and its amount follows the rate, not your payment.
 
-Turn it on with the **Delay 2–12 h** button on the Bridge card, under From Zcash.
+Turn it on with the **Delay 2–12 h** button on the Keep card, under From Zcash.
 
 ## What you can do
 

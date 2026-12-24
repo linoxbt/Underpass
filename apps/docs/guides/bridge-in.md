@@ -5,13 +5,13 @@
 ## Prerequisites
 
 - **A Zcash wallet** with shielded ZEC: NoirWallet, or any wallet that opens ZIP-321 payment requests (Zashi, YWallet, Zingo and others).
-- **A BNB Chain wallet** to unlock Underpass. It signs two free messages and sends nothing. The BNB you bridge never touches it.
+- **A BNB Chain wallet** to unlock Underpass. It signs two free messages and sends nothing. The BNB you start a transfer never touches it.
 - Enough ZEC for at least **0.02 BNB**, the pool minimum, plus the swap's costs.
 
-## Start the bridge
+## Start the transfer
 
 <ol class="steps">
-<li>On the Bridge page, choose the arrow button so it reads <em>From Zcash, To BNB Chain</em>.</li>
+<li>On the Keep page, choose the arrow button so it reads <em>From Zcash, To BNB Chain</em>.</li>
 <li>Connect NoirWallet and your BNB wallet, then unlock.</li>
 <li>Enter the BNB amount you want in the pool, at least 0.02. The ZEC panel shows what you'll pay.</li>
 <li>Choose <strong>Bring back to BNB Chain</strong>. Underpass locks a 1Click quote to a fresh one-time BNB address.</li>
@@ -47,7 +47,7 @@ Use a fresh address. Underpass refuses addresses that would link the exit to the
 
 ## Delay
 
-**Delay 2–12 h** on the Bridge card holds your ZEC on NEAR's private shard for a random time before it becomes BNB. Your ZEC payment then no longer pairs with the BNB arrival by time or amount. See [The optional delay](/privacy/timing-and-amounts#the-optional-delay).
+**Delay 2–12 h** on the Keep card holds your ZEC on NEAR's private shard for a random time before it becomes BNB. Your ZEC payment then no longer pairs with the BNB arrival by time or amount. See [The optional delay](/privacy/timing-and-amounts#the-optional-delay).
 
 ## Refund address
 
@@ -61,4 +61,4 @@ A quote that is more than an hour past its deadline with nothing paid is retired
 
 ## Next: exit the pool
 
-The bridge ends with a note in the pool, not BNB in a wallet. That is deliberate: withdrawing straight away would pair the withdrawal with your deposit by timing. When you want the BNB, see [Withdraw](/guides/private-exit).
+The transfer ends with a note in the pool, not BNB in a wallet. That is deliberate: withdrawing straight away would pair the withdrawal with your deposit by timing. When you want the BNB, see [Withdraw](/guides/private-exit).

@@ -3,7 +3,7 @@
 <p class="lead">Every step of a transfer leaves a public record. The transfer page lists them under <b>On-chain proof</b>, each linked to its explorer, and <b>Copy as table</b> copies them as a markdown table.</p>
 
 ::: warning The proof links your deposit to your payout
-Together, these links show which deposit paid which payout: the one thing the bridge hides. The list is closed until you choose **Show**, and **Copy as table** asks you to confirm. Share it only when you mean to give up that privacy, such as a demo with test funds.
+Together, these links show which deposit paid which payout: the one thing the transfer hides. The list is closed until you choose **Show**, and **Copy as table** asks you to confirm. Share it only when you mean to give up that privacy, such as a demo with test funds.
 :::
 
 ## What the proof lists

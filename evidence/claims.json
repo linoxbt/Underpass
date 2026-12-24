@@ -146,7 +146,7 @@
       "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
     },
     "bridge_out_crowd_at_deposit": {
-      "text": "BNB deposits already in the pool when that bridge's 0.02 BNB went in",
+      "text": "BNB deposits already in the pool when that transfer's 0.02 BNB went in",
       "value": 111,
       "unit": "earlier deposits",
       "file": "evidence/chain/bridge-out/1-deposit.json",
@@ -190,7 +190,7 @@
       "tracks": ["Privacy Pools"]
     },
     "bridge_out_same_size": {
-      "text": "Of those, deposits of exactly 0.02 BNB, the same size as the bridged deposit",
+      "text": "Of those, deposits of exactly 0.02 BNB, the same size as that deposit",
       "value": 40,
       "unit": "deposits",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
@@ -232,7 +232,7 @@
       "tracks": ["NEAR Intents"]
     },
     "bridge_out_confidential": {
-      "text": "Confidentiality of that bridge's 1Click swap, as 1Click's status reports the quote",
+      "text": "Confidentiality of that transfer's 1Click swap, as 1Click's status reports the quote",
       "value": "advanced",
       "unit": "confidentiality",
       "file": "evidence/chain/bridge-out/3-forward.json",
@@ -260,7 +260,7 @@
       }
     },
     "bridge_out_payout": {
-      "text": "ZEC that bridge's payout transaction moved into Zcash's shielded pool (includes 0.00012 ZEC beyond what 1Click reports delivered)",
+      "text": "ZEC that transfer's payout transaction moved into Zcash's shielded pool (includes 0.00012 ZEC beyond what 1Click reports delivered)",
       "value": 1427297,
       "unit": "zatoshis (0.01427297 ZEC)",
       "file": "evidence/chain/bridge-out/5-zcash.json",
@@ -579,12 +579,12 @@
       "command": "node tests/deploy/live.mjs"
     },
     "chain": {
-      "result": "FAIL",
-      "passed": 0,
+      "result": "PASS",
+      "passed": 1,
       "total": 1,
-      "file": "evidence/runs/2026-12-23T08-40-53-319Z-chain-fork-FAIL.json",
+      "file": "evidence/runs/2026-12-24T00-55-52-277Z-chain-fork-PASS.json",
       "command": "node tests/chain/fork-deposit-ragequit.cjs",
-      "why": "Stopped before the deposit on Dec 23 because 1Click quoted no pair at the time. Not rerun since 1Click recovered: this environment has no anvil to fork BNB Chain. The mainnet deposit itself is VERIFIED (pool_deposit)."
+      "why": "Simulated on a local fork of BNB Chain mainnet (anvil), driving the live site with a fresh fork-only key: keystore registration, a 0.02 BNB deposit into Privacy Pools v2 and a ragequit back to the wallet all succeeded. Two runs before it that night failed and are kept: one looked for the button's old label, the other could not see its own deposit because the ASP snapshot was newer than the fork. The test now pins the snapshot to the fork block. The mainnet deposit itself is VERIFIED (pool_deposit)."
     },
     "baseline": {
       "result": "PASS",

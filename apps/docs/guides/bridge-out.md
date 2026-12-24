@@ -12,10 +12,10 @@ A few minutes of your time, then usually **3 to 6 days** of waiting while the po
 - A shielded Zcash unified address (`u1…`). NoirWallet fills it in when connected.
 - A [backup of your vault](/guides/recovery#back-up-your-vault) is strongly recommended.
 
-## Start the bridge
+## Start the transfer
 
 <ol class="steps">
-<li><strong>Open the Bridge page</strong> and make sure the direction reads <em>From BNB Chain, To Zcash</em>. The arrow button between the panels flips it.</li>
+<li><strong>Open the Keep page</strong> and make sure the direction reads <em>From BNB Chain, To Zcash</em>. The arrow button between the panels flips it.</li>
 <li><strong>Connect and unlock.</strong> The main button walks you through whatever is missing: connect your BNB wallet, switch to BNB Chain, then unlock with two free signatures.</li>
 <li><strong>Enter an amount</strong> of at least 0.02 BNB, in steps of 0.01 BNB (whole dollars for USDT): an odd amount would pair your deposit with its withdrawal. <em>Max</em> fills in your balance minus the gas reserve, rounded down. The ZEC panel shows the estimated payout.</li>
 <li><strong>Set the recipient.</strong> With NoirWallet connected, its shielded address is used. Otherwise paste a <code>u1…</code> address. Transparent <code>t1…</code> addresses are refused.</li>
@@ -52,7 +52,7 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 
 By default the payout waits for the [anonymity wait](/privacy/anonymity-wait): 5 later deposits and 24 hours. On a quiet pool that can take days.
 
-Set **Privacy** to **Fast** on the Bridge card to send the payout as soon as the ASP approves the deposit. A transfer that's already waiting can switch with **Go once the ASP approves**. Either way:
+Set **Privacy** to **Fast** on the Keep card to send the payout as soon as the ASP approves the deposit. A transfer that's already waiting can switch with **Go once the ASP approves**. Either way:
 
 - The withdrawal hides among fewer deposits, so it is easier to pair with yours.
 - The [privacy receipt](/privacy/receipt) says the crowd was small.
@@ -60,7 +60,7 @@ Set **Privacy** to **Fast** on the Bridge card to send the payout as soon as the
 
 ## Split the payout
 
-Press **Split** on the Bridge card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
+Press **Split** on the Keep card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
 
 - **Random sizes.** Each part is a random share of the note, at least 0.005 BNB. No single withdrawal matches your deposit's amount.
 - **Random times.** The first part leaves when the wait ends, after the usual random wait. Each later part leaves 30 minutes to 4 hours after the one before.
@@ -76,7 +76,7 @@ The amount a smaller deposit can be split into is capped so every part stays abo
 
 ## Pay in USDT
 
-**Pay with → USDT** on the Bridge card sends USDT instead of BNB. The minimum is 11 USDT.
+**Pay with → USDT** on the Keep card sends USDT instead of BNB. The minimum is 11 USDT.
 
 - **It goes in as ppUSDT.** Privacy Pools takes USDT through its ppUSDT router: the USDT is lent on Aave and your note holds pool shares. Your wallet asks for a USDT approval first, then the deposit. Underpass checks that both go to the pinned USDT and router contracts.
 - **It hides among more deposits.** ppUSDT is the busiest asset in the BNB Chain pool, so the wait usually ends sooner than for BNB.
@@ -97,7 +97,7 @@ While the deposit waits for ASP review or for the crowd, **Don't want to bridge 
 
 A withdrawal to another wallet refuses contracts, the pool's own addresses and your one-time addresses. Before 24 hours and 5 later deposits have passed, it asks you to confirm, because a small crowd makes the deposit and the withdrawal easier to pair. Nothing goes to 1Click: the transfer ends at **Withdrawn**, and its [privacy receipt](/privacy/receipt) records how many deposits it hid among.
 
-Sending to the wallet you bridged from through **Another wallet** links them as well, just less obviously. Use a fresh address if you want the two kept apart.
+Sending to the wallet you sent from through **Another wallet** links them as well, just less obviously. Use a fresh address if you want the two kept apart.
 
 ## The rate floor
 

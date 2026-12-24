@@ -4,7 +4,7 @@
 
 ## The goal
 
-**Nobody can tell which BNB wallet funds which Zcash wallet.** Underpass does not try to hide that you used a bridge.
+**Nobody can tell which BNB wallet funds which Zcash wallet.** Underpass does not try to hide that you used a transfer.
 
 ## Hidden and public
 

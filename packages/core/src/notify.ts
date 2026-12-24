@@ -236,7 +236,7 @@ export function notificationFor(statuses: readonly WatchStatus[]): NotificationT
     if (first.watch.inReview) {
       return {
         tag: "underpass-ready",
-        title: "Your bridge may be ready",
+        title: "Your transfer may be ready",
         body: "The privacy wait is over. Open Underpass to check the ASP has approved it." + more,
         url: `/app/keep?dir=out&t=${encodeURIComponent(first.watch.id)}`,
         urgent: true,

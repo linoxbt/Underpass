@@ -256,7 +256,7 @@ export function renderUnverified(claims) {
   return [LIMITS_START, ...items, LIMITS_END].join("\n");
 }
 
-// The first screen: the bridge, what it delivered, the baseline, and the limit on its crowd.
+// The first screen: the transfer, what it delivered, the baseline, and the limit on its crowd.
 const HEADLINE = [
   [
     "group_paid",

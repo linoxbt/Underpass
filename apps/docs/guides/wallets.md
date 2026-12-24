@@ -29,10 +29,10 @@ The first time you deposit, Privacy Pools needs your account registered in its k
 
 Underpass connects to NoirWallet in two ways:
 
-- **Browser extension.** Choose **Connect NoirWallet** in the header or on the Bridge page.
+- **Browser extension.** Choose **Connect NoirWallet** in the header or on the Keep page.
 - **Phone app over WalletConnect.** On mainnet, the connect dialog also offers a QR code you scan with the NoirWallet app.
 
-Once connected, the header shows your shielded address. The Bridge card shows your shielded balance and uses your address as the default recipient.
+Once connected, the header shows your shielded address. The Keep card shows your shielded balance and uses your address as the default recipient.
 
 ### It stays connected
 
@@ -44,7 +44,7 @@ If NoirWallet was locked when the page loaded, the silent reconnect fails and Un
 
 ### Shielded addresses only
 
-Bridge-out payouts go only to shielded receivers.
+Keep in Zcash payouts go only to shielded receivers.
 
 - A **unified address** (`u1…`) can carry a transparent receiver next to its shielded ones. Underpass removes the transparent receiver before quoting. Your wallet still owns the Sapling and Orchard receivers that remain, so it still sees the ZEC.
 - A **transparent address** (`t1…`) is refused. Paying it would publish the amount and the recipient.

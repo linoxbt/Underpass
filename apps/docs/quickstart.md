@@ -1,6 +1,6 @@
 # Quickstart
 
-<p class="lead">Bridge BNB to shielded ZEC in a few minutes of clicks. The bridge itself then runs for a few days while your deposit gains an anonymity set.</p>
+<p class="lead">Keep BNB in shielded Zcash in a few minutes of clicks. The transfer itself then runs for a few days while your deposit gains an anonymity set.</p>
 
 ## Before you start
 
@@ -44,5 +44,5 @@ Your keys never leave your browser, so the last step runs only while an Underpas
 ## Next steps
 
 - [Back up your vault](/guides/recovery#back-up-your-vault) so a cleared browser can't strand funds.
-- [Track your transfer](/guides/tracking) from the Bridge page or Activity.
-- Going the other way? See [Bridge shielded ZEC to BNB](/guides/bridge-in).
+- [Track your transfer](/guides/tracking) from the Keep page or Activity.
+- Going the other way? See [Bring back shielded ZEC to BNB](/guides/bridge-in).

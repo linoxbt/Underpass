@@ -27,7 +27,7 @@ ASP review and the anonymity wait run at the same time. The wait's 24 hours coun
 | In the pool                   | Until you exit                        | You                  |
 | Withdraw                      | 1 to 2 minutes, once the wait is over | 0xbow's relayer      |
 
-A bridge-in quote on Dec 18, 2026 estimated about 7.6 minutes from payment to BNB on the one-time address.
+A Bring back quote on Dec 18, 2026 estimated about 7.6 minutes from payment to BNB on the one-time address.
 
 ## How often Underpass checks
 

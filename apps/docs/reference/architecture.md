@@ -6,7 +6,7 @@
 
 | Part    | Where           | What it does                                                                                                                                                                                                       |
 | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Web app | `apps/web`      | Next.js static export. Wallets, the bridge, activity, the pool and private exits.                                                                                                                                  |
+| Web app | `apps/web`      | Next.js static export. Wallets, the transfer, activity, the pool and private exits.                                                                                                                                |
 | Core    | `packages/core` | Network settings, the transfer state machine, the anonymity wait, 1Click quote bodies. No browser code.                                                                                                            |
 | Push    | `apps/push`     | Netlify Functions: the 1Click relay (`/api/1click`, adds the partner key), the LI.FI quote relay (`/api/lifi`), pool stats (`/api/pool/stats`), and ready notifications (key, subscribe, a tick every 15 minutes). |
 | Live    | `packages/live` | Live checks against BNB Chain, Privacy Pools, NEAR Intents and Zcash.                                                                                                                                              |
@@ -14,7 +14,7 @@
 
 ## How a transfer runs
 
-1. You start a transfer on the Bridge page. Underpass writes it to your vault as a **draft** before anything is signed.
+1. You start a transfer on the Keep page. Underpass writes it to your vault as a **draft** before anything is signed.
 2. A runner in the page picks up every unfinished transfer. For each one it calls the step for the transfer's current stage.
 3. A step does one thing: send a transaction, read a status, ask for a quote. It returns the new state, how long to wait, and a line of status text.
 4. The new state is saved to the vault before the next step runs.

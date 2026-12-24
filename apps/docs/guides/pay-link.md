@@ -9,7 +9,7 @@ A freelancer whose client holds ZEC. The client pays from their shielded balance
 ## Make a link
 
 <ol class="steps">
-<li>On the Bridge page, choose the arrow button so it reads <em>From Zcash, To BNB Chain</em>.</li>
+<li>On the Keep page, choose the arrow button so it reads <em>From Zcash, To BNB Chain</em>.</li>
 <li>Turn on <strong>Invoice</strong>.</li>
 <li>Connect your BNB wallet and unlock. It signs free messages and sends nothing.</li>
 <li>Enter the BNB you want to receive, at least 0.02. Optionally name a BNB address it delivers itself to once the anonymity wait ends.</li>

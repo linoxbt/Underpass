@@ -1,0 +1,69 @@
+{
+  "run": "tests/chain/fork-deposit-ragequit.cjs",
+  "at": "2026-12-24T00:55:52.277Z",
+  "site": "https://underpass.linoxbt.tech",
+  "chainId": 56,
+  "fork": true,
+  "wallet": "0xB6E1F019F560CAb0C28D87123dA92a5aaA3AAD4e",
+  "forkBlock": 141124339,
+  "before": {
+    "walletBnb": "1"
+  },
+  "after": {
+    "walletBnb": "0.99855434"
+  },
+  "txs": [
+    {
+      "hash": "0x249287b958be2e8b0cf8609cd82633184c492b03b56154993aa506d0d5b9d851",
+      "status": "success",
+      "to": "0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+      "gasUsed": "288607"
+    },
+    {
+      "hash": "0x16092d93fc598e33f74af2aa8aa2d0289763e529a477dd65422f1707ba1e58a8",
+      "status": "success",
+      "to": "0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+      "gasUsed": "50693"
+    },
+    {
+      "hash": "0x042d627ae472d30b8e9973a384589ca10de19c9baa08ac1eda8735d96f3fbfe1",
+      "status": "success",
+      "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+      "gasUsed": "562877"
+    },
+    {
+      "hash": "0xcdde1535918f488d53f7abc9ff72913be2505708649574eace72d8e7b4ac5353",
+      "status": "success",
+      "to": "0x0eb42804bf897662af851370eaeadcdbec1b97ed",
+      "gasUsed": "543483"
+    }
+  ],
+  "result": "PASS",
+  "why": "Deposit and ragequit both succeeded; the wallet got its 0.02 BNB back less gas.",
+  "log": [
+    "00:55:52 test wallet 0xB6E1F019F560CAb0C28D87123dA92a5aaA3AAD4e BNB 1",
+    "00:55:56 loaded; button: Unlock",
+    "00:55:56 connected; button: Unlock",
+    "00:55:57 wallet: personal_sign",
+    "00:55:57 wallet: personal_sign",
+    "00:55:57 wallet: signTypedData PoolAccount",
+    "00:55:57 wallet: signTypedData PoolAccount",
+    "00:55:58 unlocked; button: Enter a Zcash address",
+    "00:56:00 form ready: Keep in Zcash | Relayer fee 0.10% Privacy Full Fast Pays out after 5 more deposits + 24 h + random 1–12 h Ready in ~5 days Swap ~3 min",
+    "00:56:00 bridge clicked; proving and depositing…",
+    "00:56:02 wallet: sent tx 0x249287b958be2e8b0cf8609cd82633184c492b03b56154993aa506d0d5b9d851 to 0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71 value 0",
+    "00:56:02 wallet: sent tx 0x16092d93fc598e33f74af2aa8aa2d0289763e529a477dd65422f1707ba1e58a8 to 0x6E463391c79b7e1A88eF26E0B023f9A6C9938a71 value 0",
+    "00:56:10 wallet: sent tx 0x042d627ae472d30b8e9973a384589ca10de19c9baa08ac1eda8735d96f3fbfe1 to 0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3 value 0.02",
+    "00:56:12 after deposit: 0.02 BNB → ZEC WAITING FOR THE POOL CHECK ✓ Depositing into the pool 2 Waiting for the pool check Often hours; can take up to 7 days. just now 3 Waiting for more deposits 4 Getting a swap quote 5 Relayer withdrawing 6 Swapping through NEAR Intents 7 Delivered Go once the ASP approves → Don't want to bridge anymore? Withdraw your BNB ON-CHAIN PROOF SHOW Details → New transfer Saved. Runs while Underpass is open. Notify me when it’s ready Activity All → 0.02 BNB → ZEC WAITING FOR THE POOL CHECK 10s ago",
+    "00:56:12 proof links on card: (none)",
+    "00:56:14 stop panel: ",
+    "00:56:15 confirm button: Withdraw BNB",
+    "00:56:15 ragequit attempt 1 at +0s",
+    "00:56:24 wallet: sent tx 0xcdde1535918f488d53f7abc9ff72913be2505708649574eace72d8e7b4ac5353 to 0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed value 0",
+    "00:56:25 after ragequit: 0.02 BNB → ZEC EXITED THE POOL ✓ Depositing into the pool ✓ Waiting for the pool check ✓ Exiting the pool ✓ Exited the pool ON-CHAIN PROOF SHOW Details → New transfer Activity All → 0.02 BNB → ZEC EXITED THE POOL 25s ago",
+    "00:56:25 tx 0x249287b958be2e8b0cf8609cd82633184c492b03b56154993aa506d0d5b9d851 success to 0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+    "00:56:25 tx 0x16092d93fc598e33f74af2aa8aa2d0289763e529a477dd65422f1707ba1e58a8 success to 0x6e463391c79b7e1a88ef26e0b023f9a6c9938a71",
+    "00:56:25 tx 0x042d627ae472d30b8e9973a384589ca10de19c9baa08ac1eda8735d96f3fbfe1 success to 0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+    "00:56:25 tx 0xcdde1535918f488d53f7abc9ff72913be2505708649574eace72d8e7b4ac5353 success to 0x0eb42804bf897662af851370eaeadcdbec1b97ed"
+  ]
+}

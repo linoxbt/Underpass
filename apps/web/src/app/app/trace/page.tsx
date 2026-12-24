@@ -3,6 +3,8 @@
 import { PoolSection } from "@/components/app/sections/pool";
 import { PrivacySection } from "@/components/app/sections/privacy";
 import { StatusSection } from "@/components/app/sections/status";
+import { TimingSection } from "@/components/app/sections/timing";
+import { Replay } from "@/components/app/replay";
 import { useCallback, useEffect, useState } from "react";
 import { TrailList } from "@/components/app/trail";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
@@ -323,6 +325,9 @@ export default function TracePage() {
 
       {error !== null && <ErrorNotice error={error} onRetry={() => void go(wallet, zcashTx)} />}
       {trace && <Result t={trace} wallet={wallet} zcashTx={zcashTx} />}
+
+      <Replay />
+      <TimingSection />
 
       <TrailList />
 

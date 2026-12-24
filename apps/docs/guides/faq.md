@@ -6,9 +6,9 @@
 
 No. Keys are made and kept in your browser, encrypted with your wallet's signature, and every transaction is signed in your browser or wallet. No Underpass server holds funds or keys. Underpass does run a few small functions: a relay for 1Click quotes and status checks (it adds the partner key), a USDT exit quote relay, pool statistics, and optional notifications. The relays see your IP address and the addresses they forward.
 
-### Is it a bridge?
+### Is it a transfer?
 
-It moves money between BNB Chain and shielded Zcash, but the point is what it hides: which BNB wallet funds which Zcash wallet, and which Zcash savings pay which BNB Chain address. It does not hide that a bridge happened, or the amounts on BNB Chain. See the [privacy model](/privacy/model).
+It moves money between BNB Chain and shielded Zcash, but the point is what it hides: which BNB wallet funds which Zcash wallet, and which Zcash savings pay which BNB Chain address. It does not hide that a transfer happened, or the amounts on BNB Chain. See the [privacy model](/privacy/model).
 
 ### Does Underpass charge a fee?
 
@@ -24,7 +24,7 @@ No. Seven days is the longest it can take, not the usual time. Privacy Pools' do
 
 Not by Underpass or by you. 0xbow runs the ASP, and the pool contract only accepts a private withdrawal of an approved deposit. No setting or fee changes that.
 
-### Why does a bridge take days?
+### Why does a transfer take days?
 
 Because of the anonymity wait, not the ASP. Underpass waits for 24 hours and 5 later BNB deposits so your withdrawal can't be paired with your deposit by timing. With about one BNB deposit a day, that is usually 3 to 6 days. See [The anonymity wait](/privacy/anonymity-wait).
 
@@ -34,7 +34,7 @@ For a Bring back note, Withdraw lets you leave early, with a warning. A Keep in 
 
 ### Do I need to keep the tab open?
 
-No. Progress is saved, and with [ready notifications](/guides/notifications) on, Underpass tells you when the bridge is ready. Then open it, unlock and keep the tab open for a few minutes while it finishes.
+No. Progress is saved, and with [ready notifications](/guides/notifications) on, Underpass tells you when the transfer is ready. Then open it, unlock and keep the tab open for a few minutes while it finishes.
 
 ### Why can't it finish on its own?
 
