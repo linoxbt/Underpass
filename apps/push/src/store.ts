@@ -32,11 +32,12 @@ export type StoredSubscription = PushSubscriptionJSON & {
 };
 
 /**
- * A subscription its browser hasn't renewed in two weeks has nothing left to watch: the app
- * registers again every day while a transfer waits. Dropping it keeps the store from filling
- * with devices that left, which would refuse new ones.
+ * A subscription its browser hasn't renewed in 30 days is dropped. The app renews it, at most
+ * once a day, whenever it opens with a transfer still waiting, so only a device that left (or
+ * never came back to a wait that long) loses it. Without this the store fills with such
+ * devices and refuses new ones.
  */
-export const STALE_MS = 14 * 24 * 60 * 60 * 1000;
+export const STALE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function isStale(sub: StoredSubscription, now: number): boolean {
   return now - (sub.seenAt ?? sub.createdAt) > STALE_MS;

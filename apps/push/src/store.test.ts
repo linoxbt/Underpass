@@ -9,7 +9,7 @@ const sub = (createdAt: number, seenAt?: number): StoredSubscription => ({
 });
 
 describe("isStale", () => {
-  it("keeps a subscription its browser renewed recently, and drops one left two weeks", () => {
+  it("keeps a subscription its browser renewed recently, and drops one left 30 days", () => {
     const now = 100 * STALE_MS;
     expect(isStale(sub(now - STALE_MS + 1), now)).toBe(false);
     expect(isStale(sub(now - STALE_MS - 1), now)).toBe(true);
