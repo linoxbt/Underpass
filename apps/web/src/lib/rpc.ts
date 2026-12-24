@@ -63,8 +63,39 @@ export const walletTransport = transportFor(
 );
 
 /**
- * The user's own pool account: see `poolAccountRpcUrl`. Its reads carry only the wallet, so
- * the wallet RPC is a safe fallback. Without a configured wallet RPC that can serve event
- * queries, the read provider sees this account too; Settings says so and the docs explain it.
+ * Requests that say nothing about who is asking. The SDK's event queries name only the pool
+ * contract and a block range, the same windows for every user, so they can go to the read
+ * RPC, the only free BNB provider that serves them.
  */
-export const poolAccountTransport = transportFor([poolAccountRpcUrl, walletRpcUrl]);
+const ANONYMOUS_METHODS: ReadonlySet<string> = new Set([
+  "eth_getLogs",
+  "eth_blockNumber",
+  "eth_chainId",
+]);
+
+/**
+ * Sends `ANONYMOUS_METHODS` through `anonymous` and everything else through `account`. The
+ * account's own reads (contract calls "from" the wallet, its deposit receipts) then never reach
+ * the provider that also sees the one-time addresses.
+ */
+export function splitTransport(anonymous: Transport, account: Transport): Transport {
+  return (params) => {
+    const a = anonymous(params);
+    const b = account(params);
+    return {
+      ...b,
+      config: { ...b.config, key: "split", name: "Split by method" },
+      request: ((args: { method: string }) =>
+        (ANONYMOUS_METHODS.has(args.method) ? a : b).request(args as never)) as typeof b.request,
+    };
+  };
+}
+
+/**
+ * The user's own pool account. With a configured wallet RPC that serves event queries, all of
+ * it goes there. Otherwise its event queries go to the read RPC and every other read to the
+ * wallet's own providers, so the read provider never sees the wallet's address.
+ */
+export const poolAccountTransport = env.NEXT_PUBLIC_BSC_WALLET_RPC_URL
+  ? transportFor([poolAccountRpcUrl])
+  : splitTransport(readTransport, walletTransport);

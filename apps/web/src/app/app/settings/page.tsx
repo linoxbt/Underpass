@@ -51,12 +51,18 @@ export default function SettingsPage() {
           />
           <Row k="RPC, one-time addresses" v={new URL(bscRpcUrl).host} />
           <Row k="RPC, your wallet" v={new URL(walletRpcUrl).host} />
-          <Row k="RPC, your pool account" v={new URL(poolAccountRpcUrl).host} />
+          <Row
+            k="RPC, your pool account"
+            v={
+              poolAccountRpcUrl === bscRpcUrl
+                ? `${new URL(walletRpcUrl).host}; pool events from ${new URL(bscRpcUrl).host}`
+                : new URL(poolAccountRpcUrl).host
+            }
+          />
           {poolAccountRpcUrl === bscRpcUrl && (
             <p className="mt-3 text-xs text-faint">
-              Your pool account is read through the same provider as your one-time addresses,
-              because the wallet-side provider refuses the pool&apos;s event queries. That provider
-              could link them by IP address and timing.
+              The pool&apos;s event queries name only the pool, so they go to the one-time
+              addresses&apos; provider. It still sees your IP address asking for them.
             </p>
           )}
         </Card>
