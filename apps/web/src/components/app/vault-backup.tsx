@@ -143,8 +143,10 @@ export function VaultBackup() {
         className="w-full rounded-xl border border-line bg-transparent px-4 py-3 text-sm outline-none focus:border-line-strong"
       />
       <p className="text-xs text-faint">
-        Keep the backup private: with your wallet’s signature it opens your one-time keys. A
-        passphrase seals it a second time; without it, the file can’t be restored.
+        Keep the backup private: with your wallet’s signature it opens your one-time keys. Sign
+        “Unlock Underpass on this device.” only on this site, since any page that gets that
+        signature can open the file. A passphrase seals it a second time, so the signature alone
+        isn’t enough; without the passphrase, the file can’t be restored.
       </p>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>

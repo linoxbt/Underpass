@@ -24,6 +24,8 @@ ATTRIBUTION='Co-authored-by|Generated with|Claude|Anthropic|🤖'
 ATTRIBUTION_MSG='co-authored-by|generated with|claude|anthropic|🤖'
 # Private keys, API tokens, JWTs (the 1Click key is one) and the owner's Zcash addresses.
 SECRETS='-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}|PRIVATE_KEY *= *0x[0-9a-fA-F]{64}|u1pgchqq|u1zj0jg|u1949zf|u1dze8vv|[Pp]rivate key: *(0x)?[0-9a-fA-F]{64}|[Ss]eed phrase: *[a-z]+ [a-z]+|"(key|privateKey|private_key|secret|mnemonic)" *: *"(0x)?[0-9a-fA-F]{64}"|"mnemonic" *: *"[a-z]+ [a-z]+'
+# Zcash spending and viewing keys, WIF private keys, and keys or seed phrases set in code.
+SECRETS="$SECRETS"'|secret-extended-key-main1[0-9a-z]{20,}|zxviews1[0-9a-z]{20,}|uview1[0-9a-z]{20,}|uivk1[0-9a-z]{20,}|\b[KL][1-9A-HJ-NP-Za-km-z]{51}\b'"|(privateKey|private_key|secretKey)['\"]? *[:=] *['\"]0x[0-9a-fA-F]{64}|(mnemonic|seedPhrase|seed_phrase|seedWords)['\"]? *[:=] *['\"][a-z]+( [a-z]+){11,}"
 # Wallet, key and seed files never enter git, whatever they hold.
 KEY_FILES='(^|/)(wallet\.json|recipient2?\.txt|.*[-_.](key|keys|seed|mnemonic)\.(txt|json)|.*test-wallets.*|.*\.keystore)$'
 # Prose only (Markdown, code spans removed): "gate" is a process word, and short labels
@@ -52,6 +54,12 @@ check_files() {
     if [[ "$name" =~ $KEY_FILES ]]; then fail "$name: wallet, key and seed files stay out of git"; fi
     if grep -n -I -E -- "$SECRETS" "$f" >/dev/null 2>&1; then
       fail "$name:$(grep -n -I -E -- "$SECRETS" "$f" | head -1 | cut -d: -f1): looks like a secret or a private address"
+    fi
+    # Binary files (screenshots, video, PDFs) can carry text in their metadata.
+    if ! grep -q -I '' "$f" 2>/dev/null && [[ -s "$f" ]] && command -v strings >/dev/null; then
+      if strings -n 8 "$f" | grep -q -E -- "$SECRETS"; then
+        fail "$name: a binary file holds text that looks like a secret or a private address"
+      fi
     fi
     if grep -n -I -E -- "$ATTRIBUTION" "$f" >/dev/null 2>&1; then
       fail "$name:$(grep -n -I -E -- "$ATTRIBUTION" "$f" | head -1 | cut -d: -f1): attribution text"
@@ -112,6 +120,12 @@ case "${1:-all}" in
     bad=$(git log --format='%h %ae %ce' | awk -v e="$EMAIL" '$2 != e || ($3 != e && $3 != "noreply@github.com")' | head -1)
     [[ -z "$bad" ]] || fail "commit $bad is not the owner's"
     if git log --format=%B | grep -i -E -- "$ATTRIBUTION_MSG" >/dev/null; then fail "a commit message has attribution text"; fi
+    # A secret removed from the tree stays in history: check every line ever added. This file
+    # names the patterns, so it is left out.
+    hit=$(git log -p --format='commit %h' -- . ':(exclude)scripts/check-repo.sh' |
+      awk '/^commit /{c=$2} /^\+[^+]/{print c": "$0}' | grep -m1 -E -- "$SECRETS" | cut -c1-80 || true)
+    [[ -z "$hit" ]] || fail "history: ${hit%%:*} added a line that looks like a secret or a private address"
+    if grep -q -E -- "$SECRETS" < <(git log --format=%B); then fail "a commit message holds a secret or a private address"; fi
     echo "check-repo: ${#tracked[@]} files and $(git rev-list --count HEAD) commits clean"
     ;;
   install)
