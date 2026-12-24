@@ -93,7 +93,7 @@ export const TRAIL: TrailRun[] = [
         ],
         sees: ["The ZEC arriving on NEAR through the Zcash connector, and its amount."],
         hidden: ["Who sent it on Zcash: the deposit came out of the shielded pool."],
-        signer: "intents.near",
+        signer: "omni-relayer.bridge.near",
       },
       {
         n: 4,
@@ -245,7 +245,7 @@ export const TRAIL: TrailRun[] = [
         ],
         sees: ["The ZEC arriving on NEAR through the Zcash connector, and its amount."],
         hidden: ["Who sent it on Zcash: the deposit came out of the shielded pool."],
-        signer: "intents.near",
+        signer: "omni-relayer.bridge.near",
       },
       {
         n: 11,

@@ -28,6 +28,7 @@ async function rpc(url: string, method: string, params: unknown) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    signal: AbortSignal.timeout(20_000),
   });
   const j = (await r.json()) as { result?: unknown; error?: { message?: string } };
   if (j.error || j.result == null) throw new Error(j.error?.message ?? "not found");
@@ -86,13 +87,13 @@ async function checkZec(hash: string): Promise<Check> {
   };
 }
 
-async function checkNear(hash: string): Promise<Check> {
+async function checkNear(hash: string, signer = "intents.near"): Promise<Check> {
   let last: unknown;
   for (const url of NEAR) {
     try {
       const r = await rpc(url, "tx", {
         tx_hash: hash,
-        sender_account_id: "intents.near",
+        sender_account_id: signer,
         wait_until: "NONE",
       });
       const tx = r.transaction as {
@@ -125,7 +126,12 @@ export function TxCheck({ tx }: { tx: TrailTx }) {
   const [check, setCheck] = useState<Check>({ state: "loading" });
   useEffect(() => {
     let live = true;
-    const run = tx.chain === "bnb" ? checkBnb : tx.chain === "zec" ? checkZec : checkNear;
+    const run =
+      tx.chain === "bnb"
+        ? checkBnb
+        : tx.chain === "zec"
+          ? checkZec
+          : (h: string) => checkNear(h, tx.signer);
     run(tx.hash)
       .then((c) => live && setCheck(c))
       .catch(
