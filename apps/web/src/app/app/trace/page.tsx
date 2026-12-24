@@ -1,6 +1,7 @@
 "use client";
 
 import { PoolSection } from "@/components/app/sections/pool";
+import { useKeepHashInView } from "@/lib/keep-hash";
 import { PrivacySection } from "@/components/app/sections/privacy";
 import { StatusSection } from "@/components/app/sections/status";
 import { TimingSection } from "@/components/app/sections/timing";
@@ -262,6 +263,7 @@ async function runTrace(wallet: string, zcashTx: string): Promise<Trace> {
 }
 
 export default function TracePage() {
+  useKeepHashInView();
   const [wallet, setWallet] = useState(EXAMPLE.wallet);
   const [zcashTx, setZcashTx] = useState(EXAMPLE.zcashTx);
   const [trace, setTrace] = useState<Trace | null>(null);
