@@ -204,7 +204,7 @@ export default function Landing() {
         <Reveal>
           <Fan />
         </Reveal>
-        <div className="mt-16 grid gap-8 sm:grid-cols-3">
+        <ul className="mt-16 grid gap-8 sm:grid-cols-3">
           <Point icon={<IconChain />} title="BNB Chain">
             A deposit into a shared pool, then a relayer&apos;s withdrawal to a fresh address.
           </Point>
@@ -214,7 +214,7 @@ export default function Landing() {
           <Point icon={<IconShield />} title="Zcash">
             A payout into a shielded address. The recipient isn&apos;t public.
           </Point>
-        </div>
+        </ul>
       </Section>
 
       {/* built on */}
@@ -699,7 +699,7 @@ function Footer() {
           </div>
         ))}
       </div>
-      <div className="mx-auto max-w-5xl px-5 pb-10 text-xs text-white/40">
+      <div className="mx-auto max-w-5xl px-5 pb-10 text-xs text-white/60">
         Built for the BNB Chain privacy hackathon · MIT · no custody, no accounts, no tracking
       </div>
     </footer>
