@@ -2,7 +2,7 @@ import { ANONYMITY_GATE_DEFAULTS as WAIT, RELEASE_DELAY } from "@underpass/core"
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HeroReceipt, LandingMenu, type ReceiptStep } from "@/components/landing/hero-receipt";
-import { Reveal } from "@/components/landing/motion";
+import { Reveal, StickyHeader } from "@/components/landing/motion";
 import { RelayerFee, RelayerFeeSentence } from "@/components/landing/pool-stats";
 import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
@@ -182,16 +182,25 @@ export default function Landing() {
       <main>
         {/* hero */}
         <section className="mx-auto grid max-w-[90rem] items-center gap-10 px-5 pt-6 pb-16 sm:px-8 grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100svh-5.5rem)] lg:grid-cols-[1.08fr_0.92fr] lg:pb-20">
-          <div className="animate-reveal">
-            <h1 className="lp-h text-[clamp(2.5rem,10.6vw,4.8rem)] lg:text-[clamp(3.1rem,7vw,7.4rem)]">
-              <span className="block">Earn it where everyone looks.</span>
-              <span className="block">Keep it where no one can.</span>
-              <span className="block">Spend it without a trail.</span>
+          <div>
+            <h1 className="lp-h text-[clamp(3.6rem,15vw,6rem)] lg:text-[clamp(5rem,8.4vw,9rem)]">
+              <span className="lp-line">
+                <span style={{ ["--i" as string]: 0 }}>Keep it where</span>
+              </span>
+              <span className="lp-line">
+                <span style={{ ["--i" as string]: 1 }}>no one can.</span>
+              </span>
             </h1>
-            <p className="mt-7 max-w-xl text-[1.2rem] leading-snug font-medium sm:text-[1.4rem]">
+            <p
+              className="lp-in mt-7 max-w-md text-[1.15rem] leading-snug text-dim sm:text-[1.3rem]"
+              style={{ ["--i" as string]: 3 }}
+            >
               Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div
+              className="lp-in mt-9 flex flex-wrap items-center gap-3"
+              style={{ ["--i" as string]: 4 }}
+            >
               <Link prefetch={false} href="/app/keep" className="lp-pill">
                 Launch app
               </Link>
@@ -199,19 +208,8 @@ export default function Landing() {
                 Trace it yourself
               </Link>
             </div>
-            <p className="mt-6 max-w-lg text-[0.9rem] leading-relaxed text-dim">
-              On mainnet,{" "}
-              <a href={RECEIPT.depositUrl} className="lp-link" target="_blank" rel="noreferrer">
-                {RECEIPT.depositBnb} BNB went in
-              </a>{" "}
-              on {RECEIPT.depositDay} and came out as{" "}
-              <a href={RECEIPT.payoutUrl} className="lp-link" target="_blank" rel="noreferrer">
-                shielded ZEC
-              </a>{" "}
-              on {RECEIPT.payoutDay}. None of the {between} addresses in between is that wallet.
-            </p>
           </div>
-          <div className="animate-reveal [animation-delay:150ms]">
+          <div>
             <HeroReceipt
               from={RECEIPT.wallet}
               amount={`${RECEIPT.depositBnb} BNB`}
@@ -228,8 +226,8 @@ export default function Landing() {
         <section id="what" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 py-24 sm:px-8">
           <Reveal>
             <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">Earn. Keep. Spend.</h2>
-            <p className="mt-5 max-w-2xl text-[1.15rem] leading-snug">
-              Each step below happened on mainnet. Open any of them and check it yourself.
+            <p className="mt-5 max-w-3xl text-[1.15rem] leading-snug text-balance">
+              Earn it where everyone looks. Keep it where no one can. Spend it without a trail.
             </p>
           </Reveal>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -482,12 +480,12 @@ export default function Landing() {
             </Reveal>
             <Reveal delay={120} className="space-y-3">
               {FAQ.map(([q, a]) => (
-                <details key={q} className="group rounded-[1.25rem] bg-raised px-6 py-5">
+                <details key={q} className="lp-faq group rounded-[1.25rem] bg-raised px-6 py-5">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-[1.1rem] font-medium">
                     {q}
                     <span
                       aria-hidden
-                      className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-lg text-white transition-transform group-open:rotate-45"
+                      className="lp-faq-mark grid size-9 shrink-0 place-items-center rounded-full bg-ink text-lg text-white group-open:rotate-45 group-hover:bg-plum"
                     >
                       +
                     </span>
@@ -537,8 +535,8 @@ const MENU = [
 
 function Nav() {
   return (
-    <header className="sticky top-0 z-50 bg-paper/85 backdrop-blur-xl">
-      <nav className="mx-auto flex h-[5.5rem] max-w-[90rem] items-center justify-between gap-4 px-5 sm:px-8">
+    <StickyHeader>
+      <nav className="mx-auto flex h-[5.5rem] max-w-[90rem] items-center justify-between gap-4 px-5 transition-[height] duration-500 ease-[var(--ease-glide)] group-data-[scrolled]/head:h-[4.5rem] sm:px-8">
         <Link prefetch={false} href="/" aria-label="Underpass home">
           <Logo size={34} />
         </Link>
@@ -546,7 +544,7 @@ function Nav() {
           <Link
             prefetch={false}
             href="/app/trace"
-            className="hidden rounded-full px-4 py-3 text-[0.95rem] font-medium hover:bg-ink/5 md:inline-block"
+            className="hidden rounded-full px-4 py-3 text-[0.95rem] font-medium transition-colors duration-300 hover:bg-ink/5 md:inline-block"
           >
             Trace
           </Link>
@@ -583,7 +581,7 @@ function Nav() {
           </LandingMenu>
         </div>
       </nav>
-    </header>
+    </StickyHeader>
   );
 }
 
@@ -596,7 +594,7 @@ function Ticker() {
           target="_blank"
           rel="noreferrer"
           tabIndex={hidden ? -1 : undefined}
-          className="flex h-[5.25rem] items-center gap-4 rounded-full bg-raised py-3 pr-7 pl-3 transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          className="flex h-[5.25rem] items-center gap-4 rounded-full bg-raised py-3 pr-7 pl-3 transition-shadow duration-500 ease-[var(--ease-glide)] hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
         >
           <span className={`size-[3.25rem] shrink-0 rounded-full ${x.c}`} aria-hidden />
           <span>

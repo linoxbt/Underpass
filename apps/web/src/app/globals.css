@@ -57,8 +57,11 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --animate-reveal: reveal 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both;
-  --animate-marquee: marquee 60s linear infinite;
+  /* One curve for every motion: a quick start that settles slowly, never a bounce. */
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-reveal: reveal 1s var(--ease-glide) both;
+  --animate-page: page 0.6s var(--ease-glide) both;
+  --animate-marquee: marquee 80s linear infinite;
 
   @keyframes reveal {
     from {
@@ -68,6 +71,12 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+  @keyframes page {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
     }
   }
   @keyframes marquee {
@@ -80,6 +89,8 @@
 html {
   color-scheme: light;
   scroll-behavior: smooth;
+  /* Lets a closed FAQ answer grow to its own height rather than jump. */
+  interpolate-size: allow-keywords;
 }
 
 body {
@@ -87,6 +98,11 @@ body {
   color: var(--color-fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings:
+    "cv11" 1,
+    "ss03" 1;
 }
 
 ::selection {
@@ -125,10 +141,14 @@ body {
     font-weight: 500;
     font-size: 0.95rem;
     transition:
-      background-color 0.2s,
-      border-color 0.2s,
-      color 0.2s,
-      opacity 0.2s;
+      background-color 0.35s var(--ease-glide),
+      border-color 0.35s var(--ease-glide),
+      color 0.35s var(--ease-glide),
+      opacity 0.35s var(--ease-glide),
+      transform 0.35s var(--ease-glide);
+  }
+  .btn:not(:disabled):active {
+    transform: scale(0.97);
   }
   .btn:disabled {
     opacity: 0.4;
@@ -162,8 +182,8 @@ body {
     color: var(--color-fg);
     outline: none;
     transition:
-      border-color 0.2s,
-      box-shadow 0.2s;
+      border-color 0.3s var(--ease-glide),
+      box-shadow 0.3s var(--ease-glide);
   }
   .field::placeholder {
     color: var(--color-faint);
@@ -198,10 +218,10 @@ body {
 /* Sections arrive once as they scroll into view. */
 .reveal {
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateY(28px);
   transition:
-    opacity 0.8s cubic-bezier(0.2, 0.7, 0.1, 1),
-    transform 0.8s cubic-bezier(0.2, 0.7, 0.1, 1);
+    opacity 1.1s var(--ease-glide),
+    transform 1.1s var(--ease-glide);
 }
 .reveal.is-in {
   opacity: 1;
@@ -280,7 +300,14 @@ body {
   font-size: 1rem;
   font-weight: 500;
   color: #fff;
-  transition: background-color 0.2s;
+  transition:
+    background-color 0.35s var(--ease-glide),
+    color 0.35s var(--ease-glide),
+    transform 0.35s var(--ease-glide);
+}
+.lp-pill:active,
+.lp-pill-line:active {
+  transform: scale(0.97);
 }
 .lp-pill:hover {
   background: var(--color-plum);
@@ -296,8 +323,9 @@ body {
   font-size: 1rem;
   font-weight: 500;
   transition:
-    background-color 0.2s,
-    color 0.2s;
+    background-color 0.35s var(--ease-glide),
+    color 0.35s var(--ease-glide),
+    transform 0.35s var(--ease-glide);
 }
 .lp-pill-line:hover {
   background: var(--color-ink);
@@ -324,6 +352,7 @@ body {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   text-decoration-color: rgb(10 10 10 / 0.35);
+  transition: text-decoration-color 0.3s var(--ease-glide);
 }
 .lp-link:hover {
   text-decoration-color: currentColor;
@@ -336,6 +365,10 @@ body {
 .lp-marquee {
   animation: var(--animate-marquee);
 }
+/* The ticker fades out at both edges instead of being cut off. */
+.lp-marquee-wrap {
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
 .lp-marquee-wrap:hover .lp-marquee,
 .lp-marquee-wrap:focus-within .lp-marquee {
   animation-play-state: paused;
@@ -344,8 +377,137 @@ body {
 /* The hero receipt leans with the pointer, as a card in the hand would. */
 .lp-tilt {
   transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 0.25s ease-out;
   will-change: transform;
+}
+
+/*
+ * The landing's one entrance: the three sentences rise out of their lines one after another,
+ * then the job line, the buttons and the receipt follow, its steps one by one. Pure CSS, so it
+ * runs without JavaScript, and the reduced-motion rule above skips straight to the end.
+ */
+.lp-line {
+  display: block;
+  overflow: clip;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.lp-line > span {
+  display: block;
+  animation: lp-rise 1.2s var(--ease-glide) both;
+  animation-delay: calc(var(--i, 0) * 110ms + 60ms);
+}
+.lp-in {
+  animation: lp-fade 1.1s var(--ease-glide) both;
+  animation-delay: calc(var(--i, 0) * 110ms + 60ms);
+}
+.lp-card-in {
+  animation: lp-card 1.4s var(--ease-glide) both;
+  animation-delay: 280ms;
+}
+.lp-slab-in {
+  animation: lp-slab 1.4s var(--ease-glide) both;
+  animation-delay: 160ms;
+}
+@keyframes lp-rise {
+  from {
+    transform: translateY(108%);
+  }
+}
+@keyframes lp-fade {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes lp-card {
+  from {
+    opacity: 0;
+    transform: translateY(48px) scale(0.96);
+  }
+}
+@keyframes lp-slab {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+/* The FAQ answers open and close at their own height. */
+.lp-faq::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 0.5s var(--ease-glide),
+    content-visibility 0.5s allow-discrete;
+}
+.lp-faq[open]::details-content {
+  block-size: auto;
+}
+.lp-faq .lp-faq-mark {
+  transition:
+    transform 0.5s var(--ease-glide),
+    background-color 0.35s var(--ease-glide);
+}
+
+/* The landing menu slides in from the right over a softening backdrop, its links in turn. */
+.lp-sheet {
+  translate: 110% 0;
+  transition:
+    translate 0.7s var(--ease-glide),
+    overlay 0.7s allow-discrete,
+    display 0.7s allow-discrete;
+}
+.lp-sheet[open] {
+  translate: 0 0;
+}
+@starting-style {
+  .lp-sheet[open] {
+    translate: 110% 0;
+  }
+}
+.lp-sheet::backdrop {
+  background: rgb(10 10 10 / 0.4);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition:
+    opacity 0.5s var(--ease-glide),
+    overlay 0.7s allow-discrete,
+    display 0.7s allow-discrete;
+}
+.lp-sheet[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .lp-sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+.lp-sheet[open] li {
+  animation: lp-fade 0.8s var(--ease-glide) both;
+}
+.lp-sheet[open] li:nth-child(1) {
+  animation-delay: 120ms;
+}
+.lp-sheet[open] li:nth-child(2) {
+  animation-delay: 160ms;
+}
+.lp-sheet[open] li:nth-child(3) {
+  animation-delay: 200ms;
+}
+.lp-sheet[open] li:nth-child(4) {
+  animation-delay: 240ms;
+}
+.lp-sheet[open] li:nth-child(5) {
+  animation-delay: 280ms;
+}
+.lp-sheet[open] li:nth-child(6) {
+  animation-delay: 320ms;
+}
+.lp-sheet[open] li:nth-child(7) {
+  animation-delay: 360ms;
+}
+.lp-sheet[open] li:nth-child(n + 8) {
+  animation-delay: 400ms;
 }
 
 /*

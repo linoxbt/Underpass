@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useScrolled } from "@/components/landing/motion";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { NetworkBadge } from "@/components/network-badge";
 import { useZcashChooserOpen } from "@/lib/zcash";
@@ -28,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const menuButton = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const scrolled = useScrolled();
 
   // Focus goes back to the menu button when the drawer closes.
   useEffect(() => {
@@ -51,9 +53,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* While the drawer is open the page behind it is inert, so Tab stays inside the menu. */}
       <header
         inert={open || chooser}
-        className="sticky top-0 z-30 border-b border-line bg-base/85 backdrop-blur-xl"
+        className={`sticky top-0 z-30 transition-[background-color,box-shadow] duration-500 ease-[var(--ease-glide)] ${scrolled ? "bg-base/80 shadow-[0_1px_0_var(--color-line)] backdrop-blur-xl" : ""}`}
       >
-        <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center gap-3 px-4 sm:px-6">
+        <div
+          className={`mx-auto flex max-w-6xl items-center gap-3 px-4 transition-[height] duration-500 ease-[var(--ease-glide)] sm:px-6 ${scrolled ? "h-16" : "h-[4.5rem]"}`}
+        >
           <Link prefetch={false} href="/app/keep" className="flex items-center gap-2.5">
             <LogoMark size={34} />
             <Wordmark className="hidden sm:inline" />
@@ -68,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-controls="app-drawer"
               aria-expanded={open}
               onClick={() => setOpen(true)}
-              className="group grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-colors hover:bg-plum"
+              className="group grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-[background-color,transform] duration-300 ease-[var(--ease-glide)] hover:bg-plum active:scale-95"
             >
               <span className="flex w-[1.1rem] flex-col gap-[5px]">
                 <span className="h-[2px] w-full rounded bg-current" />
@@ -82,7 +86,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Drawer open={open} onClose={() => setOpen(false)} pathname={pathname} />
 
       <main inert={open || chooser} className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        {children}
+        {/* Each page fades up as it opens, so moving between pages reads as one motion. */}
+        <div key={pathname} className="animate-page">
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -113,11 +120,11 @@ function Drawer({
     >
       <div
         onClick={onClose}
-        className={`absolute inset-0 bg-void/40 backdrop-blur-sm transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 bg-void/40 backdrop-blur-sm transition-opacity duration-500 ease-[var(--ease-glide)] ${open ? "opacity-100" : "opacity-0"}`}
       />
       <nav
         aria-label="App"
-        className={`absolute inset-y-2 right-2 flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-[1.5rem] bg-ink text-white transition-transform duration-500 ease-[cubic-bezier(0.2,0.7,0.1,1)] ${
+        className={`absolute inset-y-2 right-2 flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-[1.5rem] bg-ink text-white transition-transform duration-700 ease-[var(--ease-glide)] ${
           open ? "translate-x-0" : "translate-x-[110%]"
         }`}
       >
@@ -153,7 +160,7 @@ function Drawer({
               <li
                 key={p.href}
                 style={{ transitionDelay: open ? `${String(80 + i * 35)}ms` : "0ms" }}
-                className={`transition-all duration-500 ${open ? "translate-x-0 opacity-100" : "-translate-x-3 opacity-0"}`}
+                className={`transition-[opacity,translate] duration-700 ease-[var(--ease-glide)] ${open ? "translate-x-0 opacity-100" : "translate-x-6 opacity-0"}`}
               >
                 <Link
                   prefetch={false}

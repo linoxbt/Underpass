@@ -31,29 +31,50 @@ export function HeroReceipt({
     const el = ref.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (!window.matchMedia("(pointer: fine)").matches) return;
+    // The card eases toward where the pointer points, so it drifts rather than snaps, and
+    // settles back flat when the pointer leaves the window.
     let frame = 0;
-    const onMove = (e: PointerEvent) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const r = el.getBoundingClientRect();
-        const x = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
-        const y = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
-        el.style.setProperty("--ry", `${(x * 10).toFixed(2)}deg`);
-        el.style.setProperty("--rx", `${(-y * 8).toFixed(2)}deg`);
-      });
+    let goal = { x: 0, y: 0 };
+    const now = { x: 0, y: 0 };
+    const step = () => {
+      now.x += (goal.x - now.x) * 0.08;
+      now.y += (goal.y - now.y) * 0.08;
+      el.style.setProperty("--ry", `${now.x.toFixed(3)}deg`);
+      el.style.setProperty("--rx", `${now.y.toFixed(3)}deg`);
+      frame =
+        Math.abs(goal.x - now.x) + Math.abs(goal.y - now.y) > 0.005
+          ? requestAnimationFrame(step)
+          : 0;
     };
-    window.addEventListener("pointermove", onMove);
+    const aim = (x: number, y: number) => {
+      goal = { x, y };
+      if (!frame) frame = requestAnimationFrame(step);
+    };
+    const onMove = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      aim(
+        ((e.clientX - (r.left + r.width / 2)) / window.innerWidth) * 10,
+        (-(e.clientY - (r.top + r.height / 2)) / window.innerHeight) * 8,
+      );
+    };
+    const onLeave = () => aim(0, 0);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
     };
   }, []);
 
   return (
     <div className="relative mx-auto w-full max-w-[36rem] pt-6 pb-10 lg:pt-0">
-      <div aria-hidden className="slab absolute inset-y-0 right-0 left-[8%] rounded-[1.25rem]" />
+      <div
+        aria-hidden
+        className="slab lp-slab-in absolute inset-y-0 right-0 left-[8%] rounded-[1.25rem]"
+      />
       <div ref={ref} className="lp-tilt relative ml-auto w-[88%] max-w-[27rem] sm:mr-[6%]">
-        <div className="rounded-[2.4rem] bg-ink p-5 text-white shadow-[0_50px_90px_-40px_rgb(61_6_95/0.9)] sm:p-6">
+        <div className="lp-card-in rounded-[2.4rem] bg-ink p-5 text-white shadow-[0_50px_90px_-40px_rgb(61_6_95/0.9)] sm:p-6">
           <div className="flex items-center justify-between">
             <span className="rounded-full border border-white/15 px-3.5 py-1.5 font-mono text-[0.78rem]">
               {from}
@@ -67,14 +88,14 @@ export function HeroReceipt({
           <p className="mt-1 font-mono text-[0.9rem] text-lime">→ {arrived}</p>
           <ol className="mt-6 divide-y divide-white/10 border-t border-white/10">
             {steps.map((s, i) => (
-              <li key={s.label}>
+              <li key={s.label} className="lp-in" style={{ ["--i" as string]: 5 + i }}>
                 <a
                   href={s.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex items-center gap-3 py-3"
+                  className="group flex items-center gap-3 py-3 transition-[padding] duration-500 ease-[var(--ease-glide)] hover:pl-1"
                 >
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 font-display text-[0.9rem] font-extrabold text-lilac group-hover:bg-lilac group-hover:text-ink">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 font-display text-[0.9rem] font-extrabold text-lilac transition-colors duration-300 group-hover:bg-lilac group-hover:text-ink">
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -104,7 +125,7 @@ export function LandingMenu({ children }: { children: ReactNode }) {
         aria-label="Open menu"
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
-        className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white transition-colors hover:bg-plum"
+        className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white transition-[background-color,transform] duration-300 ease-[var(--ease-glide)] hover:bg-plum active:scale-95"
       >
         <span className="flex w-5 flex-col gap-[5px]" aria-hidden>
           <span className="h-[2px] w-full rounded bg-current" />
@@ -119,7 +140,7 @@ export function LandingMenu({ children }: { children: ReactNode }) {
           if (e.target === e.currentTarget || (e.target as HTMLElement).closest("a"))
             dialog.current?.close();
         }}
-        className="lp-dark m-0 ml-auto h-[calc(100dvh-1rem)] max-h-none w-[min(30rem,calc(100vw-1rem))] translate-x-[-0.5rem] translate-y-2 rounded-[1.5rem] bg-ink p-0 text-white backdrop:bg-ink/40 backdrop:backdrop-blur-sm"
+        className="lp-dark lp-sheet m-2 ml-auto h-[calc(100dvh-1rem)] max-h-none w-[min(30rem,calc(100vw-1rem))] rounded-[1.5rem] bg-ink p-0 text-white"
       >
         <div className="flex h-full flex-col p-5">
           <div className="flex justify-end">
