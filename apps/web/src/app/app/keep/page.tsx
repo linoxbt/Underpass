@@ -29,7 +29,7 @@ import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
 import { NotifyToggle, useNotifyState } from "@/components/app/notify-toggle";
 import { TransferActions } from "@/components/app/transfer-actions";
-import { estimateBridgeIn, estimateBridgeOut } from "@/lib/estimate";
+import { estimateBridgeIn, estimateBridgeOut, USDT_ROUND_TRIP_BPS } from "@/lib/estimate";
 import { evidenceRows } from "@/lib/evidence";
 import { exitKnown } from "@/lib/flows/exit";
 import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
@@ -902,7 +902,7 @@ function Bridge() {
                   k="Relayer fee"
                   v={
                     usdtIn
-                      ? "~0.4% in ppUSDT"
+                      ? `~${(Number(USDT_ROUND_TRIP_BPS) / 100).toFixed(1)}% in ppUSDT`
                       : feeBps === null
                         ? "—"
                         : `${(feeBps / 100).toFixed(2)}%`

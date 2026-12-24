@@ -5,7 +5,7 @@ import { getQuote } from "./oneclick";
 import { relayerFeeBps } from "./relayer";
 
 /** Fallback relayer fee when its details can't be read (its published value on Dec 17: 10 bps). */
-const FALLBACK_RELAYER_FEE_BPS = 10;
+export const FALLBACK_RELAYER_FEE_BPS = 10;
 
 /**
  * Dry quotes for the forms. Every address in them is a throwaway, never the user's own, so
@@ -16,7 +16,7 @@ const FALLBACK_RELAYER_FEE_BPS = 10;
  * Paid in USDT, what reaches 1Click is the USDT back out of the ppUSDT share, less the
  * relayer's fee (about 0.25% on 20 USDT, Dec 2026) and the 0.1% unwrap floor: 0.4% in all.
  */
-const USDT_ROUND_TRIP_BPS = 40n;
+export const USDT_ROUND_TRIP_BPS = 40n;
 
 export async function estimateBridgeOut(amountWei: bigint, origin: "BNB" | "USDT" = "BNB") {
   const bps =

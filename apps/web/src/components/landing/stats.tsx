@@ -1,15 +1,21 @@
 "use client";
 
-import { usePoolStats } from "./pool-stats";
+import { ANONYMITY_GATE_DEFAULTS as WAIT } from "@underpass/core";
+import { usePoolStats, useRelayerFee } from "./pool-stats";
 
-/** The stats row under the hero: two live numbers from the ASP snapshot, two fixed facts. */
+/** The stats row under the hero: live pool counts from the ASP snapshot, the live relayer fee. */
 export function Stats() {
   const s = usePoolStats();
+  const fee = useRelayerFee();
   const items = [
     { v: s ? String(s.total) : "—", k: "Deposits in the BNB pool", live: true },
     { v: s ? String(s.month) : "—", k: "In the last 30 days", live: true },
-    { v: "5 + 24h", k: "Before a note can leave", live: false },
-    { v: "0.10%", k: "Relayer fee", live: false },
+    {
+      v: `${String(WAIT.minLaterDeposits)} + ${String(WAIT.minAgeSeconds / 3600)}h`,
+      k: "Before a note can leave",
+      live: false,
+    },
+    { v: fee, k: "Relayer fee", live: true },
   ];
   return (
     <dl className="grid grid-cols-2 gap-y-10 sm:grid-cols-4">
