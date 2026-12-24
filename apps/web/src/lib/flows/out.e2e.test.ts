@@ -267,6 +267,8 @@ vi.mock("../oneclick", () => {
       return Promise.resolve({
         depositAddress,
         amountOut,
+        // 1Click's guaranteed minimum at the 1% slippage Underpass asks for.
+        minAmountOut: (amountOut * 99n) / 100n,
         deadline: new Date(Date.now() + HOUR).toISOString(),
       });
     },

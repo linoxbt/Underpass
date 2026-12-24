@@ -1180,8 +1180,10 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
   // Nothing is withdrawn at a rate below the one the user agreed to. The quote waits for a
   // better rate or for the user to accept this one.
+  // Checked on 1Click's guaranteed minimum, not its quoted amount: the swap may settle anywhere
+  // down to that minimum.
   const floor = t.facts.minZecPerBnb ? BigInt(t.facts.minZecPerBnb) : 0n;
-  if (floor > 0n && q.amountOut < minOutAt(swapIn, floor)) {
+  if (floor > 0n && q.minAmountOut < minOutAt(swapIn, floor)) {
     throw new RateBelowFloor(q.amountOut, swapIn, minOutAt(swapIn, floor));
   }
 
@@ -1515,7 +1517,7 @@ async function requoteForward(
   // The same floor as the first quote: nothing is forwarded at a rate below the one the user
   // agreed to. The funds wait on the one-time address for a better rate or the user's OK.
   const floor = t.facts.minZecPerBnb ? BigInt(t.facts.minZecPerBnb) : 0n;
-  if (floor > 0n && q.amountOut < minOutAt(amountWei, floor)) {
+  if (floor > 0n && q.minAmountOut < minOutAt(amountWei, floor)) {
     throw new RateBelowFloor(q.amountOut, amountWei, minOutAt(amountWei, floor));
   }
   const facts = { ...t.facts };
