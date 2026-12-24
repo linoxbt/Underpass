@@ -15,6 +15,7 @@ import {
   renderAll,
   renderUnverified,
   sourceCounts,
+  codeConstants,
 } from "./readme-proof.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -26,14 +27,18 @@ const claims = JSON.parse(readFileSync(join(ROOT, "evidence/claims.json"), "utf8
  * dotted path into claims.json (`claims.bridge_out_same_size.value`). `PATH#k` takes the k-th
  * whole number in that text, so `claims.bridge_out_unlinked.unit#1` is the 3 of "of 3 addresses".
  * `derived.public` and `derived.files` count the VERIFIED claims checked from public data and
- * from files in this repo; `derived.browserPassed` is the browser test's passed count. The marks
- * don't show on GitHub.
+ * from files in this repo; `derived.browserPassed` and `derived.browserTotal` are the browser test's passed and total counts. The marks
+ * don't show on GitHub. `code.*` are the product rules in packages/core/src (see codeConstants).
  */
 const MARK = /<!--n:([\w.]+)(?:#(\d+))?-->([^<]*)<!--\/n-->/g;
 function fillMarks(text) {
   return text.replace(MARK, (_, path, k) => {
-    const derived = { ...sourceCounts(claims), browserPassed: claims.gates.browser.passed };
-    const root = { ...claims, derived };
+    const derived = {
+      ...sourceCounts(claims),
+      browserPassed: claims.gates.browser.passed,
+      browserTotal: claims.gates.browser.total,
+    };
+    const root = { ...claims, derived, code: codeConstants() };
     const v = path.split(".").reduce((o, key) => (o == null ? o : o[key]), root);
     if (v === undefined || v === null) throw new Error(`README mark ${path}: not in claims.json`);
     let out = String(v);

@@ -33,7 +33,7 @@
       "tracks": ["Privacy Pools"]
     },
     "baseline_sender_candidates": {
-      "text": "Wallets an observer can pick as the sender of a direct swap (no pool)",
+      "text": "Wallets an observer can pick as the sender of a direct swap (no pool): the wallet that sends the swap is its sender, so this is 1 by construction",
       "value": 1,
       "unit": "wallet",
       "file": "evidence/chain/bsc-direct-swap.json",
@@ -72,20 +72,6 @@
       },
       "tracks": ["Zcash × NoirWallet"]
     },
-    "hold_run_delivered": {
-      "text": "ZEC that 1Click reports it delivered at the end of the Dec 22 run (no pool, no wait)",
-      "value": 1028171,
-      "unit": "zatoshis (0.01028171 ZEC)",
-      "file": "evidence/chain/zcash-shielded-payout.json",
-      "command": "pnpm verify",
-      "date": "2026-12-23",
-      "status": "VERIFIED",
-      "tracks": ["NEAR Intents", "Zcash × NoirWallet"],
-      "check": {
-        "type": "oneclick-status",
-        "field": "swapDetails.amountOut"
-      }
-    },
     "private_shard_hold": {
       "text": "NEAR mainnet transactions of the Dec 22 confidential-intents run that exist and succeeded",
       "value": 4,
@@ -96,9 +82,10 @@
       "status": "VERIFIED",
       "check": {
         "type": "near-txs",
-        "oneClick": [
-          "0x71C4053Ad45b95CBfC624444896c4873A3a00874",
-          "ac0bdf0366de3dc80599b7f561790c28082353fe1de5b67c8998538e5dfc4b2c"
+        "oneClick": ["0x71C4053Ad45b95CBfC624444896c4873A3a00874"],
+        "oneClickCovers": [
+          "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
+          "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw"
         ]
       },
       "tracks": ["NEAR Intents"]
@@ -147,7 +134,22 @@
           "evidence/chain/bridge-out/3-forward.json"
         ]
       },
-      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
+      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"],
+      "why": "pnpm verify reads the deposit, the relayed withdrawal and the forward from BNB Chain and counts how many of the 3 addresses that touched the payout (the relayer that sent the withdrawal, the one-time address it paid, and the 1Click deposit address) are the depositing wallet itself. It also checks that the one-time address has no contract code and sent only the forward. It does not list transfers into those addresses: a keyless public node can't, so a payment from the depositing wallet into one of them would not show here."
+    },
+    "bridge_out_deposit": {
+      "text": "BNB the Dec 18 Keep in Zcash transfer deposited into Privacy Pools v2 from the owner's own wallet",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/bridge-out/1-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-24",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      },
+      "tracks": ["Privacy Pools"]
     },
     "bridge_out_crowd_at_deposit": {
       "text": "BNB deposits already in the pool when that transfer's 0.02 BNB went in",
@@ -300,12 +302,12 @@
     "test_deposit_unlinked": {
       "text": "The throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet",
       "value": null,
-      "unit": "",
+      "unit": "not shown",
       "file": "evidence/baseline/sender-candidates.json",
       "command": "pnpm verify",
-      "date": null,
+      "date": "2026-12-24",
       "status": "UNVERIFIED",
-      "why": "its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it",
+      "why": "its withdrawal had not been sent when this was checked on Dec 24; the anonymity wait and its random delay run only while an Underpass tab with that wallet is open, and that tab was not kept open",
       "tracks": ["Privacy Pools"]
     },
     "unit_tests": {
@@ -323,7 +325,7 @@
       "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
     },
     "frozen_set": {
-      "text": "sha256 of the frozen receipt set",
+      "text": "sha256 of the receipt set, frozen after the runs it describes, not before",
       "value": "91a4c9086612bd6909ed6d718843461a23a6275045c8bfe34c30a210dc99804b",
       "unit": "sha256",
       "file": "evidence/frozen/receipts.json",
@@ -351,7 +353,7 @@
       "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
     },
     "refusal_set": {
-      "text": "sha256 of the frozen refusal set, two amendments logged inside it",
+      "text": "sha256 of the refusal set as the last runs used it, two amendments logged inside it",
       "value": "375240f8ff85c49a57dca24501d166d8d3d60a614fe4030a33f4eebf28b15749",
       "unit": "sha256",
       "file": "evidence/frozen/refusals.json",
@@ -362,7 +364,8 @@
         "type": "sha256",
         "target": "evidence/frozen/refusals.json"
       },
-      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"]
+      "tracks": ["Privacy Pools", "NEAR Intents", "Zcash × NoirWallet"],
+      "why": "The runs on Dec 23 recorded three hashes of the set: 0b859dd5… (44 cases), b65ca013… (45 cases, after the consistent-raise case was added) and 375240f8… (45 cases, the file as committed). Two changes are logged inside the file. The file was first committed at 09:29, after the runs (09:18–09:20), so git can't show the earlier versions or what changed between the last two hashes."
     },
     "signature_only": {
       "text": "Tampered 1Click quotes that get through when the quote signature check is switched off (the rest are also caught by other checks)",
@@ -426,10 +429,10 @@
     "pay_link_paid": {
       "text": "A pay link paid in shielded ZEC from NoirWallet lands as a fresh Privacy Pools note on BNB Chain",
       "value": null,
-      "unit": "",
+      "unit": "not shown",
       "file": "apps/web/src/lib/flows/pay.ts",
       "command": "pnpm verify",
-      "date": null,
+      "date": "2026-12-24",
       "status": "UNVERIFIED",
       "why": "pay links are built and unit-tested, but no link has been paid with real funds yet",
       "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
@@ -450,10 +453,10 @@
     "invoices_paid": {
       "text": "One shielded ZEC payment from NoirWallet pays two freelancers' pay links, and each lands as that freelancer's own Privacy Pools note on BNB Chain",
       "value": null,
-      "unit": "",
+      "unit": "not shown",
       "file": "apps/web/src/lib/flows/group.ts",
       "command": "pnpm verify",
-      "date": null,
+      "date": "2026-12-24",
       "status": "UNVERIFIED",
       "why": "invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet",
       "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
@@ -461,10 +464,10 @@
     "pocket_held_spent": {
       "text": "A Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends into the Privacy Pool",
       "value": null,
-      "unit": "",
+      "unit": "not shown",
       "file": "apps/web/src/lib/flows/group.ts",
       "command": "pnpm verify",
-      "date": null,
+      "date": "2026-12-24",
       "status": "UNVERIFIED",
       "why": "a Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC)",
       "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]

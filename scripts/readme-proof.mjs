@@ -1,3 +1,9 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
 // Renders the README's results block from evidence/claims.json. Used by scripts/fill-readme.mjs
 // (writes it) and scripts/verify.mjs (fails if the README no longer matches). Values come only
 // from VERIFIED claims; a row whose claim is not VERIFIED is left out, and UNVERIFIED claims
@@ -14,6 +20,30 @@ const zec = (h) => `https://blockchair.com/zcash/transaction/${h}`;
 const link = (label, url) => `[${label}](${url})`;
 // An evidence file, linked by what it is rather than by its path.
 const rec = (f, label = "record") => `[${label}](${f})`;
+// Product rules quoted in prose come from the core source, read as text so this script needs
+// no build: `code.laterDeposits` is the anonymity wait's deposit count, and so on.
+export function codeConstants() {
+  const src = (f) => readFileSync(join(ROOT, "packages/core/src", f), "utf8");
+  const num = (text, re, name) => {
+    const m = text.match(re);
+    if (!m) throw new Error(`README marks: ${name} not found in packages/core/src`);
+    return m.slice(1).reduce((a, x) => a * Number(x.replace(/_/g, "")), 1);
+  };
+  const pool = src("pool.ts");
+  const gate = src("gate.ts");
+  const hold = src("hold.ts");
+  const group = src("group.ts");
+  return {
+    laterDeposits: num(pool, /minLaterDeposits: (\d+)/, "minLaterDeposits"),
+    waitHours: num(pool, /minAgeSeconds: (\d+) \* (\d+) \* (\d+)/, "minAgeSeconds") / 3600,
+    releaseMinHours: num(gate, /RELEASE_DELAY = \{ minSeconds: ([\d_]+)/, "RELEASE_DELAY") / 3600,
+    releaseMaxHours: num(gate, /maxSeconds: (\d+) \* ([\d_]+)/, "RELEASE_DELAY") / 3600,
+    holdMinHours: num(hold, /minHoldMs: (\d+) \* ([\d_]+)/, "HOLD_DEFAULTS") / 3_600_000,
+    holdMaxHours: num(hold, /maxHoldMs: (\d+) \* ([\d_]+)/, "HOLD_DEFAULTS") / 3_600_000,
+    maxPayees: num(group, /MAX_GROUP_PAYEES = (\d+)/, "MAX_GROUP_PAYEES"),
+  };
+}
+
 const n = (v) => Number(v).toLocaleString("en-US");
 const zats = (v) => `${(Number(v) / 1e8).toFixed(8)} ZEC`;
 /** Wei as BNB, trimmed: 20000000000000000 → "0.02 BNB". */
@@ -127,7 +157,7 @@ const ROWS = [
   [
     "bridge_out_delivered",
     "Dec 22",
-    "ZEC that 1Click reports it delivered to the shielded address (the Zcash transaction moved a little more into the shielded pool: its change)",
+    "ZEC that 1Click reports it delivered to the shielded address (the Zcash transaction moved a little more into the shielded pool than that)",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(PAYOUT))} · ${rec(c.file)}`,
   ],
@@ -170,7 +200,7 @@ const ROWS = [
   [
     "bridge_out_same_size",
     "Dec 22",
-    "Of those, deposits of exactly 0.02 BNB, the same size",
+    (C) => `Of those, deposits of exactly ${bnb(C.bridge_out_deposit.value)}, the same size`,
     (c) => n(c.value),
     (c) => rec(c.file),
   ],
@@ -185,7 +215,7 @@ const ROWS = [
     "pool_deposits_30d",
     "Nov 23 – Dec 22",
     "BNB deposits into the pool in 30 days, which set how long the 5-deposit wait takes",
-    (c) => `${n(c.value)}, about 1 a day`,
+    (c) => `${n(c.value)}, about ${n(Math.round(c.value / 30))} a day`,
     () =>
       link(
         "ASP snapshot",
@@ -195,7 +225,7 @@ const ROWS = [
   [
     "refusals",
     "Dec 23",
-    "Bad inputs from a frozen set that the app refuses before paying, signing or sending",
+    "Bad inputs from a frozen set that the app's own checks refuse before paying, signing or sending (run offline, no network)",
     (c) => `${c.value} ${c.unit.replace(/ refused for the right reason/, "")}`,
     (c) => `${rec(c.file, "run")} · ${rec("evidence/frozen/refusals.json", "set")}`,
   ],
@@ -222,9 +252,9 @@ const ROWS = [
     (c) => rec(c.file, "runs"),
   ],
   [
-    "hold_run_delivered",
+    "shielded_payout",
     "Dec 22",
-    "The NEAR and Zcash half alone, no pool and no wait: ZEC 1Click delivered after a hold on NEAR's private shard",
+    "The NEAR and Zcash half alone, no pool and no wait: ZEC the payout moved into Zcash's shielded pool after a hold on NEAR's private shard",
     (c) => zats(c.value),
     (c) =>
       `${link("BNB in", bsc(DIRECT))} · ${link("Zcash out", zec(DEC22_PAYOUT))} · ${rec(c.file)}`,
@@ -253,7 +283,7 @@ const ROWS = [
   [
     "early_failures",
     "Dec 22",
-    "Failed live runs kept, never deleted",
+    "Failed live runs on the first day (Dec 22), kept in the append-only runs folder",
     (c) => n(c.value),
     () => link("runs", "evidence/runs/"),
   ],
@@ -332,7 +362,8 @@ const HEADLINE = [
   [
     "bridge_out_same_size",
     "Dec 18–22",
-    "The limit on that privacy: deposits of exactly 0.02 BNB the withdrawal could have spent, its own included, in a pool that takes about 1 BNB deposit a day",
+    (C) =>
+      `The limit on that privacy: deposits of exactly ${bnb(C.bridge_out_deposit.value)} the withdrawal could have spent, its own included, in a pool that takes about ${n(Math.round(C.pool_deposits_30d.value / 30))} BNB deposit a day`,
     (c, C) => `${n(c.value)} same size; ${n(C.pool_deposits_30d.value)} deposits in 30 days`,
     () => link("trace it yourself", "https://underpass.linoxbt.tech/app/trace"),
   ],
@@ -348,7 +379,7 @@ function rowsOf(list, C) {
     throw new Error(`README rows without a VERIFIED claim: ${missing.join(", ")}`);
   return list.map(
     ([id, date, text, value, proof]) =>
-      `| ${date} | ${text} | ${value(C[id], C)} | ${proof(C[id])} |`,
+      `| ${date} | ${typeof text === "function" ? text(C) : text} | ${value(C[id], C)} | ${proof(C[id])} |`,
   );
 }
 
@@ -390,7 +421,7 @@ export function render(claims) {
     `On Dec 23, 2026 one approval in NoirWallet spent shielded ZEC into a Pocket on NEAR's private shard. ` +
     `${n(C.pocket_wait_minutes.value)} minutes later it paid three people on BNB Chain exactly ${C.group_paid.value.replace(/, (?=[^,]*$)/, " and ")} USDT. ` +
     `The Zcash payment has ${n(C.browser_pocket_transparent_inputs.value)} transparent inputs, so no Zcash explorer names who paid. ` +
-    `Before that, on Dec 18, 0.02 BNB left a public wallet and arrived on Dec 22 as ${zats(C.bridge_out_delivered.value)} shielded, ` +
+    `Before that, on Dec 18, ${bnb(C.bridge_out_deposit.value)} left a public wallet and arrived on Dec 22 as ${zats(C.bridge_out_delivered.value)} shielded, ` +
     `through ${C.bridge_out_unlinked.unit.match(/of (\d+)/)[1]} addresses, none of them that wallet.`;
   return [
     START,

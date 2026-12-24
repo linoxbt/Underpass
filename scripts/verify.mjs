@@ -23,31 +23,76 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OFFLINE = process.argv.includes("--offline");
-const BSC_RPCS = ["https://bsc-dataseed.bnbchain.org", "https://bsc-rpc.publicnode.com"];
+// Keyless BNB Chain RPCs, tried in order. The first serves old receipts; publicnode refuses
+// them ("archive requests require a personal token") and stays only as a fallback for new ones.
+const BSC_RPCS = [
+  "https://bsc-dataseed.bnbchain.org",
+  "https://bsc.drpc.org",
+  "https://bsc-rpc.publicnode.com",
+];
 const claims = JSON.parse(readFileSync(join(ROOT, "evidence/claims.json"), "utf8"));
 
 const readJson = (f) => JSON.parse(readFileSync(join(ROOT, f), "utf8"));
 const at = (obj, path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
 const lc = (x) => (typeof x === "string" ? x.toLowerCase() : x);
 
-async function bsc(method, params) {
-  let last;
-  for (const url of BSC_RPCS) {
-    try {
-      const r = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        signal: AbortSignal.timeout(20000),
-      });
-      const j = await r.json();
-      if (j.error) throw new Error(j.error.message);
-      return j.result;
-    } catch (e) {
-      last = e;
-    }
+// Public RPCs answer bursts with HTML or rate-limit errors, so at most two calls run at once
+// and each URL gets three tries with a growing pause.
+const RPC_PARALLEL = 2;
+let rpcBusy = 0;
+const rpcWaiting = [];
+async function rpcSlot(fn) {
+  if (rpcBusy >= RPC_PARALLEL) await new Promise((r) => rpcWaiting.push(r));
+  rpcBusy++;
+  try {
+    return await fn();
+  } finally {
+    rpcBusy--;
+    rpcWaiting.shift()?.();
   }
-  throw new Error(`BNB Chain RPC failed: ${last?.message}`);
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Free explorer APIs (NearBlocks, Blockchair) answer 429 when called quickly: one call at a
+// time, and a 429 or 5xx is retried after a pause.
+let politeChain = Promise.resolve();
+function politeFetch(url) {
+  const run = politeChain.then(async () => {
+    let r;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      if (r.status !== 429 && r.status < 500) return r;
+      await pause(3000 * (attempt + 1));
+    }
+    return r;
+  });
+  politeChain = run.catch(() => {});
+  return run;
+}
+
+async function bsc(method, params) {
+  return rpcSlot(async () => {
+    let last;
+    for (const url of BSC_RPCS) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const r = await fetch(url, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+            signal: AbortSignal.timeout(20000),
+          });
+          const j = await r.json();
+          if (j.error) throw new Error(j.error.message);
+          return j.result;
+        } catch (e) {
+          last = e;
+          await pause(800 * (attempt + 1));
+        }
+      }
+    }
+    throw new Error(`BNB Chain RPC failed: ${last?.message}`);
+  });
 }
 
 /** A 1Click swap's status from 1Click's public endpoint: no key, nothing Underpass runs. */
@@ -258,9 +303,7 @@ const CHECKS = {
     const rec = readJson(c.file);
     const txid = c.check.zcashTx ?? rec.fill.txid;
     const block = c.check.bscBlock ?? rec.payouts[0].block;
-    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${txid}`, {
-      signal: AbortSignal.timeout(30000),
-    });
+    const r = await politeFetch(`https://api.blockchair.com/zcash/dashboards/transaction/${txid}`);
     if (!r.ok) throw new Error(`Blockchair HTTP ${r.status}`);
     const t = (await r.json()).data?.[txid]?.transaction;
     if (!t) throw new Error(`Zcash transaction ${txid} not found`);
@@ -335,14 +378,16 @@ const CHECKS = {
         for (const h of st.swapDetails?.nearTxHashes ?? [])
           listed.add(typeof h === "string" ? h : h.hash);
       }
-      const missing = rec.nearTxs.filter((t) => !listed.has(t.hash)).map((t) => t.hash);
+      // oneClickCovers names the transactions those swaps must list; without it, every one.
+      const covers = new Set(c.check.oneClickCovers ?? rec.nearTxs.map((t) => t.hash));
+      const missing = rec.nearTxs
+        .filter((t) => covers.has(t.hash) && !listed.has(t.hash))
+        .map((t) => t.hash);
       if (missing.length) throw new Error(`1Click's status does not list ${missing.join(", ")}`);
     }
     let ok = 0;
     for (const want of rec.nearTxs) {
-      const r = await fetch(`https://api.nearblocks.io/v1/txns/${want.hash}`, {
-        signal: AbortSignal.timeout(30000),
-      });
+      const r = await politeFetch(`https://api.nearblocks.io/v1/txns/${want.hash}`);
       if (!r.ok) throw new Error(`NearBlocks HTTP ${r.status} for ${want.hash}`);
       const t = (await r.json()).txns?.[0];
       if (!t) throw new Error(`NEAR transaction ${want.hash} not found`);
@@ -363,9 +408,9 @@ const CHECKS = {
   // shielded pool (shielded_value_delta, in zatoshis). The recipient is shielded, so no explorer shows it.
   "zcash-tx": async (c) => {
     const rec = readJson(c.file);
-    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${rec.txid}`, {
-      signal: AbortSignal.timeout(30000),
-    });
+    const r = await politeFetch(
+      `https://api.blockchair.com/zcash/dashboards/transaction/${rec.txid}`,
+    );
     if (!r.ok) throw new Error(`Blockchair HTTP ${r.status}`);
     const d = (await r.json()).data?.[rec.txid];
     const t = d?.transaction;

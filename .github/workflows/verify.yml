@@ -1,0 +1,25 @@
+name: Verify public claims
+
+# Rechecks every VERIFIED claim in evidence/claims.json against public data (BNB Chain, the
+# ASP's snapshot, 1Click's status, NearBlocks, Blockchair), with no wallet and no key.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/verify.mjs

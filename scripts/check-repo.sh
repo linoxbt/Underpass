@@ -22,10 +22,16 @@ BANNED_WORDS='\b(spec|specs|milestone|milestones|phase [0-9]+|probe|probes|hando
 ATTRIBUTION='Co-authored-by|Generated with|Claude|Anthropic|🤖'
 # In commit messages, any case: trailers and session links as well as names.
 ATTRIBUTION_MSG='co-authored-by|generated with|claude|anthropic|🤖'
-# Private keys, API tokens, JWTs (the 1Click key is one) and the owner's Zcash addresses.
-SECRETS='-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}|PRIVATE_KEY *= *0x[0-9a-fA-F]{64}|u1pgchqq|u1zj0jg|u1949zf|u1dze8vv|[Pp]rivate key: *(0x)?[0-9a-fA-F]{64}|[Ss]eed phrase: *[a-z]+ [a-z]+|"(key|privateKey|private_key|secret|mnemonic)" *: *"(0x)?[0-9a-fA-F]{64}"|"mnemonic" *: *"[a-z]+ [a-z]+'
+# Private keys, API tokens and JWTs (the 1Click key is one).
+SECRETS='-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}|PRIVATE_KEY *= *0x[0-9a-fA-F]{64}|[Pp]rivate key: *(0x)?[0-9a-fA-F]{64}|[Ss]eed phrase: *[a-z]+ [a-z]+|"(key|privateKey|private_key|secret|mnemonic)" *: *"(0x)?[0-9a-fA-F]{64}"|"mnemonic" *: *"[a-z]+ [a-z]+'
 # Zcash spending and viewing keys, WIF private keys, and keys or seed phrases set in code.
 SECRETS="$SECRETS"'|secret-extended-key-main1[0-9a-z]{20,}|zxviews1[0-9a-z]{20,}|uview1[0-9a-z]{20,}|uivk1[0-9a-z]{20,}|\b[KL][1-9A-HJ-NP-Za-km-z]{51}\b'"|(privateKey|private_key|secretKey)['\"]? *[:=] *['\"]0x[0-9a-fA-F]{64}|(mnemonic|seedPhrase|seed_phrase|seedWords)['\"]? *[:=] *['\"][a-z]+( [a-z]+){11,}"
+# The owner's private addresses are matched from a file git never tracks or pushes
+# (.git/info/private-patterns, one extended regex per line), so the repo doesn't publish them.
+PRIVATE_FILE="$(git rev-parse --git-path info/private-patterns)"
+if [[ -s "$PRIVATE_FILE" ]]; then
+  SECRETS="$SECRETS|$(grep -v '^[[:space:]]*\(#\|$\)' "$PRIVATE_FILE" | paste -sd'|' -)"
+fi
 # Wallet, key and seed files never enter git, whatever they hold.
 KEY_FILES='(^|/)(wallet\.json|recipient2?\.txt|.*[-_.](key|keys|seed|mnemonic)\.(txt|json)|.*test-wallets.*|.*\.keystore)$'
 # Prose only (Markdown, code spans removed): "gate" is a process word, and short labels
