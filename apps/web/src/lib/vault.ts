@@ -1,4 +1,13 @@
-import { bytesToHex, hexToBytes, isHex, keccak256, toHex, type Address, type Hex } from "viem";
+import {
+  bytesToHex,
+  concat,
+  hexToBytes,
+  isHex,
+  keccak256,
+  toHex,
+  type Address,
+  type Hex,
+} from "viem";
 import { fromJson, toJson } from "./serialize";
 
 const DB_NAME = "underpass";
@@ -137,13 +146,20 @@ export type VaultBackup = {
   version: 1 | 2;
   owner?: Address;
   ownerTag?: Hex;
+  /** Random per backup, so the tag can't be checked against a list of known wallets. */
+  ownerSalt?: Hex;
   createdAt: number;
   records: { name: string; iv: Hex; data: Hex }[];
 };
 
-/** A backup's wallet, as a hash: enough to refuse another wallet's file, not to name the wallet. */
-export function backupOwnerTag(owner: Address): Hex {
-  return keccak256(toHex(`underpass:${owner.toLowerCase()}`));
+/**
+ * A backup's wallet, as a hash: enough to refuse another wallet's file, not to name the
+ * wallet. Salted per backup, so nobody holding the file can test it against known addresses.
+ * Backups made before the salt carry the unsalted tag, which is still accepted.
+ */
+export function backupOwnerTag(owner: Address, salt?: Hex): Hex {
+  const who = toHex(`underpass:${owner.toLowerCase()}`);
+  return keccak256(salt ? concat([salt, who]) : who);
 }
 
 /** A backup wrapped under a passphrase: the whole file is sealed a second time. */
@@ -359,7 +375,10 @@ export class Vault {
     return {
       format: BACKUP_FORMAT,
       version: 2,
-      ownerTag: backupOwnerTag(this.owner),
+      ...(() => {
+        const ownerSalt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+        return { ownerSalt, ownerTag: backupOwnerTag(this.owner, ownerSalt) };
+      })(),
       createdAt: now,
       records,
     };
@@ -373,7 +392,7 @@ export class Vault {
   async restoreBackup(input: unknown): Promise<RestoreResult> {
     const backup = parseBackup(input);
     const mine = backup.ownerTag
-      ? backup.ownerTag.toLowerCase() === backupOwnerTag(this.owner).toLowerCase()
+      ? backup.ownerTag.toLowerCase() === backupOwnerTag(this.owner, backup.ownerSalt).toLowerCase()
       : backup.owner?.toLowerCase() === this.owner.toLowerCase();
     if (!mine) throw new Error("This backup belongs to another wallet, not the connected one.");
     const checked: { name: string; sealed: Sealed; value: unknown }[] = [];
@@ -434,6 +453,7 @@ function parseBackup(input: unknown): VaultBackup {
     fail("bad owner");
   }
   if (b.version === 2 && !isHex(b.ownerTag, { strict: true })) fail("bad owner tag");
+  if (b.ownerSalt !== undefined && !isHex(b.ownerSalt, { strict: true })) fail("bad owner salt");
   if (!Array.isArray(b.records)) return fail("no records");
   for (const r of b.records as unknown[]) {
     const rec = r as Partial<VaultBackup["records"][number]> | null;

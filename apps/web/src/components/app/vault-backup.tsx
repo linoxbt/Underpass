@@ -4,7 +4,7 @@ import { isTerminal } from "@underpass/core";
 import { useRef, useState } from "react";
 import { useSession } from "@/lib/session";
 import { loadTransfers, pauseTransfer } from "@/lib/transfers";
-import { backupOwnerTag, isWrappedBackup, unwrapBackup, wrapBackup } from "@/lib/vault";
+import { isWrappedBackup, unwrapBackup, wrapBackup } from "@/lib/vault";
 import { Notice } from "./ui";
 import { UnlockInline } from "./unlock";
 
@@ -44,9 +44,11 @@ export function VaultBackup() {
       );
       const a = document.createElement("a");
       a.href = url;
-      // The file name carries a hash, not the wallet address, so it names no wallet.
-      const tag = backupOwnerTag(vault.owner).slice(2, 10);
-      a.download = `underpass-vault-${tag}-${new Date().toISOString().slice(0, 10)}.json`;
+      // The file name names no wallet and doesn't repeat between backups of the same one.
+      const tag = Array.from(crypto.getRandomValues(new Uint8Array(3)), (x) =>
+        x.toString(16).padStart(2, "0"),
+      ).join("");
+      a.download = `underpass-vault-${new Date().toISOString().slice(0, 10)}-${tag}.json`;
       a.click();
       // Some browsers start the download after click() returns; free the blob a little later.
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);

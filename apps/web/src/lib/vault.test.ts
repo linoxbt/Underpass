@@ -287,6 +287,19 @@ describe("backup and restore", () => {
     expect(await v.get("transfer/t1")).toBe("new");
   });
 
+  it("salts the owner tag, so two backups of one wallet share no tag", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    const one = await v.exportBackup();
+    const two = await v.exportBackup();
+    expect(one.ownerTag).not.toBe(two.ownerTag);
+    expect(one.ownerTag).not.toBe(backupOwnerTag(owner));
+    // A backup made before the salt still restores.
+    const legacy = { ...one, ownerTag: backupOwnerTag(owner) };
+    delete legacy.ownerSalt;
+    await expect(v.restoreBackup(legacy)).resolves.toEqual({ added: 0, kept: 0, updated: 0 });
+  });
+
   it("refuses another wallet's backup", async () => {
     const a = await wallet();
     const b = await wallet();
@@ -295,7 +308,7 @@ describe("backup and restore", () => {
     await expect(vb.restoreBackup(backup)).rejects.toThrow(/belongs to/);
     // Relabelled to the other owner, it still can't be read.
     await expect(
-      vb.restoreBackup({ ...backup, ownerTag: backupOwnerTag(b.owner) }),
+      vb.restoreBackup({ ...backup, ownerTag: backupOwnerTag(b.owner, backup.ownerSalt) }),
     ).rejects.toBeInstanceOf(VaultKeyMismatchError);
   });
 
