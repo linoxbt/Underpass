@@ -132,6 +132,16 @@ export function TransferActions({ t }: { t: Transfer }) {
       .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
   };
+  /** For a flow function that takes the transfer's lock itself: the lock is not re-entrant. */
+  const runLocked = (f: () => Promise<Transfer>) => {
+    setBusy(true);
+    setErr(null);
+    setInfo(null);
+    f()
+      .then((n) => s.upsert(n))
+      .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
   const vault = s.vault;
   if (!vault) return null;
 
@@ -636,7 +646,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           type="button"
           className="btn btn-ghost mt-4"
           disabled={busy}
-          onClick={() => run(() => cancelPayLink({ vault }, t.id))}
+          onClick={() => runLocked(() => cancelPayLink({ vault }, t.id))}
         >
           Cancel link
         </button>
