@@ -1,0 +1,50 @@
+{
+  "run": "tests/deploy/live.mjs",
+  "at": "2026-12-24T13:53:58.573Z",
+  "commit": "d6a52020d3f40126c3a6bb85e77fcecf3b1fb22e",
+  "dirty": false,
+  "base": "https://underpass.linoxbt.tech",
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "landing shows the one sentence and the headline number",
+      "url": "https://underpass.linoxbt.tech/",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "Keep page serves the app's menu",
+      "url": "https://underpass.linoxbt.tech/app/keep",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "trace page serves its two tools",
+      "url": "https://underpass.linoxbt.tech/app/trace",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "docs load",
+      "url": "https://underpass.linoxbt.tech/docs/",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "pool stats answer with live counts",
+      "url": "https://underpass.linoxbt.tech/api/pool/stats",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "app pages carry a CSP with a closed connect-src",
+      "url": "https://underpass.linoxbt.tech/app/keep",
+      "status": 200,
+      "ok": true
+    }
+  ]
+}
