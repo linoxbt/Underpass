@@ -134,8 +134,40 @@ export async function submitDepositTx(txHash: string, depositAddress: string): P
   await call(() => OneClickService.submitDepositTx({ txHash, depositAddress }));
 }
 
+/**
+ * 1Click's status for a deposit address, asked through this site's proxy by POST so the
+ * address stays out of URLs (and the access logs that keep them). The proxy asks 1Click.
+ */
+async function fetchStatus(depositAddress: string): Promise<unknown> {
+  configure();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await fetch(`${OpenAPI.BASE}/v0/status`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ depositAddress }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const body: unknown = await r.json().catch(() => null);
+      if (!r.ok) {
+        const f = describeOneClickFailure(r.status, body);
+        throw new OneClickError(f.message, f.retryable, r.status, f.detail);
+      }
+      return body;
+    } catch (e) {
+      const err =
+        e instanceof Error && e.name === "TimeoutError"
+          ? new OneClickError("1Click took too long to answer.", true, undefined, undefined)
+          : toOneClickError(e);
+      const wait = RETRY_DELAYS_MS[attempt];
+      if (!err.retryable || wait === undefined) throw err;
+      await sleep(wait);
+    }
+  }
+}
+
 export async function getStatus(depositAddress: string): Promise<CheckedStatus> {
-  const raw = await call(() => OneClickService.getExecutionStatus(depositAddress));
+  const raw = await fetchStatus(depositAddress);
   try {
     return checkStatus(raw);
   } catch (e) {

@@ -21,7 +21,9 @@ const TIMEOUT_MS = 25_000;
 const ALLOWED: Record<string, readonly string[]> = {
   "/v0/quote": ["POST"],
   "/v0/deposit/submit": ["POST"],
-  "/v0/status": ["GET"],
+  // POST takes the deposit address in the body, so it stays out of URLs and their logs; the
+  // proxy asks 1Click with a GET. GET stays for pages loaded before that change.
+  "/v0/status": ["GET", "POST"],
   "/v0/generate-intent": ["POST"],
   "/v0/submit-intent": ["POST"],
   "/v0/auth/authenticate": ["POST"],
@@ -104,6 +106,12 @@ export function bodyShapeProblem(path: string, body: unknown): string | null {
       return onlyKeys(body, ["signedData"]) && ERC191(body.signedData)
         ? null
         : "Only an ERC-191 sign-in";
+    case "/v0/status":
+      return onlyKeys(body, ["depositAddress", "depositMemo"]) &&
+        typeof body.depositAddress === "string" &&
+        (body.depositMemo === undefined || typeof body.depositMemo === "string")
+        ? null
+        : "Only a deposit address and its memo";
     case "/v0/deposit/submit":
       return onlyKeys(body, ["txHash", "depositAddress", "nearSenderAccount", "memo"]) &&
         typeof body.txHash === "string" &&
@@ -126,8 +134,6 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
 
   const query = new URLSearchParams();
   for (const [k, v] of url.searchParams) if (ALLOWED_QUERY.has(k)) query.append(k, v);
-  const qs = query.toString();
-  const target = `${deps.upstream ?? ONE_CLICK_UPSTREAM}${path}${qs ? `?${qs}` : ""}`;
 
   const headers = new Headers({ accept: "application/json" });
   const auth = req.headers.get("authorization");
@@ -159,13 +165,23 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
         }
       }
     }
-    headers.set("content-type", "application/json");
+    if (path === "/v0/status") {
+      // Asked by POST, forwarded as the GET 1Click serves.
+      const q = parsed as Record<string, string>;
+      for (const k of ALLOWED_QUERY) if (typeof q[k] === "string") query.set(k, q[k]);
+      body = undefined;
+    } else {
+      headers.set("content-type", "application/json");
+    }
   }
+  const upstreamMethod = path === "/v0/status" ? "GET" : req.method;
+  const qs = query.toString();
+  const target = `${deps.upstream ?? ONE_CLICK_UPSTREAM}${path}${qs ? `?${qs}` : ""}`;
 
   let res: Response;
   try {
     res = await (deps.fetch ?? fetch)(target, {
-      method: req.method,
+      method: upstreamMethod,
       headers,
       ...(body === undefined ? {} : { body }),
       redirect: "error",

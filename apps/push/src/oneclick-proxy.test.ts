@@ -201,4 +201,28 @@ describe("proxyOneClick", () => {
       expect(f).not.toHaveBeenCalled();
     }
   });
+
+  it("takes a status lookup by POST and asks 1Click with a GET, address out of the URL", async () => {
+    const f = upstream(200, { status: "SUCCESS" });
+    const r = await proxyOneClick(
+      req(`${base}/v0/status`, {
+        method: "POST",
+        body: JSON.stringify({ depositAddress: "0xdep" }),
+      }),
+      { key: "k", fetch: f },
+    );
+    expect(r.status).toBe(200);
+    const [url, init] = call(f, 0);
+    expect(url).toBe("https://1click.chaindefuser.com/v0/status?depositAddress=0xdep");
+    expect(init.method).toBe("GET");
+    expect(init.body).toBeUndefined();
+    const extra = await proxyOneClick(
+      req(`${base}/v0/status`, {
+        method: "POST",
+        body: JSON.stringify({ depositAddress: "a", x: 1 }),
+      }),
+      { key: "k", fetch: upstream() },
+    );
+    expect(extra.status).toBe(400);
+  });
 });
