@@ -15,7 +15,7 @@ A few minutes of your time, then usually **3 to 6 days** of waiting while the po
 ## Start the transfer
 
 <ol class="steps">
-<li><strong>Open the Keep page</strong> and make sure the direction reads <em>From BNB Chain, To Zcash</em>. The arrow button between the panels flips it.</li>
+<li><strong>Open the Keep page</strong> and make sure it reads <em>From BNB Chain, To Zcash</em>. To go the other way, use <em>Bring it back</em> under the card.</li>
 <li><strong>Connect and unlock.</strong> The main button walks you through whatever is missing: connect your BNB wallet, switch to BNB Chain, then unlock with two free signatures.</li>
 <li><strong>Enter an amount</strong> of at least 0.02 BNB, in steps of 0.01 BNB (whole dollars for USDT): an odd amount would pair your deposit with its withdrawal. <em>Max</em> fills in your balance minus the gas reserve, rounded down. The ZEC panel shows the estimated payout.</li>
 <li><strong>Set the recipient.</strong> With NoirWallet connected, its shielded address is used. Otherwise paste a <code>u1…</code> address. Transparent <code>t1…</code> addresses are refused.</li>
@@ -60,7 +60,7 @@ Set **Privacy** to **Fast** on the Keep card to send the payout as soon as the A
 
 ## Split the payout
 
-Press **Split** on the Keep card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
+Press **Split into parts** on the Keep card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
 
 - **Random sizes.** Each part is a random share of the note, at least 0.005 BNB. No single withdrawal matches your deposit's amount.
 - **Random times.** The first part leaves when the wait ends, after the usual random wait. Each later part leaves 30 minutes to 4 hours after the one before.

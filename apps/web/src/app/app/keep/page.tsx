@@ -93,7 +93,6 @@ function Bridge() {
   const params = useSearchParams();
   const router = useRouter();
   const dir: Dir = params.get("dir") === "in" ? "in" : "out";
-  const flip = () => router.replace(`/app/keep?dir=${dir === "out" ? "in" : "out"}`);
   // Once started, a transfer's progress stays on this page (`t=`), like any bridge.
   const flipTo = (d: Dir) => () => router.replace(`/app/keep?dir=${d}`);
   const watch = (id: string, d: Dir = dir) => router.replace(`/app/keep?dir=${d}&t=${id}`);
@@ -539,7 +538,8 @@ function Bridge() {
       side={side}
       icon={<BnbIcon />}
       chain="BNB Chain"
-      tag={side === "To" ? "private pool" : undefined}
+      tag={side === "To" ? "private pool" : dir === "out" ? "your public wallet" : undefined}
+      tagTone={side === "To" ? "shield" : "public"}
       aside={
         side === "From" && (usdtIn ? usdtBal.data !== undefined : balance.data) ? (
           <button
@@ -717,7 +717,7 @@ function Bridge() {
                   title="Pay out in parts to up to five of your shielded addresses"
                   className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${split ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
                 >
-                  Split
+                  Split into parts
                 </button>
               )}
               {dir === "in" && (
@@ -742,8 +742,8 @@ function Bridge() {
                   title="Hold the ZEC on NEAR's private shard for a random time first"
                   className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${hold ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
                 >
-                  Delay {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000}{" "}
-                  h
+                  Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
+                  first
                 </button>
               )}
             </div>
@@ -764,25 +764,20 @@ function Bridge() {
             </div>
           )}
 
-          <div className="relative z-10 -my-3 flex justify-center">
-            <button
-              type="button"
-              onClick={flip}
-              aria-label="Switch direction"
-              className="group grid size-11 place-items-center rounded-2xl border-4 border-base bg-raised text-dim transition-colors hover:text-fg"
-            >
+          <div className="relative z-10 -my-3 flex justify-center" aria-hidden>
+            <span className="grid size-11 place-items-center rounded-2xl border-4 border-base bg-raised text-faint">
               <svg
                 viewBox="0 0 24 24"
-                className="size-5 transition-transform duration-500 group-hover:rotate-180"
+                className="size-5"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
+                <path d="M12 4v16M12 20l-4-4M12 20l4-4" />
               </svg>
-            </button>
+            </span>
           </div>
 
           {dir === "out" ? zecPanel("To") : pocketOn ? pocketPanel : bnbPanel("To")}
@@ -955,7 +950,7 @@ function Bridge() {
                     fast ? (
                       <span className="text-ember-light">pool check · smaller crowd</span>
                     ) : (
-                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h + random 1–12 h`
+                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits, ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h, then 1–12 h more`
                     )
                   }
                 />
@@ -975,7 +970,7 @@ function Bridge() {
                           {sized.crowd} deposits this size or more · try less
                         </span>
                       ) : same !== null ? (
-                        `${String(same)} same size · ${String(sized.crowd)} larger or equal`
+                        `${String(same)} others this size · ${String(sized.crowd)} this size or larger`
                       ) : (
                         `${String(sized.crowd)} deposits this size or more`
                       )
@@ -1081,6 +1076,17 @@ function Bridge() {
           >
             {action.label}
           </button>
+          <p className="mt-3 text-center text-xs text-faint">
+            <Link
+              href={`/app/keep?dir=${dir === "out" ? "in" : "out"}`}
+              replace
+              className="underline-offset-2 hover:text-dim hover:underline"
+            >
+              {dir === "out"
+                ? "Need it back on BNB Chain? Bring it back →"
+                : "← Keep BNB in Zcash instead"}
+            </Link>
+          </p>
           {refundAsk && (
             <div role="alertdialog" className="mt-3 rounded-2xl border border-line p-4 text-sm">
               <p className="text-dim">{refundAsk}</p>
@@ -1347,6 +1353,7 @@ function Panel({
   icon,
   chain,
   tag,
+  tagTone,
   aside,
   children,
 }: {
@@ -1354,6 +1361,7 @@ function Panel({
   icon: ReactNode;
   chain: string;
   tag?: string | undefined;
+  tagTone?: "shield" | "public";
   aside?: ReactNode;
   children: ReactNode;
 }) {
@@ -1369,7 +1377,9 @@ function Panel({
           <span className="text-sm">{chain}</span>
         </span>
         {tag && (
-          <span className="font-mono text-[0.65rem] tracking-wider text-shield-light uppercase">
+          <span
+            className={`font-mono text-[0.65rem] tracking-wider uppercase ${tagTone === "public" ? "text-faint" : "text-shield-light"}`}
+          >
             {tag}
           </span>
         )}
@@ -1390,7 +1400,9 @@ function Unit({ children }: { children: ReactNode }) {
 function readyIn(fast: boolean, gateWait: number | null | undefined): string {
   if (fast) return "after the pool check";
   if (gateWait === undefined) return "—";
-  return gateWait === null ? "quiet pool, no estimate" : `~${duration(gateWait)}`;
+  return gateWait === null
+    ? "quiet pool, no estimate"
+    : `about ${duration(gateWait)} · the wait hides you`;
 }
 
 /** Full privacy (wait for the crowd) or Fast (go once the ASP approves). */

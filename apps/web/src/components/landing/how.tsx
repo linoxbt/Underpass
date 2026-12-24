@@ -1,32 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 
-const PATHS = {
-  out: {
-    label: "To Zcash",
-    href: "/app/keep?dir=out",
-    cta: "Keep in Zcash",
-    steps: [
-      ["Deposit", "Your BNB goes into Privacy Pools on BNB Chain."],
-      ["Blend", "It waits for 5 more deposits and 24 hours."],
-      ["Relay", "A relayer withdraws it to a one-time address."],
-      ["Arrive", "NEAR Intents swaps it and pays your shielded address."],
-    ],
-  },
-  in: {
-    label: "To BNB Chain",
-    href: "/app/keep?dir=in",
-    cta: "Bring back to BNB Chain",
-    steps: [
-      ["Send", "Send ZEC from NoirWallet's shielded balance."],
-      ["Land", "BNB arrives at a one-time address only your browser holds."],
-      ["Pool", "It goes into Privacy Pools under a one-time account."],
-      ["Withdraw", "Take your private balance to any address, whenever you like."],
-    ],
-  },
-} as const;
+const STEPS = [
+  ["Deposit", "Your BNB goes into Privacy Pools on BNB Chain."],
+  ["Blend", "It waits for 5 more deposits and 24 hours."],
+  ["Relay", "A relayer withdraws it to a one-time address."],
+  ["Arrive", "NEAR Intents swaps it and pays your shielded address."],
+] as const;
 
 /*
  * The four steps sit around a U: down into the underpass, across, and back up. Dots mark
@@ -47,27 +28,10 @@ const LABELS = [
 ] as const;
 
 export function How() {
-  const [dir, setDir] = useState<keyof typeof PATHS>("out");
-  const path = PATHS[dir];
   return (
     <div>
-      <div className="flex justify-center">
-        <div className="inline-flex rounded-full border border-white/10 bg-white/[0.04] p-1">
-          {(Object.keys(PATHS) as (keyof typeof PATHS)[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setDir(k)}
-              className={`rounded-full px-4 py-1.5 text-[0.8rem] transition-colors ${dir === k ? "bg-white text-black" : "text-white/60 hover:text-white"}`}
-            >
-              {PATHS[k].label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* desktop: steps around the U */}
-      <div key={dir} className="relative mt-16 hidden aspect-[1000/400] md:block">
+      <div className="relative mt-4 hidden aspect-[1000/400] md:block">
         <svg viewBox="0 0 1000 400" className="absolute inset-0 size-full" aria-hidden>
           <defs>
             <linearGradient id="lp-u" x1="0" y1="0" x2="1" y2="0">
@@ -94,7 +58,7 @@ export function How() {
             </g>
           ))}
         </svg>
-        {path.steps.map(([title, body], i) => {
+        {STEPS.map(([title, body], i) => {
           const l = LABELS[i];
           if (!l) return null;
           return (
@@ -118,8 +82,8 @@ export function How() {
       </div>
 
       {/* mobile: a plain list */}
-      <ol key={`${dir}-m`} className="mt-12 space-y-7 md:hidden">
-        {path.steps.map(([title, body], i) => (
+      <ol className="mt-4 space-y-7 md:hidden">
+        {STEPS.map(([title, body], i) => (
           <li
             key={title}
             className="lp-rise border-l border-[#ff7a2e]/50 pl-4"
@@ -134,10 +98,17 @@ export function How() {
         ))}
       </ol>
 
-      <div className="mt-12 flex justify-center">
-        <Link href={path.href} className="lp-pill">
-          {path.cta}
+      <div className="mt-12 flex flex-col items-center gap-4">
+        <Link href="/app/keep" className="lp-pill">
+          Keep in Zcash
         </Link>
+        <p className="lp-sub max-w-md text-center text-[0.8rem] leading-relaxed">
+          Need it back on BNB Chain? Send ZEC from NoirWallet, and it lands as a private balance in
+          the pool that you can withdraw to any address.{" "}
+          <Link href="/app/keep?dir=in" className="underline underline-offset-2 hover:text-white">
+            Bring it back
+          </Link>
+        </p>
       </div>
     </div>
   );

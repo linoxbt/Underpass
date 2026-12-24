@@ -37,7 +37,7 @@ Underpass can add a random 2 to 12 hour delay by holding the ZEC in a confidenti
 
 Without the delay, the ZEC payment and the BNB arrival pair by amount and time. With it, the BNB arrival pairs with any swap in the 2–12 hour window, and its amount follows the rate, not your payment.
 
-Turn it on with the **Delay 2–12 h** button on the Keep card, under From Zcash.
+Turn it on with the **Hold 2–12 h first** button on the Bring back card.
 
 ## What you can do
 

@@ -20,7 +20,7 @@ import { useAccount, useSwitchChain } from "wagmi";
 import { Card, ErrorNotice, Notice, PageHead } from "@/components/app/ui";
 import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
-import { cleanAmountInput } from "@/lib/format";
+import { cleanAmountInput, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
@@ -203,10 +203,29 @@ export default function SendPage() {
   return (
     <>
       <PageHead title="Spend" />
-      <p className="mb-6 max-w-xl text-dim">
-        Pay up to {String(MAX_GROUP_PAYEES)} people on BNB Chain with one NoirWallet approval. No
-        transaction names your wallet.
+      <p className="mb-4 max-w-xl text-dim">
+        Pay up to {String(MAX_GROUP_PAYEES)} people on BNB Chain from the ZEC you kept, with one
+        NoirWallet approval. No transaction names your wallet.
       </p>
+      <div
+        className="mb-6 flex max-w-xl items-baseline justify-between gap-4 rounded-2xl border border-line px-4 py-3"
+        data-testid="kept"
+      >
+        <span className="text-sm text-faint">Kept in shielded Zcash</span>
+        {z.isConnected ? (
+          <span className="font-mono text-fg">
+            {shieldedZat === null ? "…" : fmtZec(shieldedZat, 5)}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="text-sm text-dim underline-offset-2 hover:text-fg hover:underline"
+            onClick={() => void connectZcash().catch((e: unknown) => setErr(e))}
+          >
+            Connect NoirWallet to see it
+          </button>
+        )}
+      </div>
 
       <Card>
         <div className="mb-4 flex gap-1.5" role="radiogroup" aria-label="Pay in">
@@ -339,7 +358,9 @@ export default function SendPage() {
 
         {!z.isConnected && (
           <label className="mt-5 grid gap-1 text-sm">
-            <span className="text-faint">Without NoirWallet: your refund address</span>
+            <span className="text-faint">
+              Paying from another Zcash wallet? Your shielded address, for any leftover
+            </span>
             <input
               spellCheck={false}
               autoComplete="off"

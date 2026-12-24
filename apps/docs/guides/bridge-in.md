@@ -11,7 +11,7 @@
 ## Start the transfer
 
 <ol class="steps">
-<li>On the Keep page, choose the arrow button so it reads <em>From Zcash, To BNB Chain</em>.</li>
+<li>On the Keep page, choose <em>Bring it back</em> under the card, so it reads <em>From Zcash, To BNB Chain</em>.</li>
 <li>Connect NoirWallet and your BNB wallet, then unlock.</li>
 <li>Enter the BNB amount you want in the pool, at least 0.02. The ZEC panel shows what you'll pay.</li>
 <li>Choose <strong>Bring back to BNB Chain</strong>. Underpass locks a 1Click quote to a fresh one-time BNB address.</li>
@@ -47,7 +47,7 @@ Use a fresh address. Underpass refuses addresses that would link the exit to the
 
 ## Delay
 
-**Delay 2–12 h** on the Keep card holds your ZEC on NEAR's private shard for a random time before it becomes BNB. Your ZEC payment then no longer pairs with the BNB arrival by time or amount. See [The optional delay](/privacy/timing-and-amounts#the-optional-delay).
+**Hold 2–12 h first** on the Bring back card holds your ZEC on NEAR's private shard for a random time before it becomes BNB. Your ZEC payment then no longer pairs with the BNB arrival by time or amount. See [The optional delay](/privacy/timing-and-amounts#the-optional-delay).
 
 ## Refund address
 

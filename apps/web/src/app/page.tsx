@@ -7,6 +7,9 @@ import { RelayerFee } from "@/components/landing/pool-stats";
 import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
 import { network } from "@/lib/network";
+import deposit from "../../../../evidence/chain/bridge-out/1-deposit.json";
+import zcashPayout from "../../../../evidence/chain/bridge-out/5-zcash.json";
+import payPeople from "../../../../evidence/chain/pay-people/payouts.json";
 import claims from "../../../../evidence/claims.json";
 
 const BUILT_ON = [
@@ -52,6 +55,28 @@ const FAQ = [
 const head = claims.claims.bridge_out_unlinked;
 const unlinked = `${String(head.value)} ${head.unit.split(" ").slice(0, 2).join(" ")}`;
 
+/* The receipts the landing shows, all read from evidence/: nothing on this page is made up. */
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const zec = (zat: number) => (zat / 1e8).toFixed(8);
+const RECEIPT = {
+  wallet: short(deposit.from),
+  depositBnb: deposit.value.replace(" BNB", ""),
+  depositUrl: deposit.explorer,
+  depositDay: day(deposit.time),
+  between: Number(claims.claims.bridge_out_deposits_between.value),
+  payoutZec: zec(Number(claims.claims.bridge_out_payout.value)),
+  payoutUrl: zcashPayout.explorer,
+  payoutDay: day(zcashPayout.time),
+  spendDay: day(payPeople.payouts[0]?.time ?? ""),
+  spends: payPeople.payouts.map((x, i) => ({
+    who: `Person ${String(i + 1)}`,
+    amount: x.amount,
+    url: x.explorer,
+  })),
+};
+
 export default function Landing() {
   return (
     <div className="lp relative overflow-x-clip">
@@ -73,7 +98,7 @@ export default function Landing() {
           <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
             On mainnet:{" "}
             <a
-              href="https://bscscan.com/tx/0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167"
+              href={RECEIPT.depositUrl}
               className="underline decoration-white/25 underline-offset-2 hover:text-white"
               target="_blank"
               rel="noreferrer"
@@ -82,7 +107,7 @@ export default function Landing() {
             </a>{" "}
             on Dec 18 and came out as{" "}
             <a
-              href="https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644"
+              href={RECEIPT.payoutUrl}
               className="underline decoration-white/25 underline-offset-2 hover:text-white"
               target="_blank"
               rel="noreferrer"
@@ -123,34 +148,34 @@ export default function Landing() {
       <Section
         id="what"
         label="What Underpass does"
-        title="One pass. Three steps."
-        sub="Break the link between your BNB Chain wallet and your Zcash wallet, without trusting a server."
+        title="Earn. Keep. Spend."
+        sub="Each step below happened on mainnet. Open any of them and check it yourself."
         align="left"
       >
         <div className="grid gap-4 md:grid-cols-3">
           <Feature
-            icon={<IconLink />}
-            label="Break the link"
-            body="Your BNB goes into Privacy Pools. No transaction links what comes out to your wallet."
+            icon={<IconChain />}
+            label="Earn it where everyone looks"
+            body="Clients pay your BNB Chain wallet. It is public, and it can stay that way."
             delay={0}
           >
-            <BrokenLink />
+            <EarnProof />
           </Feature>
           <Feature
             icon={<IconCrowd />}
-            label="Blend into the crowd"
-            body="Your note waits for 5 more deposits and 24 hours. You see the live count."
+            label="Keep it where no one can"
+            body="Underpass puts it in Privacy Pools, waits for the crowd, and lands it in your shielded Zcash."
             delay={120}
           >
-            <Gate />
+            <KeepProof />
           </Feature>
           <Feature
             icon={<IconShield />}
-            label="Arrive shielded"
-            body="ZEC lands in your shielded address. Zcash doesn't show who received it."
+            label="Spend it without a trail"
+            body="Pay people on BNB Chain from shielded ZEC. No payment names your wallet, or the others you paid."
             delay={240}
           >
-            <Payout />
+            <SpendProof />
           </Feature>
         </div>
       </Section>
@@ -160,7 +185,7 @@ export default function Landing() {
         id="how"
         label="How it works"
         title="Under, across, and out."
-        sub="Four steps each way. Your wallet signs to unlock and to deposit; your browser runs the rest."
+        sub="Four steps from your BNB wallet to your shielded Zcash. Your wallet signs to unlock and to deposit; your browser runs the rest."
       >
         <How />
       </Section>
@@ -174,7 +199,7 @@ export default function Landing() {
       >
         <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
           <Reveal>
-            <BridgeCard />
+            <KeepCard />
           </Reveal>
           <Reveal delay={120}>
             <ul className="space-y-8">
@@ -199,7 +224,7 @@ export default function Landing() {
         id="ledgers"
         label="What each chain sees"
         title="Three ledgers. No single story."
-        sub="Each chain sees one piece of the transfer. None of them sees who sent what to whom."
+        sub={`Each chain saw one piece of the ${RECEIPT.depositDay} transfer. None of them saw who sent what to whom.`}
       >
         <Reveal>
           <Fan />
@@ -470,55 +495,68 @@ function Chip({ children, tone }: { children: ReactNode; tone: "public" | "shiel
   );
 }
 
-function BrokenLink() {
-  return (
-    <div className="flex w-full items-center justify-center gap-2 px-5">
-      <Chip tone="public">0x3f…a91c</Chip>
-      <svg viewBox="0 0 90 10" className="w-20 shrink" aria-hidden>
-        <path d="M0 5 H34" stroke="rgb(255 255 255 / 0.3)" strokeDasharray="3 3" />
-        <path d="M56 5 H90" stroke="rgb(255 255 255 / 0.3)" strokeDasharray="3 3" />
-        <circle cx="45" cy="5" r="3.5" fill="#ff7a2e" />
-        <circle cx="45" cy="5" r="8" fill="#ff7a2e" opacity="0.25" />
-      </svg>
-      <Chip tone="shield">u1qz…7m4e</Chip>
-    </div>
-  );
-}
+const proofLink = "underline decoration-white/25 underline-offset-2 hover:text-white";
 
-function Gate() {
+function EarnProof() {
   return (
-    <div className="w-56">
-      <div className="flex justify-between gap-2">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span
-            key={i}
-            className={`h-1.5 flex-1 rounded-full ${i < 3 ? "bg-[#ff7a2e]" : "bg-white/10"}`}
-          />
-        ))}
-      </div>
-      <div className="lp-mono mt-4 flex justify-between text-[0.7rem] text-white/60">
-        <span>3 / 5 deposits</span>
-        <span>~3 days left</span>
-      </div>
-    </div>
-  );
-}
-
-function Payout() {
-  return (
-    <div className="lp-card w-60 rounded-xl p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-white/60">Received</span>
-        <Chip tone="shield">shielded</Chip>
-      </div>
-      <p className="lp-h mt-3 text-2xl">
-        <span className="redacted">+0.066</span> ZEC
+    <div className="flex flex-col items-center gap-3 px-6 text-center">
+      <Chip tone="public">{RECEIPT.wallet}</Chip>
+      <p className="lp-mono text-[0.7rem] leading-relaxed text-white/60">
+        The owner&apos;s own BNB wallet. On {RECEIPT.depositDay},{" "}
+        <a href={RECEIPT.depositUrl} className={proofLink} target="_blank" rel="noreferrer">
+          {RECEIPT.depositBnb} BNB
+        </a>{" "}
+        left it for the pool.
       </p>
     </div>
   );
 }
 
-function BridgeCard() {
+function KeepProof() {
+  return (
+    <div className="w-60">
+      <div className="flex justify-between gap-1.5">
+        {Array.from({ length: Math.min(RECEIPT.between, 10) }, (_, i) => (
+          <span key={i} className="h-1.5 flex-1 rounded-full bg-[#ff7a2e]" />
+        ))}
+      </div>
+      <p className="lp-mono mt-3 flex justify-between text-[0.7rem] text-white/60">
+        <span>{RECEIPT.between} later deposits</span>
+        <span>
+          {RECEIPT.depositDay} → {RECEIPT.payoutDay}
+        </span>
+      </p>
+      <p className="lp-h mt-4 flex items-center justify-center gap-2 text-xl">
+        <a href={RECEIPT.payoutUrl} className={proofLink} target="_blank" rel="noreferrer">
+          +{RECEIPT.payoutZec} ZEC
+        </a>
+        <Chip tone="shield">shielded</Chip>
+      </p>
+    </div>
+  );
+}
+
+function SpendProof() {
+  return (
+    <div className="w-60">
+      <ul className="lp-mono space-y-1.5 text-[0.72rem]">
+        {RECEIPT.spends.map((x) => (
+          <li key={x.url} className="flex justify-between border-b border-white/[0.07] pb-1.5">
+            <span className="text-white/60">{x.who}</span>
+            <a href={x.url} className={proofLink} target="_blank" rel="noreferrer">
+              {x.amount}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="lp-mono mt-3 text-center text-[0.68rem] text-white/50">
+        {RECEIPT.spendDay}, from one NoirWallet payment
+      </p>
+    </div>
+  );
+}
+
+function KeepCard() {
   return (
     <div className="relative">
       <div
@@ -526,9 +564,15 @@ function BridgeCard() {
         className="absolute -inset-10 rounded-full bg-[radial-gradient(closest-side,rgb(255_122_46/0.18),transparent)] blur-2xl"
       />
       <div className="lp-card relative space-y-2 rounded-2xl p-3">
-        <Leg label="From" chain="BNB Chain" amount="0.1" unit="BNB" />
-        <Leg label="To" chain="Zcash, shielded" amount="≈ 0.066" unit="ZEC" />
+        <Leg label="From" chain="BNB Chain" amount={RECEIPT.depositBnb} unit="BNB" />
+        <Leg label="To" chain="Zcash, shielded" amount={RECEIPT.payoutZec} unit="ZEC" />
         <div className="lp-mono space-y-1.5 px-2 pt-2 text-[0.7rem] text-white/55">
+          <p className="flex justify-between">
+            <span>On mainnet</span>
+            <span>
+              {RECEIPT.depositDay} → {RECEIPT.payoutDay}
+            </span>
+          </p>
           <p className="flex justify-between">
             <span>Route</span>
             <span>Privacy Pools → NEAR Intents</span>
@@ -579,8 +623,8 @@ function Fan() {
     {
       chain: "BNB Chain",
       rows: [
-        ["Deposit", "0.1 BNB"],
-        ["From", "0x3f…a91c"],
+        ["Deposit", `${RECEIPT.depositBnb} BNB`],
+        ["From", RECEIPT.wallet],
       ],
       rot: "lg:left-[19%] lg:-rotate-[7deg] lg:translate-y-6",
     },
@@ -724,9 +768,6 @@ function I({ d }: { d: string }) {
     </svg>
   );
 }
-const IconLink = () => (
-  <I d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1M4 4l16 16" />
-);
 const IconCrowd = () => (
   <I d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M21 20a6 6 0 0 0-4-5.6" />
 );

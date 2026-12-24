@@ -34,7 +34,7 @@ export function AmountPresets({
             className={`rounded-full border px-2.5 py-1 font-mono text-[0.7rem] transition-colors ${wei === v ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
           >
             {label(v)}
-            {same !== null && <span className="ml-1.5 text-faint">{same} alike</span>}
+            {same !== null && <span className="ml-1.5 text-faint">· {same} others</span>}
           </button>
         );
       })}
@@ -76,7 +76,7 @@ export function RareAmount({
           >
             Use {fmtBnb(best, 2)}
           </button>
-          {`: ${String(better)} alike${wait === null ? "" : `, ready in ~${duration(wait)}`}.`}
+          {`: ${String(better)} others this size${wait === null ? "" : `, ready in ~${duration(wait)}`}.`}
         </>
       )}
     </p>

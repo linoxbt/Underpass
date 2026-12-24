@@ -2,6 +2,9 @@
 
 ## December 24, 2026
 
+- **Earn, Keep, Spend, shown with real receipts.** The landing page's three steps are now the owner's own mainnet run: the public BNB wallet, the 0.02 BNB that left it for the pool, the shielded ZEC that arrived, and the three USDT payments of Dec 23. Every number and link comes from the evidence folder. "How it works" shows the way to Zcash, with bringing it back as a note under it.
+- **Keep goes one way.** The arrow between Keep's panels no longer flips the direction. _Bring it back_ under the card does. The details read in plain words: "34 others this size", "about 5 days · the wait hides you", **Split into parts** and **Hold 2–12 h first**.
+- **Spend shows what you kept.** Your shielded ZEC sits at the top of Spend, before who you are paying.
 - **Find who paid.** A new page, [underpass.linoxbt.tech/replay](https://underpass.linoxbt.tech/replay), replays a real payment to three people and lets anyone look for the payer in the public records. It needs no wallet.
 - **Pay up to 20 people, spread out.** Paste a whole list of addresses and amounts. A random 5 to 30 minutes passes before each person, so a payroll is harder to tie together. **All at once** and **Pay the rest now** skip the waits. See [Pay people](/guides/pay-people).
 - **See what you hide among.** Keep shows how many open deposits are the same size as yours and warns when an amount is rare. The default is now 0.02 BNB, the most common size.
