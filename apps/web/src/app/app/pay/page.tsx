@@ -166,7 +166,9 @@ export default function PayPage() {
       )}
 
       {state !== null && state !== "open" && !sent ? (
-        <Notice tone="ok">This link has been paid.</Notice>
+        <Notice tone={state === "paid" ? "ok" : "warn"}>
+          {state === "paid" ? "This link has been paid." : "This link is closed. Don't pay it."}
+        </Notice>
       ) : sent ? (
         <Card>
           <p className="eyebrow">Your payment</p>

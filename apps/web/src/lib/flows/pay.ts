@@ -104,8 +104,10 @@ export function quoteLive(p: LinkPayment, now = Date.now()): boolean {
 
 /**
  * Where the link stands on BNB Chain: `open` until most of what it asks for sits on its
- * address; `paid` once it does; `collected` once the receiver's device has moved it into the
- * pool. A few wei sent by anyone don't make a link look paid.
+ * address; `paid` once it does; `collected` once its address has sent anything. Only the
+ * receiver's device holds that key, and it sends only to move a payment into the pool or to
+ * return what a closed link got, so either way the link takes no more. A few wei sent by
+ * anyone don't make a link look paid.
  */
 export async function linkState(to: string, wei: bigint): Promise<"open" | "paid" | "collected"> {
   const address = to as Address;
@@ -133,7 +135,7 @@ export async function quoteLink(
       "Your earlier payment for this link may still arrive. Wait for it to land or be refunded before paying again.",
     );
   if ((await linkState(link.to, link.wei)) !== "open") {
-    throw new Error("This link has already been paid.");
+    throw new Error("This link has been paid or closed.");
   }
   const transparent = refund.transparentAddress;
   const shielded = refund.shieldedAddress
@@ -189,7 +191,7 @@ async function payOnce(p: LinkPayment, zcash: ZcashSender): Promise<LinkPayment>
   }
   if (!quoteLive(p)) throw new Error("This quote is about to expire. Get a new one.");
   if ((await linkState(p.to, BigInt(p.wei))) !== "open") {
-    throw new Error("This link has already been paid.");
+    throw new Error("This link has been paid or closed.");
   }
   let asked = p;
   const txid = await sendShieldedZec(zcash, p.depositAddress, BigInt(p.amountIn), {

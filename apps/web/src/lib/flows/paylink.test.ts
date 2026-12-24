@@ -167,7 +167,7 @@ describe("the payer's side", () => {
         l,
         payer(() => Promise.resolve("")),
       ),
-    ).rejects.toThrow(/already been paid/);
+    ).rejects.toThrow(/paid or closed/);
     world.balance = 0n;
     world.nonce = 1;
     await expect(
@@ -175,7 +175,7 @@ describe("the payer's side", () => {
         l,
         payer(() => Promise.resolve("")),
       ),
-    ).rejects.toThrow(/already been paid/);
+    ).rejects.toThrow(/paid or closed/);
     expect(world.quotes).toEqual([]);
   });
 
