@@ -8,6 +8,7 @@ import {
 } from "@rainbow-me/rainbowkit/wallets";
 import { createConfig } from "wagmi";
 import { env } from "./env";
+import { lazyWalletConnect } from "./lazy-walletconnect";
 import { network } from "./network";
 import { walletTransport } from "./rpc";
 
@@ -22,7 +23,7 @@ const wallets = projectId
 const connectors = connectorsForWallets([{ groupName: "BNB Chain wallets", wallets }], {
   appName: "Underpass",
   projectId: projectId ?? "unset",
-});
+}).map(lazyWalletConnect);
 
 export const wagmiConfig = createConfig({
   // One build serves one network, so wallets are only offered that network's chain.
