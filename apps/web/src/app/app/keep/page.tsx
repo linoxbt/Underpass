@@ -66,6 +66,7 @@ import {
   useZcashWrongNetwork,
 } from "@/lib/zcash";
 import { Roll } from "@/components/landing/roll";
+import { KeptBalance, PrivacyPath } from "@/components/app/kept";
 
 type Dir = "out" | "in";
 
@@ -557,9 +558,10 @@ function Bridge() {
   const bnbPanel = (side: "From" | "To") => (
     <Panel
       side={side}
+      title={side === "From" ? "From your public wallet" : "Lands as"}
       icon={<BnbIcon />}
       chain="BNB Chain"
-      tag={side === "To" ? "private pool" : dir === "out" ? "your public wallet" : undefined}
+      tag={side === "To" ? "private pool" : undefined}
       tagTone={side === "To" ? "shield" : "public"}
       aside={
         side === "From" && (usdtIn ? usdtBal.data !== undefined : balance.data) ? (
@@ -623,9 +625,10 @@ function Bridge() {
   const zecPanel = (side: "From" | "To") => (
     <Panel
       side={side}
+      title={side === "From" ? "From your shielded Zcash" : "Lands in your shielded Zcash"}
       icon={<ZecIcon />}
       chain="Zcash"
-      tag="shielded"
+      tag={side === "To" ? "shielded · unlinked" : "shielded"}
       aside={
         side === "From" && zecBalance !== null ? (
           <button
@@ -676,7 +679,7 @@ function Bridge() {
   );
 
   const pocketPanel = (
-    <Panel side="To" icon={<ZecIcon />} chain="NEAR private shard" tag="Pocket">
+    <Panel side="To" title="Lands as" icon={<ZecIcon />} chain="NEAR private shard" tag="Pocket">
       <span
         className={`w-full truncate font-display text-4xl tracking-tight ${pocketZat ? "" : "text-faint"}`}
       >
@@ -704,6 +707,7 @@ function Bridge() {
           aria-hidden
           className="slab lp-slab-in pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-24"
         />
+        <KeptBalance dir={dir} />
         {/* As metamask.io's hero card does, the form rises in once as the page opens. */}
         <div className="glass lp-card-in rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
@@ -722,7 +726,7 @@ function Bridge() {
                   }}
                   aria-pressed={pocketOn}
                   title="Keep the ZEC on NEAR's private shard and spend it later"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${pocketOn ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${pocketOn ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Pocket
                 </button>
@@ -737,7 +741,7 @@ function Bridge() {
                   onClick={() => setSplit((x) => !x)}
                   aria-pressed={split}
                   title="Pay out in parts to up to five of your shielded addresses"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${split ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${split ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Split into parts
                 </button>
@@ -751,7 +755,7 @@ function Bridge() {
                   }}
                   aria-pressed={byLink}
                   title="Someone else pays the ZEC through an invoice link"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${byLink ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${byLink ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Invoice
                 </button>
@@ -762,7 +766,7 @@ function Bridge() {
                   onClick={() => setHold((h) => !h)}
                   aria-pressed={hold}
                   title="Hold the ZEC on NEAR's private shard for a random time first"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${hold ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${hold ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
                   first
@@ -787,21 +791,50 @@ function Bridge() {
             </div>
           )}
 
-          <div className="relative z-10 -my-3 flex justify-center" aria-hidden>
-            <span className="grid size-11 place-items-center rounded-2xl border-4 border-base bg-raised text-faint">
-              <svg
-                viewBox="0 0 24 24"
-                className="size-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 4v16M12 20l-4-4M12 20l4-4" />
-              </svg>
-            </span>
-          </div>
+          <PrivacyPath
+            stops={
+              dir === "out"
+                ? [
+                    { at: "Pool", note: "deposit today" },
+                    {
+                      at: "Crowd",
+                      note: fast
+                        ? "pool check only"
+                        : sized
+                          ? `${String(same ?? sized.crowd)} ${same !== null ? "the same size" : "like it"}`
+                          : "others like it",
+                    },
+                    {
+                      at: "Zcash",
+                      note: fast
+                        ? "after the check"
+                        : (() => {
+                            const w =
+                              sized?.wait ??
+                              (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
+                            return w ? `in about ${duration(w)}` : "when the wait ends";
+                          })(),
+                    },
+                  ]
+                : [
+                    { at: "NoirWallet", note: "one approval" },
+                    {
+                      at: hold && !pocketOn && !byLink ? "Hold" : "Swap",
+                      note:
+                        hold && !pocketOn && !byLink
+                          ? `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h on NEAR`
+                          : quote?.seconds
+                            ? `about ${duration(quote.seconds)}`
+                            : "NEAR Intents",
+                    },
+                    pocketOn
+                      ? { at: "Pocket", note: "NEAR private shard" }
+                      : delivery.address
+                        ? { at: asUsdt ? "USDT" : "BNB", note: "at your address" }
+                        : { at: "Pool", note: "private balance" },
+                  ]
+            }
+          />
 
           {dir === "out" ? zecPanel("To") : pocketOn ? pocketPanel : bnbPanel("To")}
 
@@ -1109,18 +1142,7 @@ function Bridge() {
           <p className="sr-only" aria-live="polite">
             {!action.run || busy ? action.label : ""}
           </p>
-          <p className="mt-3 text-center text-xs text-faint">
-            <Link
-              prefetch={false}
-              href={`/app/keep?dir=${dir === "out" ? "in" : "out"}`}
-              replace
-              className="underline-offset-2 hover:text-dim hover:underline"
-            >
-              {dir === "out"
-                ? "Need it back on BNB Chain? Bring it back →"
-                : "← Keep BNB in Zcash instead"}
-            </Link>
-          </p>
+
           {refundAsk && (
             <div
               ref={refundDialog}
@@ -1405,6 +1427,7 @@ function Progress({
 
 function Panel({
   side,
+  title,
   icon,
   chain,
   tag,
@@ -1413,6 +1436,8 @@ function Panel({
   children,
 }: {
   side: "From" | "To";
+  /** What the box holds, said plainly; the money moves along the path, not across a swap. */
+  title?: string;
   icon: ReactNode;
   chain: string;
   tag?: string | undefined;
@@ -1423,7 +1448,7 @@ function Panel({
   return (
     <div className="rounded-2xl border border-line bg-base/70 px-4 pt-3.5 pb-4 focus-within:border-line-strong">
       <div className="flex items-center justify-between text-xs text-faint">
-        <span>{side}</span>
+        <span>{title ?? side}</span>
         {aside && <span className="font-mono">{aside}</span>}
       </div>
       <div className="mt-2.5 flex items-center gap-3">

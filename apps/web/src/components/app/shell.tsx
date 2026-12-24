@@ -7,6 +7,7 @@ import { SmoothScroll, useScrolled } from "@/components/landing/motion";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { NetworkBadge } from "@/components/network-badge";
 import { useZcashChooserOpen } from "@/lib/zcash";
+import { ThemeSwitch } from "./theme-switch";
 import { WalletButtons } from "./wallets";
 
 export const APP_PAGES = [
@@ -49,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [open]);
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip">
+    <div className="app-root relative isolate min-h-dvh overflow-x-clip bg-base text-fg">
       {/* While the drawer is open the page behind it is inert, so Tab stays inside the menu. */}
       <header
         inert={open || chooser}
@@ -65,6 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-2">
             <NetworkBadge />
             <WalletButtons />
+            <ThemeSwitch />
             <button
               ref={menuButton}
               type="button"
@@ -72,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-controls="app-drawer"
               aria-expanded={open}
               onClick={() => setOpen(true)}
-              className="group grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-[background-color,transform] duration-500 ease-[var(--ease-spring)] hover:bg-plum active:scale-95"
+              className="group grid size-11 shrink-0 place-items-center rounded-full bg-ink text-on-ink transition-[background-color,transform] duration-500 ease-[var(--ease-spring)] hover:bg-plum active:scale-95"
             >
               <span className="flex w-[1.1rem] flex-col gap-[5px] transition-[gap] duration-500 ease-[var(--ease-spring)] group-hover:gap-[8px]">
                 <span className="h-[2px] w-full rounded bg-current" />
@@ -125,7 +127,7 @@ function Drawer({
       />
       <nav
         aria-label="App"
-        className={`absolute inset-y-2 right-2 flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-[1.5rem] bg-ink text-white transition-transform duration-700 ease-[var(--ease-glide)] ${
+        className={`absolute inset-y-2 right-2 flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-[1.5rem] bg-void text-white transition-transform duration-700 ease-[var(--ease-glide)] ${
           open ? "translate-x-0" : "translate-x-[110%]"
         }`}
       >
@@ -139,7 +141,7 @@ function Drawer({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="grid size-11 place-items-center rounded-full bg-white text-ink transition-colors hover:bg-lime"
+            className="grid size-11 place-items-center rounded-full bg-white text-void transition-colors hover:bg-lime"
           >
             <svg
               viewBox="0 0 24 24"

@@ -19,9 +19,12 @@ function Pill({
   expanded,
   controls,
   mono = false,
+  compact = false,
 }: {
   tone: "public" | "shield";
   mono?: boolean;
+  /** Not connected yet: on a phone only the letter shows, so the header fits. */
+  compact?: boolean;
   label: ReactNode;
   onClick: () => void;
   expanded?: boolean;
@@ -33,15 +36,20 @@ function Pill({
       onClick={onClick}
       aria-expanded={expanded}
       aria-controls={controls}
-      className="inline-flex h-11 items-center gap-2 rounded-full bg-raised py-1 pr-3.5 pl-1.5 text-[0.8rem] font-medium whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-line-strong)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+      className={`inline-flex h-11 items-center gap-2 rounded-full bg-raised py-1 pl-1.5 text-[0.8rem] font-medium whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-line-strong)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)] ${compact ? "pr-1.5 sm:pr-3.5" : "pr-3.5"}`}
     >
       <span
         aria-hidden
-        className={`grid size-8 place-items-center rounded-full font-display text-[0.95rem] font-extrabold text-ink ${tone === "public" ? "bg-lilac" : "bg-lime"}`}
+        className={`grid size-8 place-items-center rounded-full font-display text-[0.95rem] font-extrabold text-void ${tone === "public" ? "bg-lilac" : "bg-lime"}`}
       >
         {tone === "public" ? "B" : "Z"}
       </span>
-      <span className={mono ? "font-mono text-[0.75rem]" : ""}>{label}</span>
+      {/* On a phone a compact pill is just its letter; the label stays for screen readers. */}
+      <span
+        className={`${mono ? "font-mono text-[0.75rem]" : ""} ${compact ? "sr-only sm:not-sr-only" : ""}`}
+      >
+        {label}
+      </span>
     </button>
   );
 }
@@ -62,18 +70,7 @@ export function BscButton() {
       {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
         if (!mounted) return <span className="h-11 w-24" />;
         if (!account)
-          return (
-            <Pill
-              tone="public"
-              label={
-                <>
-                  <span className="sm:hidden">Connect BNB</span>
-                  <span className="hidden sm:inline">BNB wallet</span>
-                </>
-              }
-              onClick={openConnectModal}
-            />
-          );
+          return <Pill tone="public" compact label="BNB wallet" onClick={openConnectModal} />;
         if (chain?.unsupported)
           return <Pill tone="public" label="Wrong network" onClick={openChainModal} />;
         return (
@@ -120,16 +117,8 @@ function ZecButton() {
     <span className="relative">
       <Pill
         tone="shield"
-        label={
-          busy ? (
-            "Connecting…"
-          ) : (
-            <>
-              <span className="sm:hidden">Connect ZEC</span>
-              <span className="hidden sm:inline">ZEC wallet</span>
-            </>
-          )
-        }
+        compact
+        label={busy ? "Connecting…" : "ZEC wallet"}
         onClick={() => {
           setBusy(true);
           setErr(null);

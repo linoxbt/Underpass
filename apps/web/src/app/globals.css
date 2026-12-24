@@ -43,6 +43,8 @@
 
   /* The brand colours, for surfaces and drawings. Never small text on paper. */
   --color-ink: #0a0a0a;
+  /* Text on an ink fill: white on near-black in light, dark plum on lilac in dark. */
+  --color-on-ink: #ffffff;
   --color-paper: #f3f3f1;
   --color-lilac: #e9c1ff;
   --color-purple: #c56ff5;
@@ -113,6 +115,43 @@ html {
   interpolate-size: allow-keywords;
 }
 
+/*
+ * The app's dark theme, chosen with the switch in its header and kept per device. It recolours
+ * only the app (.app-root); the landing page keeps its own colours. Night plum, lilac for the
+ * one ink colour, the same orange, lime and purple turned up to read on it.
+ */
+:root[data-theme="dark"] .app-root {
+  --color-base: #130a19;
+  --color-raised: #1e1226;
+  --color-line: rgb(233 193 255 / 0.13);
+  --color-line-strong: rgb(233 193 255 / 0.28);
+  --color-fg: #f7f0fb;
+  --color-dim: #cdc1d6;
+  --color-faint: #a597ae; /* 6.9:1 on base */
+  --color-ember-light: #ff9466;
+  --color-ember-deep: #3b1709;
+  --color-shield: #9fdc5c;
+  --color-shield-light: #b0e874;
+  --color-shield-deep: #17300c;
+  --color-public-light: #d8a6ff;
+  --color-public-deep: #2d1342;
+  --color-ok: #b0e874;
+  --color-warn: #ff9466;
+  --color-bad: #ff7a6e;
+  --color-ink: #e9c1ff;
+  --color-on-ink: #1a0b24;
+  --color-plum: #f3dcff;
+  color-scheme: dark;
+}
+:root[data-theme="dark"]:has(.app-root) {
+  background: #130a19;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .app-root ::selection {
+  background: var(--color-purple);
+  color: #fff;
+}
+
 body {
   background: var(--color-base);
   color: var(--color-fg);
@@ -177,7 +216,7 @@ body {
   /* The ink pill: every primary action. */
   .btn-primary {
     background: var(--color-ink);
-    color: #fff;
+    color: var(--color-on-ink);
   }
   .btn-primary:not(:disabled):hover {
     background: var(--color-plum);
