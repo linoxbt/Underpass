@@ -41,7 +41,7 @@ function ActivityList() {
   const s = useSession();
   if (s.transfers.length === 0) {
     return (
-      <Card className="max-w-xl">
+      <Card>
         <p className="text-dim">No transfers yet.</p>
         <Link prefetch={false} href="/app/keep" className="btn btn-primary mt-5">
           <Roll>Keep</Roll>

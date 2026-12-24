@@ -57,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={`sticky top-0 z-30 transition-[background-color,box-shadow] duration-500 ease-[var(--ease-glide)] ${scrolled ? "bg-base/80 shadow-[0_1px_0_var(--color-line)] backdrop-blur-xl" : ""}`}
       >
         <div
-          className={`lp-drop mx-auto flex max-w-6xl items-center gap-3 px-4 transition-[height] duration-500 ease-[var(--ease-glide)] sm:px-6 ${scrolled ? "h-16" : "h-[4.5rem]"}`}
+          className={`lp-drop mx-auto flex max-w-[92rem] items-center gap-3 px-4 transition-[height] duration-500 ease-[var(--ease-glide)] sm:px-8 xl:px-12 ${scrolled ? "h-16" : "h-[4.5rem]"}`}
         >
           <Link prefetch={false} href="/app/keep" className="flex items-center gap-2.5">
             <LogoMark size={34} />
@@ -87,7 +87,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <Drawer open={open} onClose={() => setOpen(false)} pathname={pathname} />
 
-      <main inert={open || chooser} className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <main
+        inert={open || chooser}
+        className="mx-auto max-w-[92rem] px-4 py-10 sm:px-8 sm:py-14 xl:px-12"
+      >
         {/* Each page's title rises as it opens, and its panels lift in as they scroll into view. */}
         <div key={pathname} className="mm-page">
           {children}

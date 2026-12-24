@@ -723,7 +723,7 @@ function Bridge() {
         {/* The slab sits behind the card's top right, pinned from the top as the card grows. */}
         <div
           aria-hidden
-          className="slab lp-slab-in pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-24"
+          className="slab lp-slab-in pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-16 lg:-right-8"
         />
         <KeptBalance dir={dir} />
         {/* As metamask.io's hero card does, the form rises in once as the page opens. */}
@@ -1287,12 +1287,9 @@ function parseSplitTo(moreTo: readonly string[]): { addresses: string[] | null; 
 /** The bridge card stays centred; activity sits in the free space beside it (below on phones). */
 function Layout({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
-    <div className="mm-own mx-auto grid max-w-[30rem] gap-8 pt-2 sm:pt-8 lg:max-w-none lg:grid-cols-[1fr_30rem_1fr] lg:items-start lg:gap-10">
-      <div className="lg:col-start-2">{children}</div>
-      <aside
-        className="lp-in lg:sticky lg:top-24 lg:max-w-[19rem]"
-        style={{ ["--i" as string]: 5 }}
-      >
+    <div className="mm-own mx-auto grid max-w-[36rem] gap-8 pt-2 sm:pt-6 lg:max-w-none lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] xl:gap-16">
+      <div>{children}</div>
+      <aside className="lp-in lg:sticky lg:top-24" style={{ ["--i" as string]: 5 }}>
         {side}
       </aside>
     </div>
@@ -1438,7 +1435,7 @@ function Progress({
       <div className="relative">
         <div
           aria-hidden
-          className="slab lp-slab-in pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-24"
+          className="slab lp-slab-in pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-16 lg:-right-8"
         />
         <div className="glass lp-card-in rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
           <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-3">

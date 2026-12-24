@@ -43,7 +43,7 @@ function ExitList() {
   );
   if (notes.length === 0) {
     return (
-      <Card className="max-w-xl">
+      <Card>
         <p className="text-dim">No private balances yet.</p>
         <Link prefetch={false} href="/app/keep?dir=in" className="btn btn-primary mt-5">
           <Roll>Bring back to BNB Chain</Roll>

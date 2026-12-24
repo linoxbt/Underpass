@@ -1,0 +1,432 @@
+{
+  "gate": "refusals",
+  "commit": "871bd15f19c4e104e1464061fdd16c5d3d895759",
+  "dirty": true,
+  "at": "2026-12-24T21:18:51.386Z",
+  "result": "PASS",
+  "command": "pnpm refusals",
+  "set": "evidence/frozen/refusals.json",
+  "setSha256": "375240f8ff85c49a57dca24501d166d8d3d60a614fe4030a33f4eebf28b15749",
+  "total": {
+    "cases": 45,
+    "passed": 45,
+    "refusedRight": 37,
+    "acceptedRight": 8,
+    "slippedThrough": 0
+  },
+  "slippedThrough": [],
+  "byKind": {
+    "zcash-payout": "7/7",
+    "exit-recipient": "7/7",
+    "oneclick-quote": "13/13",
+    "payout-intent": "12/12",
+    "relayer-withdraw-quote": "6/6"
+  },
+  "cases": [
+    {
+      "id": "zec-unified-full",
+      "kind": "zcash-payout",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "paid shielded",
+      "why": "A unified address with a transparent receiver is accepted, but paid with that receiver removed"
+    },
+    {
+      "id": "zec-unified-shielded",
+      "kind": "zcash-payout",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "paid shielded",
+      "why": "A shielded-only unified address is paid as it is"
+    },
+    {
+      "id": "zec-transparent-t1",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Underpass pays only shielded Zcash addresses. A transparent address would make the payout public.",
+      "why": "A transparent address would make the payout public"
+    },
+    {
+      "id": "zec-transparent-t3",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Underpass pays only shielded Zcash addresses. A transparent address would make the payout public.",
+      "why": "A transparent script address is public too"
+    },
+    {
+      "id": "zec-testnet-on-mainnet",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "That is not a Zcash address for this network.",
+      "why": "A testnet address on a mainnet build"
+    },
+    {
+      "id": "zec-garbage",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "That is not a Zcash address for this network.",
+      "why": "Not a Zcash address"
+    },
+    {
+      "id": "zec-bsc-address",
+      "kind": "zcash-payout",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "That is not a Zcash address for this network.",
+      "why": "A BSC address typed in the Zcash box"
+    },
+    {
+      "id": "exit-fresh",
+      "kind": "exit-recipient",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "accepted",
+      "why": "A fresh wallet with no public tie to the deposit"
+    },
+    {
+      "id": "exit-owner",
+      "kind": "exit-recipient",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "This is your connected wallet. A fresh address keeps the exit unlinked from it.",
+      "why": "The connected wallet is allowed, with a warning that it links the exit"
+    },
+    {
+      "id": "exit-one-time",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "That is one of this browser's one-time addresses. It is public that it paid into the pool, so exiting there links the deposit and the withdrawal.",
+      "why": "A one-time address publicly paid into the pool; exiting there links deposit and withdrawal"
+    },
+    {
+      "id": "exit-entrypoint",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "That is a Privacy Pools contract, not a wallet.",
+      "why": "The pool contract itself"
+    },
+    {
+      "id": "exit-zero",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "That is the zero address.",
+      "why": "The zero address burns the funds"
+    },
+    {
+      "id": "exit-bad-checksum",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "The address checksum is wrong. Check it for a typo.",
+      "why": "A typo in a checksummed address would pay an address nobody owns"
+    },
+    {
+      "id": "exit-not-bsc",
+      "kind": "exit-recipient",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Not a BSC address.",
+      "why": "Not a BSC address"
+    },
+    {
+      "id": "quote-out-genuine",
+      "kind": "oneclick-quote",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "signed and matches the request",
+      "why": "The genuine signed quote for the request that was sent"
+    },
+    {
+      "id": "quote-in-genuine",
+      "kind": "oneclick-quote",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "signed and matches the request",
+      "why": "The genuine signed quote for the request that was sent"
+    },
+    {
+      "id": "quote-out-recipient-swapped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's signature does not match the quote",
+      "why": "Someone changed who gets the ZEC after 1Click signed"
+    },
+    {
+      "id": "quote-out-amount-out-raised",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's signature does not match the quote",
+      "why": "The promised output was edited after signing"
+    },
+    {
+      "id": "quote-out-min-out-lowered",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's signature does not match the quote",
+      "why": "The guaranteed minimum was lowered after signing"
+    },
+    {
+      "id": "quote-out-consistent-raise",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's signature does not match the quote",
+      "why": "Both the promised and the guaranteed output raised together, so the amounts still look consistent; only the signature can tell"
+    },
+    {
+      "id": "quote-out-not-confidential",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's quote doesn't match the request (confidentiality). Nothing was sent.",
+      "why": "The swap was quietly made public. 1Click does not sign this field, so the echo check is what refuses it."
+    },
+    {
+      "id": "quote-out-signature-stripped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's signature does not match the quote",
+      "why": "No signature at all"
+    },
+    {
+      "id": "quote-out-other-request",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's quote doesn't match the request (recipient). Nothing was sent.",
+      "why": "A genuine quote, but for a different recipient than this transfer asked for"
+    },
+    {
+      "id": "quote-out-other-amount",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's quote doesn't match the request (amount). Nothing was sent.",
+      "why": "A genuine quote, but for a different amount than this transfer asked for"
+    },
+    {
+      "id": "quote-out-other-slippage",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's quote doesn't match the request (slippage). Nothing was sent.",
+      "why": "A genuine quote, but with looser slippage than asked"
+    },
+    {
+      "id": "quote-in-refund-swapped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's signature does not match the quote",
+      "why": "Someone changed where a refund goes after signing"
+    },
+    {
+      "id": "quote-in-recipient-swapped",
+      "kind": "oneclick-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click's signature does not match the quote",
+      "why": "Someone changed who gets the BNB after signing"
+    },
+    {
+      "id": "intent-genuine",
+      "kind": "payout-intent",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "one ZEC transfer to the quote, within the amount",
+      "why": "Moves at most the quoted ZEC, to the quote, on the private shard"
+    },
+    {
+      "id": "intent-public-verifier",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it is not for the private shard.",
+      "why": "Would run on the public verifier, not the private shard"
+    },
+    {
+      "id": "intent-other-signer",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it names a different signer.",
+      "why": "Names another account as signer"
+    },
+    {
+      "id": "intent-expired",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: its deadline has passed.",
+      "why": "Its deadline has passed"
+    },
+    {
+      "id": "intent-far-deadline",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: its deadline is more than a week away.",
+      "why": "A deadline more than a week away"
+    },
+    {
+      "id": "intent-other-receiver",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it pays someone other than the quote.",
+      "why": "Pays someone other than the quote"
+    },
+    {
+      "id": "intent-withdraw",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it is not a transfer.",
+      "why": "A withdrawal, not a transfer"
+    },
+    {
+      "id": "intent-one-more",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it moves more than the quoted amount.",
+      "why": "One zatoshi more than quoted"
+    },
+    {
+      "id": "intent-other-token",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it moves a token other than ZEC.",
+      "why": "Moves a token other than ZEC"
+    },
+    {
+      "id": "intent-two-tokens",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it moves more than one token.",
+      "why": "Moves two tokens"
+    },
+    {
+      "id": "intent-two-intents",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "Refusing to sign the payout intent: it is not a single intent.",
+      "why": "Carries a second intent"
+    },
+    {
+      "id": "intent-not-json",
+      "kind": "payout-intent",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "1Click returned an intent that is not JSON.",
+      "why": "Not JSON"
+    },
+    {
+      "id": "relay-genuine",
+      "kind": "relayer-withdraw-quote",
+      "expect": "accept",
+      "got": "accept",
+      "ok": true,
+      "detail": "fits the note and pays the recipient",
+      "why": "Fits in the note, pays the recipient, fee within the cap"
+    },
+    {
+      "id": "relay-other-recipient",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "The relayer's quote pays a different address.",
+      "why": "Pays a different address"
+    },
+    {
+      "id": "relay-other-asset",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "The relayer's quote is for a different asset.",
+      "why": "Is for a different asset"
+    },
+    {
+      "id": "relay-commitment-mismatch",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "The relayer's signed commitment does not match its quote.",
+      "why": "The signed commitment says a bigger fee than the quote"
+    },
+    {
+      "id": "relay-fee-over-cap",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "The relayer wants 5.00% of this note in fees, above the 3% limit. BNB Chain gas may be high; try again later.",
+      "why": "Wants more than 3% of the note"
+    },
+    {
+      "id": "relay-expiring",
+      "kind": "relayer-withdraw-quote",
+      "expect": "refuse",
+      "got": "refuse",
+      "ok": true,
+      "detail": "The relayer's quote is about to expire; quoting again.",
+      "why": "Expires before the proof could be used"
+    }
+  ]
+}
