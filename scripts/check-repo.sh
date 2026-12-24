@@ -23,7 +23,7 @@ ATTRIBUTION='Co-authored-by|Generated with|Claude|Anthropic|🤖'
 # In commit messages, any case: trailers and session links as well as names.
 ATTRIBUTION_MSG='co-authored-by|generated with|claude|anthropic|🤖'
 # Private keys, API tokens, JWTs (the 1Click key is one) and the owner's Zcash addresses.
-SECRETS='-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}|PRIVATE_KEY *= *0x[0-9a-fA-F]{64}|u1pgchqq|u1zj0jg'
+SECRETS='-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}|PRIVATE_KEY *= *0x[0-9a-fA-F]{64}|u1pgchqq|u1zj0jg|u1949zf|u1dze8vv'
 # Prose only (Markdown, code spans removed): "gate" is a process word, and short labels
 # like M1 or G2 are internal names. Code keeps its identifiers (the "gated" step is stored
 # in users' vaults).
