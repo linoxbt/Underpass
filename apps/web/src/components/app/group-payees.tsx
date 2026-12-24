@@ -1,10 +1,10 @@
 "use client";
 
-import { GROUP_GAP, type InTransfer, type Transfer } from "@underpass/core";
+import { type InTransfer, type Transfer } from "@underpass/core";
 import { useState } from "react";
 import { ErrorNotice, ExtLink } from "@/components/app/ui";
 import { canCancelPayment, cancelPayment, payRestNow } from "@/lib/flows/group";
-import { between, bscTx, fmtBnb, fmtZec, short } from "@/lib/format";
+import { bscTx, fmtBnb, fmtZec, short } from "@/lib/format";
 import type { Vault } from "@/lib/vault";
 
 /**
@@ -83,9 +83,6 @@ export function GroupPayees({
       </ul>
       {spreading && (
         <p className="mt-2 text-xs text-dim">
-          Each person waits a random{" "}
-          {between(GROUP_GAP.minMs / 1000, GROUP_GAP.maxMs / 1000, " to ")}, so the payments
-          don&apos;t go out as a batch.{" "}
           <button
             type="button"
             className="underline underline-offset-4 hover:text-fg"

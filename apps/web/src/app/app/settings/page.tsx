@@ -61,12 +61,6 @@ export default function SettingsPage() {
                 : new URL(poolAccountRpcUrl).host
             }
           />
-          {poolAccountRpcUrl === bscRpcUrl && (
-            <p className="mt-3 text-xs text-faint">
-              The pool&apos;s event queries name only the pool, so they go to the one-time
-              addresses&apos; provider. It still sees your IP address asking for them.
-            </p>
-          )}
         </Card>
         {notifyNetwork && (
           <Card className="lg:col-span-2">

@@ -124,10 +124,6 @@ export function Replay() {
   return (
     <>
       <SectionHead id="replay" title="Replay the Dec 18–22 transfer" />
-      <p className="mb-6 max-w-2xl text-dim">
-        The owner&apos;s own 0.02 BNB, from a public wallet to shielded ZEC, step by step from its
-        public records, with every other deposit that entered the pool while it waited.
-      </p>
       <Card>
         <div className="flex flex-wrap items-center gap-3">
           <button

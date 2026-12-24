@@ -276,7 +276,6 @@ export function TransferActions({ t }: { t: Transfer }) {
               {stopCheck?.ok && stopCheck.warning && (
                 <p className="text-sm text-dim">{stopCheck.warning}</p>
               )}
-              <p className="text-sm text-dim">Private, through the relayer. Relayer fee applies.</p>
               {stopGate === undefined ? (
                 <p className="text-sm text-dim">Checking the pool…</p>
               ) : !gateOpen ? (
@@ -332,9 +331,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           {stopCheck?.ok && stopCheck.warning && (
             <p className="text-sm text-dim">{stopCheck.warning}</p>
           )}
-          <p className="text-sm text-dim">
-            Private, through the relayer. The parts not sent yet are cancelled.
-          </p>
+          <p className="text-sm text-dim">The parts not sent yet are cancelled.</p>
           <div className="flex gap-3">
             <button
               type="button"

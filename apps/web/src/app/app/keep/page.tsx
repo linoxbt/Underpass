@@ -18,7 +18,6 @@ import {
   orchardRefundAddress,
   RELEASE_DELAY,
   shieldedPayoutAddress,
-  SPLIT_GAP,
   type Transfer,
 } from "@underpass/core";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -66,7 +65,7 @@ import {
   useZcashWrongNetwork,
 } from "@/lib/zcash";
 import { Roll } from "@/components/landing/roll";
-import { KeptBalance, PrivacyPath } from "@/components/app/kept";
+import { KeptBalance, MoneyStages, PrivacyPath } from "@/components/app/kept";
 
 type Dir = "out" | "in";
 
@@ -136,6 +135,13 @@ function Bridge() {
   const [fast, setFast] = useState(false);
   /** Bridge out in parts: how many, and the shielded addresses after the first. */
   const [split, setSplit] = useState(false);
+  // Amount, then Check; signing is the third step. A change of direction starts at Amount again.
+  const [stageAt, setStageAt] = useState<{ dir: Dir; stage: "amount" | "check" }>({
+    dir,
+    stage: "amount",
+  });
+  const stage = stageAt.dir === dir ? stageAt.stage : "amount";
+  const setStage = (next: "amount" | "check") => setStageAt({ dir, stage: next });
   // Bridge in by pay link: someone else pays the ZEC, so this side needs no Zcash wallet.
   const [byLinkChoice, setByLink] = useState(false);
   // Bridge in to a Pocket: the ZEC stays on NEAR's private shard until the user spends it.
@@ -678,16 +684,28 @@ function Bridge() {
     </Panel>
   );
 
-  const pocketPanel = (
-    <Panel side="To" title="Lands as" icon={<ZecIcon />} chain="NEAR private shard" tag="Pocket">
-      <span
-        className={`w-full truncate font-display text-4xl tracking-tight ${pocketZat ? "" : "text-faint"}`}
-      >
-        {pocketZat ? formatAmount(pocketZat, ZEC_DECIMALS, 5) : "0.0"}
-      </span>
-      <Unit>ZEC</Unit>
-    </Panel>
-  );
+  const heading =
+    stage === "check"
+      ? dir === "out"
+        ? "Check, then keep it"
+        : byLink
+          ? "Check, then make the link"
+          : "Check, then bring it back"
+      : dir === "out"
+        ? "How much do you want to keep?"
+        : byLink
+          ? "How much should they pay you?"
+          : pocketOn
+            ? "How much goes in your Pocket?"
+            : "How much do you want back?";
+  const amountReady =
+    dir === "in" && pocketOn ? !!pocketZat && pocketZat >= POCKET_MIN_ZAT : amountOk;
+  const summary =
+    dir === "in" && pocketOn
+      ? pocketZat
+        ? fmtZec(pocketZat, 5)
+        : "—"
+      : `${amount || "0"} ${dir === "out" ? inUnit : "BNB"}`;
 
   const watching = s.transfers.find((t) => t.id === params.get("t"));
   const side = <ActivityPanel current={watching?.id} onPick={(t) => watch(t.id, t.direction)} />;
@@ -710,503 +728,540 @@ function Bridge() {
         <KeptBalance dir={dir} />
         {/* As metamask.io's hero card does, the form rises in once as the page opens. */}
         <div className="glass lp-card-in rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
-          <div className="flex items-center justify-between px-3 pt-2 pb-3">
-            <h1 className="font-display text-4xl font-extrabold">
-              <span className="mm-line mm-line-in">
-                <span key={dir}>{dir === "out" ? "Keep" : "Bring back"}</span>
-              </span>
-            </h1>
-            <div className="flex gap-1.5">
-              {dir === "in" && groupPayAvailable && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPocket((x) => !x);
-                    setByLink(false);
-                  }}
-                  aria-pressed={pocketOn}
-                  title="Keep the ZEC on NEAR's private shard and spend it later"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${pocketOn ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                >
-                  Pocket
-                </button>
-              )}
-            </div>
-          </div>
-          {
-            <div className="flex flex-wrap gap-1.5 px-3 pb-3" role="group" aria-label="Options">
-              {dir === "out" && !usdtIn && (
-                <button
-                  type="button"
-                  onClick={() => setSplit((x) => !x)}
-                  aria-pressed={split}
-                  title="Pay out in parts to up to five of your shielded addresses"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${split ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                >
-                  Split into parts
-                </button>
-              )}
-              {dir === "in" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setByLink((x) => !x);
-                    setPocket(false);
-                  }}
-                  aria-pressed={byLink}
-                  title="Someone else pays the ZEC through an invoice link"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${byLink ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                >
-                  Invoice
-                </button>
-              )}
-              {holdAvailable && !byLink && !pocketOn && (
-                <button
-                  type="button"
-                  onClick={() => setHold((h) => !h)}
-                  aria-pressed={hold}
-                  title="Hold the ZEC on NEAR's private shard for a random time first"
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${hold ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                >
-                  Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
-                  first
-                </button>
-              )}
-            </div>
-          }
-
-          {dir === "out" ? bnbPanel("From") : zecPanel("From")}
-          {/* Shown before the pool numbers load, so the card doesn't move when they arrive. */}
-          {dir === "out" && !usdtIn && network.privacyPools && (
-            <div className="px-3 pb-3">
-              <AmountPresets
-                sizes={bnbSizes}
-                wei={wei}
-                onPick={(a) => {
-                  setAmount(a);
-                  setZecText(null);
-                  setErr(null);
-                }}
-              />
-            </div>
-          )}
-
-          <PrivacyPath
-            stops={
-              dir === "out"
-                ? [
-                    { at: "Pool", note: "deposit today" },
-                    {
-                      at: "Crowd",
-                      note: fast
-                        ? "pool check only"
-                        : sized
-                          ? `${String(same ?? sized.crowd)} ${same !== null ? "the same size" : "like it"}`
-                          : "others like it",
-                    },
-                    {
-                      at: "Zcash",
-                      note: fast
-                        ? "after the check"
-                        : (() => {
-                            const w =
-                              sized?.wait ??
-                              (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
-                            return w ? `in about ${duration(w)}` : "when the wait ends";
-                          })(),
-                    },
-                  ]
-                : [
-                    { at: "NoirWallet", note: "one approval" },
-                    {
-                      at: hold && !pocketOn && !byLink ? "Hold" : "Swap",
-                      note:
-                        hold && !pocketOn && !byLink
-                          ? `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h on NEAR`
-                          : quote?.seconds
-                            ? `about ${duration(quote.seconds)}`
-                            : "NEAR Intents",
-                    },
-                    pocketOn
-                      ? { at: "Pocket", note: "NEAR private shard" }
-                      : delivery.address
-                        ? { at: asUsdt ? "USDT" : "BNB", note: "at your address" }
-                        : { at: "Pool", note: "private balance" },
-                  ]
-            }
+          <Steps
+            at={stage}
+            last={dir === "out" ? "Keep" : "Bring back"}
+            onAmount={() => setStage("amount")}
           />
-
-          {dir === "out" ? zecPanel("To") : pocketOn ? pocketPanel : bnbPanel("To")}
-
-          {pocketOn && (
-            <p className="mt-2 px-3 text-xs text-dim">
-              Kept on NEAR&apos;s private shard. Spend it later into the pool, to someone on BNB
-              Chain, or back to Zcash.
-            </p>
-          )}
-
-          {dir === "in" && (
-            <div className="mt-2 space-y-2">
-              {!pocketOn && (
-                <div className="flex items-end gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                  <label className="grid min-w-0 flex-1 gap-1">
-                    <span className="text-[0.7rem] text-faint">Deliver to (optional)</span>
-                    <input
-                      spellCheck={false}
-                      autoComplete="off"
-                      value={deliverTo}
-                      onChange={(e) => setDeliverTo(e.target.value.trim())}
-                      placeholder="0x… BNB Chain address"
-                      className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
-                    />
-                  </label>
-                  {network.privacyPools?.usdt && (
-                    <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
-                      {(["BNB", "USDT"] as const).map((tk) => (
-                        <button
-                          key={tk}
-                          type="button"
-                          aria-pressed={(tk === "USDT") === asUsdt}
-                          onClick={() => setAsUsdt(tk === "USDT")}
-                          className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
-                        >
-                          {tk}
-                        </button>
-                      ))}
-                    </div>
+          <h1 className="px-3 pt-1 pb-4 font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-tight">
+            <span className="mm-line mm-line-in">
+              <span key={`${dir}-${stage}`}>{heading}</span>
+            </span>
+          </h1>
+          {stage === "amount" ? (
+            <>
+              {dir === "in" && (
+                <div
+                  className="flex flex-wrap gap-1.5 px-3 pb-3"
+                  role="group"
+                  aria-label="Who pays"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setByLink(false);
+                      setPocket(false);
+                    }}
+                    aria-pressed={!byLink && !pocketOn}
+                    className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${!byLink && !pocketOn ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                  >
+                    From my NoirWallet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setByLink(true);
+                      setPocket(false);
+                    }}
+                    aria-pressed={byLink}
+                    className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${byLink ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                  >
+                    Invoice someone
+                  </button>
+                  {groupPayAvailable && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPocket(true);
+                        setByLink(false);
+                      }}
+                      aria-pressed={pocketOn}
+                      className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${pocketOn ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                    >
+                      Pocket
+                    </button>
                   )}
                 </div>
               )}
-              {byLink && (
-                <p className="px-3 text-xs text-dim">
-                  They pay in ZEC. It lands in your pool account.
-                </p>
+              {dir === "out" ? (
+                bnbPanel("From")
+              ) : pocketOn ? (
+                zecPanel("From")
+              ) : (
+                <div className="grid gap-2">
+                  {zecPanel("From")}
+                  {bnbPanel("To")}
+                </div>
               )}
-              {!z.isConnected && !byLink && (
-                <label className="grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                  <span className="text-[0.7rem] text-faint">
-                    Refund address, from any Zcash wallet
-                  </span>
-                  <input
-                    spellCheck={false}
-                    autoComplete="off"
-                    value={refundTo}
-                    onChange={(e) => setRefundTo(e.target.value.trim())}
-                    placeholder="u1… shielded address"
-                    className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${refund.bad ? "text-bad" : ""}`}
+              {/* Shown before the pool numbers load, so the card doesn't move when they arrive. */}
+              {dir === "out" && !usdtIn && network.privacyPools && (
+                <div className="px-3 pb-3">
+                  <AmountPresets
+                    sizes={bnbSizes}
+                    wei={wei}
+                    onPick={(a) => {
+                      setAmount(a);
+                      setZecText(null);
+                      setErr(null);
+                    }}
                   />
-                </label>
+                </div>
               )}
-              {delivery.reason && (
-                <p className={`px-3 text-xs ${delivery.bad ? "text-bad" : "text-ember-light"}`}>
-                  {delivery.reason}
-                </p>
-              )}
-            </div>
-          )}
 
-          {dir === "out" && (
-            <div className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-              <label htmlFor="keep-recipient" className="text-[0.7rem] text-faint">
-                {splitOn ? "Zcash recipients" : "Zcash recipient"}
-                {recipient === null && z.shieldedAddress ? " · your NoirWallet" : ""}
-              </label>
-              <input
-                id="keep-recipient"
-                spellCheck={false}
-                autoComplete="off"
-                value={to}
-                onChange={(e) => setRecipient(e.target.value.trim())}
-                placeholder="u1… shielded address"
-                className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${payout.bad ? "text-bad" : ""}`}
-              />
-              {splitOn &&
-                moreTo.map((a, i) => (
-                  <span key={i} className="flex items-center gap-2 border-t border-line pt-2">
-                    <input
-                      spellCheck={false}
-                      autoComplete="off"
-                      aria-label={`Zcash recipient ${String(i + 2)}`}
-                      value={a}
-                      onChange={(e) =>
-                        setMoreTo((m) => m.map((x, j) => (j === i ? e.target.value.trim() : x)))
-                      }
-                      placeholder="u1… shielded address"
-                      className="min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint"
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove recipient ${String(i + 2)}`}
-                      className="text-faint hover:text-fg"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setMoreTo((m) => m.filter((_, j) => j !== i));
-                      }}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              {splitOn && moreTo.length + 1 < Math.min(MAX_SPLIT_RECIPIENTS, splitParts) && (
-                <button
-                  type="button"
-                  className="justify-self-start text-xs text-dim hover:text-fg"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setMoreTo((m) => [...m, ""]);
+              {dir === "out" && !usdtIn && !fast && !splitOn && amountOk && !distinctive && (
+                <RareAmount
+                  sizes={bnbSizes}
+                  wei={wei}
+                  onPick={(a) => {
+                    setAmount(a);
+                    setZecText(null);
+                    setErr(null);
                   }}
-                >
-                  + Add address
-                </button>
+                />
               )}
-            </div>
-          )}
-
-          <dl className="space-y-2 px-3 pt-4 pb-1 text-sm">
-            {dir === "out" ? (
-              <>
-                <Line
-                  k="Relayer fee"
-                  v={
-                    usdtIn
-                      ? `~${(Number(USDT_ROUND_TRIP_BPS) / 100).toFixed(1)}% in ppUSDT`
-                      : feeBps === null
-                        ? "—"
-                        : `${(feeBps / 100).toFixed(2)}%`
-                  }
-                />
-                {usdtIn && <Line k="Pool" v="ppUSDT · earns Aave yield while it waits" />}
-                <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
-                {splitOn && (
+              {dir === "out" && (
+                <dl className="px-3 pt-2 pb-1 text-sm">
                   <Line
-                    k="Parts"
+                    k="Lands as"
                     v={
-                      splitMost < 2 ? (
-                        <span className="text-ember-light">Too small to split</span>
-                      ) : (
-                        <span role="group" aria-label="Parts" className="flex gap-1">
-                          {Array.from({ length: MAX_SPLIT_PARTS - 1 }, (_, i) => i + 2).map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              disabled={n > splitMost}
-                              aria-pressed={n === splitParts}
-                              onClick={() => setParts(n)}
-                              className={`rounded-full border px-2 py-0.5 font-mono text-[0.7rem] transition-colors disabled:opacity-30 ${n === splitParts ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
-                            >
-                              {n}
-                            </button>
-                          ))}
+                      quote ? (
+                        <span data-testid="lands-as">
+                          ≈ {fmtZec(quote.zec, 5)}{" "}
+                          <span className="text-faint">
+                            · {quoteFresh ? "Live rate" : "Updating rate…"}
+                          </span>
                         </span>
-                      )
-                    }
-                  />
-                )}
-                <Line
-                  k="Pays out after"
-                  v={
-                    fast ? (
-                      <span className="text-ember-light">pool check · smaller crowd</span>
-                    ) : (
-                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits, ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h, then ${between(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)} more`
-                    )
-                  }
-                />
-                <Line
-                  k="Ready in"
-                  v={readyIn(
-                    fast,
-                    sized?.wait ?? (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait,
-                  )}
-                />
-                {/* Held in place before the pool numbers load, so the card doesn't grow. */}
-                {!fast && (
-                  <Line
-                    k="Hidden among"
-                    v={
-                      !sized ? (
+                      ) : (
                         "—"
-                      ) : sized.crowd < 10 ? (
-                        <span className="text-ember-light">
-                          {sized.crowd} deposits this size or more · try less
-                        </span>
-                      ) : same !== null ? (
-                        `${String(same)} others this size · ${String(sized.crowd)} this size or larger`
-                      ) : (
-                        `${String(sized.crowd)} deposits this size or more`
                       )
                     }
                   />
-                )}
-                <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
-              </>
-            ) : pocketOn ? (
-              <>
-                <Line
-                  k="You pay"
-                  v={
-                    pocketZat ? (
-                      z.isConnected && zecHave !== null && pocketZat > zecHave ? (
-                        <span className="text-ember-light">
-                          {fmtZec(pocketZat, 5)} · more than you hold
-                        </span>
-                      ) : (
-                        fmtZec(pocketZat, 5)
-                      )
-                    ) : (
-                      "—"
-                    )
-                  }
-                />
-                <Line k="Lands as" v="Pocket on NEAR's private shard" />
-                <Line k="Spend" v="when you choose" />
-              </>
-            ) : (
-              <>
-                <Line
-                  k={byLink ? "They pay" : "You pay"}
-                  v={
-                    wei !== null && !amountOk && zecForWei(min) !== null ? (
-                      <span className="text-ember-light">
-                        Minimum ≈ {formatAmount(zecForWei(min) ?? 0n, ZEC_DECIMALS, 4)} ZEC
-                      </span>
-                    ) : zecShort ? (
-                      <span className="text-ember-light">
-                        {quote ? fmtZec(quote.zec, 5) : "—"} · more than you hold
-                      </span>
-                    ) : quote ? (
-                      fmtZec(quote.zec, 5)
-                    ) : (
-                      "—"
-                    )
-                  }
-                />
-                <Line
-                  k="Lands as"
-                  v={
-                    delivery.address ? (
-                      `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after the pool check" : "after the wait"}`
-                    ) : asUsdt ? (
-                      <span className="text-ember-light">private balance · add Deliver to</span>
-                    ) : (
-                      "private balance"
-                    )
-                  }
-                />
-                {delivery.address && (
-                  <>
-                    <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
-                    <Line
-                      k="Ready in"
-                      v={readyIn(fast, sized?.wait ?? poolNumbers?.bnb.gateWait)}
-                    />
-                  </>
-                )}
-                <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
-              </>
-            )}
-          </dl>
-          {splitOn && splitMost >= 2 && (
-            <p className="mx-3 mt-2 text-xs leading-relaxed text-faint">
-              {splitParts} withdrawals of random size,{" "}
-              {between(SPLIT_GAP.minMs / 1000, SPLIT_GAP.maxMs / 1000)} apart. Each pays its own
-              relayer fee and swap.
-            </p>
-          )}
-          {dir === "out" && !usdtIn && !fast && !splitOn && amountOk && !distinctive && (
-            <RareAmount
-              sizes={bnbSizes}
-              wei={wei}
-              onPick={(a) => {
-                setAmount(a);
-                setZecText(null);
-                setErr(null);
-              }}
-            />
-          )}
-          {fast && (dir === "out" || delivery.address) && (
-            <p className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light">
-              Fast: fewer deposits to hide among.
-            </p>
-          )}
-
-          <button
-            type="button"
-            className="btn btn-primary mt-3 w-full rounded-2xl py-4 text-[1rem]"
-            disabled={!action.run || busy}
-            onClick={action.run}
-          >
-            <Roll>{action.label}</Roll>
-          </button>
-          {/* A disabled button can't be focused, so say what it waits for, or what is running. */}
-          <p className="sr-only" aria-live="polite">
-            {!action.run || busy ? action.label : ""}
-          </p>
-
-          {refundAsk && (
-            <div
-              ref={refundDialog}
-              role="alertdialog"
-              aria-labelledby="refund-ask-title"
-              aria-describedby="refund-ask-text"
-              tabIndex={-1}
-              className="mt-3 rounded-2xl border border-line p-4 text-sm"
-            >
-              <p id="refund-ask-title" className="font-medium">
-                Refund to your public t-address?
-              </p>
-              <p id="refund-ask-text" className="mt-1 text-dim">
-                {refundAsk}
-              </p>
-              <div className="mt-3 flex gap-2">
+                </dl>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary mt-3 w-full rounded-2xl py-4 text-[1rem]"
+                disabled={!amountReady}
+                onClick={() => setStage("check")}
+              >
+                <Roll>Check</Roll>
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-baseline justify-between gap-3 rounded-2xl border border-line bg-base/70 px-4 py-3.5">
+                <span className="font-display text-3xl font-extrabold tracking-tight">
+                  {summary}
+                </span>
                 <button
                   type="button"
-                  className="btn btn-ghost flex-1"
-                  disabled={busy}
-                  onClick={() => setRefundAsk(null)}
+                  onClick={() => setStage("amount")}
+                  className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
                 >
-                  <Roll>Cancel</Roll>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary flex-1"
-                  disabled={busy || !s.vault || wei === null}
-                  onClick={() => {
-                    setRefundAsk(null);
-                    go(async () => {
-                      if (!s.vault || wei === null) throw new Error("Not ready");
-                      const t = await startBridgeIn(
-                        { vault: s.vault },
-                        {
-                          depositWei: wei,
-                          zcash: z,
-                          hold,
-                          allowTransparentRefund: true,
-                          ...(delivery.address
-                            ? {
-                                deliverTo: delivery.address,
-                                fast,
-                                ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
-                              }
-                            : {}),
-                        },
-                      );
-                      s.upsert(t);
-                      return t;
-                    });
-                  }}
-                >
-                  <Roll>Refund to t-address</Roll>
+                  Change
                 </button>
               </div>
-            </div>
-          )}
-          {distinctive && !err && (
-            <p className="px-3 pt-3 text-center text-xs text-faint">
-              {usdtIn
-                ? "Whole-dollar amounts (like 25 or 100) are harder to pair with their withdrawal."
-                : "Amounts in steps of 0.01 BNB, like 0.02, are harder to pair with their withdrawal."}
-            </p>
+              {dir === "out" && <div className="mt-2">{zecPanel("To")}</div>}
+              <PrivacyPath
+                stops={
+                  dir === "out"
+                    ? [
+                        { at: "Pool", note: "deposit today" },
+                        {
+                          at: "Crowd",
+                          note: fast
+                            ? "pool check only"
+                            : sized
+                              ? `${String(same ?? sized.crowd)} ${same !== null ? "the same size" : "like it"}`
+                              : "others like it",
+                        },
+                        {
+                          at: "Zcash",
+                          note: fast
+                            ? "after the check"
+                            : (() => {
+                                const w =
+                                  sized?.wait ??
+                                  (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
+                                return w ? `in about ${duration(w)}` : "when the wait ends";
+                              })(),
+                        },
+                      ]
+                    : [
+                        { at: "NoirWallet", note: "one approval" },
+                        {
+                          at: hold && !pocketOn && !byLink ? "Hold" : "Swap",
+                          note:
+                            hold && !pocketOn && !byLink
+                              ? `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h on NEAR`
+                              : quote?.seconds
+                                ? `about ${duration(quote.seconds)}`
+                                : "NEAR Intents",
+                        },
+                        pocketOn
+                          ? { at: "Pocket", note: "NEAR private shard" }
+                          : delivery.address
+                            ? { at: asUsdt ? "USDT" : "BNB", note: "at your address" }
+                            : { at: "Pool", note: "private balance" },
+                      ]
+                }
+              />
+
+              {dir === "out" && (
+                <div className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                  <label htmlFor="keep-recipient" className="text-[0.7rem] text-faint">
+                    {splitOn ? "Zcash recipients" : "Zcash recipient"}
+                    {recipient === null && z.shieldedAddress ? " · your NoirWallet" : ""}
+                  </label>
+                  <input
+                    id="keep-recipient"
+                    spellCheck={false}
+                    autoComplete="off"
+                    value={to}
+                    onChange={(e) => setRecipient(e.target.value.trim())}
+                    placeholder="u1… shielded address"
+                    className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${payout.bad ? "text-bad" : ""}`}
+                  />
+                  {splitOn &&
+                    moreTo.map((a, i) => (
+                      <span key={i} className="flex items-center gap-2 border-t border-line pt-2">
+                        <input
+                          spellCheck={false}
+                          autoComplete="off"
+                          aria-label={`Zcash recipient ${String(i + 2)}`}
+                          value={a}
+                          onChange={(e) =>
+                            setMoreTo((m) => m.map((x, j) => (j === i ? e.target.value.trim() : x)))
+                          }
+                          placeholder="u1… shielded address"
+                          className="min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Remove recipient ${String(i + 2)}`}
+                          className="text-faint hover:text-fg"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setMoreTo((m) => m.filter((_, j) => j !== i));
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  {splitOn && moreTo.length + 1 < Math.min(MAX_SPLIT_RECIPIENTS, splitParts) && (
+                    <button
+                      type="button"
+                      className="justify-self-start text-xs text-dim hover:text-fg"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setMoreTo((m) => [...m, ""]);
+                      }}
+                    >
+                      + Add address
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {dir === "in" && (
+                <div className="mt-2 space-y-2">
+                  {!pocketOn && (
+                    <div className="flex items-end gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                      <label className="grid min-w-0 flex-1 gap-1">
+                        <span className="text-[0.7rem] text-faint">Deliver to (optional)</span>
+                        <input
+                          spellCheck={false}
+                          autoComplete="off"
+                          value={deliverTo}
+                          onChange={(e) => setDeliverTo(e.target.value.trim())}
+                          placeholder="0x… BNB Chain address"
+                          className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
+                        />
+                      </label>
+                      {network.privacyPools?.usdt && (
+                        <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
+                          {(["BNB", "USDT"] as const).map((tk) => (
+                            <button
+                              key={tk}
+                              type="button"
+                              aria-pressed={(tk === "USDT") === asUsdt}
+                              onClick={() => setAsUsdt(tk === "USDT")}
+                              className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+                            >
+                              {tk}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {!z.isConnected && !byLink && (
+                    <label className="grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+                      <span className="text-[0.7rem] text-faint">
+                        Refund address, from any Zcash wallet
+                      </span>
+                      <input
+                        spellCheck={false}
+                        autoComplete="off"
+                        value={refundTo}
+                        onChange={(e) => setRefundTo(e.target.value.trim())}
+                        placeholder="u1… shielded address"
+                        className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${refund.bad ? "text-bad" : ""}`}
+                      />
+                    </label>
+                  )}
+                  {delivery.reason && (
+                    <p className={`px-3 text-xs ${delivery.bad ? "text-bad" : "text-ember-light"}`}>
+                      {delivery.reason}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {((dir === "out" && !usdtIn) || (holdAvailable && !byLink && !pocketOn)) && (
+                <div className="flex flex-wrap gap-1.5 px-3 pt-4" role="group" aria-label="Choices">
+                  {dir === "out" && !usdtIn && (
+                    <button
+                      type="button"
+                      onClick={() => setSplit((x) => !x)}
+                      aria-pressed={split}
+                      className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${split ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                    >
+                      Split into parts
+                    </button>
+                  )}
+                  {holdAvailable && !byLink && !pocketOn && (
+                    <button
+                      type="button"
+                      onClick={() => setHold((h) => !h)}
+                      aria-pressed={hold}
+                      className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${hold ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                    >
+                      Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–
+                      {HOLD_DEFAULTS.maxHoldMs / 3_600_000} h first
+                    </button>
+                  )}
+                </div>
+              )}
+              <dl className="space-y-2 px-3 pt-4 pb-1 text-sm">
+                {dir === "out" ? (
+                  <>
+                    <Line
+                      k="Relayer fee"
+                      v={
+                        usdtIn
+                          ? `~${(Number(USDT_ROUND_TRIP_BPS) / 100).toFixed(1)}% in ppUSDT`
+                          : feeBps === null
+                            ? "—"
+                            : `${(feeBps / 100).toFixed(2)}%`
+                      }
+                    />
+                    {usdtIn && <Line k="Pool" v="ppUSDT · earns Aave yield while it waits" />}
+                    <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                    {splitOn && (
+                      <Line
+                        k="Parts"
+                        v={
+                          splitMost < 2 ? (
+                            <span className="text-ember-light">Too small to split</span>
+                          ) : (
+                            <span role="group" aria-label="Parts" className="flex gap-1">
+                              {Array.from({ length: MAX_SPLIT_PARTS - 1 }, (_, i) => i + 2).map(
+                                (n) => (
+                                  <button
+                                    key={n}
+                                    type="button"
+                                    disabled={n > splitMost}
+                                    aria-pressed={n === splitParts}
+                                    onClick={() => setParts(n)}
+                                    className={`rounded-full border px-2 py-0.5 font-mono text-[0.7rem] transition-colors disabled:opacity-30 ${n === splitParts ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
+                                  >
+                                    {n}
+                                  </button>
+                                ),
+                              )}
+                            </span>
+                          )
+                        }
+                      />
+                    )}
+                    <Line
+                      k="Pays out after"
+                      v={
+                        fast ? (
+                          <span className="text-ember-light">pool check · smaller crowd</span>
+                        ) : (
+                          `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits, ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h, then ${between(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)} more`
+                        )
+                      }
+                    />
+                    <Line
+                      k="Ready in"
+                      v={readyIn(
+                        fast,
+                        sized?.wait ?? (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait,
+                      )}
+                    />
+                    {/* Held in place before the pool numbers load, so the card doesn't grow. */}
+                    {!fast && (
+                      <Line
+                        k="Hidden among"
+                        v={
+                          !sized ? (
+                            "—"
+                          ) : sized.crowd < 10 ? (
+                            <span className="text-ember-light">
+                              {sized.crowd} deposits this size or more · try less
+                            </span>
+                          ) : same !== null ? (
+                            `${String(same)} others this size · ${String(sized.crowd)} this size or larger`
+                          ) : (
+                            `${String(sized.crowd)} deposits this size or more`
+                          )
+                        }
+                      />
+                    )}
+                    <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
+                  </>
+                ) : pocketOn ? (
+                  <>
+                    <Line
+                      k="You pay"
+                      v={
+                        pocketZat ? (
+                          z.isConnected && zecHave !== null && pocketZat > zecHave ? (
+                            <span className="text-ember-light">
+                              {fmtZec(pocketZat, 5)} · more than you hold
+                            </span>
+                          ) : (
+                            fmtZec(pocketZat, 5)
+                          )
+                        ) : (
+                          "—"
+                        )
+                      }
+                    />
+                    <Line k="Lands as" v="Pocket on NEAR's private shard" />
+                    <Line k="Spend" v="when you choose" />
+                  </>
+                ) : (
+                  <>
+                    <Line
+                      k={byLink ? "They pay" : "You pay"}
+                      v={
+                        wei !== null && !amountOk && zecForWei(min) !== null ? (
+                          <span className="text-ember-light">
+                            Minimum ≈ {formatAmount(zecForWei(min) ?? 0n, ZEC_DECIMALS, 4)} ZEC
+                          </span>
+                        ) : zecShort ? (
+                          <span className="text-ember-light">
+                            {quote ? fmtZec(quote.zec, 5) : "—"} · more than you hold
+                          </span>
+                        ) : quote ? (
+                          fmtZec(quote.zec, 5)
+                        ) : (
+                          "—"
+                        )
+                      }
+                    />
+                    <Line
+                      k="Lands as"
+                      v={
+                        delivery.address ? (
+                          `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after the pool check" : "after the wait"}`
+                        ) : asUsdt ? (
+                          <span className="text-ember-light">private balance · add Deliver to</span>
+                        ) : (
+                          "private balance"
+                        )
+                      }
+                    />
+                    {delivery.address && (
+                      <>
+                        <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                        <Line
+                          k="Ready in"
+                          v={readyIn(fast, sized?.wait ?? poolNumbers?.bnb.gateWait)}
+                        />
+                      </>
+                    )}
+                    <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
+                  </>
+                )}
+              </dl>
+              <button
+                type="button"
+                className="btn btn-primary mt-3 w-full rounded-2xl py-4 text-[1rem]"
+                disabled={!action.run || busy}
+                onClick={action.run}
+              >
+                <Roll>{action.label}</Roll>
+              </button>
+              {/* A disabled button can't be focused, so say what it waits for, or what is running. */}
+              <p className="sr-only" aria-live="polite">
+                {!action.run || busy ? action.label : ""}
+              </p>
+
+              {refundAsk && (
+                <div
+                  ref={refundDialog}
+                  role="alertdialog"
+                  aria-labelledby="refund-ask-title"
+                  aria-describedby="refund-ask-text"
+                  tabIndex={-1}
+                  className="mt-3 rounded-2xl border border-line p-4 text-sm"
+                >
+                  <p id="refund-ask-title" className="font-medium">
+                    Refund to your public t-address?
+                  </p>
+                  <p id="refund-ask-text" className="mt-1 text-dim">
+                    {refundAsk}
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-ghost flex-1"
+                      disabled={busy}
+                      onClick={() => setRefundAsk(null)}
+                    >
+                      <Roll>Cancel</Roll>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary flex-1"
+                      disabled={busy || !s.vault || wei === null}
+                      onClick={() => {
+                        setRefundAsk(null);
+                        go(async () => {
+                          if (!s.vault || wei === null) throw new Error("Not ready");
+                          const t = await startBridgeIn(
+                            { vault: s.vault },
+                            {
+                              depositWei: wei,
+                              zcash: z,
+                              hold,
+                              allowTransparentRefund: true,
+                              ...(delivery.address
+                                ? {
+                                    deliverTo: delivery.address,
+                                    fast,
+                                    ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
+                                  }
+                                : {}),
+                            },
+                          );
+                          s.upsert(t);
+                          return t;
+                        });
+                      }}
+                    >
+                      <Roll>Refund to t-address</Roll>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
           {(err ?? s.error ?? quoteErr) && <InlineError raw={err ?? s.error ?? quoteErr ?? ""} />}
         </div>
@@ -1392,6 +1447,7 @@ function Progress({
             </h1>
             <StepBadge t={t} />
           </div>
+          <MoneyStages t={t} />
           <div className="rounded-2xl border border-line bg-fg/[0.02] p-5">
             <Timeline t={t} detail={detail} />
             <TransferActions t={t} />
@@ -1415,13 +1471,54 @@ function Progress({
         <div className="mt-5 space-y-3 text-center">
           <p className="text-xs text-faint">
             {watchable(t) && notify.on
-              ? "Saved. Runs while Underpass is open; you'll be notified."
-              : "Saved. Runs while Underpass is open."}
+              ? "Runs while Underpass is open. You'll be notified."
+              : "Runs while Underpass is open."}
           </p>
           {watchable(t) && <NotifyToggle variant="inline" />}
         </div>
       )}
     </>
+  );
+}
+
+/** Where you are in the three steps. Amount can be reopened from Check. */
+function Steps({
+  at,
+  last,
+  onAmount,
+}: {
+  at: "amount" | "check";
+  last: string;
+  onAmount: () => void;
+}) {
+  const item = (label: string, on: boolean, done: boolean, onClick?: () => void) => (
+    <li className="flex items-center gap-2">
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          className="text-dim underline-offset-4 hover:text-fg hover:underline"
+        >
+          {label}
+        </button>
+      ) : (
+        <span
+          aria-current={on ? "step" : undefined}
+          className={on ? "font-medium text-fg" : done ? "text-dim" : "text-faint"}
+        >
+          {label}
+        </span>
+      )}
+    </li>
+  );
+  return (
+    <ol className="flex items-center gap-2 px-3 pt-2 pb-3 text-[0.8rem]" aria-label="Steps">
+      {item("Amount", at === "amount", at === "check", at === "check" ? onAmount : undefined)}
+      <li aria-hidden className="h-px w-5 bg-line-strong" />
+      {item("Check", at === "check", false)}
+      <li aria-hidden className="h-px w-5 bg-line-strong" />
+      {item(last, false, false)}
+    </ol>
   );
 }
 

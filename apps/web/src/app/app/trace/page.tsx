@@ -309,14 +309,7 @@ export default function TracePage() {
   return (
     <>
       <PageHead title="Trace it yourself" />
-      <p className="mb-6 max-w-2xl text-dim">
-        Pick a BNB wallet and a Zcash payout. What links them, from public data only?
-      </p>
-      <p className="-mt-4 mb-6 max-w-2xl text-xs text-faint">
-        The wallet and transaction you type here are looked up on a public BNB Chain node and on
-        Blockchair, which see them and your IP. To keep your own wallet out of their logs, use a VPN
-        or Tor.
-      </p>
+      <p className="mb-6 max-w-2xl text-dim">What links a BNB wallet to a Zcash payout?</p>
 
       <Card className="mb-6">
         <form
@@ -417,9 +410,6 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
         <Row k="No larger than the deposit" v={String(t.laterLargeEnough)} />
         <Row k="That name this wallet" v={String(t.laterNamingWallet.length)} />
         <Row k="Ragequits by this wallet" v={String(t.ragequits.length)} />
-        <p className="mt-3 text-sm text-dim">
-          Any of these could be this money. The proofs don&apos;t say which deposit paid.
-        </p>
       </Card>
 
       <Card>

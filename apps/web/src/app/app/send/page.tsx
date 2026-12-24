@@ -4,9 +4,6 @@ import {
   canBridge,
   checkGroup,
   formatAmount,
-  GROUP_GAP,
-  GROUP_MARGIN_BPS,
-  GROUP_SPREAD_MARGIN_BPS,
   groupSpreadRange,
   MAX_GROUP_PAYEES,
   orchardRefundAddress,
@@ -23,7 +20,7 @@ import { useAccount, useSwitchChain } from "wagmi";
 import { Card, ErrorNotice, Notice, PageHead, onRadioKeys } from "@/components/app/ui";
 import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
-import { between, cleanAmountInput, fmtZec } from "@/lib/format";
+import { cleanAmountInput, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
@@ -229,10 +226,6 @@ export default function SendPage() {
   return (
     <>
       <PageHead title="Spend" />
-      <p className="mb-4 max-w-xl text-dim">
-        Pay up to {String(MAX_GROUP_PAYEES)} people on BNB Chain from the ZEC you kept, with one
-        NoirWallet approval. No transaction names your wallet.
-      </p>
       <div
         className="mb-6 flex max-w-xl items-baseline justify-between gap-4 rounded-2xl border border-line px-4 py-3"
         data-testid="kept"
@@ -349,11 +342,6 @@ export default function SendPage() {
             </li>
           ))}
         </ul>
-        {hasInvoice && (
-          <p className="mt-2 text-xs text-faint">
-            Invoices land in each freelancer&apos;s pool account, not a wallet.
-          </p>
-        )}
         {lines.length < MAX_GROUP_PAYEES && (
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-xs text-faint">
             <button
@@ -393,11 +381,11 @@ export default function SendPage() {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-dim" data-testid="timing-note">
-            {spread
-              ? `A random ${between(GROUP_GAP.minMs / 1000, GROUP_GAP.maxMs / 1000, " to ")} before each person, so they are harder to tie together. ${n > 0 ? `${spell(groupSpreadRange(n).minMs)} to ${spell(groupSpreadRange(n).maxMs)} in all. ` : ""}Payments go out while Underpass is open.`
-              : "Everyone is paid within minutes. Someone watching can group the payments by time."}
-          </p>
+          {spread && n > 0 && (
+            <p className="mt-2 text-xs text-dim" data-testid="timing-note">
+              {`${spell(groupSpreadRange(n).minMs)} to ${spell(groupSpreadRange(n).maxMs)} in all`}
+            </p>
+          )}
         </div>
 
         {pasteRefund && (
@@ -432,10 +420,6 @@ export default function SendPage() {
               <span className="font-mono">{shielded} ZEC</span>
             </div>
           )}
-          <p className="text-xs text-faint">
-            Includes {String(Number(spread ? GROUP_SPREAD_MARGIN_BPS : GROUP_MARGIN_BPS) / 100)}%
-            for rate moves. Leftover comes back to you.
-          </p>
         </div>
 
         {askTransparent ? (

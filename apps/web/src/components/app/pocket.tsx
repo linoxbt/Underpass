@@ -391,9 +391,7 @@ export function PocketPanel({
           <ErrorNotice error={err} />
         </div>
       )}
-      <p className="mt-3 text-xs text-faint">
-        Runs while Underpass is open. Only this device&apos;s key can spend it.
-      </p>
+      <p className="mt-3 text-xs text-faint">Runs while Underpass is open.</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ZEC_DECIMALS, formatAmount, parseAmount } from "@underpass/core";
+import { ZEC_DECIMALS, formatAmount, parseAmount, type Transfer } from "@underpass/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { fmtBnb, fmtUsdt } from "@/lib/format";
@@ -112,5 +112,95 @@ export function PrivacyPath({ stops }: { stops: readonly { at: string; note: Rea
         </li>
       ))}
     </ol>
+  );
+}
+
+type Stage = { label: string; steps: readonly string[] };
+
+/** Where the money is, by stored step. Side paths (a refund, a take-back) sit with their stage. */
+function stagesFor(t: Transfer): Stage[] {
+  if (t.direction === "out")
+    return [
+      { label: "Your wallet", steps: ["draft", "depositing"] },
+      {
+        label: "In the pool",
+        steps: [
+          "awaiting_asp",
+          "gated",
+          "splitting",
+          "split",
+          "rejected",
+          "ragequitting",
+          "exited",
+        ],
+      },
+      {
+        label: "Crossing",
+        steps: ["quoting", "withdrawing", "swapping", "holding", "paying_out", "refunded"],
+      },
+      { label: "Kept", steps: ["delivered", "swept"] },
+    ];
+  const start = { label: "Your ZEC", steps: ["draft", "funding", "requested", "cancelled"] };
+  const crossing = { label: "Crossing", steps: ["swapping", "holding", "received", "refunded"] };
+  if (t.facts.pocket || t.facts.group)
+    return [
+      start,
+      crossing,
+      t.facts.group
+        ? { label: "Paid", steps: ["paying_group", "paid", "pocket", "swept"] }
+        : { label: "Pocket", steps: ["pocket", "paying_group", "paid", "swept"] },
+    ];
+  return t.facts.deliverTo
+    ? [
+        start,
+        crossing,
+        { label: "In the pool", steps: ["depositing", "awaiting_asp", "in_pool", "rejected"] },
+        { label: "Delivered", steps: ["exiting", "withdrawn", "ragequitting", "exited", "swept"] },
+      ]
+    : [
+        start,
+        crossing,
+        { label: "In the pool", steps: ["depositing", "awaiting_asp", "rejected"] },
+        {
+          label: "Kept",
+          steps: ["in_pool", "exiting", "withdrawn", "ragequitting", "exited", "swept"],
+        },
+      ];
+}
+
+/** Where your money is now, as a row of stages: reached, current, still to come. */
+export function MoneyStages({ t }: { t: Transfer }) {
+  const s = useSession();
+  const stages = stagesFor(t);
+  const step = t.step === "failed" ? (t.resumeStep ?? "draft") : t.step;
+  const found = stages.findIndex((x) => x.steps.includes(step));
+  const done = groupAttention(t, s.transfers) === "done";
+  const at = found < 0 ? 0 : found;
+  const failed = t.step === "failed" || t.step === "rejected";
+  return (
+    <div className="px-3 pb-4">
+      <p className="eyebrow mb-3">Where your money is</p>
+      <ol
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${String(stages.length)}, 1fr)` }}
+      >
+        {stages.map((x, i) => {
+          const reached = done ? i <= at : i < at;
+          const current = !done && i === at;
+          return (
+            <li key={x.label} aria-current={current ? "step" : undefined} className="grid gap-2">
+              <span
+                className={`h-1.5 rounded-full ${reached ? "bg-shield" : current ? (failed ? "bg-bad" : "animate-pulse bg-ember") : "bg-fg/10"}`}
+              />
+              <span
+                className={`text-[0.8rem] ${current ? "font-medium text-fg" : reached ? "text-dim" : "text-faint"}`}
+              >
+                {x.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

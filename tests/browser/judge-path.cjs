@@ -107,23 +107,20 @@ async function steps(page) {
       }
     },
   );
-  await step(
-    "also: bridge page shows a live BNB to shielded ZEC rate without a wallet",
-    async () => {
-      await page.goto(BASE + "/app/keep", { waitUntil: "domcontentloaded", timeout: 60000 });
-      await page
-        .getByText(/shielded/i)
-        .first()
-        .waitFor({ state: "visible", timeout: 30000 });
-      // The amount and its "ZEC" unit are separate elements; "Live rate" appears only
-      // once a signed 1Click quote has arrived and been checked.
-      await page.getByText("Live rate").first().waitFor({ state: "visible", timeout: 60000 });
-      const zec = (await page.locator("span.font-display.text-4xl").allInnerTexts()).join(" ");
-      const amount = zec.match(/\d+\.\d+/)?.[0];
-      if (!amount || Number(amount) <= 0)
-        throw new Error(`no ZEC amount next to the live rate: ${zec}`);
-    },
-  );
+  await step("also: Keep shows a live BNB to shielded ZEC rate without a wallet", async () => {
+    await page.goto(BASE + "/app/keep", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page
+      .getByText(/shielded/i)
+      .first()
+      .waitFor({ state: "visible", timeout: 30000 });
+    // The amount and its "ZEC" unit are separate elements; "Live rate" appears only
+    // once a signed 1Click quote has arrived and been checked.
+    await page.getByText("Live rate").first().waitFor({ state: "visible", timeout: 60000 });
+    const zec = (await page.getByTestId("lands-as").allInnerTexts()).join(" ");
+    const amount = zec.match(/\d+\.\d+/)?.[0];
+    if (!amount || Number(amount) <= 0)
+      throw new Error(`no ZEC amount next to the live rate: ${zec}`);
+  });
   return out;
 }
 

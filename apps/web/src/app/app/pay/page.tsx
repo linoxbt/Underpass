@@ -143,10 +143,7 @@ export default function PayPage() {
     return (
       <>
         <PageHead title="Invoice" />
-        <p className="max-w-xl text-dim">
-          Open the pay link you were sent. It carries the address and amount, so this page is empty
-          without one.
-        </p>
+        <p className="max-w-xl text-dim">Open the pay link you were sent.</p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <Link prefetch={false} href="/app/send" className="btn btn-primary">
             <Roll>Pay people without a link</Roll>
@@ -175,8 +172,7 @@ export default function PayPage() {
     <>
       <PageHead title="Invoice" />
       <p className="mb-6 max-w-xl text-dim">
-        Pay <span className="font-mono text-fg">{fmtBnb(link.wei, 4)}</span> in shielded ZEC. It
-        lands in their private pool account.
+        Pay <span className="font-mono text-fg">{fmtBnb(link.wei, 4)}</span> in shielded ZEC.
       </p>
 
       {(err ?? pollErr) !== null && (

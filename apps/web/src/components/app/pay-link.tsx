@@ -49,9 +49,7 @@ export function PayLinkShare({ t }: { t: InTransfer }) {
             <Roll>Share</Roll>
           </button>
         )}
-        <p className="text-xs text-faint">
-          Lands in your pool account. Keep this device: it holds the key.
-        </p>
+        <p className="text-xs text-faint">Keep this device: it holds the key.</p>
       </div>
     </div>
   );
