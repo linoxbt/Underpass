@@ -309,7 +309,7 @@
       "tracks": ["Privacy Pools"]
     },
     "unit_tests": {
-      "text": "Unit tests passing (pnpm -r test)",
+      "text": "Unit tests passing, simulated: fakes stand in for the chains and 1Click (pnpm -r test)",
       "value": 1670,
       "unit": "tests in 59 files",
       "file": "evidence/runs/2026-12-24T08-07-54-959Z-unit-PASS.json",

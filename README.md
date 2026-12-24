@@ -123,7 +123,7 @@ Start here, one line per track:
 | Dec 22 | The NEAR and Zcash half alone, no pool and no wait: ZEC 1Click delivered after a hold on NEAR's private shard | 0.01028171 ZEC | [BNB in](https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276) · [Zcash out](https://blockchair.com/zcash/transaction/808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68) · [record](evidence/chain/zcash-shielded-payout.json) |
 | Dec 22 | Baseline, the same swap without the pool: wallets it traces to | 1 | [BscScan](https://bscscan.com/tx/0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276) · [record](evidence/chain/bsc-direct-swap.json) |
 | Dec 22 | A second, throwaway test deposit through the live app, still waiting: BNB deposits already in the pool | 116 | [BscScan](https://bscscan.com/tx/0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334) · [record](evidence/chain/bsc-pool-deposit.json) |
-| Dec 24 | Unit tests passing | 1,670 in 59 files | [run](evidence/runs/2026-12-24T08-07-54-959Z-unit-PASS.json) |
+| Dec 24 | Unit tests passing (simulated: fakes stand in for the chains and 1Click) | 1,670 in 59 files | [run](evidence/runs/2026-12-24T08-07-54-959Z-unit-PASS.json) |
 | Dec 17–22 | Failed live runs kept, never deleted | 3 | [runs](evidence/runs/) |
 
 <!-- results:end -->
