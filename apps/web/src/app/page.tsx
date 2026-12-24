@@ -2,7 +2,8 @@ import { ANONYMITY_GATE_DEFAULTS as WAIT, RELEASE_DELAY } from "@underpass/core"
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HeroReceipt, LandingMenu, type ReceiptStep } from "@/components/landing/hero-receipt";
-import { Reveal, StickyHeader } from "@/components/landing/motion";
+import { Reveal, SmoothScroll, StickyHeader, UpdatesBar } from "@/components/landing/motion";
+import { Roll } from "@/components/landing/roll";
 import { RelayerFee, RelayerFeeSentence } from "@/components/landing/pool-stats";
 import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
@@ -176,7 +177,9 @@ export default function Landing() {
     <div className="lp relative overflow-x-clip">
       {/* Without JavaScript nothing scrolls into view, so show every section at once. */}
       <noscript>
-        <style>{".reveal{opacity:1;transform:none}"}</style>
+        <style>
+          {".reveal,.reveal>*,.mm-line>span,.mm-pop{opacity:1!important;transform:none!important}"}
+        </style>
       </noscript>
       <Nav />
       <main>
@@ -202,10 +205,10 @@ export default function Landing() {
               style={{ ["--i" as string]: 4 }}
             >
               <Link prefetch={false} href="/app/keep" className="lp-pill">
-                Launch app
+                <Roll>Launch app</Roll>
               </Link>
               <Link prefetch={false} href="/app/trace" className="lp-pill-line">
-                Trace it yourself
+                <Roll>Trace it yourself</Roll>
               </Link>
             </div>
           </div>
@@ -224,8 +227,12 @@ export default function Landing() {
 
         {/* earn, keep, spend */}
         <section id="what" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 py-24 sm:px-8">
-          <Reveal>
-            <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">Earn. Keep. Spend.</h2>
+          <Reveal variant="head">
+            <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">
+              <span className="mm-line">
+                <span>Earn. Keep. Spend.</span>
+              </span>
+            </h2>
             <p className="mt-5 max-w-3xl text-[1.15rem] leading-snug text-balance">
               Earn it where everyone looks. Keep it where no one can. Spend it without a trail.
             </p>
@@ -238,7 +245,7 @@ export default function Landing() {
               art={<EarnArt />}
               cta={
                 <a href={RECEIPT.depositUrl} className="lp-pill" target="_blank" rel="noreferrer">
-                  See the deposit
+                  <Roll>See the deposit</Roll>
                 </a>
               }
               by="BNB Chain"
@@ -250,7 +257,7 @@ export default function Landing() {
               art={<KeepArt />}
               cta={
                 <Link prefetch={false} href="/app/keep" className="lp-pill">
-                  Open Keep
+                  <Roll>Open Keep</Roll>
                 </Link>
               }
               by="Privacy Pools"
@@ -263,7 +270,7 @@ export default function Landing() {
               art={<SpendArt />}
               cta={
                 <Link prefetch={false} href="/app/send" className="lp-pill">
-                  Open Spend
+                  <Roll>Open Spend</Roll>
                 </Link>
               }
               by="NoirWallet"
@@ -276,7 +283,7 @@ export default function Landing() {
               art={<TraceArt />}
               cta={
                 <Link prefetch={false} href="/app/trace" className="lp-pill">
-                  Trace it
+                  <Roll>Trace it</Roll>
                 </Link>
               }
               by="public explorers"
@@ -294,18 +301,22 @@ export default function Landing() {
         {/* how it works, on the ink band */}
         <section id="how" className="lp-dark scroll-mt-20 bg-ink text-white">
           <div className="mx-auto grid max-w-[90rem] gap-14 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1fr] lg:gap-20">
-            <Reveal>
-              <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">Under, across, and out.</h2>
+            <Reveal variant="head">
+              <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">
+                <span className="mm-line">
+                  <span>Under, across, and out.</span>
+                </span>
+              </h2>
               <p className="lp-sub mt-5 max-w-lg text-[1.1rem] leading-snug">
                 Four steps from your BNB wallet to your shielded Zcash. Your wallet signs to unlock
                 and to deposit; your browser runs the rest.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link prefetch={false} href="/app/keep" className="lp-pill">
-                  Keep in Zcash
+                  <Roll>Keep in Zcash</Roll>
                 </Link>
                 <Link prefetch={false} href="/app/keep?dir=in" className="lp-pill-line">
-                  Bring it back
+                  <Roll>Bring it back</Roll>
                 </Link>
               </div>
               <div className="mt-16 border-t border-white/15 pt-10">
@@ -319,7 +330,10 @@ export default function Landing() {
                     key={title}
                     className="flex gap-5 rounded-2xl p-4 transition-colors hover:bg-white/[0.06] sm:p-5"
                   >
-                    <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-lime text-moss">
+                    <span
+                      className="mm-pop grid size-12 shrink-0 place-items-center rounded-xl bg-lime text-moss"
+                      style={{ ["--i" as string]: i }}
+                    >
                       {icon}
                     </span>
                     <span>
@@ -345,23 +359,25 @@ export default function Landing() {
         {/* the app */}
         <section id="app" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 py-24 sm:px-8">
           <div className="grid items-center gap-14 lg:grid-cols-[1fr_1fr] lg:gap-20">
-            <Reveal>
+            <Reveal variant="head">
               <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">
-                Everything happens in your browser.
+                <span className="mm-line">
+                  <span>Everything happens in your browser.</span>
+                </span>
               </h2>
               <p className="mt-5 max-w-lg text-[1.15rem] leading-snug">
                 No account, and no server that holds keys or funds.
               </p>
               <ul className="mt-10 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-                <Point icon={<IconKey />} title="Your keys stay with you">
+                <Point icon={<IconKey />} i={0} title="Your keys stay with you">
                   One-time keys and records are encrypted with a key only your wallet&apos;s
                   signature unlocks.
                 </Point>
-                <Point icon={<IconLayers />} title="Nothing new to trust">
+                <Point icon={<IconLayers />} i={1} title="Nothing new to trust">
                   Contracts and public protocols do the work. No Underpass server holds keys or
                   funds; its small quote relay sees only your IP and the request.
                 </Point>
-                <Point icon={<IconReturn />} title="Always recoverable">
+                <Point icon={<IconReturn />} i={2} title="Always recoverable">
                   If a deposit is declined, ragequit returns it. Refunds can be swept to any
                   address.
                 </Point>
@@ -375,9 +391,11 @@ export default function Landing() {
 
         {/* what each chain sees */}
         <section id="ledgers" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 pb-24 sm:px-8">
-          <Reveal>
+          <Reveal variant="head">
             <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">
-              Three ledgers. No single story.
+              <span className="mm-line">
+                <span>Three ledgers. No single story.</span>
+              </span>
             </h2>
             <p className="mt-5 max-w-2xl text-[1.15rem] leading-snug">
               Each chain saw one piece of the {RECEIPT.depositDay} transfer. None of them saw who
@@ -386,9 +404,13 @@ export default function Landing() {
           </Reveal>
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {LEDGERS.map((l, i) => (
-              <Reveal key={l.chain} delay={i * 80} className="h-full">
+              <Reveal
+                key={l.chain}
+                variant={i === 0 ? "left" : i === LEDGERS.length - 1 ? "right" : "rise"}
+                className="h-full"
+              >
                 <article className="cut h-full rounded-[1.25rem] bg-raised p-6 sm:p-7">
-                  <span className="grid size-11 place-items-center rounded-xl bg-ink text-lime">
+                  <span className="mm-pop grid size-11 place-items-center rounded-xl bg-ink text-lime">
                     {l.icon}
                   </span>
                   <h3 className="lp-h mt-6 text-[2.4rem]">{l.chain}</h3>
@@ -409,7 +431,7 @@ export default function Landing() {
           {/* built on */}
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {BUILT_ON.map(([name, by, role], i) => (
-              <Reveal key={name} delay={i * 50} className="h-full">
+              <Reveal key={name} delay={300 + i * 80} className="h-full">
                 <div className="flex h-full flex-col rounded-[1.25rem] bg-raised p-5">
                   <p className="lp-h text-[1.7rem]">{name}</p>
                   <p className="mt-1 text-[0.8rem] font-medium text-faint">{by}</p>
@@ -423,9 +445,11 @@ export default function Landing() {
         {/* privacy model: the one band in the slab's colours */}
         <section id="privacy" className="scroll-mt-20 px-3 sm:px-5">
           <div className="mx-auto max-w-[90rem] overflow-hidden rounded-[1.75rem] bg-[linear-gradient(118deg,#c56ff5_0%,#d873d6_30%,#f3655e_70%,#ff5c16_100%)] px-6 py-16 sm:px-12 sm:py-20">
-            <Reveal>
+            <Reveal variant="head">
               <h2 className="lp-h max-w-4xl text-[clamp(2.4rem,6.4vw,6.2rem)]">
-                One link broken. The rest, disclosed.
+                <span className="mm-line">
+                  <span>One link broken. The rest, disclosed.</span>
+                </span>
               </h2>
               <p className="mt-5 max-w-xl text-[1.15rem] leading-snug font-medium">
                 Privacy you can check, not a promise to take on faith.
@@ -434,6 +458,7 @@ export default function Landing() {
             <div className="mt-12 grid gap-4 md:grid-cols-3">
               <Disclosure
                 title="Hidden"
+                delay={200}
                 tone="bg-ink text-white"
                 items={[
                   "Which BNB wallet funds which Zcash wallet",
@@ -443,6 +468,7 @@ export default function Landing() {
               />
               <Disclosure
                 title="Public"
+                delay={300}
                 tone="bg-raised"
                 items={[
                   "Your deposit and its amount on BNB Chain",
@@ -454,6 +480,7 @@ export default function Landing() {
               />
               <Disclosure
                 title="Seen by services"
+                delay={400}
                 tone="bg-raised"
                 items={[
                   "1Click: the one-time address and your shielded address",
@@ -468,8 +495,12 @@ export default function Landing() {
         {/* faq */}
         <section id="faq" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 py-24 sm:px-8">
           <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr]">
-            <Reveal>
-              <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">Questions, answered.</h2>
+            <Reveal variant="head">
+              <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">
+                <span className="mm-line">
+                  <span>Questions, answered.</span>
+                </span>
+              </h2>
               <p className="mt-5 text-[1.05rem]">
                 Still curious?{" "}
                 <a href="https://github.com/linoxbt/underpass" className="lp-link">
@@ -501,23 +532,35 @@ export default function Landing() {
         <section className="px-3 pb-24 sm:px-5">
           <div className="lp-dark mx-auto flex max-w-[90rem] flex-col items-center rounded-[1.75rem] bg-ink px-6 py-20 text-center text-white sm:py-28">
             <LogoMark size={72} />
-            <h2 className="lp-h mt-10 max-w-5xl text-[clamp(2.4rem,7vw,6.8rem)]">
-              <span className="block">Keep it where no one can.</span>
-              <span className="block text-lime">Spend it without a trail.</span>
-            </h2>
-            <p className="lp-sub mt-6 text-[1.05rem]">
-              {network.network === "mainnet"
-                ? "Live on BNB Chain mainnet."
-                : "Running on BNB Chain testnet."}{" "}
-              Open source, no accounts.
-            </p>
-            <Link prefetch={false} href="/app/keep" className="lp-pill mt-9">
-              Launch app
-            </Link>
+            <Reveal variant="head" className="flex flex-col items-center">
+              <h2 className="lp-h mt-10 max-w-5xl text-[clamp(2.4rem,7vw,6.8rem)]">
+                <span className="mm-line">
+                  <span>Keep it where no one can.</span>
+                </span>
+                <span className="mm-line text-lime">
+                  <span style={{ ["--i" as string]: 1 }}>Spend it without a trail.</span>
+                </span>
+              </h2>
+              <p className="lp-sub mt-6 text-[1.05rem]">
+                {network.network === "mainnet"
+                  ? "Live on BNB Chain mainnet."
+                  : "Running on BNB Chain testnet."}{" "}
+                Open source, no accounts.
+              </p>
+              <div className="mt-9">
+                <Link prefetch={false} href="/app/keep" className="lp-pill">
+                  <Roll>Launch app</Roll>
+                </Link>
+              </div>
+            </Reveal>
           </div>
         </section>
       </main>
       <Footer />
+      <SmoothScroll />
+      <UpdatesBar href="/app/trace">
+        On mainnet: {RECEIPT.depositBnb} BNB kept as shielded ZEC. Trace it
+      </UpdatesBar>
     </div>
   );
 }
@@ -536,7 +579,7 @@ const MENU = [
 function Nav() {
   return (
     <StickyHeader>
-      <nav className="mx-auto flex h-[5.5rem] max-w-[90rem] items-center justify-between gap-4 px-5 transition-[height] duration-500 ease-[var(--ease-glide)] group-data-[scrolled]/head:h-[4.5rem] sm:px-8">
+      <nav className="lp-drop mx-auto flex h-[5.5rem] max-w-[90rem] items-center justify-between gap-4 px-5 transition-[height] duration-500 ease-[var(--ease-glide)] group-data-[scrolled]/head:h-[4.5rem] sm:px-8">
         <Link prefetch={false} href="/" aria-label="Underpass home">
           <Logo size={34} />
         </Link>
@@ -553,7 +596,7 @@ function Nav() {
             href="/app/keep"
             className="lp-pill px-5 py-3 text-[0.95rem] whitespace-nowrap sm:px-6"
           >
-            Launch app
+            <Roll>Launch app</Roll>
           </Link>
           <LandingMenu>
             <ul>
@@ -635,7 +678,7 @@ function Tile({
   delay?: number;
 }) {
   return (
-    <Reveal delay={delay} className="h-full">
+    <Reveal variant="card" delay={delay} className="h-full">
       <article className={`flex h-full flex-col rounded-[1.25rem] p-6 ${tone}`}>
         <div className="grid h-56 place-items-center">{art}</div>
         <h3 className="lp-h mt-4 text-[3rem]">{title}</h3>
@@ -649,19 +692,44 @@ function Tile({
   );
 }
 
-function Point({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+function Point({
+  icon,
+  title,
+  i,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  i: number;
+  children: ReactNode;
+}) {
   return (
     <li className="list-none rounded-[1.25rem] bg-raised p-5">
-      <span className="grid size-10 place-items-center rounded-xl bg-ink text-lime">{icon}</span>
+      <span
+        className="mm-pop grid size-10 place-items-center rounded-xl bg-ink text-lime"
+        style={{ ["--i" as string]: i }}
+      >
+        {icon}
+      </span>
       <p className="mt-4 text-[1.05rem] font-semibold">{title}</p>
       <p className="mt-1.5 text-[0.92rem] leading-relaxed text-dim">{children}</p>
     </li>
   );
 }
 
-function Disclosure({ title, tone, items }: { title: string; tone: string; items: string[] }) {
+function Disclosure({
+  title,
+  tone,
+  items,
+  delay,
+}: {
+  title: string;
+  tone: string;
+  items: string[];
+  delay: number;
+}) {
   return (
-    <Reveal className="h-full">
+    <Reveal delay={delay} className="h-full">
       <div className={`h-full rounded-[1.25rem] p-6 ${tone}`}>
         <h3 className="lp-h text-[2.2rem]">{title}</h3>
         <ul className="mt-4 space-y-2.5">

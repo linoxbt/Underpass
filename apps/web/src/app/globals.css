@@ -57,11 +57,16 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* One curve for every motion: a quick start that settles slowly, never a bounce. */
-  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  /*
+   * MetaMask's motion curves. glide: a fast start that takes its time to settle, used for every
+   * arrival. spring: a small overshoot, for buttons. drop: slow, fast, slow, for the header.
+   */
+  --ease-glide: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-spring: cubic-bezier(0.4, 1.35, 0.5, 0.97);
+  --ease-drop: cubic-bezier(0.58, 0.02, 0.03, 0.98);
   --animate-reveal: reveal 1s var(--ease-glide) both;
-  --animate-page: page 0.6s var(--ease-glide) both;
-  --animate-marquee: marquee 80s linear infinite;
+  --animate-page: page 1s var(--ease-glide) both;
+  --animate-marquee: marquee 60s linear infinite;
 
   @keyframes reveal {
     from {
@@ -76,7 +81,7 @@
   @keyframes page {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(24px);
     }
   }
   @keyframes marquee {
@@ -84,6 +89,21 @@
       transform: translate3d(-50%, 0, 0);
     }
   }
+}
+
+/* Lenis, the landing's smooth scroll: it scrolls the page itself, so native smoothing steps aside. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+html.lenis.lenis-smooth {
+  scroll-behavior: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
 }
 
 html {
@@ -215,22 +235,76 @@ body {
   clip-path: polygon(0 0, calc(100% - 2.6rem) 0, 100% 2.6rem, 100% 100%, 0 100%);
 }
 
-/* Sections arrive once as they scroll into view. */
+/*
+ * Sections arrive once as they scroll into view, the way metamask.io's do: blocks lift 40px,
+ * headings rise out of their lines, rows of cards climb from far below one after another, and
+ * outer cards slide in toward the middle. --d is a block's own delay.
+ */
 .reveal {
   opacity: 0;
-  transform: translateY(28px);
+  transform: translateY(40px);
   transition:
-    opacity 1.1s var(--ease-glide),
-    transform 1.1s var(--ease-glide);
+    opacity 1.2s var(--ease-glide) var(--d, 0ms),
+    transform 1.2s var(--ease-glide) var(--d, 0ms);
 }
-.reveal.is-in {
+.reveal[data-v="card"] {
+  transform: translateY(min(34vh, 26rem));
+  transition:
+    opacity 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) var(--d, 0ms),
+    transform 1.2s var(--ease-glide) var(--d, 0ms);
+}
+.reveal[data-v="left"] {
+  transform: translateX(-12rem);
+}
+.reveal[data-v="right"] {
+  transform: translateX(12rem);
+}
+.reveal[data-v="head"] {
   opacity: 1;
+  transform: none;
+}
+.reveal[data-v="head"] > :not(h2) {
+  opacity: 0;
+  transform: translateY(40px);
+  transition:
+    opacity 1.2s var(--ease-glide) calc(var(--d, 0ms) + 100ms),
+    transform 1.2s var(--ease-glide) calc(var(--d, 0ms) + 100ms);
+}
+.reveal.is-in,
+.reveal.is-in[data-v="head"] > :not(h2) {
+  opacity: 1;
+  transform: none;
+}
+/* A heading line hides under its own edge, then rises into place. */
+.mm-line {
+  display: block;
+  overflow: clip;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.mm-line > span {
+  display: block;
+  transform: translateY(108%);
+  transition: transform 1.2s var(--ease-glide) calc(var(--d, 0ms) + var(--i, 0) * 90ms);
+}
+.is-in .mm-line > span {
+  transform: none;
+}
+/* An icon tile turns and grows into place once its card is in. */
+.mm-pop {
+  transform: rotate(-14deg) scale(0.59);
+  transition: transform 0.8s var(--ease-glide) calc(350ms + var(--i, 0) * 100ms);
+}
+.is-in .mm-pop {
   transform: none;
 }
 
 /* Without JavaScript nothing scrolls into view, so every section shows at once. */
 @media (scripting: none) {
-  .reveal {
+  .reveal,
+  .reveal[data-v="head"] > :not(h2),
+  .mm-line > span,
+  .mm-pop {
     opacity: 1;
     transform: none;
   }
@@ -240,7 +314,10 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .reveal {
+  .reveal,
+  .reveal[data-v="head"] > :not(h2),
+  .mm-line > span,
+  .mm-pop {
     opacity: 1;
     transform: none;
   }
@@ -303,7 +380,7 @@ body {
   transition:
     background-color 0.35s var(--ease-glide),
     color 0.35s var(--ease-glide),
-    transform 0.35s var(--ease-glide);
+    transform 0.5s var(--ease-spring);
 }
 .lp-pill:active,
 .lp-pill-line:active {
@@ -325,7 +402,7 @@ body {
   transition:
     background-color 0.35s var(--ease-glide),
     color 0.35s var(--ease-glide),
-    transform 0.35s var(--ease-glide);
+    transform 0.5s var(--ease-spring);
 }
 .lp-pill-line:hover {
   background: var(--color-ink);
@@ -361,6 +438,36 @@ body {
   text-decoration-color: rgb(255 255 255 / 0.4);
 }
 
+/* A button label rolls up on hover and a copy rolls in from below, with a little spring. */
+.mm-roll {
+  position: relative;
+  display: inline-block;
+  overflow: clip;
+  vertical-align: top;
+  line-height: 1.25;
+}
+.mm-roll > span {
+  display: block;
+  transition: transform 0.5s var(--ease-spring);
+}
+.mm-roll::after {
+  content: attr(data-t);
+  content: attr(data-t) / "";
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+  transform: translateY(110%);
+  transition: transform 0.5s var(--ease-spring);
+}
+:hover > .mm-roll > span,
+:focus-visible > .mm-roll > span {
+  transform: translateY(-110%);
+}
+:hover > .mm-roll::after,
+:focus-visible > .mm-roll::after {
+  transform: none;
+}
+
 /* The receipt marquee pauses under a pointer, and for anyone who prefers no motion. */
 .lp-marquee {
   animation: var(--animate-marquee);
@@ -391,10 +498,19 @@ body {
   padding-bottom: 0.12em;
   margin-bottom: -0.12em;
 }
+/* As on metamask.io, the headline is there at once in grey and inks in, line by line. */
 .lp-line > span {
   display: block;
-  animation: lp-rise 1.2s var(--ease-glide) both;
-  animation-delay: calc(var(--i, 0) * 110ms + 60ms);
+  animation: lp-ink 1.6s var(--ease-glide) both;
+  animation-delay: calc(var(--i, 0) * 160ms + 150ms);
+}
+/* The header drops in from above while the headline inks. */
+.lp-drop {
+  animation: lp-drop 1.235s var(--ease-drop) both;
+}
+/* The corner note slides up from below the page a moment later. */
+.lp-note {
+  animation: lp-note 1.235s var(--ease-drop) 900ms both;
 }
 .lp-in {
   animation: lp-fade 1.1s var(--ease-glide) both;
@@ -408,9 +524,19 @@ body {
   animation: lp-slab 1.4s var(--ease-glide) both;
   animation-delay: 160ms;
 }
-@keyframes lp-rise {
+@keyframes lp-ink {
   from {
-    transform: translateY(108%);
+    color: #8f8f8f;
+  }
+}
+@keyframes lp-drop {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes lp-note {
+  from {
+    transform: translateY(calc(100% + 24px));
   }
 }
 @keyframes lp-fade {

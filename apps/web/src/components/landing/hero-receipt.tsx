@@ -125,9 +125,13 @@ export function LandingMenu({ children }: { children: ReactNode }) {
         aria-label="Open menu"
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
-        className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white transition-[background-color,transform] duration-300 ease-[var(--ease-glide)] hover:bg-plum active:scale-95"
+        className="group grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white transition-[background-color,transform] duration-500 ease-[var(--ease-spring)] hover:bg-plum active:scale-95"
       >
-        <span className="flex w-5 flex-col gap-[5px]" aria-hidden>
+        {/* As on metamask.io, the two bars part a little under the pointer. */}
+        <span
+          className="flex w-5 flex-col gap-[5px] transition-[gap] duration-500 ease-[var(--ease-spring)] group-hover:gap-[8px]"
+          aria-hidden
+        >
           <span className="h-[2px] w-full rounded bg-current" />
           <span className="h-[2px] w-full rounded bg-current" />
         </span>
