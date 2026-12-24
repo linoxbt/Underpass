@@ -1,0 +1,36 @@
+{
+  "run": "tests/deploy/live.mjs",
+  "at": "2026-12-24T08:27:12.873Z",
+  "base": "https://underpass.linoxbt.tech",
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "landing shows the one sentence and the headline number",
+      "url": "https://underpass.linoxbt.tech/",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "bridge page loads",
+      "url": "https://underpass.linoxbt.tech/app/keep",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "trace page loads",
+      "url": "https://underpass.linoxbt.tech/app/trace",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "docs load",
+      "url": "https://underpass.linoxbt.tech/docs/",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    }
+  ]
+}

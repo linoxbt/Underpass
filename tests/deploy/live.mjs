@@ -27,7 +27,8 @@ async function check(name, path, mustContain = []) {
 
 await check("landing shows the one sentence and the headline number", "/", [
   claims.oneSentence,
-  `>${headline.value}<`,
+  // The page writes the number with its unit's count, as in "0 of 4".
+  `>${headline.value} ${headline.unit.split(" ").slice(0, 2).join(" ")}<`,
 ]);
 await check("bridge page loads", "/app/keep");
 await check("trace page loads", "/app/trace");

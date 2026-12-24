@@ -596,9 +596,9 @@
     },
     "browser": {
       "result": "PASS",
-      "passed": 12,
-      "total": 12,
-      "file": "evidence/runs/2026-12-24T02-37-58-368Z-browser-PASS.json",
+      "passed": 14,
+      "total": 14,
+      "file": "evidence/runs/2026-12-24T08-26-39-546Z-browser-PASS.json",
       "command": "node tests/browser/judge-path.cjs",
       "why": "Desktop and phone, against the live site: the sentence and headline, the Zcash payout link, the BNB deposit link, the status page, the trace page's verdict from live data, and a live 1Click rate. Earlier runs that day failed on the rate: 1Click quoted no pair that morning (it was quoting again by 10:19 UTC), and the test also looked for the amount and its unit in one element, which the page splits. Both failures are kept. On Dec 24 a run failed 8 of 12: the test still looked for a bare headline number the landing page now prints as \"0 of 4\", and the live site still showed the crowd count from before ragequit exits were left out. The test was fixed, the site redeployed, and the next run passed 12 of 12. The failed run is kept."
     },
@@ -606,7 +606,7 @@
       "result": "PASS",
       "passed": 4,
       "total": 4,
-      "file": "evidence/runs/2026-12-23T09-34-02-139Z-deploy-PASS.json",
+      "file": "evidence/runs/2026-12-24T08-27-12-873Z-deploy-PASS.json",
       "command": "node tests/deploy/live.mjs"
     },
     "chain": {
