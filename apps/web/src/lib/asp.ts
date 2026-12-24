@@ -69,16 +69,17 @@ export function leafSeed(rows: SnapshotLeaf[] | undefined, toBlock: bigint): Lea
 
 const TTL_MS = 60_000;
 const SNAPSHOT_TIMEOUT_MS = 60_000;
-let cache: { at: number; value: Promise<PoolActivity> } | undefined;
+let cache: { at: number; value: Promise<unknown> } | undefined;
 /** The last full snapshot and its ETag: an unchanged snapshot answers 304 and isn't re-sent. */
-let lastGood: { etag: string; value: PoolActivity } | undefined;
+let lastGood: { etag: string; raw: unknown } | undefined;
+/** Each snapshot is parsed once, however many readers ask. */
+const parsed = new WeakMap<object, PoolActivity>();
 
 /**
- * Every pool deposit, from the ASP's public event snapshot. The anonymity gate and the
- * privacy receipt count from this, so no archive RPC is needed (checked Dec 17, 2026). Its tree
- * leaves also seed each pool session, so the SDK reads only recent blocks from the chain.
+ * The ASP's public event snapshot as it sent it, cached for a minute and shared by every
+ * reader on the page (Trace reads its raw rows), so the megabyte is downloaded once.
  */
-export function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolActivity> {
+export function loadRawSnapshot(opts: { fresh?: boolean } = {}): Promise<unknown> {
   if (!opts.fresh && cache && Date.now() - cache.at < TTL_MS) return cache.value;
   const value = (async () => {
     const pools = network.privacyPools;
@@ -91,16 +92,31 @@ export function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolAc
       signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
       ...(prev ? { headers: { "if-none-match": prev.etag } } : {}),
     });
-    if (res.status === 304 && prev) return prev.value;
+    if (res.status === 304 && prev) return prev.raw;
     if (!res.ok) throw new Error(`ASP snapshot: HTTP ${String(res.status)}`);
-    const activity = parseSnapshot((await res.json()) as Snapshot);
+    const raw: unknown = await res.json();
     const etag = res.headers.get("etag");
-    lastGood = etag ? { etag, value: activity } : undefined;
-    return activity;
+    lastGood = etag ? { etag, raw } : undefined;
+    return raw;
   })();
   cache = { at: Date.now(), value };
   value.catch(() => (cache = undefined));
   return value;
+}
+
+/**
+ * Every pool deposit, from the ASP's public event snapshot. The anonymity gate and the
+ * privacy receipt count from this, so no archive RPC is needed (checked Dec 17, 2026). Its tree
+ * leaves also seed each pool session, so the SDK reads only recent blocks from the chain.
+ */
+export async function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolActivity> {
+  const raw = (await loadRawSnapshot(opts)) as Snapshot;
+  let activity = parsed.get(raw);
+  if (!activity) {
+    activity = parseSnapshot(raw);
+    parsed.set(raw, activity);
+  }
+  return activity;
 }
 
 function parseSnapshot(snap: Snapshot): PoolActivity {

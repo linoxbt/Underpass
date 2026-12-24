@@ -1,6 +1,7 @@
 "use client";
 
 import { PoolSection } from "@/components/app/sections/pool";
+import { loadRawSnapshot } from "@/lib/asp";
 import { useKeepHashInView } from "@/lib/keep-hash";
 import { PrivacySection } from "@/components/app/sections/privacy";
 import { StatusSection } from "@/components/app/sections/status";
@@ -174,13 +175,9 @@ async function loadZcash(txid: string): Promise<ZecTx> {
 async function runTrace(wallet: string, zcashTx: string): Promise<Trace> {
   const pools = network.privacyPools;
   if (!pools) throw new Error("Privacy Pools is not available on this network.");
-  const url = `${pools.aspUrl}/${String(network.bsc.id)}/public/event-snapshot/payload?entrypoint=${pools.contracts.entrypoint}`;
-  const [snapRes, zec] = await Promise.all([
-    fetch(url, { signal: AbortSignal.timeout(90_000) }),
-    loadZcash(zcashTx),
-  ]);
-  if (!snapRes.ok) throw new Error(`ASP snapshot: HTTP ${String(snapRes.status)}`);
-  const snap = (await snapRes.json()) as Snapshot;
+  // The same cached snapshot the pool, replay and timing sections read.
+  const [raw, zec] = await Promise.all([loadRawSnapshot(), loadZcash(zcashTx)]);
+  const snap = raw as Snapshot;
 
   const native = snap.deposits.filter((d) => lc(d.asset) === NATIVE);
   const exited = publiclyExitedDeposits(snap.deposits, snap.ragequits);
