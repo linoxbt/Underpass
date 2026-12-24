@@ -8,3 +8,13 @@ ignoredBuiltDependencies:
   - bufferutil
   - keccak
   - utf-8-validate
+
+# Security fixes inside the major version each dependency already asks for. The rest of the
+# advisories need a new major version, or reach only packages/live, which never ships.
+overrides:
+  "elliptic@<6.6.1": 6.6.1
+  "ws@7": ^7.5.14
+  "ws@8": ^8.23.0
+  "@solana/web3.js@1.68.0": 1.68.2
+  "es-toolkit@1": ^1.53.1
+  "underscore@1": ^1.13.8
