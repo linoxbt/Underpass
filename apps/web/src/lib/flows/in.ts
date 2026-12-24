@@ -841,7 +841,13 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
     case "pending":
       return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit pending on BNB Chain" };
     case "reverted":
-      return save(applyEvent(t, "fail", Date.now(), { error: "The pool deposit reverted." }));
+      return save(
+        applyEvent(t, "fail", Date.now(), {
+          error:
+            "The pool deposit reverted, so no note was made. Recover the BNB from the one-time address.",
+          facts: { depositReverted: true },
+        }),
+      );
     case "confirmed":
       await savePool(pool, { store: ctx.vault, name: poolName(t.id) });
       return save(

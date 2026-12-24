@@ -238,3 +238,28 @@ describe("needsSweep after 1Click FAILED", () => {
     expect(needsSweep({ ...base, facts: { ...base.facts, oneClickFailed: true } })).toBe(true);
   });
 });
+
+describe("needsSweep after a reverted pool deposit", () => {
+  it("offers to recover the BNB, since the revert made no note", () => {
+    const t = createTransfer("in", "mainnet", "t-rev" as TransferId, 1);
+    const failed = {
+      ...t,
+      step: "failed",
+      resumeStep: "depositing",
+      facts: {
+        ...t.facts,
+        oneTimeBscAddress: "0x00000000000000000000000000000000000000bb",
+        depositTx: "0x01",
+      },
+    } as Transfer;
+    expect(needsSweep(failed)).toBe(false);
+    expect(needsSweep({ ...failed, facts: { ...failed.facts, depositReverted: true } })).toBe(true);
+    // A note in the pool always keeps the transfer, whatever the deposit's record says.
+    expect(
+      needsSweep({
+        ...failed,
+        facts: { ...failed.facts, depositReverted: true, noteCommitment: "0x02" },
+      }),
+    ).toBe(false);
+  });
+});

@@ -284,7 +284,11 @@ export function needsSweep(t: Transfer): boolean {
       Boolean(t.facts.oneTimeBscAddress) &&
       // A bridge in that reached the pool has a note there: sweeping would end the transfer
       // and lose track of it. Its one-time address keeps only gas for a later ragequit.
-      !(t.direction === "in" && (t.facts.depositTx || t.facts.noteCommitment)) &&
+      // A deposit that reverted made no note, so its BNB can be recovered.
+      !(
+        t.direction === "in" &&
+        (t.facts.noteCommitment || (t.facts.depositTx && !t.facts.depositReverted))
+      ) &&
       t.resumeStep !== "holding" &&
       t.resumeStep !== "paying_out" &&
       t.resumeStep !== "paying_group" &&
@@ -359,6 +363,8 @@ export type TransferFacts = {
   poolLabel?: string;
   noteCommitment?: string;
   depositTx?: string;
+  /** The pool deposit was mined and reverted: no note exists, and its BNB is still on the one-time address. */
+  depositReverted?: boolean;
   withdrawTx?: string;
   ragequitTx?: string;
   oneClickDepositAddress?: string;

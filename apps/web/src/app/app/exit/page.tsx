@@ -16,6 +16,7 @@ import {
   type GateView,
 } from "@/lib/flows/exit";
 import { duration, fmtBnb, short } from "@/lib/format";
+import { loadTransfer } from "@/lib/transfers";
 import { withTransferLock } from "@/lib/locks";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
@@ -86,7 +87,12 @@ function ExitCard({ t }: { t: InTransfer }) {
     const vault = s.vault;
     setBusy(true);
     setErr(null);
-    withTransferLock(t.id, () => exitNote(vault, t, recipient, opts))
+    // Read the transfer again under the lock: another tab may have moved it since this render.
+    withTransferLock(t.id, async () => {
+      const now = await loadTransfer(vault, t.id);
+      if (now?.direction !== "in") throw new Error("This transfer is no longer on this device.");
+      return exitNote(vault, now, recipient, opts);
+    })
       .then((n) => s.upsert(n))
       .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));

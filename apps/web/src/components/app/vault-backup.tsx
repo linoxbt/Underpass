@@ -78,12 +78,14 @@ export function VaultBackup() {
         if (!pass) throw new Error("Restore cancelled: the backup needs its passphrase.");
         json = await unwrapBackup(json, pass);
       }
-      const before = new Set((await loadTransfers(vault)).map((t) => t.id));
+      const before = new Map((await loadTransfers(vault)).map((t) => [t.id, t.updatedAt]));
       const r = await vault.restoreBackup(json);
-      // An unfinished transfer from the backup may still be running in the browser it came
-      // from. Two browsers signing for one transfer can double-send, so it starts paused.
+      // An unfinished transfer the backup added or brought forward may still be running in
+      // the browser it came from. Two browsers signing for one transfer can double-send, so
+      // it starts paused here until you resume it.
       for (const t of await loadTransfers(vault)) {
-        if (!before.has(t.id) && !isTerminal(t)) await pauseTransfer(vault, t.id);
+        const changed = !before.has(t.id) || before.get(t.id) !== t.updatedAt;
+        if (changed && !isTerminal(t)) await pauseTransfer(vault, t.id);
       }
       await s.refresh();
       setMsg({
