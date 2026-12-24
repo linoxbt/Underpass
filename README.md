@@ -163,11 +163,11 @@ What each service sees, and every residual risk: [docs/technical.md](docs/techni
 - **NEAR Intents 1Click** carries the money across chains with `confidentiality: "advanced"`, and its private shard can hold the ZEC before payout.
 - **Zcash's shielded pool** receives the payout, so the recipient never appears on chain. Transparent addresses are refused.
 
-No Underpass server holds keys or funds: the app is a static site and everything signs in the browser.
+No Underpass server holds your keys or funds: the app is a static site and everything signs in the browser. Its Netlify functions forward 1Click calls (adding Underpass's partner key) and LI.FI quotes, serve the pool's stats and the hourly NEAR checks, and send the pool notifications you opt into. None of them can sign for you.
 
 ## Contracts and services
 
-All on mainnet, from `packages/core/src/network.ts`.
+All on mainnet, from `packages/core/src/network.ts`, except the private shard's verifier, which is `CONFIDENTIAL_VERIFIER` in `packages/core/src/hold.ts`.
 
 | What                     | Address or endpoint                                              |
 | ------------------------ | ---------------------------------------------------------------- |
