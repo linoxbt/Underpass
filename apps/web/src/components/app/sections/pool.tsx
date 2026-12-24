@@ -13,6 +13,9 @@ import { loadPoolActivity, type PoolActivity } from "@/lib/asp";
 import { duration, fmtBnb, fmtPpUsdt } from "@/lib/format";
 import { network } from "@/lib/network";
 
+/** The window the pool section counts deposits over, and the wait estimate's pace. */
+const WINDOW_DAYS = 30;
+
 /** The amounts the By amount table shows: 0.02, 0.05 and 0.1 BNB. */
 const SIZES = [2n * 10n ** 16n, 5n * 10n ** 16n, 10n ** 17n];
 
@@ -44,7 +47,7 @@ export function PoolSection() {
   const wait = estimateGateWait(fresh, rate);
   const total = same.reduce((s, d) => s + d.value, 0n);
 
-  const days: DayCount[] = Array.from({ length: 30 }, (_, i) => {
+  const days: DayCount[] = Array.from({ length: WINDOW_DAYS }, (_, i) => {
     const start = now - (29 - i) * 86_400;
     const day = new Date(start * 1000).toISOString().slice(0, 10);
     return {
@@ -99,7 +102,7 @@ export function PoolSection() {
             </Card>
             <Card>
               <Stat
-                label="Last 30 days"
+                label={`Last ${String(WINDOW_DAYS)} days`}
                 value={a ? days.reduce((s, d) => s + d.count, 0) : "…"}
                 sub={a ? `${rate.toFixed(2)} a day` : undefined}
               />
@@ -132,15 +135,17 @@ export function PoolSection() {
                     <tr className="text-left font-mono text-[0.7rem] tracking-wider text-faint uppercase">
                       <th className="py-2 font-normal">Amount</th>
                       <th className="py-2 font-normal">Deposits this size or more</th>
-                      <th className="py-2 font-normal">In the last 30 days</th>
+                      <th className="py-2 font-normal">In the last {WINDOW_DAYS} days</th>
                       <th className="py-2 font-normal">New deposit waits</th>
                     </tr>
                   </thead>
                   <tbody>
                     {SIZES.map((wei) => {
                       const kept = same.filter((d) => d.exited !== true && d.value >= wei);
-                      const recent = kept.filter((d) => d.timestamp > now - 30 * 86_400).length;
-                      const w = estimateGateWait(fresh, recent / 30);
+                      const recent = kept.filter(
+                        (d) => d.timestamp > now - WINDOW_DAYS * 86_400,
+                      ).length;
+                      const w = estimateGateWait(fresh, recent / WINDOW_DAYS);
                       return (
                         <tr key={wei.toString()} className="border-t border-line">
                           <td className="py-2 font-mono">{fmtBnb(wei, 2)}</td>
@@ -158,7 +163,7 @@ export function PoolSection() {
             </Card>
           )}
           <Card>
-            <p className="eyebrow mb-4">Per day · 30 days</p>
+            <p className="eyebrow mb-4">Per day · {WINDOW_DAYS} days</p>
             {a ? (
               <DepositChart data={days} />
             ) : (
