@@ -11,6 +11,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const BASE = process.argv[2] ?? "https://underpass.linoxbt.tech";
 const claims = JSON.parse(readFileSync(join(ROOT, "evidence/claims.json"), "utf8"));
 const headline = claims.claims[claims.headline];
+if (headline.value !== 0) throw new Error("the landing only words a headline of 0");
 
 const results = [];
 async function check(name, path, mustContain = []) {
@@ -28,8 +29,8 @@ async function check(name, path, mustContain = []) {
 
 await check("landing shows the one sentence and the headline number", "/", [
   claims.oneSentence,
-  // The page writes the number with its unit's count, as in "0 of 4".
-  `>${headline.value} ${headline.unit.split(" ").slice(0, 2).join(" ")}<`,
+  // A headline of 0 is written as "None of the 3 addresses in between is that wallet".
+  `None of the <span class="text-white/80">${headline.unit.match(/of (\d+)/)[1]}</span> addresses in between is that wallet`,
 ]);
 await check("Keep page serves the app's menu", "/app/keep", ["Keep", "Spend", "Withdraw", "Trace"]);
 await check("trace page serves its two tools", "/app/trace", [

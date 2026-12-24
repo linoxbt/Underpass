@@ -50,10 +50,11 @@ async function steps(page) {
   await step("landing: one sentence and headline number visible", async () => {
     await page.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.getByText(claims.oneSentence).first().waitFor({ state: "visible", timeout: 20000 });
-    // The landing prints the headline as "0 of 3": the claim's value, then the count in its unit.
+    // A headline of 0 is written as "None of the 3 addresses in between is that wallet".
+    if (headline.value !== 0) throw new Error("the landing only words a headline of 0");
     const outOf = headline.unit.match(/of (\d+)/)?.[1];
     await page
-      .getByText(new RegExp(`^${String(headline.value)}${outOf ? ` of ${outOf}` : ""}$`))
+      .getByText(`None of the ${outOf} addresses in between is that wallet.`)
       .first()
       .waitFor({ state: "visible", timeout: 10000 });
   });
