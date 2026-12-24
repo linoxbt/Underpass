@@ -29,11 +29,13 @@ What Underpass has not shown, what is simulated, and what it does not claim. Eve
 
 - Hiding that a transfer happened, the amounts on BNB Chain, or a user's IP address from the RPC, ASP, relayer, 1Click and the site host. See the threat model in the README.
 - Timing correlation on a quiet pool: the BNB pool takes in about one deposit a day, so the withdrawal can be paired with the payout by timing, at best among the deposits made in the meantime.
-- Finishing a transfer while the user is away. Proofs need the ASP's latest root and the user's keys, so the last step needs the user to open the app (a push notification says when).
+- Finishing a transfer while the user is away. Proofs need the ASP's latest root and the user's keys, so the last step needs the user to open the app (a push notification says when). The same goes for every timer: the hold's release, the random wait before a withdrawal and the gaps between Spend's payees all run in an open Underpass tab. A closed tab pauses them, and they carry on, late, when it is opened again.
+- A stealth address (ERC-5564) for the withdrawal. The exit goes to an address the user names, or to a fresh one-time address Underpass makes; it does not publish a stealth meta-address.
+- Choosing the withdrawal's delay, or batching it with other users' withdrawals. The delay is a random 1–12 h, and the public relayer sends each withdrawal on its own.
 
 ## Not audited
 
 - No third-party audit of Underpass's code, its state machine or its handling of keys in the browser.
 - Underpass deploys no contracts. It relies on the official Privacy Pools v2 contracts (0xbow), NEAR Intents 1Click and Zcash; their audits, if any, are theirs.
 - `evidence/frozen/receipts.json` was written on Dec 23, 2026, after the Dec 22 runs, not before them. `evidence/frozen/refusals.json` was written before its first run; its two amendments, made after that run, are logged inside it with the reason and the run that prompted each.
-- **The private-shard hold** is on at underpass.linoxbt.tech. A build of this repo has it off unless `NEXT_PUBLIC_ENABLE_HOLD=true`.
+- **The private-shard hold, the Pocket and Spend** are on at underpass.linoxbt.tech, where `netlify.toml` sets `NEXT_PUBLIC_ENABLE_HOLD=true`. A local build has them off unless you set it.
