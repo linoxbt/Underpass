@@ -3,19 +3,26 @@ import {
   depositRatePerDay,
   estimateGateWait,
   evaluateGate,
+  poolSizes,
   type PoolDepositEvent,
+  type PoolSizes,
 } from "@underpass/core";
 
 export type PoolStats = {
   total: number;
   month: number;
   rate: number;
-  /** Seconds a deposit made now likely waits for the anonymity gate; null on a quiet pool. */
+  /**
+   * Seconds the smallest deposit made now likely waits; null on a quiet pool. A larger one
+   * waits longer, since only deposits at least as large count: `sizes` gives any amount's.
+   */
   gateWait: number | null;
+  /** Deposits by size, so the browser works out one amount's crowd without asking for it. */
+  sizes: PoolSizes;
   at: number;
 };
 
-/** Pool numbers for one asset: all deposits, the last 30 days, the daily rate and the gate wait. */
+/** Pool numbers for one asset: all deposits, the last 30 days, the daily rate, the wait, sizes. */
 export function poolStats(
   deposits: readonly PoolDepositEvent[],
   asset: string,
@@ -29,6 +36,7 @@ export function poolStats(
     month: same.filter((d) => d.timestamp > now - 30 * 86_400).length,
     rate,
     gateWait: estimateGateWait(evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS), rate),
+    sizes: poolSizes(deposits, asset, now),
     at: now,
   };
 }

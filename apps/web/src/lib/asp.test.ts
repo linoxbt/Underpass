@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leafSeed } from "./asp";
+import { leafSeed, parseSnapshot } from "./asp";
 
 const row = (i: number, leaf: string | null = String(1000 + i)) => ({
   leaf,
@@ -34,5 +34,26 @@ describe("leafSeed", () => {
 
   it("accepts an empty tree", () => {
     expect(leafSeed([], 7n)).toEqual({ toBlock: 7n, leaves: [] });
+  });
+});
+
+describe("parseSnapshot", () => {
+  it("marks a deposit its owner took back with a ragequit", () => {
+    const row = (outputCommitment: string) => ({
+      txHash: "0x01" as const,
+      depositAddress: "0x02",
+      outputCommitment,
+      depositedValue: "20000000000000000",
+      blockNumber: "5",
+      blockTimestamp: "2026-12-20T00:00:00.000Z",
+      asset: "0xe",
+    });
+    const a = parseSnapshot({
+      snapshotBlockNumber: "9",
+      generatedAt: "2026-12-20T00:00:00.000Z",
+      deposits: [row("11"), row("12")],
+      ragequits: [{ commitment: "12" }],
+    });
+    expect(a.deposits.map((d) => Boolean(d.exited))).toEqual([false, true]);
   });
 });

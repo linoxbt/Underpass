@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { depositEvents } from "./asp";
 import { allPoolStats, poolStats } from "./pool-stats";
 
 const BNB = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
@@ -40,5 +41,25 @@ describe("allPoolStats", () => {
     expect(s.total).toBe(1);
     expect(s.ppUsdt?.total).toBe(2);
     expect(allPoolStats(deposits, { bnb: BNB, ppUsdt: null }, now)).not.toHaveProperty("ppUsdt");
+  });
+});
+
+describe("depositEvents", () => {
+  it("reads each deposit's size and marks the ones taken back in public", () => {
+    const row = (outputCommitment: string, depositedValue: string) => ({
+      asset: BNB,
+      blockTimestamp: "2026-12-20T00:00:00.000Z",
+      depositedValue,
+      outputCommitment,
+    });
+    const events = depositEvents({
+      deposits: [row("1", "20000000000000000"), row("2", "50000000000000000")],
+      ragequits: [{ commitment: "2" }],
+    });
+    expect(events[0]).toEqual({ asset: BNB, timestamp: 1_797_724_800, value: 2n * 10n ** 16n });
+    expect(events[1]?.exited).toBe(true);
+    const s = poolStats(events, BNB, 1_797_724_800 + DAY);
+    expect(s.total).toBe(2);
+    expect(s.sizes.open).toEqual([["20000000000000000", 1]]);
   });
 });

@@ -644,7 +644,10 @@ async function advanceBridgeOutStep(
             )} h wait`,
           );
         }
-        const eta = estimateGateWait(gate, depositRatePerDay(activity.deposits, dep.asset, nowSec));
+        const eta = estimateGateWait(
+          gate,
+          depositRatePerDay(activity.deposits, dep.asset, nowSec, 30, dep.value),
+        );
         parts.push(eta === null ? "quiet pool, no estimate" : `opens in ~${duration(eta)}`);
         return { transfer: t, waitMs: 5 * MINUTE, detail: parts.join(", ") };
       }
@@ -1401,7 +1404,9 @@ async function forwardAndTrack(
     }
   }
 
-  const { status, amountOut, payoutTxHash } = await getStatus(deposit);
+  const { status, amountOut, payoutTxHash, confidentiality } = await getStatus(deposit);
+  // What 1Click says it ran, kept for the receipt: its quote signature doesn't cover this.
+  const said = confidentiality ? { swapConfidentiality: confidentiality } : {};
   switch (swapOutcome(status)) {
     case "success": {
       if (t.facts.holdAccount) {
@@ -1413,6 +1418,7 @@ async function forwardAndTrack(
         return save(
           applyEvent(t, "swap_to_hold", now, {
             facts: {
+              ...said,
               holdAmount: held.toString(),
               payoutAt: first,
               ...(parts.length > 1 ? { payoutParts: parts } : {}),
@@ -1422,7 +1428,9 @@ async function forwardAndTrack(
       }
       const zcashTx = payoutTxHash;
       return save(
-        applyEvent(t, "swap_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
+        applyEvent(t, "swap_succeeded", Date.now(), {
+          facts: { ...said, ...(zcashTx ? { zcashTx } : {}) },
+        }),
       );
     }
     case "refunded":

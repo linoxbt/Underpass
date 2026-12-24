@@ -8,6 +8,8 @@ import {
   notificationFor,
   parsePoolTick,
   TICK_MAX_DEPOSITS,
+  TICK_MAX_EXTRA_DEPOSITS,
+  watchSize,
   type Watch,
 } from "./notify";
 
@@ -253,5 +255,62 @@ describe("tick size", () => {
       now,
     );
     expect(new TextEncoder().encode(JSON.stringify(tick)).length).toBeLessThan(3800);
+  });
+});
+
+describe("deposit sizes in a tick", () => {
+  const bnb = (hundredths: number) => BigInt(hundredths) * 10n ** 16n;
+  const dep = NOW - 3 * DAY;
+  const later = (sizes: number[]) =>
+    buildPoolTick(
+      sizes.map((s, i) => ({ asset: BNB, timestamp: dep + 1 + i, value: bnb(s) })),
+      BNB,
+      NOW,
+    );
+
+  it("counts only deposits at least as large as the watched one, as the app does", () => {
+    const tick = later([2, 2, 5, 2, 10, 2, 5]);
+    expect(tick.sizes).toEqual([2, 2, 5, 2, 10, 2, 5]);
+    const big = { ...watch(dep), size: watchSize(bnb(5)) };
+    expect(evaluateWatch(big, tick, NOW)).toMatchObject({ ready: false, laterDeposits: 3 });
+    const small = { ...watch(dep), size: watchSize(bnb(2)) };
+    expect(evaluateWatch(small, tick, NOW)).toMatchObject({ ready: true, laterDeposits: 7 });
+  });
+
+  it("takes off the user's own deposit only when it was counted", () => {
+    const tick = later([2, 5, 5]);
+    const own = { ...watch(dep), size: 5, ownLater: [dep + 1, dep + 2] };
+    expect(evaluateWatch(own, tick, NOW).laterDeposits).toBe(1);
+  });
+
+  it("rounds so a smaller deposit never counts for a larger one", () => {
+    expect(watchSize(bnb(2) + 1n)).toBe(3);
+    expect(later([2]).sizes).toEqual([2]);
+    expect(watchSize(bnb(2))).toBe(2);
+  });
+
+  it("leaves out deposits taken back in public, and sizes it doesn't know", () => {
+    const tick = buildPoolTick(
+      [
+        { asset: BNB, timestamp: dep + 1, value: bnb(2), exited: true },
+        { asset: BNB, timestamp: dep + 2, value: bnb(2) },
+      ],
+      BNB,
+      NOW,
+    );
+    expect(tick.deposits).toEqual([dep + 2]);
+    expect(buildPoolTick([{ asset: BNB, timestamp: dep }], BNB, NOW)).not.toHaveProperty("sizes");
+  });
+
+  it("survives the wire, drops sizes that don't line up, and fits a push at the cap", () => {
+    const many = (asset: string, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ asset, timestamp: NOW - i, value: bnb(999_999) }));
+    const tick = buildPoolTicks([...many(BNB, 400), ...many(USDT, 400)], [BNB, USDT], NOW);
+    expect(tick.deposits).toHaveLength(TICK_MAX_DEPOSITS);
+    expect(tick.more?.[0]?.deposits).toHaveLength(TICK_MAX_EXTRA_DEPOSITS);
+    const wire = JSON.stringify(tick);
+    expect(wire.length).toBeLessThan(3_990);
+    expect(parsePoolTick(JSON.parse(wire))).toEqual(tick);
+    expect(parsePoolTick({ ...tick, sizes: [1, 2] })).not.toHaveProperty("sizes");
   });
 });

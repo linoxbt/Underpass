@@ -2,6 +2,7 @@ export * from "./amounts";
 export * from "./bridge";
 export * from "./env";
 export * from "./gate";
+export * from "./crowd";
 export * from "./hold";
 export * from "./split";
 export * from "./intents";

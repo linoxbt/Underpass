@@ -573,22 +573,27 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
       case "swapping": {
         const deposit = t.facts.oneClickDepositAddress;
         if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
-        const { status } = await getStatus(deposit);
+        const { status, confidentiality } = await getStatus(deposit);
+        // What 1Click says it ran, kept for the receipt: its quote signature doesn't cover this.
+        const said = confidentiality ? { swapConfidentiality: confidentiality } : {};
         switch (swapOutcome(status)) {
           case "success": {
-            if (!t.facts.holdAccount) return save(applyEvent(t, "swap_succeeded", Date.now()));
+            if (!t.facts.holdAccount)
+              return save(applyEvent(t, "swap_succeeded", Date.now(), { facts: said }));
             // A Pocket: the ZEC stays in the account until the user spends it.
             if (t.facts.pocket) {
               return save(
                 applyEvent(t, "pocket_funded", Date.now(), {
+                  facts: said,
                   note: "The ZEC is in your Pocket on NEAR's private shard.",
                 }),
               );
             }
-            // Pay a group: no wait, everyone is paid from the account straight away.
+            // Pay a group: everyone is paid from the account, spread out if the payer chose that.
             if (t.facts.group) {
               return save(
                 applyEvent(t, "group_funded", Date.now(), {
+                  facts: said,
                   note: "The ZEC is in the private account; paying everyone.",
                 }),
               );
@@ -596,7 +601,7 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
             const now = Date.now();
             return save(
               applyEvent(t, "swap_to_hold", now, {
-                facts: { payoutAt: pickPayoutAt(now, secureRandom01()) },
+                facts: { ...said, payoutAt: pickPayoutAt(now, secureRandom01()) },
               }),
             );
           }

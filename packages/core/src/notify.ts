@@ -17,7 +17,7 @@ import { ANONYMITY_GATE_DEFAULTS } from "./pool";
  */
 
 /** Push payloads are capped near 4 KB by the push services; this keeps a tick well under. */
-export const TICK_MAX_DEPOSITS = 250;
+export const TICK_MAX_DEPOSITS = 160;
 export const TICK_WINDOW_DAYS = 60;
 
 export type PoolTick = {
@@ -30,6 +30,12 @@ export type PoolTick = {
   /** Deposit times of `asset` at or after `since`, oldest first. */
   deposits: number[];
   /**
+   * Each deposit's size in hundredths of the asset, rounded down, in the same order. A deposit
+   * smaller than the watched one hides nothing, so the device leaves it out, as the app does.
+   * Older workers ignore it.
+   */
+  sizes?: number[];
+  /**
    * The same for the other pools (ppUSDT), in one push so each device shows one notification.
    * Older workers ignore it and read only the first pool.
    */
@@ -37,21 +43,30 @@ export type PoolTick = {
 };
 
 /** One pool's recent deposit times within a tick. */
-export type PoolSeries = { asset: string; since: number; deposits: number[] };
+export type PoolSeries = { asset: string; since: number; deposits: number[]; sizes?: number[] };
+
+/** Both pool assets have 18 decimals; sizes travel in hundredths of one. */
+const SIZE_UNIT = 10n ** 16n;
+/** A size for the tick: rounded down, so a deposit is never taken for larger than it is. */
+const tickSize = (value: bigint) => Number(value / SIZE_UNIT);
+/** A watched deposit's size: rounded up, so a smaller deposit is never counted for it. */
+export const watchSize = (value: bigint) => Number((value + SIZE_UNIT - 1n) / SIZE_UNIT);
 
 /** Fewer deposits for the extra pools, so the whole tick stays under the push size cap. */
-export const TICK_MAX_EXTRA_DEPOSITS = 60;
+export const TICK_MAX_EXTRA_DEPOSITS = 40;
 
 /** What waits on the gate: a bridge out's payout, or a bridge in's private exit. */
 export type WatchKind = "bridge-out" | "exit";
 
-/** Kept only on the device. No amounts, keys or addresses. */
+/** Kept only on the device. No keys or addresses. */
 export type Watch = {
   id: string;
   kind: WatchKind;
   asset: string;
   /** Unix seconds of the deposit's block. */
   depositedAt: number;
+  /** The deposit's size in hundredths of the asset (see watchSize); smaller ones don't count. */
+  size?: number;
   /** The ASP hadn't approved the deposit when the watch was saved. */
   inReview?: boolean;
   /**
@@ -74,15 +89,23 @@ export function buildPoolTick(
 ): PoolTick {
   const a = asset.toLowerCase();
   let since = now - windowDays * 86_400;
-  let times = deposits
-    .filter((d) => d.asset.toLowerCase() === a && d.timestamp >= since)
-    .map((d) => d.timestamp)
-    .sort((x, y) => x - y);
-  if (times.length > max) {
-    times = times.slice(times.length - max);
-    since = times[0] ?? since;
+  let kept = deposits
+    .filter((d) => d.asset.toLowerCase() === a && d.timestamp >= since && !d.exited)
+    .sort((x, y) => x.timestamp - y.timestamp);
+  if (kept.length > max) {
+    kept = kept.slice(kept.length - max);
+    since = kept[0]?.timestamp ?? since;
   }
-  return { v: 1, at: now, asset: a, since, deposits: times };
+  const sizes = kept.flatMap((d) => (d.value === undefined ? [] : [tickSize(d.value)]));
+  return {
+    v: 1,
+    at: now,
+    asset: a,
+    since,
+    deposits: kept.map((d) => d.timestamp),
+    // Sizes only when every deposit has one, so the two lists always line up.
+    ...(kept.length > 0 && sizes.length === kept.length ? { sizes } : {}),
+  };
 }
 
 /**
@@ -98,7 +121,12 @@ export function buildPoolTicks(
   const tick = buildPoolTick(deposits, first ?? "", now);
   const more = rest.map((a) => {
     const t = buildPoolTick(deposits, a, now, TICK_WINDOW_DAYS, TICK_MAX_EXTRA_DEPOSITS);
-    return { asset: t.asset, since: t.since, deposits: t.deposits };
+    return {
+      asset: t.asset,
+      since: t.since,
+      deposits: t.deposits,
+      ...(t.sizes ? { sizes: t.sizes } : {}),
+    };
   });
   return more.length ? { ...tick, more } : tick;
 }
@@ -127,6 +155,9 @@ export function parsePoolTick(value: unknown): PoolTick | null {
   if (t.v !== 1 || !num(t.at) || !num(t.since) || typeof t.asset !== "string") return null;
   if (!Array.isArray(t.deposits) || t.deposits.length > TICK_MAX_DEPOSITS * 2) return null;
   if (!t.deposits.every(num)) return null;
+  // Sizes that don't line up with the deposits are dropped, not trusted.
+  const sizesOf = (x: unknown, n: number) =>
+    Array.isArray(x) && x.length === n && x.every(num) ? { sizes: x as number[] } : {};
   const more: PoolSeries[] = [];
   if (Array.isArray(t.more)) {
     for (const m of t.more.slice(0, 4) as unknown[]) {
@@ -138,6 +169,7 @@ export function parsePoolTick(value: unknown): PoolTick | null {
         asset: r.asset.toLowerCase(),
         since: r.since as number,
         deposits: r.deposits as number[],
+        ...sizesOf(r.sizes, r.deposits.length),
       });
     }
   }
@@ -147,6 +179,7 @@ export function parsePoolTick(value: unknown): PoolTick | null {
     since: t.since as number,
     asset: t.asset.toLowerCase(),
     deposits: t.deposits as number[],
+    ...sizesOf(t.sizes, t.deposits.length),
     ...(more.length ? { more } : {}),
   };
 }
@@ -174,11 +207,16 @@ export function evaluateWatch(
   rule: GateRule = ANONYMITY_GATE_DEFAULTS,
 ): WatchStatus {
   const sameAsset = watch.asset.toLowerCase() === tick.asset;
-  const events = tick.deposits.map((timestamp) => ({ asset: tick.asset, timestamp }));
+  // The deposits large enough to count for this one, by the same rule the app applies.
+  const counted = tick.deposits.filter(
+    (_, i) => watch.size === undefined || !tick.sizes || (tick.sizes[i] ?? 0) >= watch.size,
+  );
+  const events = counted.map((timestamp) => ({ asset: tick.asset, timestamp }));
   let later = sameAsset ? countLaterDeposits(events, tick.asset, watch.depositedAt) : 0;
-  // The user's own deposits are in the tick like anyone's; only those it lists come off.
+  // The user's own deposits are in the tick like anyone's; only those counted come off.
+  const mine = new Set(counted);
   const own = (watch.ownLater ?? []).filter(
-    (ts) => ts > watch.depositedAt && ts >= tick.since && ts <= tick.at,
+    (ts) => ts > watch.depositedAt && ts >= tick.since && ts <= tick.at && mine.has(ts),
   ).length;
   later = Math.max(0, later - own);
   if (sameAsset && watch.depositedAt < tick.since) later = Math.max(later, rule.minLaterDeposits);
@@ -187,7 +225,7 @@ export function evaluateWatch(
   let secondsNeeded = gate.secondsNeeded;
   if (sameAsset && gate.ready && !watch.fast && watch.releaseDelay) {
     const ownTimes = [...(watch.ownLater ?? [])];
-    const times = tick.deposits.filter((ts) => {
+    const times = counted.filter((ts) => {
       if (ts <= watch.depositedAt) return false;
       const i = ownTimes.indexOf(ts);
       if (i < 0) return true;

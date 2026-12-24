@@ -1,6 +1,6 @@
 "use client";
 
-import { isTerminal, type Transfer, type Watch } from "@underpass/core";
+import { isTerminal, watchSize, type Transfer, type Watch } from "@underpass/core";
 import { findDeposit, loadPoolActivity } from "./asp";
 import { network } from "./network";
 import { clearWatches, getWatches, setWatchesFor } from "./notify-store";
@@ -225,6 +225,7 @@ async function syncWatchesNow(vault: Vault, transfers: readonly Transfer[]): Pro
         kind: t.direction === "out" ? "bridge-out" : "exit",
         asset: dep.asset,
         depositedAt: dep.timestamp,
+        size: watchSize(dep.value),
         ...(t.step === "awaiting_asp" ? { inReview: true } : {}),
         ...(t.facts.fastMode ? { fast: true } : {}),
         ...(t.facts.releaseDelaySeconds ? { releaseDelay: t.facts.releaseDelaySeconds } : {}),

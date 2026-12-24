@@ -3,6 +3,7 @@
 import { PoolSection } from "@/components/app/sections/pool";
 import { PrivacySection } from "@/components/app/sections/privacy";
 import { StatusSection } from "@/components/app/sections/status";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { TrailList } from "@/components/app/trail";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
@@ -33,6 +34,7 @@ type Deposit = {
   txHash: string;
   depositAddress: string;
   depositedValue: string;
+  outputCommitment: string;
   blockNumber: string;
   blockTimestamp: string;
   asset: string;
@@ -44,7 +46,13 @@ type Transact = {
   blockTimestamp: string;
   asset: string;
 };
-type Ragequit = { txHash: string; ragequitter: string; blockNumber: string; asset: string };
+type Ragequit = {
+  txHash: string;
+  ragequitter: string;
+  commitment: string;
+  blockNumber: string;
+  asset: string;
+};
 type Snapshot = { deposits: Deposit[]; transacts: Transact[]; ragequits: Ragequit[] };
 type ZecIo = { recipient: string; value: number };
 type ZecTx = {
@@ -64,7 +72,9 @@ type Trace = {
   laterNamingWallet: string[];
   ragequits: Ragequit[];
   /** The withdrawal closest before the payout, if one left in the hour before it. */
-  nearest?: { tx: Transact; inHour: number; funders: number; sameSize: number } | undefined;
+  nearest?:
+    | { tx: Transact; inHour: number; funders: number; sameSize: number; takenBack: number }
+    | undefined;
   zec: ZecTx;
   /** Addresses the Zcash transaction pays that are not its own inputs (change). */
   zecNamedRecipients: string[];
@@ -211,22 +221,26 @@ async function runTrace(wallet: string, zcashTx: string): Promise<Trace> {
   // is how many earlier deposits could have funded that withdrawal.
   const inHour = later.filter((t) => payoutAt - ts(t.blockTimestamp) <= 3600);
   const last = inHour.sort((a, b) => Number(b.blockNumber) - Number(a.blockNumber))[0];
-  const nearest = last
-    ? {
-        tx: last,
-        inHour: inHour.length,
-        funders: native.filter(
-          (d) =>
-            Number(d.blockNumber) < Number(last.blockNumber) &&
-            BigInt(d.depositedValue) >= BigInt(last.withdrawnValue),
-        ).length,
-        sameSize: native.filter(
-          (d) =>
-            Number(d.blockNumber) < Number(last.blockNumber) &&
-            d.depositedValue === deposit.depositedValue,
-        ).length,
-      }
-    : undefined;
+  let nearest: Trace["nearest"];
+  if (last) {
+    const enough = native.filter(
+      (d) =>
+        Number(d.blockNumber) < Number(last.blockNumber) &&
+        BigInt(d.depositedValue) >= BigInt(last.withdrawnValue),
+    );
+    // A ragequit names the deposit it takes back, so anyone can rule that deposit out.
+    const backAt = new Map(snap.ragequits.map((r) => [r.commitment, Number(r.blockNumber)]));
+    const left = enough.filter(
+      (d) => (backAt.get(d.outputCommitment) ?? Infinity) > Number(last.blockNumber),
+    );
+    nearest = {
+      tx: last,
+      inHour: inHour.length,
+      funders: left.length,
+      sameSize: left.filter((d) => d.depositedValue === deposit.depositedValue).length,
+      takenBack: enough.length - left.length,
+    };
+  }
   const own = new Set(zec.inputs.map((i) => i.recipient));
   const zecNamedRecipients = zec.outputs.map((o) => o.recipient).filter((r) => !own.has(r));
   return {
@@ -282,7 +296,11 @@ export default function TracePage() {
     <>
       <PageHead title="Trace it yourself" />
       <p className="mb-6 max-w-2xl text-dim">
-        Pick a BNB wallet and a Zcash payout. What links them, from public data only?
+        Pick a BNB wallet and a Zcash payout. What links them, from public data only? Or{" "}
+        <Link href="/replay" className="underline decoration-line underline-offset-4 hover:text-fg">
+          find who paid three people
+        </Link>
+        .
       </p>
 
       <Card className="mb-6">
@@ -421,6 +439,7 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
               </ExtLink>
             }
           />
+          <Row k="Large enough, but taken back in public first" v={String(t.nearest.takenBack)} />
           <Row k="Earlier deposits that could have funded it" v={String(t.nearest.funders)} />
           <Row k="Of those, the same size as this wallet's" v={String(t.nearest.sameSize)} />
           <p className="mt-3 text-sm text-dim">

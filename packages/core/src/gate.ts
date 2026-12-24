@@ -19,12 +19,18 @@ export type PoolDepositEvent = {
   commitment?: bigint;
   /** Value the note holds, in the asset's smallest unit, when the source reports it. */
   value?: bigint;
+  /**
+   * The depositor has publicly taken it back (a ragequit), so it can't have paid anyone's
+   * withdrawal and hides no one.
+   */
+  exited?: boolean;
 };
 
 /**
  * Counts deposits of the same asset made after a note. Privacy Pools v2 has no fixed
  * denominations, so a deposit hides a withdrawal only if it holds at least as much: with
- * `minValue`, smaller deposits are left out, since none of them could have paid it.
+ * `minValue`, smaller deposits are left out, since none of them could have paid it. One its
+ * owner has publicly taken back is left out for the same reason.
  * Deposits whose commitment is in `own` are the user's own and are left out: they hide the
  * user from no one, so counting them would open the gate on a crowd of one.
  */
@@ -52,6 +58,7 @@ export function laterDepositTimes(
       (d) =>
         d.asset.toLowerCase() === a &&
         d.timestamp > after &&
+        !d.exited &&
         !(d.commitment !== undefined && own.has(d.commitment)) &&
         !(minValue !== undefined && d.value !== undefined && d.value < minValue),
     )

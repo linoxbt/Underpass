@@ -13,6 +13,7 @@ import {
   maxSplitParts,
   splitProblem,
   parseAmount,
+  waitFor,
   ZEC_DECIMALS,
   orchardRefundAddress,
   shieldedPayoutAddress,
@@ -25,6 +26,7 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { erc20Abi } from "viem";
 import { useAccount, useBalance, useGasPrice, useReadContract, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
+import { AmountPresets, crowdText, RareAmount } from "@/components/app/crowd";
 import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
 import { NotifyToggle, useNotifyState } from "@/components/app/notify-toggle";
 import { TransferActions } from "@/components/app/transfer-actions";
@@ -38,7 +40,7 @@ import { ago, cleanAmountInput, duration, fmtZec, fmtOutIn, inTitle, short } fro
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
-import { usePoolNumbers } from "@/lib/pool-stats";
+import { usePoolNumbers, type AssetStats } from "@/lib/pool-stats";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
 import { groupAttention, listed } from "@/lib/split-view";
@@ -72,6 +74,9 @@ const bigMax = (a: bigint, b: bigint) => (a > b ? a : b);
 const USDT_MIN = 11n * 10n ** 18n;
 /** Whether the network offers USDT pay-in (the pool's ppUSDT share and plain USDT). */
 const usdtOffered = Boolean(network.privacyPools?.ppUsdt && network.privacyPools.usdt);
+
+/** The amount the form opens with: the size most open deposits share, and the quickest to go. */
+const DEFAULT_BNB = "0.02";
 
 /** How often the rate refreshes, and how old it may be when a bridge out starts. */
 const QUOTE_REFRESH_MS = 45_000;
@@ -109,7 +114,7 @@ function Bridge() {
   const sendTx = useSendTx();
   const proving = useProving();
 
-  const [amount, setAmount] = useState("0.05");
+  const [amount, setAmount] = useState(DEFAULT_BNB);
   /** Bridge in: the ZEC the user typed, while it sets the BNB amount. */
   const [zecText, setZecText] = useState<string | null>(null);
   /** Bridge in: the ZEC cost of a known BNB amount, to turn typed ZEC into BNB. */
@@ -192,6 +197,13 @@ function Bridge() {
     (usdtIn
       ? usdtBal.data !== undefined && wei > usdtBal.data
       : balance.data !== undefined && wei + gasRoom > balance.data.value);
+  /** The amount once it is one the pool takes: what the crowd and the wait are looked up for. */
+  const okWei = amountOk ? wei : null;
+  const pickBnb = (a: string) => {
+    setAmount(a);
+    setZecText(null);
+    setErr(null);
+  };
   const maxOut = usdtIn
     ? (usdtBal.data ?? 0n)
     : balance.data && balance.data.value > gasRoom
@@ -559,11 +571,14 @@ function Bridge() {
               aria-pressed={(tk === "USDT") === payUsdt}
               onClick={() => {
                 if ((tk === "USDT") === payUsdt) return;
-                if ((tk === "USDT") === payUsdt) return;
                 setPayUsdt(tk === "USDT");
                 // An amount in the other unit means nothing here; keep only an empty field's default.
                 setAmount((a) =>
-                  a === "" || a === "25" || a === "0.05" ? (tk === "USDT" ? "25" : "0.05") : "",
+                  a === "" || a === "25" || a === DEFAULT_BNB
+                    ? tk === "USDT"
+                      ? "25"
+                      : DEFAULT_BNB
+                    : "",
                 );
                 setErr(null);
               }}
@@ -727,6 +742,11 @@ function Bridge() {
           }
 
           {dir === "out" ? bnbPanel("From") : zecPanel("From")}
+          {dir === "out" && !usdtIn && (
+            <div className="px-3 pb-3">
+              <AmountPresets sizes={poolNumbers?.bnb.sizes} wei={wei} onPick={pickBnb} />
+            </div>
+          )}
 
           <div className="relative z-10 -my-3 flex justify-center">
             <button
@@ -923,9 +943,10 @@ function Bridge() {
                     )
                   }
                 />
+                {!usdtIn && <Line k="Hides among" v={crowdText(poolNumbers?.bnb.sizes, okWei)} />}
                 <Line
                   k="Ready in"
-                  v={readyIn(fast, (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait)}
+                  v={readyIn(fast, usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb, okWei)}
                 />
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
@@ -985,7 +1006,8 @@ function Bridge() {
                 {delivery.address && (
                   <>
                     <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
-                    <Line k="Ready in" v={readyIn(fast, poolNumbers?.bnb.gateWait)} />
+                    <Line k="Hides among" v={crowdText(poolNumbers?.bnb.sizes, okWei)} />
+                    <Line k="Ready in" v={readyIn(fast, poolNumbers?.bnb, okWei)} />
                   </>
                 )}
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
@@ -997,6 +1019,9 @@ function Bridge() {
               {splitParts} withdrawals of random size, 30 min–4 h apart. Each pays its own relayer
               fee and swap.
             </p>
+          )}
+          {!usdtIn && !distinctive && !splitOn && (dir === "out" || delivery.address) && (
+            <RareAmount sizes={poolNumbers?.bnb.sizes} wei={okWei} onPick={pickBnb} />
           )}
           {fast && (dir === "out" || delivery.address) && (
             <p className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light">
@@ -1062,7 +1087,7 @@ function Bridge() {
             <p className="px-3 pt-3 text-center text-xs text-faint">
               {usdtIn
                 ? "Whole-dollar amounts (like 25 or 100) are harder to pair with their withdrawal."
-                : "Round amounts (like 0.05 or 0.1) are harder to pair with their withdrawal."}
+                : "Round amounts (like 0.02 or 0.1) are harder to pair with their withdrawal."}
             </p>
           )}
           {(err ?? s.error ?? quoteErr) && <InlineError raw={err ?? s.error ?? quoteErr ?? ""} />}
@@ -1315,13 +1340,19 @@ function Unit({ children }: { children: ReactNode }) {
 }
 
 /**
- * The likely wait before the payout can go: the anonymity gate at the pool's recent deposit
- * rate, or the ASP review alone in Fast mode. The ASP review runs alongside the wait.
+ * The likely wait before the payout can go: the anonymity gate at the rate deposits at least
+ * this large have come in, or the ASP review alone in Fast mode. The review runs alongside.
+ * USDT is looked up as typed, a little above the pool's share count, so its wait errs long.
  */
-function readyIn(fast: boolean, gateWait: number | null | undefined): string {
+function readyIn(
+  fast: boolean,
+  stats: AssetStats | null | undefined,
+  value: bigint | null,
+): string {
   if (fast) return "after the pool check";
-  if (gateWait === undefined) return "—";
-  return gateWait === null ? "quiet pool, no estimate" : `~${duration(gateWait)}`;
+  if (!stats || value === null) return "—";
+  const wait = stats.sizes ? waitFor(stats.sizes, value) : stats.gateWait;
+  return wait === null ? "too rare to estimate" : `~${duration(wait)}`;
 }
 
 /** Full privacy (wait for the crowd) or Fast (go once the ASP approves). */

@@ -1,9 +1,17 @@
 "use client";
 
+import { parsePoolSizes, type PoolSizes } from "@underpass/core";
 import { useEffect, useState } from "react";
 import { network } from "./network";
 
-export type AssetStats = { total: number; month: number; rate: number; gateWait: number | null };
+export type AssetStats = {
+  total: number;
+  month: number;
+  rate: number;
+  gateWait: number | null;
+  /** Deposits by size; null from a server that doesn't send them yet. */
+  sizes: PoolSizes | null;
+};
 export type PoolNumbers = { bnb: AssetStats; ppUsdt: AssetStats | null };
 
 function isStats(v: unknown): v is AssetStats {
@@ -25,6 +33,7 @@ export function parsePoolNumbers(v: unknown): PoolNumbers | null {
     month: s.month,
     rate: s.rate,
     gateWait: s.gateWait ?? null,
+    sizes: parsePoolSizes(s.sizes),
   });
   return { bnb: pick(v), ppUsdt: isStats(pp) ? pick(pp) : null };
 }

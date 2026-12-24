@@ -18,6 +18,7 @@ type Snapshot = {
   snapshotBlockNumber: string;
   generatedAt: string;
   deposits: SnapshotDeposit[];
+  ragequits?: { commitment: string }[];
   leaves?: SnapshotLeaf[];
   keystoreLeaves?: SnapshotLeaf[];
 };
@@ -98,8 +99,10 @@ export function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolAc
   return value;
 }
 
-function parseSnapshot(snap: Snapshot): PoolActivity {
+export function parseSnapshot(snap: Snapshot): PoolActivity {
   const snapshotBlock = BigInt(snap.snapshotBlockNumber);
+  // A ragequit names its deposit's commitment, so a deposit taken back in public is known.
+  const back = new Set((snap.ragequits ?? []).map((r) => r.commitment));
   return {
     generatedAt: snap.generatedAt,
     snapshotBlock,
@@ -114,6 +117,7 @@ function parseSnapshot(snap: Snapshot): PoolActivity {
       txHash: d.txHash,
       blockNumber: BigInt(d.blockNumber),
       timestamp: Math.floor(Date.parse(d.blockTimestamp) / 1000),
+      ...(back.has(d.outputCommitment) ? { exited: true } : {}),
     })),
   };
 }
