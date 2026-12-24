@@ -18,6 +18,9 @@
 [build.environment]
   NODE_VERSION = "22"
   NEXT_PUBLIC_NETWORK = "mainnet"
+  # The private-shard hold, the Pocket and Spend. They ran with real funds on Dec 23
+  # (evidence/chain/browser-2026-12-23); without this the build hides them.
+  NEXT_PUBLIC_ENABLE_HOLD = "true"
   NEXT_TELEMETRY_DISABLED = "1"
 
 # A wallet app must not be framed by other sites (clickjacking), and shouldn't leak which
