@@ -266,7 +266,10 @@ export const READ_ONLY_STEPS: readonly (OutStep | InStep)[] = ["awaiting_asp", "
  */
 export function canAutoRetry(t: Transfer): boolean {
   return (
-    t.step === "failed" && t.resumeStep !== undefined && READ_ONLY_STEPS.includes(t.resumeStep)
+    t.step === "failed" &&
+    t.resumeStep !== undefined &&
+    READ_ONLY_STEPS.includes(t.resumeStep) &&
+    !t.facts.sweepTx
   );
 }
 
@@ -293,6 +296,16 @@ export function needsSweep(t: Transfer): boolean {
       t.resumeStep !== "paying_out" &&
       t.resumeStep !== "paying_group" &&
       t.resumeStep !== "pocket" &&
+      // A bridge out that failed before its swap may still have its note in the pool, with a
+      // withdrawal or a take-back to come. Sweeping ends the transfer for good, so it is only
+      // offered once the note is known to be spent (its withdrawal to the one-time address
+      // landed); until then Try again settles it.
+      !(
+        t.direction === "out" &&
+        t.resumeStep !== "swapping" &&
+        !t.facts.withdrawTx &&
+        !t.facts.noteSpent
+      ) &&
       // The forward went out and 1Click may still pay or refund: sweeping would end the
       // transfer and nobody would watch for that refund. Retrying tracks it; a refund then
       // offers the sweep.
@@ -402,6 +415,15 @@ export type TransferFacts = {
    * whose 1Click status counts.
    */
   priorForwards?: string[];
+  /**
+   * Bridge out: the note was found spent while the transfer still waited to withdraw it, so
+   * whatever it paid is on the one-time address and the pool holds nothing of it.
+   */
+  noteSpent?: boolean;
+  /** Epoch ms a take-back (ragequit) was handed to the wallet; set before it is sent. */
+  ragequitStartedAt?: number;
+  /** The note that take-back spends: the deposit's own, or the rest of a split. */
+  ragequitNote?: string;
   /** Moving BNB left on the one-time address after a refund or a ragequit. */
   sweepTx?: string;
   sweepRawTx?: string;
@@ -457,6 +479,13 @@ export type TransferFacts = {
   holdAmount?: string;
   /** Epoch ms after which the payout may start. */
   payoutAt?: number;
+  /**
+   * Epoch ms the current release first became due. A refunded release moves `payoutAt` on but
+   * not this, so the wait for a better rate counts from the first try.
+   */
+  holdSince?: number;
+  /** The amount the latest payout quote promised, saved with its deposit address. */
+  payoutQuotedOut?: string;
   /** The payout quote's deposit address, the signed intent's hash, and attempts so far. */
   payoutDepositAddress?: string;
   payoutIntentHash?: string;
@@ -502,6 +531,23 @@ export type TransferFacts = {
   splitCount?: number;
   /** A part: the wei it withdraws. Unset for the last part, which takes the whole note. */
   splitAmount?: string;
+  /** A finished split: the wei left in the pool, too little for a part. */
+  splitRest?: string;
+  /** That rest, taken back to the depositing wallet: when it was sent, and its transaction. */
+  splitRestStartedAt?: number;
+  splitRestTx?: string;
+  /**
+   * Bridge in: 1Click refunds into the one-time key's own private-shard account, not to the
+   * payer's Zcash address, so the refund names nothing the payer uses again.
+   */
+  refundToAccount?: boolean;
+  /** 1Click refunded the payment into that account; Underpass brings it in from there. */
+  refundedToAccount?: boolean;
+  /**
+   * A group payment waiting because it now costs more than planned: which one, and the cost
+   * the user can accept.
+   */
+  groupCostNow?: { index: number; amountIn: string };
 };
 
 export type HistoryEntry<S extends string> = { step: S; at: number; event: string; note?: string };
@@ -569,6 +615,10 @@ export function createTransfer<D extends Direction>(
  * would fail again straight away and the held funds would have no way forward.
  */
 export function retryTransfer<T extends Transfer>(t: T, now = Date.now()): T {
+  // A recovery from the one-time address is on its way: going on would spend the same money.
+  if (t.facts.sweepTx) {
+    throw new Error("A recovery from the one-time address was sent. Check it before trying again.");
+  }
   const next = applyEvent<Transfer>(t, "retry", now) as T;
   if ((next.step === "paying_group" || next.step === "pocket") && next.facts.group) {
     const group = next.facts.group.map((p) => {

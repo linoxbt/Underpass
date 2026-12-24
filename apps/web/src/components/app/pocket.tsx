@@ -14,6 +14,7 @@ import { ErrorNotice, ExtLink, onRadioKeys } from "@/components/app/ui";
 import { readHeldZec } from "@/lib/confidential";
 import { poolGasReserve } from "@/lib/flows/common";
 import {
+  acceptHigherPrice,
   addPocketSpend,
   canCancelPayment,
   cancelPayment,
@@ -184,6 +185,15 @@ export function PocketPanel({
       .catch((e: unknown) => setErr(e))
       .finally(() => setBusy(false));
   };
+  const costNow = t.facts.groupCostNow;
+  const accept = (index: number, amountIn: string) => {
+    setBusy(true);
+    setErr(null);
+    acceptHigherPrice({ vault }, t.id, index, amountIn)
+      .then(onChange)
+      .catch((e: unknown) => setErr(e))
+      .finally(() => setBusy(false));
+  };
   const empty = () => {
     setBusy(true);
     setErr(null);
@@ -224,6 +234,17 @@ export function PocketPanel({
               <span className="font-mono text-dim">{spendLabel(p)}</span>
               <span className="flex items-center gap-3 text-xs">
                 {spendStatus(p)}
+                {live && costNow?.index === i && canCancelPayment(p) && (
+                  <button
+                    type="button"
+                    className="text-ember-light underline-offset-4 hover:underline"
+                    disabled={busy}
+                    title="It now costs more than when you added it."
+                    onClick={() => accept(i, costNow.amountIn)}
+                  >
+                    Accept {fmtZec(costNow.amountIn, 6)} ZEC
+                  </button>
+                )}
                 {live && canCancelPayment(p) && (
                   <button
                     type="button"

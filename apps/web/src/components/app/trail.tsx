@@ -2,7 +2,7 @@ import Link from "next/link";
 import { bscTx, zecTx } from "@/lib/format";
 import { TRAIL, TRAIL_TXS, type Chain, type TrailTx } from "@/lib/trail";
 
-export const CHAIN_NAME: Record<Chain, string> = {
+const CHAIN_NAME: Record<Chain, string> = {
   bnb: "BNB Chain",
   zec: "Zcash",
   near: "NEAR",
@@ -70,13 +70,14 @@ export function TrailList() {
                   className="group grid grid-cols-[2.25rem_1fr_auto] items-center gap-x-3 py-2.5"
                 >
                   <Link
+                    prefetch={false}
                     href={txHref(t.n)}
                     className="font-mono text-sm text-faint group-hover:text-ember-light"
                     aria-label={`Transaction ${num(t.n)}: ${t.label}`}
                   >
                     {num(t.n)}
                   </Link>
-                  <Link href={txHref(t.n)} className="min-w-0">
+                  <Link prefetch={false} href={txHref(t.n)} className="min-w-0">
                     <span className="block truncate text-sm group-hover:text-fg">{t.label}</span>
                     <span className="flex items-center gap-3">
                       <ChainTag chain={t.chain} />

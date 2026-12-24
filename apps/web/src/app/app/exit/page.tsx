@@ -44,7 +44,7 @@ function ExitList() {
     return (
       <Card className="max-w-xl">
         <p className="text-dim">No private balances yet.</p>
-        <Link href="/app/keep?dir=in" className="btn btn-primary mt-5">
+        <Link prefetch={false} href="/app/keep?dir=in" className="btn btn-primary mt-5">
           Bring back to BNB Chain
         </Link>
       </Card>
@@ -71,6 +71,8 @@ function ExitCard({ t }: { t: InTransfer }) {
   const [err, setErr] = useState<string | null>(null);
   const [force, setForce] = useState(false);
   const [asUsdt, setAsUsdt] = useState(false);
+  /** Bumped by Retry after a failed wait check. */
+  const [checks, setChecks] = useState(0);
 
   useEffect(() => {
     const commitment = t.facts.noteCommitment;
@@ -80,7 +82,7 @@ function ExitCard({ t }: { t: InTransfer }) {
     const timer = window.setInterval(() => void load(), 2 * 60_000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on the timer, not on every transfer save
-  }, [t.facts.noteCommitment]);
+  }, [t.facts.noteCommitment, checks]);
 
   const exit = (recipient: Address, opts: { force: boolean; token: "BNB" | "USDT" }) => {
     if (!s.vault) return;
@@ -103,7 +105,8 @@ function ExitCard({ t }: { t: InTransfer }) {
       <Card>
         <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <Notice tone="ok">
-          Exited{t.facts.exitToken === "USDT" ? " as USDT" : ""} to {short(t.facts.exitRecipient)}.
+          Withdrawn{t.facts.exitToken === "USDT" ? " as USDT" : ""} to{" "}
+          {short(t.facts.exitRecipient)}.
         </Notice>
       </Card>
     );
@@ -114,8 +117,8 @@ function ExitCard({ t }: { t: InTransfer }) {
       <Card>
         <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <p className="mt-3 text-sm text-dim" role="status">
-          Exit to <span className="font-mono text-fg">{short(t.facts.exitRecipient)}</span> is with
-          the relayer…
+          Withdrawal to <span className="font-mono text-fg">{short(t.facts.exitRecipient)}</span> is
+          with the relayer…
         </p>
       </Card>
     );
@@ -129,7 +132,7 @@ function ExitCard({ t }: { t: InTransfer }) {
           Delivers{t.facts.deliverToken === "USDT" ? " as USDT" : ""} to{" "}
           <span className="font-mono text-fg">{short(t.facts.deliverTo)}</span> when ready.
         </p>
-        <Link href={`/app/transfer?id=${t.id}`} className="btn btn-ghost mt-4">
+        <Link prefetch={false} href={`/app/transfer?id=${t.id}`} className="btn btn-ghost mt-4">
           Change or cancel
         </Link>
       </Card>
@@ -138,11 +141,31 @@ function ExitCard({ t }: { t: InTransfer }) {
   const check = to ? checkExitRecipient(to, exitKnown(s.transfers, s.owner)) : null;
   const valid = check?.ok ?? false;
   const open = gate?.ready ?? false;
+  // The button says what it waits for, so a disabled one is never a mystery.
+  const label = busy
+    ? "Proving…"
+    : !to
+      ? "Enter an address"
+      : !valid
+        ? "Check the address"
+        : gate === undefined
+          ? "Checking the wait…"
+          : !open && !force
+            ? "Waiting for the crowd"
+            : !open
+              ? "Withdraw anyway"
+              : "Withdraw";
+  const disabled = !valid || busy || gate === undefined || (!open && !force);
   return (
     <Card>
       <div className="flex items-baseline justify-between">
         <p className="font-display text-2xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
-        <Link href={`/app/transfer?id=${t.id}`} className="text-sm text-dim hover:text-fg">
+        <Link
+          prefetch={false}
+          href={`/app/transfer?id=${t.id}`}
+          aria-label="Transfer details"
+          className="text-sm text-dim hover:text-fg"
+        >
           →
         </Link>
       </div>
@@ -157,7 +180,7 @@ function ExitCard({ t }: { t: InTransfer }) {
                 : "…"
           }
         />
-        <Row k="Age" v={gate ? duration(gate.ageSeconds) : "…"} />
+        <Row k="Age" v={gate ? duration(gate.ageSeconds) : gate === null ? "unknown" : "…"} />
         <Row
           k="Wait"
           v={
@@ -167,10 +190,27 @@ function ExitCard({ t }: { t: InTransfer }) {
                 : gate.etaSeconds === null
                   ? "quiet pool"
                   : `opens in ~${duration(gate.etaSeconds)}`
-              : "…"
+              : gate === null
+                ? "unknown"
+                : "…"
           }
         />
       </div>
+      {gate === null && (
+        <p className="mt-2 text-sm text-dim">
+          The pool&apos;s public data didn&apos;t load.{" "}
+          <button
+            type="button"
+            className="underline underline-offset-4 hover:text-fg"
+            onClick={() => {
+              setGate(undefined);
+              setChecks((n) => n + 1);
+            }}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       <div className="mt-6 flex items-center justify-between">
         <label className="eyebrow block" htmlFor={`to-${t.id}`}>
           To
@@ -208,7 +248,9 @@ function ExitCard({ t }: { t: InTransfer }) {
             checked={force}
             onChange={(e) => setForce(e.target.checked)}
           />
-          {gate ? "Exit early (smaller crowd)" : "Exit without the wait check (crowd unknown)"}
+          {gate
+            ? "Withdraw early (smaller crowd)"
+            : "Withdraw without the wait check (crowd unknown)"}
         </label>
       )}
       {!open && force && (
@@ -221,11 +263,15 @@ function ExitCard({ t }: { t: InTransfer }) {
       <button
         type="button"
         className="btn btn-primary mt-5 w-full"
-        disabled={!valid || busy || (!open && !force)}
+        disabled={disabled}
         onClick={() => exit(to as Address, { force, token: asUsdt ? "USDT" : "BNB" })}
       >
-        {busy ? "Proving…" : !open && force ? "Exit anyway" : "Exit"}
+        {label}
       </button>
+      {/* A disabled button can't be focused, so say what it waits for out loud. */}
+      <p className="sr-only" aria-live="polite">
+        {disabled ? label : ""}
+      </p>
       {err && (
         <div className="mt-3">
           <ErrorNotice error={new Error(err)} />

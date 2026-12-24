@@ -1,5 +1,6 @@
 import { IDBFactory } from "fake-indexeddb";
 import {
+  bytesToHex,
   parseSignature,
   serializeCompactSignature,
   serializeSignature,
@@ -198,32 +199,68 @@ describe("Vault", () => {
   });
 });
 
+/**
+ * A backup in the format of versions 1 and 2, whose record names were in the clear, built
+ * from the raw store as those versions wrote it.
+ */
+async function legacyBackup(owner: string, version: 1 | 2): Promise<unknown> {
+  const prefix = `${owner.toLowerCase()}:`;
+  const keys = await rawStore("readonly", (st) => st.getAllKeys());
+  const records = [];
+  for (const k of keys) {
+    if (typeof k !== "string" || !k.startsWith(prefix)) continue;
+    const sealed = await rawStore<{ iv: Uint8Array; data: ArrayBuffer }>("readonly", (st) =>
+      st.get(k),
+    );
+    records.push({
+      name: k.slice(prefix.length),
+      iv: bytesToHex(sealed.iv),
+      data: bytesToHex(new Uint8Array(sealed.data)),
+    });
+  }
+  const ownerSalt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+  return version === 1
+    ? { format: BACKUP_FORMAT, version, owner, createdAt: 1, records }
+    : {
+        format: BACKUP_FORMAT,
+        version,
+        ownerSalt,
+        ownerTag: backupOwnerTag(owner as Hex, ownerSalt),
+        createdAt: 1,
+        records,
+      };
+}
+
 describe("backup and restore", () => {
   it("restores every record into a browser whose site data was cleared", async () => {
     const { owner, sig } = await wallet();
     const v = await Vault.open(owner, sig);
     await v.put("transfer/t1", { step: "holding", amount: 5n });
     await v.put("otk/t1", { privateKey: "0x02" });
+    // The pool account's record is named after the wallet, as the app names it.
+    await v.put(`pool/${owner.toLowerCase()}`, { notes: [] });
     const backup = await v.exportBackup(1_700_000_000_000);
     expect(backup.format).toBe(BACKUP_FORMAT);
-    expect(backup.records.map((r) => r.name).sort()).toEqual([
-      "meta/check",
-      "otk/t1",
-      "transfer/t1",
-    ]);
-    // The backup itself holds only ciphertext, and doesn't name the wallet.
-    expect(JSON.stringify(backup)).not.toContain("holding");
-    expect(JSON.stringify(backup).toLowerCase()).not.toContain(owner.slice(2).toLowerCase());
+    expect(backup.version).toBe(3);
+    expect(backup.records).toHaveLength(4);
+    // The backup itself holds only ciphertext, names included, and doesn't name the wallet.
+    const text = JSON.stringify(backup);
+    expect(text).not.toContain("holding");
+    expect(text).not.toMatch(/transfer\/|otk\/|pool\/|meta\/check/);
+    expect(text.toLowerCase()).not.toContain(owner.slice(2).toLowerCase());
+    // Every sealed name is the same length, so a name's kind doesn't show either.
+    expect(new Set(backup.records.map((r) => r.name.length)).size).toBe(1);
 
     globalThis.indexedDB = new IDBFactory(); // site data cleared
     const fresh = await Vault.open(owner, sig);
     expect(await fresh.list("")).toEqual([]);
     const json = JSON.parse(JSON.stringify(backup)) as unknown; // as read back from the file
-    expect(await fresh.restoreBackup(json)).toEqual({ added: 2, kept: 0, updated: 0 });
+    expect(await fresh.restoreBackup(json)).toEqual({ added: 3, kept: 0, updated: 0 });
     expect(await fresh.get("transfer/t1")).toEqual({ step: "holding", amount: 5n });
     expect(await fresh.get("otk/t1")).toEqual({ privateKey: "0x02" });
+    expect(await fresh.get(`pool/${owner.toLowerCase()}`)).toEqual({ notes: [] });
     // A second restore keeps what is already here.
-    expect(await fresh.restoreBackup(json)).toEqual({ added: 0, kept: 2, updated: 0 });
+    expect(await fresh.restoreBackup(json)).toEqual({ added: 0, kept: 3, updated: 0 });
   });
 
   it("brings a transfer up to date from a backup made after it moved on elsewhere", async () => {
@@ -266,18 +303,67 @@ describe("backup and restore", () => {
     expect(await pc.get("transfer/t1")).toMatchObject({ step: "received" });
   });
 
-  it("still restores a version 1 backup that named the owner", async () => {
+  it("still restores version 1 and 2 backups, whose names were in the clear", async () => {
     const { owner, sig } = await wallet();
     const v = await Vault.open(owner, sig);
     await v.put("transfer/t1", 1);
-    const { ownerTag, ...rest } = await v.exportBackup();
-    expect(ownerTag).toBeTruthy();
+    const one = await legacyBackup(owner, 1);
+    const two = await legacyBackup(owner, 2);
+    for (const legacy of [one, two]) {
+      globalThis.indexedDB = new IDBFactory();
+      const fresh = await Vault.open(owner, sig);
+      expect(await fresh.restoreBackup(legacy)).toEqual({ added: 1, kept: 0, updated: 0 });
+      expect(await fresh.get("transfer/t1")).toBe(1);
+    }
+  });
+
+  it("refuses a version 3 backup whose sealed name was changed", async () => {
+    const { owner, sig } = await wallet();
+    const v = await Vault.open(owner, sig);
+    await v.put("transfer/t1", 1);
+    const backup = await v.exportBackup();
+    const bad: VaultBackup = {
+      ...backup,
+      records: backup.records.map((r, i) =>
+        i === 1 ? { ...r, name: `0x${r.name.slice(2, -2)}00` } : r,
+      ),
+    };
     globalThis.indexedDB = new IDBFactory();
     const fresh = await Vault.open(owner, sig);
-    expect(await fresh.restoreBackup({ ...rest, version: 1, owner })).toEqual({
-      added: 1,
-      kept: 0,
-      updated: 0,
+    await expect(fresh.restoreBackup(bad)).rejects.toBeInstanceOf(VaultKeyMismatchError);
+    expect(await fresh.list("")).toEqual([]);
+  });
+
+  it("never replaces a copy holding a signed step with a later one that lacks it", async () => {
+    const { owner, sig } = await wallet();
+    const phone = await Vault.open(owner, sig);
+    await phone.put("transfer/t1", { id: "t1", step: "swapping", updatedAt: 5, facts: {} });
+    await phone.put("transfer/t2", {
+      id: "t2",
+      step: "paying_group",
+      updatedAt: 5,
+      facts: { group: [{ status: "pending" }] },
+    });
+    const later = await phone.exportBackup();
+    globalThis.indexedDB = new IDBFactory();
+    const pc = await Vault.open(owner, sig);
+    // This device signed the forward and a group payment, in copies saved earlier.
+    await pc.put("transfer/t1", {
+      id: "t1",
+      step: "swapping",
+      updatedAt: 1,
+      facts: { forwardTx: "0xsigned" },
+    });
+    await pc.put("transfer/t2", {
+      id: "t2",
+      step: "paying_group",
+      updatedAt: 1,
+      facts: { group: [{ status: "sent", depositAddress: "d", intentHash: "h" }] },
+    });
+    expect(await pc.restoreBackup(later)).toEqual({ added: 0, kept: 2, updated: 0 });
+    expect(await pc.get("transfer/t1")).toMatchObject({ facts: { forwardTx: "0xsigned" } });
+    expect(await pc.get("transfer/t2")).toMatchObject({
+      facts: { group: [{ intentHash: "h" }] },
     });
   });
 
@@ -343,7 +429,8 @@ describe("backup and restore", () => {
     const backup = await v.exportBackup();
     globalThis.indexedDB = new IDBFactory();
     const fresh = await Vault.open(owner, sig);
-    const t2 = backup.records.findIndex((r) => r.name === "transfer/t2");
+    // Records come out in name order after the check record: meta/check, t1, t2.
+    const t2 = 2;
     const bad: VaultBackup = {
       ...backup,
       records: backup.records.map((r, i) =>
@@ -360,12 +447,13 @@ describe("backup and restore", () => {
     await expect(v.restoreBackup(null)).rejects.toThrow(/not a JSON object/);
     await expect(v.restoreBackup({ format: "other" })).rejects.toThrow(/wrong format/);
     const good = await v.exportBackup();
-    await expect(v.restoreBackup({ ...good, version: 3 })).rejects.toThrow(/version/);
+    await expect(v.restoreBackup({ ...good, version: 4 })).rejects.toThrow(/version/);
     await expect(
       v.restoreBackup({ ...good, records: [{ name: "x", iv: "0x00", data: "0x00" }] }),
     ).rejects.toThrow(/malformed/);
     await expect(
-      v.restoreBackup({ ...good, records: good.records.filter((r) => r.name !== "meta/check") }),
+      // The check record comes first.
+      v.restoreBackup({ ...good, records: good.records.slice(1) }),
     ).rejects.toThrow(/no check record/);
   });
 });

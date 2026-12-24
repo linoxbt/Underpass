@@ -5,7 +5,15 @@ import { WalletStore } from "@rhea-finance/zcash-wallet-adapter/core";
 import { useWallet, WalletProvider } from "@rhea-finance/zcash-wallet-adapter/react";
 import { WalletSelectorModal } from "@rhea-finance/zcash-wallet-adapter/ui";
 import { WalletConnectZcashWalletAdapter } from "@rhea-finance/zcash-wallet-adapter/walletconnect";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { env } from "./env";
 import { network } from "./network";
 
@@ -47,6 +55,12 @@ function makeAdapters() {
 }
 
 const ChooserCtx = createContext<(() => void) | null>(null);
+const ChooserOpenCtx = createContext(false);
+
+/** Whether the Zcash wallet chooser is open, so the app behind it can be made inert. */
+export function useZcashChooserOpen(): boolean {
+  return useContext(ChooserOpenCtx);
+}
 
 /**
  * Connects a Zcash wallet: the NoirWallet extension directly when it is the only transport,
@@ -114,7 +128,19 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
     return new WalletStore({ storage, storageKey: ZCASH_WALLET_KEY });
   });
   const [open, setOpen] = useState(false);
-  const choose = useCallback(() => setOpen(true), []);
+  // Focus goes back to whatever opened the chooser (a Connect button) when it closes.
+  const opener = useRef<HTMLElement | null>(null);
+  const choose = useCallback(() => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpen(true);
+  }, []);
+  const close = useCallback(() => {
+    setOpen(false);
+    const back = opener.current;
+    opener.current = null;
+    // After the app behind the chooser stops being inert, or the focus call is ignored.
+    if (back) window.setTimeout(() => back.isConnected && back.focus(), 0);
+  }, []);
   useEffect(() => {
     let tries = 0;
     let busy = false;
@@ -142,11 +168,11 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
   return (
     <WalletProvider adapters={adapters} store={store} autoConnect>
       <ChooserCtx.Provider value={adapters.length > 1 ? choose : null}>
-        {children}
+        <ChooserOpenCtx.Provider value={open}>{children}</ChooserOpenCtx.Provider>
         {adapters.length > 1 && (
           <WalletSelectorModal
             open={open}
-            onClose={() => setOpen(false)}
+            onClose={close}
             theme="dark"
             labels={{
               installed: "Ready",

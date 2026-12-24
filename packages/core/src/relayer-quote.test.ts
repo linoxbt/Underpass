@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkSwapQuote,
   checkWithdrawQuote,
+  referenceSwapOut,
   parseRelayerFeeQuote,
   RelayerQuoteError,
   withdrawAmountFor,
@@ -144,17 +145,21 @@ describe("checkWithdrawQuote", () => {
 });
 
 describe("checkSwapQuote", () => {
-  const e = { noteValue: 10n ** 17n, now: 1_000_000, minLifeMs: 25_000 };
+  const REF = 50n * 10n ** 18n; // 50 USDT at the reference price
+  const e = { noteValue: 10n ** 17n, now: 1_000_000, minLifeMs: 25_000, referenceOut: REF };
   const ok = {
     feeAmount: "1000000000000000",
-    minOutputAmount: "50000000000000000000",
+    minOutputAmount: "49500000000000000000",
+    estimatedOutput: "50000000000000000000",
     expiration: 1_060_000,
   };
 
   it("accepts a sane quote", () => {
     expect(checkSwapQuote(ok, e)).toEqual({
       fee: 10n ** 15n,
-      minOut: 5n * 10n ** 19n,
+      minOut: 495n * 10n ** 17n,
+      estimatedOut: 50n * 10n ** 18n,
+      referenceOut: REF,
       expiresAt: 1_060_000,
     });
   });
@@ -169,6 +174,34 @@ describe("checkSwapQuote", () => {
     expect(() => checkSwapQuote({ ...ok, minOutputAmount: "0" }, e)).toThrow(/no minimum/);
   });
 
+  it("refuses a minimum further under the estimate than the slippage allows", () => {
+    // 1% slippage plus 0.1% rounding room: 49.45 passes, 49.44 doesn't.
+    expect(() =>
+      checkSwapQuote({ ...ok, minOutputAmount: "49450000000000000000" }, e),
+    ).not.toThrow();
+    expect(() => checkSwapQuote({ ...ok, minOutputAmount: "49440000000000000000" }, e)).toThrow(
+      /lower than its slippage/,
+    );
+    // A minimum of 1 wei was enough before: LI.FI could set any floor.
+    expect(() => checkSwapQuote({ ...ok, minOutputAmount: "1" }, e)).toThrow(/slippage/);
+    expect(() => checkSwapQuote({ ...ok, minOutputAmount: "50000000000000000001" }, e)).toThrow(
+      /below its own minimum/,
+    );
+  });
+
+  it("refuses an estimate more than 3% from the reference price, either way", () => {
+    const at = (est: bigint) => ({
+      ...ok,
+      estimatedOutput: est.toString(),
+      minOutputAmount: ((est * 99n) / 100n).toString(),
+    });
+    expect(() => checkSwapQuote(at((REF * 97n) / 100n), e)).not.toThrow();
+    expect(() => checkSwapQuote(at((REF * 103n) / 100n), e)).not.toThrow();
+    expect(() => checkSwapQuote(at((REF * 96n) / 100n), e)).toThrow(/3% from the market/);
+    expect(() => checkSwapQuote(at((REF * 104n) / 100n), e)).toThrow(/3% from the market/);
+    expect(() => checkSwapQuote(ok, { ...e, referenceOut: 0n })).toThrow(/No reference/);
+  });
+
   it("asks again when the quote is about to expire", () => {
     try {
       checkSwapQuote({ ...ok, expiration: 1_010_000 }, e);
@@ -177,5 +210,13 @@ describe("checkSwapQuote", () => {
       expect(err).toBeInstanceOf(RelayerQuoteError);
       expect((err as RelayerQuoteError).retryable).toBe(true);
     }
+  });
+});
+
+describe("referenceSwapOut", () => {
+  it("prices BNB in USDT from an 8-decimal feed", () => {
+    // 0.1 BNB at 469.35 USD (Chainlink's BNB/USD on BNB Chain, Dec 24) is 46.935 USDT.
+    expect(referenceSwapOut(10n ** 17n, 46_935_000_000n, 8)).toBe(46_935_000_000_000_000_000n);
+    expect(() => referenceSwapOut(1n, 0n, 8)).toThrow(RangeError);
   });
 });

@@ -14,12 +14,14 @@ import { usdtBalance, usdtTransfer } from "../yield";
 import { exitKnown } from "./exit";
 import {
   broadcast,
+  checkPlainSendGas,
   checkSignedSend,
   hasPendingTx,
   NOT_SIGNED,
   poolGasReserve,
   publicClient,
   rawNonce,
+  readGasPrice,
   rebroadcast,
   signTransfer,
   transferGasReserve,
@@ -122,14 +124,18 @@ async function send(
   return finish(vault, recorded);
 }
 
+/** The most gas a USDT transfer may use. */
+const MAX_TOKEN_SEND_GAS = 150_000n;
+
 /** All the BNB on the one-time address but the gas, at a price set now. */
 async function signBnbSweep(key: OneTimeKey, to: Address, nonce?: number) {
-  const [balance, gasPrice, gas] = await Promise.all([
+  const [balance, gasPrice, estimated] = await Promise.all([
     publicClient.getBalance({ address: key.address }),
-    publicClient.getGasPrice(),
-    // A contract recipient can need more than a plain transfer's 21,000.
+    readGasPrice(),
+    // A delegated recipient can need more than a plain transfer's 21,000; never above 100,000.
     publicClient.estimateGas({ account: key.address, to, value: 1n }),
   ]);
+  const gas = checkPlainSendGas(estimated);
   // Everything but the gas, at a price set now: a legacy send costs exactly that.
   const value = balance - gasPrice * gas;
   if (value <= 0n) throw new Error("Nothing left on the one-time address after gas.");
@@ -150,9 +156,15 @@ async function signUsdtSweep(key: OneTimeKey, to: Address, nonce?: number) {
   const call = usdtTransfer(to, amount);
   const [balance, gasPrice, gas] = await Promise.all([
     publicClient.getBalance({ address: key.address }),
-    publicClient.getGasPrice(),
+    readGasPrice(),
     publicClient.estimateGas({ account: key.address, to: call.token, data: call.data }),
   ]);
+  // A USDT transfer takes about 50,000 gas; more means the node is wrong.
+  if (gas > MAX_TOKEN_SEND_GAS) {
+    throw new Error(
+      `The BNB Chain node asked for ${gas.toString()} gas for a USDT transfer. Nothing was sent.`,
+    );
+  }
   if (balance < gasPrice * gas) {
     throw new Error(
       "The one-time address has no BNB left for gas. Send it a little BNB (0.0001 is plenty), then recover again.",

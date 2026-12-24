@@ -13,6 +13,28 @@ const PUSH_HOSTS = [
   "notify.windows.com",
 ];
 
+/** Which push service a host belongs to, for the per-service share of the store. */
+export type PushGroup = "fcm" | "mozilla" | "apple" | "windows";
+const GROUP_OF: Record<string, PushGroup> = {
+  "fcm.googleapis.com": "fcm",
+  "updates.push.services.mozilla.com": "mozilla",
+  "push.services.mozilla.com": "mozilla",
+  "web.push.apple.com": "apple",
+  "notify.windows.com": "windows",
+};
+export const PUSH_GROUPS: readonly PushGroup[] = ["fcm", "mozilla", "apple", "windows"];
+
+export function pushGroup(endpoint: string): PushGroup | null {
+  let h: string;
+  try {
+    h = new URL(endpoint).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  const base = PUSH_HOSTS.find((p) => h === p || h.endsWith(`.${p}`));
+  return base ? (GROUP_OF[base] ?? null) : null;
+}
+
 export type PushSubscriptionJSON = {
   endpoint: string;
   keys: { p256dh: string; auth: string };
@@ -72,8 +94,29 @@ export function sameKeys(a: PushSubscriptionJSON, b: PushSubscriptionJSON): bool
   return a.keys.p256dh === b.keys.p256dh && a.keys.auth === b.keys.auth;
 }
 
-/** A stable key for a subscription that doesn't put its endpoint in a key name. */
+/**
+ * A stable key for a subscription that doesn't put its endpoint in a key name: the push
+ * service's group, so the store can count each service's share from key names alone, and a
+ * hash of the endpoint.
+ */
 export async function subscriptionKey(endpoint: string): Promise<string> {
+  const group = pushGroup(endpoint);
+  if (!group) throw new Error("Not a push service endpoint");
+  return `subs/${group}/${await endpointHash(endpoint)}`;
+}
+
+/** The key subscriptions were saved under before keys named their push service. */
+export async function legacySubscriptionKey(endpoint: string): Promise<string> {
+  return `subs/${await endpointHash(endpoint)}`;
+}
+
+async function endpointHash(endpoint: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
-  return `subs/${Buffer.from(digest).toString("hex")}`;
+  return Buffer.from(digest).toString("hex");
+}
+
+/** The push group a stored key names, or null for a legacy key. */
+export function groupOfKey(key: string): PushGroup | null {
+  const part = key.split("/")[1];
+  return (PUSH_GROUPS as readonly string[]).includes(part ?? "") ? (part as PushGroup) : null;
 }

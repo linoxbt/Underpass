@@ -6,12 +6,17 @@
  *
  * Requests that don't come from Underpass's own pages are refused, a quote can't add app
  * fees on top of Underpass's key, and every POST must have the shape the app sends. A script
- * can still forge browser headers and send that shape; the rate limit and the partner terms
- * bound what that gets, and an intent still needs the holder's own signature to move funds.
+ * can still forge browser headers and send that shape; the per-IP rate limit, a site-wide
+ * daily budget per endpoint (see budget.ts) and the partner terms bound what that gets, and
+ * an intent still needs the holder's own signature to move funds. Dry quotes, which only
+ * price a swap, go to 1Click without the key, so the key is used only for live quotes and
+ * the calls that follow them.
  */
 
-import { ONE_CLICK_ASSETS } from "@underpass/core";
+import { DEFAULT_CONFIDENTIALITY, DEFAULT_SLIPPAGE_BPS, ONE_CLICK_ASSETS } from "@underpass/core";
 
+import type { BudgetName, Spend } from "./budget";
+import { bodyless, secondsToUtcMidnight, SECURITY_HEADERS } from "./http";
 import { crossSite } from "./origin";
 
 export const ONE_CLICK_UPSTREAM = "https://1click.chaindefuser.com";
@@ -19,17 +24,17 @@ export const PROXY_PREFIX = "/api/1click";
 const MAX_BODY = 64 * 1024;
 const TIMEOUT_MS = 25_000;
 
-/** Method and path of every 1Click call the app makes; anything else is refused. */
-const ALLOWED: Record<string, readonly string[]> = {
-  "/v0/quote": ["POST"],
-  "/v0/deposit/submit": ["POST"],
+/** Method and path of every 1Click call the app makes, and the budget it counts against. */
+const ALLOWED: Record<string, { methods: readonly string[]; budget: BudgetName }> = {
+  "/v0/quote": { methods: ["POST"], budget: "1click-quote" },
+  "/v0/deposit/submit": { methods: ["POST"], budget: "1click-deposit-submit" },
   // POST takes the deposit address in the body, so it stays out of URLs and their logs; the
-  // proxy asks 1Click with a GET. GET stays for pages loaded before that change.
-  "/v0/status": ["GET", "POST"],
-  "/v0/generate-intent": ["POST"],
-  "/v0/submit-intent": ["POST"],
-  "/v0/auth/authenticate": ["POST"],
-  "/v0/account/balances": ["GET"],
+  // proxy asks 1Click with a GET.
+  "/v0/status": { methods: ["POST"], budget: "1click-status" },
+  "/v0/generate-intent": { methods: ["POST"], budget: "1click-generate-intent" },
+  "/v0/submit-intent": { methods: ["POST"], budget: "1click-submit-intent" },
+  "/v0/auth/authenticate": { methods: ["POST"], budget: "1click-auth" },
+  "/v0/account/balances": { methods: ["GET"], budget: "1click-balances" },
 };
 
 /**
@@ -38,17 +43,22 @@ const ALLOWED: Record<string, readonly string[]> = {
  */
 export const QUOTE_ASSETS: ReadonlySet<string> = new Set(Object.values(ONE_CLICK_ASSETS));
 
-/** Status query parameters 1Click reads; others are dropped. */
-const ALLOWED_QUERY = new Set(["depositAddress", "depositMemo"]);
+/** Status query parameters 1Click reads, taken from the POST body. */
+const STATUS_QUERY = ["depositAddress", "depositMemo"] as const;
 
 export type ProxyDeps = {
   key: string | undefined;
   upstream?: string;
   fetch?: typeof fetch;
+  /** The site-wide daily budget; absent (tests, local runs) means unlimited. */
+  spend?: Spend;
 };
 
-function deny(status: number, message: string): Response {
-  return Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
+function deny(status: number, message: string, extra: Record<string, string> = {}): Response {
+  return Response.json(
+    { message },
+    { status, headers: { ...SECURITY_HEADERS, "cache-control": "no-store", ...extra } },
+  );
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -62,6 +72,64 @@ const ERC191 = (v: unknown) =>
   typeof v.payload === "string" &&
   typeof v.signature === "string";
 
+/** Every field the app's quote builders set (packages/core/src/oneclick.ts), all required. */
+const QUOTE_KEYS = [
+  "dry",
+  "swapType",
+  "slippageTolerance",
+  "originAsset",
+  "depositType",
+  "destinationAsset",
+  "amount",
+  "refundTo",
+  "refundType",
+  "recipient",
+  "recipientType",
+  "deadline",
+  "confidentiality",
+] as const;
+
+/** An address or account id as the app sends one (a unified Zcash address runs to a few hundred characters). */
+const ADDRESSISH = /^[\w.:-]{1,512}$/;
+
+/**
+ * Null when a quote body is one the app's builders could have made, else why not. The pairs
+ * are the builders': an on-chain deposit refunds on its own chain and pays out on a chain or
+ * into a private account; a deposit from a private account refunds into it and pays out on
+ * a chain. Slippage is the app's default or tighter (the yield unwrap asks 0.1%).
+ */
+export function quoteShapeProblem(q: Record<string, unknown>): string | null {
+  if (!onlyKeys(q, QUOTE_KEYS) || QUOTE_KEYS.some((k) => !(k in q))) {
+    return "Only the fields Underpass's own quotes have";
+  }
+  if (typeof q.dry !== "boolean") return "dry must be true or false";
+  if (q.swapType !== "EXACT_INPUT" && q.swapType !== "EXACT_OUTPUT") return "Unknown swap type";
+  const slip = q.slippageTolerance;
+  if (
+    typeof slip !== "number" ||
+    !Number.isInteger(slip) ||
+    slip < 1 ||
+    slip > DEFAULT_SLIPPAGE_BPS
+  )
+    return "Slippage outside what Underpass asks";
+  const onChain = q.depositType === "ORIGIN_CHAIN" && q.refundType === "ORIGIN_CHAIN";
+  const held = q.depositType === "CONFIDENTIAL_INTENTS" && q.refundType === "CONFIDENTIAL_INTENTS";
+  if (!onChain && !held) return "Deposit and refund types Underpass doesn't use";
+  const recipientOk = held
+    ? q.recipientType === "DESTINATION_CHAIN"
+    : q.recipientType === "DESTINATION_CHAIN" || q.recipientType === "CONFIDENTIAL_INTENTS";
+  if (!recipientOk) return "A recipient type Underpass doesn't use";
+  if (q.confidentiality !== DEFAULT_CONFIDENTIALITY) return "Underpass asks only for advanced";
+  if (typeof q.amount !== "string" || !/^[1-9]\d{0,39}$/.test(q.amount)) return "Bad amount";
+  for (const k of ["refundTo", "recipient"] as const) {
+    const v = q[k];
+    if (typeof v !== "string" || !ADDRESSISH.test(v)) return `Bad ${k}`;
+  }
+  if (typeof q.deadline !== "string" || !Number.isFinite(Date.parse(q.deadline)))
+    return "Bad deadline";
+  return null;
+}
+
 /**
  * Null when a POST body has the shape the app itself sends to that endpoint, else why not.
  * The intent and sign-in calls are the ones that move held ZEC, so a body with any other
@@ -70,6 +138,8 @@ const ERC191 = (v: unknown) =>
 export function bodyShapeProblem(path: string, body: unknown): string | null {
   if (!isObject(body)) return "Expected a JSON object";
   switch (path) {
+    case "/v0/quote":
+      return quoteShapeProblem(body);
     case "/v0/generate-intent":
       return onlyKeys(body, ["type", "standard", "signerId", "depositAddress"]) &&
         body.type === "swap_transfer" &&
@@ -110,17 +180,17 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
   if (crossSite(req, url)) return deny(403, "Only Underpass's own pages can use this");
   if (!url.pathname.startsWith(`${PROXY_PREFIX}/`)) return deny(404, "Not found");
   const path = url.pathname.slice(PROXY_PREFIX.length);
-  const methods = ALLOWED[path];
-  if (!methods) return deny(404, "Not a 1Click endpoint Underpass uses");
-  if (!methods.includes(req.method)) return deny(405, "Method not allowed");
+  const route = ALLOWED[path];
+  if (!route) return deny(404, "Not a 1Click endpoint Underpass uses");
+  if (!route.methods.includes(req.method)) return deny(405, "Method not allowed");
 
+  // No call the app makes carries a query string: the status lookup sends its address in the
+  // body. Anything in the URL is dropped.
   const query = new URLSearchParams();
-  for (const [k, v] of url.searchParams) if (ALLOWED_QUERY.has(k)) query.append(k, v);
-
   const headers = new Headers({ accept: "application/json" });
   const auth = req.headers.get("authorization");
   if (auth && /^Bearer [\w.~+/=-]{1,4096}$/.test(auth)) headers.set("authorization", auth);
-  if (deps.key) headers.set("x-api-key", deps.key);
+  let useKey = true;
 
   let body: string | undefined;
   if (req.method === "POST") {
@@ -134,27 +204,38 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
     } catch {
       return deny(400, "Expected JSON");
     }
-    const shapeProblem = bodyShapeProblem(path, parsed);
-    if (shapeProblem) return deny(400, shapeProblem);
-    if (path === "/v0/quote") {
-      const q = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
+    if (path === "/v0/quote" && isObject(parsed)) {
       // Underpass charges no app fee; a quote asking for one isn't from the app.
-      if ("appFees" in q) return deny(400, "App fees aren't allowed");
+      if ("appFees" in parsed) return deny(400, "App fees aren't allowed");
       for (const side of ["originAsset", "destinationAsset"] as const) {
-        const asset = q[side];
+        const asset = parsed[side];
         if (typeof asset !== "string" || !QUOTE_ASSETS.has(asset)) {
           return deny(400, "Underpass quotes only BNB, USDT on BNB Chain and ZEC");
         }
       }
     }
+    const shapeProblem = bodyShapeProblem(path, parsed);
+    if (shapeProblem) return deny(400, shapeProblem);
+    // A dry quote only prices a swap and makes no deposit address: 1Click serves it without a
+    // key, so the partner key isn't spent on estimates (checked Dec 24: signed, HTTP 201).
+    if (path === "/v0/quote" && (parsed as { dry?: unknown }).dry === true) useKey = false;
     if (path === "/v0/status") {
       // Asked by POST, forwarded as the GET 1Click serves.
-      const q = parsed as Record<string, string>;
-      for (const k of ALLOWED_QUERY) if (typeof q[k] === "string") query.set(k, q[k]);
+      const q = parsed as Record<string, unknown>;
+      for (const k of STATUS_QUERY) {
+        const v = q[k];
+        if (typeof v === "string") query.set(k, v);
+      }
       body = undefined;
     } else {
       headers.set("content-type", "application/json");
     }
+  }
+  if (useKey && deps.key) headers.set("x-api-key", deps.key);
+  if (deps.spend && !(await deps.spend(route.budget))) {
+    return deny(429, "Underpass's daily allowance for this call is used up; try again tomorrow", {
+      "retry-after": String(secondsToUtcMidnight()),
+    });
   }
   const upstreamMethod = path === "/v0/status" ? "GET" : req.method;
   const qs = query.toString();
@@ -176,10 +257,12 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
   // Always served as inert JSON: an HTML error page from upstream must not render on this
   // origin, next to the vault.
   const out = new Headers({
+    ...SECURITY_HEADERS,
     "cache-control": "no-store",
     "content-type": "application/json; charset=utf-8",
-    "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; sandbox",
   });
-  return new Response(await res.arrayBuffer(), { status: res.status, headers: out });
+  return new Response(bodyless(res.status) ? null : await res.arrayBuffer(), {
+    status: res.status,
+    headers: out,
+  });
 }

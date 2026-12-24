@@ -3,7 +3,7 @@ import {
   type PoolDepositEvent,
   type SnapshotExitRow,
 } from "@underpass/core";
-import { hexToBigInt, type Hex } from "viem";
+import { hexToBigInt, parseAbiItem, type Hex, type PublicClient } from "viem";
 import { network } from "./network";
 
 type SnapshotDeposit = {
@@ -146,4 +146,88 @@ function parseSnapshot(snap: Snapshot): PoolActivity {
 export function findDeposit(activity: PoolActivity, commitment: Hex | bigint) {
   const want = typeof commitment === "bigint" ? commitment : hexToBigInt(commitment);
   return activity.deposits.find((d) => d.commitment === want);
+}
+
+/** The pool's Deposited event, as 0xbow's PoolVault emits it. */
+const DEPOSITED = parseAbiItem(
+  "event Deposited(uint256 outputCommitment, address indexed asset, uint256 depositedValue, address indexed caller)",
+);
+/** The widest eth_getLogs range public BNB Chain RPCs answer (publicnode, checked Dec 24). */
+export const LATER_DEPOSIT_LOG_RANGE = 5_000n;
+
+/**
+ * The deposits the anonymity gate counts after `dep`, as pool rows: the same filter as
+ * laterDepositTimes in core (same asset, later, not taken back in public, not the user's own,
+ * at least as large), oldest first.
+ */
+export function laterDeposits(
+  activity: PoolActivity,
+  dep: { asset: string; timestamp: number; value: bigint },
+  own: ReadonlySet<bigint> = new Set(),
+): PoolDeposit[] {
+  const a = dep.asset.toLowerCase();
+  return activity.deposits
+    .filter(
+      (d) =>
+        d.asset.toLowerCase() === a &&
+        d.timestamp > dep.timestamp &&
+        d.exited !== true &&
+        !own.has(d.commitment) &&
+        d.value >= dep.value,
+    )
+    .sort((x, y) => x.timestamp - y.timestamp);
+}
+
+export type LaterDepositCheck = {
+  /** Counted deposits the chain confirmed: same transaction, commitment and value. */
+  checked: number;
+  /** Counted deposits in the range read that the chain doesn't have: the ASP's list is wrong. */
+  missing: PoolDeposit[];
+  /** Counted deposits outside the range read, so not checked. */
+  unchecked: number;
+};
+
+/**
+ * Checks the newest counted deposits against the chain with one eth_getLogs on the read RPC,
+ * over at most {@link LATER_DEPOSIT_LOG_RANGE} blocks ending at the newest one. The ASP's
+ * snapshot is the only source for the count otherwise, so a wrong or hostile snapshot could
+ * open the gate early. The range ends at a deposit anyone can see and starts from it, never
+ * from the user's own deposit, so the read says nothing about which deposit is the user's.
+ * Throws if the RPC refuses the read (an archive limit, say): the caller decides.
+ */
+export async function verifyLaterDeposits(
+  counted: readonly PoolDeposit[],
+  client?: Pick<PublicClient, "getLogs">,
+): Promise<LaterDepositCheck> {
+  if (counted.length === 0) return { checked: 0, missing: [], unchecked: 0 };
+  const pools = network.privacyPools;
+  if (!pools) throw new Error(network.unavailable.privacyPools ?? "Privacy Pools unavailable");
+  const toBlock = counted.reduce((m, d) => (d.blockNumber > m ? d.blockNumber : m), 0n);
+  const fromBlock =
+    toBlock >= LATER_DEPOSIT_LOG_RANGE ? toBlock - LATER_DEPOSIT_LOG_RANGE + 1n : 0n;
+  const inRange = counted.filter((d) => d.blockNumber >= fromBlock && d.blockNumber <= toBlock);
+  const reader = client ?? (await import("./flows/common")).publicClient;
+  const logs = await reader.getLogs({
+    address: pools.contracts.poolVault,
+    event: DEPOSITED,
+    fromBlock,
+    toBlock,
+  });
+  const seen = new Set(
+    logs.flatMap((l) =>
+      l.args.outputCommitment === undefined || l.args.depositedValue === undefined
+        ? []
+        : [
+            `${l.transactionHash.toLowerCase()}:${l.args.outputCommitment.toString()}:${l.args.depositedValue.toString()}`,
+          ],
+    ),
+  );
+  const missing = inRange.filter(
+    (d) => !seen.has(`${d.txHash.toLowerCase()}:${d.commitment.toString()}:${d.value.toString()}`),
+  );
+  return {
+    checked: inRange.length - missing.length,
+    missing,
+    unchecked: counted.length - inRange.length,
+  };
 }

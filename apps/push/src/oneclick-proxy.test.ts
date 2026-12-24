@@ -1,13 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
-import { ONE_CLICK_ASSETS } from "@underpass/core";
-import { bodyShapeProblem, proxyOneClick } from "./oneclick-proxy";
+import {
+  bridgeInHoldQuote,
+  bridgeInQuote,
+  bridgeOutQuote,
+  groupPayoutQuote,
+  holdPayoutQuote,
+  holdReleaseQuote,
+} from "@underpass/core";
+import { bodyShapeProblem, proxyOneClick, quoteShapeProblem } from "./oneclick-proxy";
 
-/** A quote body as the app sends one: BNB on BNB Chain to ZEC. */
-const QUOTE = {
-  dry: true,
-  originAsset: ONE_CLICK_ASSETS.bnb,
-  destinationAsset: ONE_CLICK_ASSETS.zec,
-};
+const NOW = Date.parse("2026-12-24T00:00:00Z");
+const BSC = "0x8ba1f109551bD432803012645Ac136ddd64DBA72";
+const NEAR = "a".repeat(64);
+const ZEC = `u1${"q".repeat(200)}`;
+
+/** A live quote body as the app sends one: BNB on BNB Chain to ZEC. */
+const LIVE = bridgeOutQuote({
+  dry: false,
+  now: NOW,
+  amountWei: 10n ** 17n,
+  zcashRecipient: ZEC,
+  refundTo: BSC,
+});
+/** The same as a dry estimate. */
+const QUOTE = { ...LIVE, dry: true };
 
 const base = "https://underpass.example/api/1click";
 const SAME = { "sec-fetch-site": "same-origin" };
@@ -37,7 +53,7 @@ describe("proxyOneClick", () => {
     const res = await proxyOneClick(
       req(`${base}/v0/quote`, {
         method: "POST",
-        body: JSON.stringify(QUOTE),
+        body: JSON.stringify(LIVE),
         headers: {
           cookie: "c=1",
           "x-api-key": "client-key",
@@ -54,7 +70,7 @@ describe("proxyOneClick", () => {
     expect(h.get("x-api-key")).toBe("server-key");
     expect(h.get("cookie")).toBeNull();
     expect(h.get("origin")).toBeNull();
-    expect(init.body).toBe(JSON.stringify(QUOTE));
+    expect(init.body).toBe(JSON.stringify(LIVE));
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(res.headers.get("x-internal")).toBeNull();
     expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
@@ -93,13 +109,16 @@ describe("proxyOneClick", () => {
         }),
       ),
     );
-    const r = await proxyOneClick(req(`${base}/v0/status?depositAddress=a`), {
-      key: "k",
-      fetch: html,
-    });
+    const r = await proxyOneClick(
+      req(`${base}/v0/status`, { method: "POST", body: JSON.stringify({ depositAddress: "a" }) }),
+      { key: "k", fetch: html },
+    );
     expect(r.status).toBe(502);
     expect(r.headers.get("content-type")).toBe("application/json; charset=utf-8");
     expect(r.headers.get("content-security-policy")).toContain("sandbox");
+    expect(r.headers.get("x-frame-options")).toBe("DENY");
+    expect(r.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(r.headers.get("strict-transport-security")).toContain("includeSubDomains");
   });
 
   it("refuses endpoints and methods the app doesn't use", async () => {
@@ -108,24 +127,30 @@ describe("proxyOneClick", () => {
     expect((await proxyOneClick(req(`${base}/v0/orders`), deps)).status).toBe(404);
     expect((await proxyOneClick(req(`${base}/v0/quote`), deps)).status).toBe(405);
     expect((await proxyOneClick(req(`${base}/../admin`), deps)).status).toBe(404);
+    // Status lookups are POST only: a GET would put the deposit address in the URL.
+    expect((await proxyOneClick(req(`${base}/v0/status?depositAddress=a`), deps)).status).toBe(405);
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("keeps only the status query parameters and a well-formed bearer token", async () => {
+  it("drops query strings and keeps only a well-formed bearer token", async () => {
     const f = upstream();
-    await proxyOneClick(req(`${base}/v0/status?depositAddress=0xabc&depositMemo=7&evil=1`), {
-      key: undefined,
-      fetch: f,
-    });
+    await proxyOneClick(
+      req(`${base}/v0/status?evil=1`, {
+        method: "POST",
+        body: JSON.stringify({ depositAddress: "0xabc", depositMemo: "7" }),
+      }),
+      { key: undefined, fetch: f },
+    );
     expect(call(f, 0)[0]).toBe(
       "https://1click.chaindefuser.com/v0/status?depositAddress=0xabc&depositMemo=7",
     );
     expect(new Headers(call(f, 0)[1].headers).get("x-api-key")).toBeNull();
 
     await proxyOneClick(
-      req(`${base}/v0/account/balances`, { headers: { authorization: "Bearer a.b-c_d" } }),
+      req(`${base}/v0/account/balances?x=1`, { headers: { authorization: "Bearer a.b-c_d" } }),
       { key: "k", fetch: f },
     );
+    expect(call(f, 1)[0]).toBe("https://1click.chaindefuser.com/v0/account/balances");
     expect(new Headers(call(f, 1)[1].headers).get("authorization")).toBe("Bearer a.b-c_d");
     await proxyOneClick(
       req(`${base}/v0/account/balances`, { headers: { authorization: "Basic eA==" } }),
@@ -139,14 +164,14 @@ describe("proxyOneClick", () => {
     expect((await proxyOneClick(big, { key: "k", fetch: upstream() })).status).toBe(413);
 
     const down = vi.fn<typeof fetch>(() => Promise.reject(new TypeError("fetch failed")));
-    const r = await proxyOneClick(req(`${base}/v0/status?depositAddress=a`), {
-      key: "k",
-      fetch: down,
-    });
+    const r = await proxyOneClick(
+      req(`${base}/v0/status`, { method: "POST", body: JSON.stringify({ depositAddress: "a" }) }),
+      { key: "k", fetch: down },
+    );
     expect(r.status).toBe(502);
 
     const passthrough = await proxyOneClick(
-      req(`${base}/v0/quote`, { method: "POST", body: JSON.stringify(QUOTE) }),
+      req(`${base}/v0/quote`, { method: "POST", body: JSON.stringify(LIVE) }),
       { key: "k", fetch: upstream(401, { message: "bad key" }) },
     );
     expect(passthrough.status).toBe(401);
@@ -224,5 +249,144 @@ describe("proxyOneClick", () => {
       { key: "k", fetch: upstream() },
     );
     expect(extra.status).toBe(400);
+  });
+
+  it("sends dry quotes without the partner key, live ones with it", async () => {
+    const f = upstream();
+    const deps = { key: "server-key", fetch: f };
+    await proxyOneClick(
+      req(`${base}/v0/quote`, { method: "POST", body: JSON.stringify(QUOTE) }),
+      deps,
+    );
+    await proxyOneClick(
+      req(`${base}/v0/quote`, { method: "POST", body: JSON.stringify(LIVE) }),
+      deps,
+    );
+    expect(new Headers(call(f, 0)[1].headers).get("x-api-key")).toBeNull();
+    expect(new Headers(call(f, 1)[1].headers).get("x-api-key")).toBe("server-key");
+  });
+
+  it("forwards a 204 or 304 from upstream without a body", async () => {
+    for (const status of [204, 304]) {
+      const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status })));
+      const r = await proxyOneClick(
+        req(`${base}/v0/deposit/submit`, {
+          method: "POST",
+          body: JSON.stringify({ txHash: "0x1", depositAddress: "0xd" }),
+        }),
+        { key: "k", fetch: f },
+      );
+      expect(r.status).toBe(status);
+      expect(r.body).toBeNull();
+    }
+  });
+
+  it("answers 429 once the endpoint's daily budget is spent, before calling 1Click", async () => {
+    const f = upstream();
+    const spent: string[] = [];
+    const r = await proxyOneClick(
+      req(`${base}/v0/quote`, { method: "POST", body: JSON.stringify(LIVE) }),
+      {
+        key: "k",
+        fetch: f,
+        spend: (name) => {
+          spent.push(name);
+          return Promise.resolve(false);
+        },
+      },
+    );
+    expect(r.status).toBe(429);
+    expect(Number(r.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(spent).toEqual(["1click-quote"]);
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("quoteShapeProblem", () => {
+  it("accepts every quote the app's builders make", () => {
+    const common = { now: NOW };
+    const bodies = [
+      LIVE,
+      QUOTE,
+      bridgeOutQuote({
+        ...common,
+        dry: false,
+        amountWei: 10n ** 19n,
+        zcashRecipient: ZEC,
+        refundTo: BSC,
+        hold: { nearAccount: NEAR },
+        origin: "USDT",
+      }),
+      bridgeInQuote({
+        ...common,
+        dry: true,
+        bnbOutWei: 10n ** 17n,
+        oneTimeBscAddress: BSC,
+        zcashRefundTo: "t1VShbf2fnPt9tY3zDAnBVMWQhqcNAdAoUU",
+      }),
+      bridgeInHoldQuote({
+        ...common,
+        dry: false,
+        amountZec: 10n ** 7n,
+        account: NEAR,
+        zcashRefundTo: ZEC,
+      }),
+      holdReleaseQuote({
+        ...common,
+        dry: false,
+        amountZec: 10n ** 7n,
+        account: NEAR,
+        oneTimeBscAddress: BSC,
+      }),
+      holdPayoutQuote({
+        ...common,
+        dry: false,
+        amountZec: 10n ** 7n,
+        account: NEAR,
+        zcashRecipient: ZEC,
+      }),
+      groupPayoutQuote({
+        ...common,
+        dry: true,
+        amountOut: 10n ** 18n,
+        token: "USDT",
+        account: NEAR,
+        recipient: BSC,
+      }),
+    ];
+    for (const b of bodies) expect(quoteShapeProblem(b)).toBeNull();
+  });
+
+  it("refuses fields, types and settings the app never sends", () => {
+    const bad: Record<string, unknown>[] = [
+      { ...LIVE, referral: "someone" },
+      { ...LIVE, quoteWaitingTimeMs: 0 },
+      (() => {
+        const b: Record<string, unknown> = { ...LIVE };
+        delete b.deadline;
+        return b;
+      })(),
+      { ...LIVE, swapType: "FLEX_INPUT" },
+      { ...LIVE, slippageTolerance: 5000 },
+      { ...LIVE, slippageTolerance: 0.5 },
+      { ...LIVE, depositType: "INTENTS" },
+      { ...LIVE, refundType: "INTENTS" },
+      { ...LIVE, depositType: "CONFIDENTIAL_INTENTS" },
+      { ...LIVE, recipientType: "INTENTS" },
+      {
+        ...LIVE,
+        depositType: "CONFIDENTIAL_INTENTS",
+        refundType: "CONFIDENTIAL_INTENTS",
+        recipientType: "CONFIDENTIAL_INTENTS",
+      },
+      { ...LIVE, confidentiality: "public" },
+      { ...LIVE, dry: "yes" },
+      { ...LIVE, amount: "0" },
+      { ...LIVE, amount: "1e18" },
+      { ...LIVE, recipient: "a b" },
+      { ...LIVE, refundTo: "" },
+      { ...LIVE, deadline: "soon" },
+    ];
+    for (const b of bad) expect(quoteShapeProblem(b)).not.toBeNull();
   });
 });

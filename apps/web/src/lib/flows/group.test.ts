@@ -84,7 +84,7 @@ vi.mock("../oneclick", async (orig) => {
           verifying_contract: "intents.far",
           signer_id: account,
           deadline: new Date(Date.now() + world.intentLifeMs).toISOString(),
-          nonce: "n",
+          nonce: "Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=", // 32 bytes, as 1Click sends
           intents: [
             {
               intent: "transfer",
@@ -115,6 +115,7 @@ const {
   closePocket,
   cancelPayment,
   payRestNow,
+  acceptHigherPrice,
 } = await import("./group");
 const { advanceBridgeIn } = await import("./in");
 const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
@@ -329,7 +330,7 @@ describe("pay a group", () => {
     expect(t.facts.groupRest?.status).toBe("paid");
   });
 
-  it("signs no payout that costs far more than planned, then goes after a day", async () => {
+  it("signs no payout that costs far more than planned until the user accepts the price", async () => {
     let t = await funded();
     expect(t.facts.group?.[0]?.quotedIn).toBe("500000");
     // The rate moved 10% against the payer; the account still covers it, but the plan said
@@ -339,12 +340,14 @@ describe("pay a group", () => {
     expect(world.submitted).toBe(0);
     expect(t.facts.group?.[0]?.status).toBe("pending");
     expect(t.facts.group?.[0]?.floorSince).toBeTypeOf("number");
+    expect(t.facts.groupCostNow).toEqual({ index: 0, amountIn: "550000" });
     // Within 3% it goes.
     world.perPayout = 510_000n;
     t = await run(t);
     expect(world.submitted).toBe(1);
+    expect(t.facts.groupCostNow).toBeUndefined();
 
-    // A day on, the wider limit applies to the next person.
+    // A day on, the limit is not widened on its own: the next person waits for the user.
     world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
     t = await run(t);
     world.perPayout = 550_000n;
@@ -356,7 +359,84 @@ describe("pay a group", () => {
     t = { ...t, facts: { ...t.facts, group } };
     await saveTransfer(vault, t);
     t = await run(t);
+    expect(world.submitted).toBe(1);
+    expect(t.facts.groupCostNow).toEqual({ index: 1, amountIn: "550000" });
+    // Only the price the user was shown is accepted.
+    await expect(acceptHigherPrice({ vault }, t.id, 1, "600000")).rejects.toThrow(/price changed/);
+    await expect(acceptHigherPrice({ vault }, t.id, 0, "550000")).rejects.toThrow(/price changed/);
+    t = await acceptHigherPrice({ vault }, t.id, 1, "550000");
+    expect(t.facts.group?.[1]?.quotedIn).toBe("550000");
+    expect(t.facts.group?.[1]?.floorSince).toBeUndefined();
+    expect(t.facts.groupCostNow).toBeUndefined();
+    t = await run(t);
     expect(world.submitted).toBe(2);
+  });
+
+  it("takes a payment's first live quote as its plan when it was planned without one", async () => {
+    let t = await funded();
+    // An older group, planned before costs were kept.
+    const group = (t.facts.group ?? []).map((p) => {
+      const q = { ...p };
+      delete q.quotedIn;
+      return q;
+    });
+    t = { ...t, facts: { ...t.facts, group } };
+    await saveTransfer(vault, t);
+    t = await run(t);
+    expect(world.submitted).toBe(1);
+    expect(t.facts.group?.[0]?.quotedIn).toBe("500000");
+    // The next one too: its first quote becomes its plan.
+    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    t = await run(t);
+    expect(world.submitted).toBe(2);
+    expect(t.facts.group?.[1]?.quotedIn).toBe("500000");
+  });
+
+  it("refunds a group's funding into the one-time account, never to the payer's address", async () => {
+    const t0 = await startGroupPay({ vault }, { payees, token: "USDT", zcash });
+    const key = await loadOneTimeKey(vault, t0.id);
+    const account = confidentialAccountId(key?.address as Address);
+    const fund = world.quotes.at(-1);
+    expect(fund).toMatchObject({ refundTo: account, refundType: "CONFIDENTIAL_INTENTS" });
+    expect(JSON.stringify(world.quotes)).not.toContain(ua.full.slice(0, 20));
+    expect(t0.facts.refundToAccount).toBe(true);
+    // 1Click refunds it into the account: nobody is paid, all of it goes back to Zcash.
+    world.status.set(t0.facts.oneClickDepositAddress ?? "", "PROCESSING");
+    let t = await run(t0);
+    world.status.set(t0.facts.oneClickDepositAddress ?? "", "REFUNDED");
+    t = await run(t);
+    expect(t.step).toBe("paying_group");
+    expect(t.facts.refundedToAccount).toBe(true);
+    expect(t.facts.group?.every((p) => p.status === "skipped" && p.cancelled)).toBe(true);
+    world.held = 900_000n;
+    t = await run(t);
+    expect(world.quotes.at(-1)).toMatchObject({
+      destinationAsset: ONE_CLICK_ASSETS.zec,
+      amount: "900000",
+    });
+    expect(t.facts.groupRest?.status).toBe("sent");
+    world.status.set(t.facts.groupRest?.depositAddress ?? "", "SUCCESS");
+    t = await run(t);
+    expect(t.step).toBe("paid");
+    expect(t.history.at(-1)?.note).toMatch(/refunded the payment/);
+  });
+
+  it("keeps the transparent refund only for a payer who has nothing shielded and agreed", async () => {
+    const transparentOnly = { shieldedAddress: null, transparentAddress: "t1TransparentOnly" };
+    await expect(
+      startGroupPay({ vault }, { payees, token: "USDT", zcash: transparentOnly }),
+    ).rejects.toThrow();
+    const t = await startGroupPay(
+      { vault },
+      { payees, token: "USDT", zcash: transparentOnly, allowTransparentRefund: true },
+    );
+    expect(world.quotes.at(-1)).toMatchObject({
+      refundTo: "t1TransparentOnly",
+      refundType: "ORIGIN_CHAIN",
+    });
+    expect(t.facts.refundToAccount).toBeUndefined();
+    expect(t.facts.groupRestTo).toBeUndefined();
   });
 
   it("returns no leftover that 1Click would deliver far less of", async () => {
@@ -710,6 +790,53 @@ describe("Pocket", () => {
     await cancelPayment({ vault }, t.id, 0);
     const after = await loadTransfer(vault, link?.id ?? "");
     expect(after?.step).toBe("cancelled");
+  });
+
+  it("leaves a pool spend's link that was paid in the meantime to finish", async () => {
+    const t = await filled();
+    const { link } = await addPocketSpend({ vault }, t.id, {
+      kind: "pool",
+      depositWei: 2n * 10n ** 16n,
+    });
+    // The BNB landed on the link's address before the cancel reached it.
+    world.linkStates.set(link?.facts.oneTimeBscAddress ?? "", "paid");
+    await cancelPayment({ vault }, t.id, 0);
+    const after = await loadTransfer(vault, link?.id ?? "");
+    expect(after?.step).toBe("requested");
+  });
+
+  it("refunds a Pocket's fill into its account and sends it back to the shielded address", async () => {
+    const t0 = await startPocket({ vault }, { amountZec: 1_000_000n, zcash });
+    const key = await loadOneTimeKey(vault, t0.id);
+    expect(world.quotes.at(-1)).toMatchObject({
+      refundTo: confidentialAccountId(key?.address as Address),
+      refundType: "CONFIDENTIAL_INTENTS",
+    });
+    world.status.set(t0.facts.oneClickDepositAddress ?? "", "PROCESSING");
+    let t = await run(t0);
+    world.status.set(t0.facts.oneClickDepositAddress ?? "", "REFUNDED");
+    t = await run(t);
+    expect(t.step).toBe("pocket");
+    expect(t.facts.pocketClosing).toBe(true);
+    world.held = 990_000n;
+    t = await run(t);
+    expect(world.quotes.at(-1)).toMatchObject({
+      destinationAsset: ONE_CLICK_ASSETS.zec,
+      amount: "990000",
+    });
+    expect(t.facts.groupRest?.status).toBe("sent");
+  });
+
+  it("accepts a Pocket spend's higher price only while it waits on it", async () => {
+    let t = await filled();
+    await addPocketSpend({ vault }, t.id, { kind: "person", to: A, amount: E17, token: "BNB" });
+    world.perPayout = 600_000n;
+    t = await run(await reload(t));
+    expect(t.facts.groupCostNow).toEqual({ index: 0, amountIn: "600000" });
+    // Cancelling it drops the price it waited on.
+    t = await cancelPayment({ vault }, t.id, 0);
+    expect(t.facts.groupCostNow).toBeUndefined();
+    await expect(acceptHigherPrice({ vault }, t.id, 0, "600000")).rejects.toThrow(/price changed/);
   });
 
   it("empties what is left back to the shielded address, then ends", async () => {

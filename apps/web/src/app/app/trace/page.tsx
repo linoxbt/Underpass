@@ -7,7 +7,7 @@ import { PrivacySection } from "@/components/app/sections/privacy";
 import { StatusSection } from "@/components/app/sections/status";
 import { TimingSection } from "@/components/app/sections/timing";
 import { Replay } from "@/components/app/replay";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TrailList } from "@/components/app/trail";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { bscAddress, bscTx, duration, fmtBnb, fmtZec, short } from "@/lib/format";
@@ -263,34 +263,43 @@ export default function TracePage() {
   useKeepHashInView();
   const [wallet, setWallet] = useState(EXAMPLE.wallet);
   const [zcashTx, setZcashTx] = useState(EXAMPLE.zcashTx);
-  const [trace, setTrace] = useState<Trace | null>(null);
+  /** The last trace with the inputs it was run for, so editing the fields doesn't relabel it. */
+  const [trace, setTrace] = useState<{ t: Trace; wallet: string; zcashTx: string } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(true);
+  // Only the latest run may write its answer: an earlier one finishing late is dropped.
+  const runs = useRef(0);
 
   const go = useCallback(async (w: string, z: string) => {
+    const run = ++runs.current;
     setBusy(true);
     setError(null);
     setTrace(null);
     try {
-      if (!/^0x[0-9a-fA-F]{40}$/.test(w.trim()))
-        throw new Error("Enter a BNB Chain address (0x…).");
-      if (!/^[0-9a-fA-F]{64}$/.test(z.trim()))
+      const wallet = w.trim();
+      const zcashTx = z.trim();
+      if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("Enter a BNB Chain address (0x…).");
+      if (!/^[0-9a-fA-F]{64}$/.test(zcashTx))
         throw new Error("Enter a Zcash transaction id (64 hex characters).");
-      setTrace(await runTrace(w.trim(), z.trim()));
+      const t = await runTrace(wallet, zcashTx);
+      if (run === runs.current) setTrace({ t, wallet, zcashTx });
     } catch (e) {
-      setError(e);
+      if (run === runs.current) setError(e);
     } finally {
-      setBusy(false);
+      if (run === runs.current) setBusy(false);
     }
   }, []);
 
   // The published example runs on load, so a judge sees the answer without typing.
   useEffect(() => {
     let live = true;
-    runTrace(EXAMPLE.wallet, EXAMPLE.zcashTx)
-      .then((t) => live && setTrace(t))
-      .catch((e: unknown) => live && setError(e))
-      .finally(() => live && setBusy(false));
+    const run = ++runs.current;
+    const mine = () => live && run === runs.current;
+    const { wallet, zcashTx } = EXAMPLE;
+    runTrace(wallet, zcashTx)
+      .then((t) => mine() && setTrace({ t, wallet, zcashTx }))
+      .catch((e: unknown) => mine() && setError(e))
+      .finally(() => mine() && setBusy(false));
     return () => {
       live = false;
     };
@@ -344,17 +353,20 @@ export default function TracePage() {
         </form>
       </Card>
 
-      {error !== null && <ErrorNotice error={error} onRetry={() => void go(wallet, zcashTx)} />}
-      {trace ? (
-        <Result t={trace} wallet={wallet} zcashTx={zcashTx} />
-      ) : (
-        busy && (
-          // Holds the result's place while public data loads, so the page below doesn't jump.
-          <Card className="mb-6 min-h-[36rem] animate-pulse">
-            <p className="text-sm text-dim">Reading public data…</p>
-          </Card>
-        )
-      )}
+      {/* Announced when it lands, so a screen reader hears the answer after pressing Trace. */}
+      <div aria-live="polite" aria-busy={busy}>
+        {error !== null && <ErrorNotice error={error} onRetry={() => void go(wallet, zcashTx)} />}
+        {trace ? (
+          <Result t={trace.t} wallet={trace.wallet} zcashTx={trace.zcashTx} />
+        ) : (
+          busy && (
+            // Holds the result's place while public data loads, so the page below doesn't jump.
+            <Card className="mb-6 min-h-[36rem] animate-pulse">
+              <p className="text-sm text-dim">Reading public data…</p>
+            </Card>
+          )
+        )}
+      </div>
 
       <Replay />
       <TimingSection />

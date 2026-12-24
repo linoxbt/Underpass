@@ -3,6 +3,7 @@
 import { canBridge } from "@underpass/core";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { NotifyToggle } from "@/components/app/notify-toggle";
+import { UnlockInline } from "@/components/app/unlock";
 import { VaultBackup } from "@/components/app/vault-backup";
 import { network } from "@/lib/network";
 import { notifyNetwork } from "@/lib/notify";
@@ -74,12 +75,17 @@ export default function SettingsPage() {
         )}
         <Card className="lg:col-span-2">
           <p className="eyebrow mb-2">Vault</p>
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-sm">{s.vault ? "unlocked" : "locked"}</span>
-            {s.vault && (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm">
+              <span className="text-dim">This device&apos;s vault is </span>
+              <span className="font-mono">{s.vault ? "unlocked" : "locked"}</span>
+            </span>
+            {s.vault ? (
               <button type="button" className="btn btn-ghost" onClick={s.lock}>
                 Lock now
               </button>
+            ) : (
+              <UnlockInline />
             )}
           </div>
           <div className="mt-6 border-t border-line pt-6">

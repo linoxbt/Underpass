@@ -1,4 +1,5 @@
 import type { Config } from "../src/netlify";
+import { secured } from "../src/http";
 import { loadRuns } from "../src/health-store";
 import { summarize } from "../src/near-health";
 
@@ -6,7 +7,7 @@ import { summarize } from "../src/near-health";
  * The live confidential-intents checks, for the Status page and anyone who wants to verify
  * them: the latest result of each check, its pass rate over two weeks, and the last 48 runs.
  */
-export default async () => {
+export default secured(async () => {
   try {
     const runs = await loadRuns();
     return Response.json(
@@ -24,6 +25,6 @@ export default async () => {
       { status: 503, headers: { "cache-control": "no-store" } },
     );
   }
-};
+});
 
 export const config: Config = { path: "/api/near/health", method: "GET" };

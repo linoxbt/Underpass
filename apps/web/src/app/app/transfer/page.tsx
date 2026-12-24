@@ -14,7 +14,7 @@ import { useSession } from "@/lib/session";
 
 export default function TransferPage() {
   return (
-    <RequireUnlock needsBridge={false}>
+    <RequireUnlock needsBridge={false} title="Transfer">
       <Suspense>
         <TransferView />
       </Suspense>
@@ -28,12 +28,15 @@ function TransferView() {
   const t = s.transfers.find((x) => x.id === id);
   if (!t) {
     return (
-      <Notice>
-        Not found in this browser.{" "}
-        <Link className="underline" href="/app/activity">
-          Activity
-        </Link>
-      </Notice>
+      <>
+        <PageHead title="Transfer" />
+        <Notice>
+          Not found in this browser.{" "}
+          <Link prefetch={false} className="underline" href="/app/activity">
+            Activity
+          </Link>
+        </Notice>
+      </>
     );
   }
   const out = t.direction === "out";
@@ -50,6 +53,7 @@ function TransferView() {
           {!isTerminal(t) && (
             <div className="mt-6">
               <Link
+                prefetch={false}
                 href="/app/settings"
                 className="text-sm text-ember-light underline-offset-4 hover:underline"
               >

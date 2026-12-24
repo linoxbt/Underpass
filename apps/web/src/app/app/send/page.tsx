@@ -4,6 +4,9 @@ import {
   canBridge,
   checkGroup,
   formatAmount,
+  GROUP_GAP,
+  GROUP_MARGIN_BPS,
+  GROUP_SPREAD_MARGIN_BPS,
   groupSpreadRange,
   MAX_GROUP_PAYEES,
   orchardRefundAddress,
@@ -15,12 +18,12 @@ import {
 } from "@underpass/core";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
 import { Card, ErrorNotice, Notice, PageHead, onRadioKeys } from "@/components/app/ui";
 import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
-import { cleanAmountInput, fmtZec } from "@/lib/format";
+import { between, cleanAmountInput, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
@@ -111,10 +114,15 @@ export default function SendPage() {
   const [lines, setLines] = useState<Line[]>([{ to: "", amount: "" }]);
   const [spread, setSpread] = useState(true);
   const [refundTo, setRefundTo] = useState("");
-  const [askTransparent, setAskTransparent] = useState(false);
+  /** The inputs a transparent-refund question was asked for; it lapses when they change. */
+  const [askedFor, setAskedFor] = useState<string | null>(null);
+  /** A connected NoirWallet with no shielded refund address: refunds go to a pasted one. */
+  const [ownRefund, setOwnRefund] = useState(false);
+  const refundInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [cost, setCost] = useState<{ key: string; zat: bigint | null; err?: string } | null>(null);
+  const [retries, setRetries] = useState(0);
 
   const parsed = useMemo(() => parseLines(lines, token), [lines, token]);
   const hasInvoice = lines.some((l) => l.invoice);
@@ -138,10 +146,24 @@ export default function SendPage() {
       live = false;
       clearTimeout(id);
     };
-  }, [costKey, parsed.group, token, spread]);
+  }, [costKey, parsed.group, token, spread, retries]);
   const zat = cost?.key === costKey ? cost.zat : undefined;
+  const costErr = cost?.key === costKey ? cost.err : undefined;
+  const pasteRefund = !z.isConnected || ownRefund;
+  const askKey = `${costKey ?? ""}|${refundTo}|${String(pasteRefund)}`;
+  const askTransparent = askedFor === askKey;
   // NoirWallet would refuse to sign more than it holds; say so before the quote is locked.
   const shieldedZat = shielded === null ? null : parseAmount(shielded, ZEC_DECIMALS);
+  // NoirWallet answers the balance within seconds; past that, say so instead of a spinner.
+  const [balanceLate, setBalanceLate] = useState(false);
+  useEffect(() => {
+    if (!z.isConnected || shielded !== null) return;
+    const id = setTimeout(() => setBalanceLate(true), 15_000);
+    return () => {
+      clearTimeout(id);
+      setBalanceLate(false);
+    };
+  }, [z.isConnected, shielded]);
 
   const start = (allowTransparentRefund = false) => {
     if (!s.vault || !parsed.group) return;
@@ -155,7 +177,8 @@ export default function SendPage() {
         payees,
         token,
         spread,
-        zcash: z.isConnected ? z : { shieldedAddress: refund.address, transparentAddress: null },
+        // Refunds go to a pasted shielded address when there is one; the ZEC is sent later.
+        zcash: pasteRefund ? { shieldedAddress: refund.address, transparentAddress: null } : z,
         allowTransparentRefund,
       },
     )
@@ -164,7 +187,7 @@ export default function SendPage() {
         router.push(`/app/transfer?id=${t.id}`);
       })
       .catch((e: unknown) => {
-        if (e instanceof TransparentRefundNeeded) setAskTransparent(true);
+        if (e instanceof TransparentRefundNeeded) setAskedFor(askKey);
         else setErr(e);
       })
       .finally(() => setBusy(false));
@@ -175,13 +198,15 @@ export default function SendPage() {
   if (!canBridge(network)) action = { label: "Mainnet only" };
   else if (!groupPayAvailable) action = { label: "Needs NEAR's private shard" };
   else if (parsed.problem) action = { label: parsed.problem };
-  else if (!z.isConnected && !refund.address)
+  else if (pasteRefund && !refund.address)
     action = refund.bad
       ? { label: "Refund needs a u1… address with Orchard" }
-      : {
-          label: "Connect NoirWallet or paste a refund address",
-          run: () => void connectZcash().catch((e: unknown) => setErr(e)),
-        };
+      : z.isConnected
+        ? { label: "Paste a shielded refund address" }
+        : {
+            label: "Connect NoirWallet or paste a refund address",
+            run: () => void connectZcash().catch((e: unknown) => setErr(e)),
+          };
   else if (!isConnected)
     action = openConnectModal
       ? { label: "Connect BNB wallet to unlock", run: openConnectModal }
@@ -213,8 +238,14 @@ export default function SendPage() {
       >
         <span className="text-sm text-faint">Kept in shielded Zcash</span>
         {z.isConnected ? (
-          <span className="font-mono text-fg">
-            {shieldedZat === null ? "…" : fmtZec(shieldedZat, 5)}
+          <span className="font-mono text-fg" aria-live="polite">
+            {shieldedZat !== null ? (
+              fmtZec(shieldedZat, 5)
+            ) : balanceLate ? (
+              <span className="text-sm text-faint">NoirWallet hasn&apos;t said yet</span>
+            ) : (
+              "…"
+            )}
           </span>
         ) : (
           <button
@@ -363,17 +394,20 @@ export default function SendPage() {
           </div>
           <p className="mt-2 text-xs text-dim" data-testid="timing-note">
             {spread
-              ? `A random 5 to 30 minutes before each person, so they are harder to tie together. ${n > 0 ? `${spell(groupSpreadRange(n).minMs)} to ${spell(groupSpreadRange(n).maxMs)} in all. ` : ""}Payments go out while Underpass is open.`
+              ? `A random ${between(GROUP_GAP.minMs / 1000, GROUP_GAP.maxMs / 1000, " to ")} before each person, so they are harder to tie together. ${n > 0 ? `${spell(groupSpreadRange(n).minMs)} to ${spell(groupSpreadRange(n).maxMs)} in all. ` : ""}Payments go out while Underpass is open.`
               : "Everyone is paid within minutes. Someone watching can group the payments by time."}
           </p>
         </div>
 
-        {!z.isConnected && (
+        {pasteRefund && (
           <label className="mt-5 grid gap-1 text-sm">
             <span className="text-faint">
-              Paying from another Zcash wallet? Your shielded address, for any leftover
+              {z.isConnected
+                ? "Your shielded address, for any leftover"
+                : "Paying from another Zcash wallet? Your shielded address, for any leftover"}
             </span>
             <input
+              ref={refundInput}
               spellCheck={false}
               autoComplete="off"
               value={refundTo}
@@ -398,7 +432,8 @@ export default function SendPage() {
             </div>
           )}
           <p className="text-xs text-faint">
-            Includes {spread ? "5" : "3"}% for rate moves. Leftover comes back to you.
+            Includes {String(Number(spread ? GROUP_SPREAD_MARGIN_BPS : GROUP_MARGIN_BPS) / 100)}%
+            for rate moves. Leftover comes back to you.
           </p>
         </div>
 
@@ -413,6 +448,19 @@ export default function SendPage() {
             >
               Use the transparent address for refunds
             </button>
+            <button
+              type="button"
+              className="btn btn-ghost mt-2 w-full"
+              disabled={busy}
+              onClick={() => {
+                setAskedFor(null);
+                setOwnRefund(true);
+                // The field renders on this click; focus it once it is there.
+                setTimeout(() => refundInput.current?.focus(), 0);
+              }}
+            >
+              Use a shielded refund address instead
+            </button>
           </div>
         ) : (
           <button
@@ -426,8 +474,17 @@ export default function SendPage() {
         )}
         {/* A disabled button can't be focused, so say what it is waiting for out loud. */}
         <p className="sr-only" aria-live="polite">
-          {!action.run && !askTransparent ? action.label : ""}
+          {askTransparent
+            ? "Refunds would go to your public t-address."
+            : !action.run || busy
+              ? action.label
+              : ""}
         </p>
+        {costErr && !askTransparent && (
+          <div className="mt-4">
+            <ErrorNotice error={new Error(costErr)} onRetry={() => setRetries((r) => r + 1)} />
+          </div>
+        )}
         {err !== null && (
           <div className="mt-4">
             <ErrorNotice error={err} />

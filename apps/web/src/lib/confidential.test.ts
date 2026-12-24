@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIDENTIAL_ZEC_MINTER } from "@underpass/core";
-import { readHeldZec } from "./confidential";
+import { clearConfidentialSessions, readHeldZec } from "./confidential";
 import { newOneTimeKey } from "./keys";
 
 vi.mock("./network", async () => {
@@ -79,5 +79,29 @@ describe("readHeldZec", () => {
     stubFetch([401, 401]);
     const key = newOneTimeKey();
     await expect(readHeldZec(key, key.address.toLowerCase())).rejects.toThrow(/HTTP 401/);
+  });
+
+  it("keeps the session token until Lock, then signs in again", async () => {
+    const calls = stubFetch([200, 200, 200]);
+    const key = newOneTimeKey();
+    const account = key.address.toLowerCase();
+    await readHeldZec(key, account);
+    await readHeldZec(key, account);
+    const signIns = () => calls.filter((c) => c.url.endsWith("/v0/auth/authenticate")).length;
+    expect(signIns()).toBe(1);
+    clearConfidentialSessions();
+    await readHeldZec(key, account);
+    expect(signIns()).toBe(2);
+  });
+
+  it("keeps no token from a sign-in that was under way at Lock", async () => {
+    const calls = stubFetch([200, 200]);
+    const key = newOneTimeKey();
+    const account = key.address.toLowerCase();
+    const first = readHeldZec(key, account);
+    clearConfidentialSessions();
+    await first;
+    await readHeldZec(key, account);
+    expect(calls.filter((c) => c.url.endsWith("/v0/auth/authenticate"))).toHaveLength(2);
   });
 });

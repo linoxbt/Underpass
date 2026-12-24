@@ -110,8 +110,9 @@ export function TimingSection() {
                 </dl>
                 {rule && (
                   <p className="mt-4 text-sm text-dim">
-                    At least {ANONYMITY_GATE_DEFAULTS.minLaterDeposits} later deposits and 24 hours
-                    before a withdrawal, every time.
+                    At least {ANONYMITY_GATE_DEFAULTS.minLaterDeposits} later deposits and{" "}
+                    {ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600} hours before a withdrawal, every
+                    time.
                   </p>
                 )}
               </Card>

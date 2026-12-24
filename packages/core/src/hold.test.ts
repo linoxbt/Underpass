@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONFIDENTIAL_VERIFIER,
   HOLD_DEFAULTS,
+  assertNoDuplicateKeys,
   authPayload,
   checkPayoutIntent,
   confidentialAccountId,
@@ -99,6 +100,21 @@ describe("checkPayoutIntent", () => {
       });
     }).toThrow(/stays valid after its quote expires/);
   });
+  it("accepts a memo, and the same key in different objects", () => {
+    expect(() => {
+      checkPayoutIntent(payload({}, { memo: "underpass" }), expectation);
+    }).not.toThrow();
+    expect(() => {
+      assertNoDuplicateKeys('{"a":{"a":1},"b":[{"a":2},{"a":3}],"c":"\\"a\\":"}');
+    }).not.toThrow();
+    expect(() => {
+      assertNoDuplicateKeys('{"a":1,"b":{"x":1,"x":2}}');
+    }).toThrow(/duplicate key "x"/);
+    // An escaped key is the same key.
+    expect(() => {
+      assertNoDuplicateKeys('{"a":1,"\\u0061":2}');
+    }).toThrow(/duplicate key "a"/);
+  });
   it("accepts plain ZEC and a smaller amount", () => {
     expect(() => {
       checkPayoutIntent(
@@ -128,6 +144,31 @@ describe("checkPayoutIntent", () => {
       }),
     ],
     ["not json", "{"],
+    ["an extra top-level field", payload({ refund_to: "attacker.near" })],
+    ["an extra intent field", payload({}, { receiver_ids: ["attacker.near"] })],
+    ["a malformed nonce", payload({ nonce: "short" })],
+    ["a missing nonce", payload({ nonce: undefined })],
+    ["a memo that isn't text", payload({}, { memo: { x: 1 } })],
+    ["an array", "[]"],
+    [
+      // JSON.parse keeps the last receiver; a verifier reading the first would pay attacker.near.
+      "a receiver given twice",
+      payload().replace(
+        `"receiver_id":"${DEPOSIT}"`,
+        `"receiver_id":"attacker.near","receiver_id":"${DEPOSIT}"`,
+      ),
+    ],
+    [
+      "a signer given twice",
+      payload().replace(
+        `"signer_id":"${ACCOUNT}"`,
+        `"signer_id":"other.near","signer_id":"${ACCOUNT}"`,
+      ),
+    ],
+    [
+      "a token given twice",
+      payload().replace(`"${ZEC_IMT}":"6000000"`, `"${ZEC_IMT}":"1","${ZEC_IMT}":"6000000"`),
+    ],
   ];
   it.each(refusals)("refuses %s", (_, body) => {
     expect(() => {

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createECDH, randomBytes } from "node:crypto";
-import { isCurvePoint, isPushHost, parseSubscription, subscriptionKey } from "./subscription";
+import {
+  groupOfKey,
+  isCurvePoint,
+  isPushHost,
+  legacySubscriptionKey,
+  parseSubscription,
+  pushGroup,
+  subscriptionKey,
+} from "./subscription";
 
 const ecdh = createECDH("prime256v1");
 ecdh.generateKeys();
@@ -77,9 +85,20 @@ describe("isPushHost", () => {
 });
 
 describe("subscriptionKey", () => {
-  it("is a stable hash under subs/", async () => {
+  it("is a stable hash under subs/<push service>/", async () => {
     const a = await subscriptionKey("https://fcm.googleapis.com/fcm/send/abc");
-    expect(a).toMatch(/^subs\/[0-9a-f]{64}$/);
+    expect(a).toMatch(/^subs\/fcm\/[0-9a-f]{64}$/);
     expect(await subscriptionKey("https://fcm.googleapis.com/fcm/send/abc")).toBe(a);
+    expect(groupOfKey(a)).toBe("fcm");
+    // The legacy key is the same hash without the service.
+    const legacy = await legacySubscriptionKey("https://fcm.googleapis.com/fcm/send/abc");
+    expect(a.endsWith(legacy.slice("subs/".length))).toBe(true);
+    expect(groupOfKey(legacy)).toBeNull();
+  });
+  it("names each push service's group", () => {
+    expect(pushGroup("https://wns2-par02p.notify.windows.com/w/?token=a")).toBe("windows");
+    expect(pushGroup("https://updates.push.services.mozilla.com/wpush/v2/a")).toBe("mozilla");
+    expect(pushGroup("https://web.push.apple.com/QH0x")).toBe("apple");
+    expect(pushGroup("https://evil.example/x")).toBeNull();
   });
 });

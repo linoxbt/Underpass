@@ -27,6 +27,7 @@ export function SplitParts({ t }: { t: Transfer }) {
         {parts.map((p) => (
           <li key={p.id}>
             <Link
+              prefetch={false}
               href={`/app/transfer?id=${p.id}`}
               className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-fg/[0.03]"
             >

@@ -8,10 +8,12 @@ import {
   OUT_TERMINAL,
   STEP_LABELS,
   applyEvent,
+  canAutoRetry,
   createTransfer,
   isTerminal,
   needsSweep,
   nextStep,
+  retryTransfer,
   type InEvent,
   type InStep,
   type InTransfer,
@@ -355,8 +357,9 @@ describe("refund paths", () => {
   it("a failure after the one-time address exists can be swept", () => {
     const early = applyEvent(outAt("gated"), "fail", 50, { error: "x" });
     expect(needsSweep(early)).toBe(false); // no one-time address yet
+    // The withdrawal to the one-time address landed: the pool holds nothing of the note.
     const withdrawing = applyEvent(outAt("withdrawing"), "fail", 50, {
-      facts: { oneTimeBscAddress: "0x1" },
+      facts: { oneTimeBscAddress: "0x1", withdrawTx: "0xw" },
       error: "late withdrawal",
     });
     expect(needsSweep(withdrawing)).toBe(true);
@@ -371,6 +374,34 @@ describe("refund paths", () => {
     });
     expect(needsSweep(inFailed)).toBe(true);
     expect(applyEvent(inFailed, "swept", 60).step).toBe("swept");
+  });
+
+  it("a bridge out that failed before its swap is not swept while its note may be in the pool", () => {
+    for (const step of ["quoting", "withdrawing", "gated", "splitting"] as const) {
+      const failed = applyEvent(outAt(step), "fail", 50, {
+        facts: { oneTimeBscAddress: "0x1" },
+        error: "x",
+      });
+      // Sweeping ends the transfer; the withdrawal or take-back of the note would be lost.
+      expect(needsSweep(failed)).toBe(false);
+    }
+    // Found spent: what it paid is on the one-time address, so it can be recovered.
+    const spent = applyEvent(outAt("quoting"), "fail", 50, {
+      facts: { oneTimeBscAddress: "0x1", noteSpent: true },
+      error: "already spent",
+    });
+    expect(needsSweep(spent)).toBe(true);
+  });
+
+  it("a recovery in flight blocks Try again and the automatic retry", () => {
+    const failed = applyEvent(outAt("gated"), "fail", 50, {
+      facts: { oneTimeBscAddress: "0x1", sweepTx: "0xs" },
+      error: "x",
+    });
+    expect(() => retryTransfer(failed)).toThrow(/recovery/);
+    expect(canAutoRetry(failed)).toBe(false);
+    const clear = applyEvent(outAt("gated"), "fail", 50, { error: "x" });
+    expect(canAutoRetry(clear)).toBe(true);
   });
 
   it("a failure while ZEC is held privately is not swept, so the held ZEC isn't lost track of", () => {

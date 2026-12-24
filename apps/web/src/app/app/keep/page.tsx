@@ -16,13 +16,15 @@ import {
   parseAmount,
   ZEC_DECIMALS,
   orchardRefundAddress,
+  RELEASE_DELAY,
   shieldedPayoutAddress,
+  SPLIT_GAP,
   type Transfer,
 } from "@underpass/core";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { erc20Abi } from "viem";
 import { useAccount, useBalance, useGasPrice, useReadContract, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
@@ -35,13 +37,23 @@ import { exitKnown } from "@/lib/flows/exit";
 import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { groupPayAvailable, POCKET_MIN_ZAT, startPocket } from "@/lib/flows/group";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { ago, cleanAmountInput, duration, fmtZec, fmtOutIn, inTitle, short } from "@/lib/format";
+import {
+  ago,
+  between,
+  cleanAmountInput,
+  duration,
+  fmtZec,
+  fmtOutIn,
+  inTitle,
+  short,
+} from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
 import { atAmount, sizesOf, usePoolNumbers } from "@/lib/pool-stats";
 import { AmountPresets, RareAmount } from "@/components/app/crowd";
-import { relayerFeeBps } from "@/lib/relayer";
+// The fee alone needs no Privacy Pools SDK: read it from the SDK-free half of the relayer code.
+import { relayerFeeBps } from "@/lib/relayer-details";
 import { useSession } from "@/lib/session";
 import { groupAttention, listed } from "@/lib/split-view";
 import { useProving } from "@/lib/use-proving";
@@ -116,7 +128,8 @@ function Bridge() {
   const [zecText, setZecText] = useState<string | null>(null);
   /** Bridge in: the ZEC cost of a known BNB amount, to turn typed ZEC into BNB. */
   const [inRate, setInRate] = useState<{ zats: bigint; wei: bigint } | null>(null);
-  const [recipient, setRecipient] = useState("");
+  /** The Zcash recipient as typed; null until touched, when it shows NoirWallet's address. */
+  const [recipient, setRecipient] = useState<string | null>(null);
   const [hold, setHold] = useState(false);
   const [fast, setFast] = useState(false);
   /** Bridge out in parts: how many, and the shielded addresses after the first. */
@@ -171,6 +184,11 @@ function Bridge() {
   const [err, setErr] = useState<string | null>(null);
   // Set when bridge in can only refund to the public t-address; the user chooses in the card.
   const [refundAsk, setRefundAsk] = useState<string | null>(null);
+  const refundDialog = useRef<HTMLDivElement>(null);
+  // The question appears below the button that asked it: move focus there so it is heard.
+  useEffect(() => {
+    if (refundAsk) refundDialog.current?.focus();
+  }, [refundAsk]);
   const [feeBps, setFeeBps] = useState<number | null>(null);
   useEffect(() => {
     if (!canBridge(network)) return;
@@ -222,7 +240,9 @@ function Bridge() {
   const roundGrid = usdtIn ? 10n ** 18n : 10n ** 16n;
   const distinctive = wei !== null && amountOk && wei % roundGrid !== 0n;
 
-  const to = recipient || z.shieldedAddress || "";
+  // Untouched, the field shows the connected NoirWallet's address as its value, in plain view;
+  // once edited (even cleared) only what is in the field counts.
+  const to = recipient ?? z.shieldedAddress ?? "";
   const payout = useMemo(() => {
     if (!to) return { address: null, bad: false };
     try {
@@ -548,7 +568,6 @@ function Bridge() {
             onClick={() =>
               setAmount(formatAmount(maxOut - (maxOut % roundGrid), BNB_DECIMALS, usdtIn ? 0 : 2))
             }
-            aria-label="Use maximum amount"
           >
             Balance{" "}
             {formatAmount(
@@ -556,7 +575,7 @@ function Bridge() {
               BNB_DECIMALS,
               usdtIn ? 2 : 4,
             )}{" "}
-            · Max
+            · Max<span className="sr-only">, use the most you can send</span>
           </button>
         ) : undefined
       }
@@ -611,7 +630,6 @@ function Bridge() {
           <button
             type="button"
             className="hover:text-fg"
-            aria-label="Use maximum amount"
             onClick={() => {
               // Leave room for the Zcash network fee of the payment itself.
               const have = zecHave ?? 0n;
@@ -620,7 +638,7 @@ function Bridge() {
               );
             }}
           >
-            Shielded {zecBalance} · Max
+            Shielded {zecBalance} · Max<span className="sr-only">, use the most you can send</span>
           </button>
         ) : side === "To" && quote ? (
           quoteFresh ? (
@@ -680,9 +698,10 @@ function Bridge() {
   return (
     <Layout side={side}>
       <div className="relative">
+        {/* Pinned from the top, not centred: the card grows as numbers load, and the ring stays. */}
         <div
           aria-hidden
-          className="eclipse pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40 blur-3xl"
+          className="eclipse pointer-events-none absolute top-[22rem] left-1/2 -z-10 size-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40 blur-3xl"
         />
         <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
@@ -749,7 +768,8 @@ function Bridge() {
           }
 
           {dir === "out" ? bnbPanel("From") : zecPanel("From")}
-          {dir === "out" && !usdtIn && bnbSizes && (
+          {/* Shown before the pool numbers load, so the card doesn't move when they arrive. */}
+          {dir === "out" && !usdtIn && network.privacyPools && (
             <div className="px-3 pb-3">
               <AmountPresets
                 sizes={bnbSizes}
@@ -849,16 +869,18 @@ function Bridge() {
           )}
 
           {dir === "out" && (
-            <label className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-              <span className="text-[0.7rem] text-faint">
+            <div className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
+              <label htmlFor="keep-recipient" className="text-[0.7rem] text-faint">
                 {splitOn ? "Zcash recipients" : "Zcash recipient"}
-              </span>
+                {recipient === null && z.shieldedAddress ? " · your NoirWallet" : ""}
+              </label>
               <input
+                id="keep-recipient"
                 spellCheck={false}
                 autoComplete="off"
-                value={recipient}
+                value={to}
                 onChange={(e) => setRecipient(e.target.value.trim())}
-                placeholder={z.shieldedAddress ?? "u1… shielded address"}
+                placeholder="u1… shielded address"
                 className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${payout.bad ? "text-bad" : ""}`}
               />
               {splitOn &&
@@ -900,7 +922,7 @@ function Bridge() {
                   + Add address
                 </button>
               )}
-            </label>
+            </div>
           )}
 
           <dl className="space-y-2 px-3 pt-4 pb-1 text-sm">
@@ -949,7 +971,7 @@ function Bridge() {
                     fast ? (
                       <span className="text-ember-light">pool check · smaller crowd</span>
                     ) : (
-                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits, ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h, then 1–12 h more`
+                      `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits, ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h, then ${between(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)} more`
                     )
                   }
                 />
@@ -960,11 +982,14 @@ function Bridge() {
                     sized?.wait ?? (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait,
                   )}
                 />
-                {!fast && sized && (
+                {/* Held in place before the pool numbers load, so the card doesn't grow. */}
+                {!fast && (
                   <Line
                     k="Hidden among"
                     v={
-                      sized.crowd < 10 ? (
+                      !sized ? (
+                        "—"
+                      ) : sized.crowd < 10 ? (
                         <span className="text-ember-light">
                           {sized.crowd} deposits this size or more · try less
                         </span>
@@ -1046,8 +1071,9 @@ function Bridge() {
           </dl>
           {splitOn && splitMost >= 2 && (
             <p className="mx-3 mt-2 text-xs leading-relaxed text-faint">
-              {splitParts} withdrawals of random size, 30 min–4 h apart. Each pays its own relayer
-              fee and swap.
+              {splitParts} withdrawals of random size,{" "}
+              {between(SPLIT_GAP.minMs / 1000, SPLIT_GAP.maxMs / 1000)} apart. Each pays its own
+              relayer fee and swap.
             </p>
           )}
           {dir === "out" && !usdtIn && !fast && !splitOn && amountOk && !distinctive && (
@@ -1075,8 +1101,13 @@ function Bridge() {
           >
             {action.label}
           </button>
+          {/* A disabled button can't be focused, so say what it waits for, or what is running. */}
+          <p className="sr-only" aria-live="polite">
+            {!action.run || busy ? action.label : ""}
+          </p>
           <p className="mt-3 text-center text-xs text-faint">
             <Link
+              prefetch={false}
               href={`/app/keep?dir=${dir === "out" ? "in" : "out"}`}
               replace
               className="underline-offset-2 hover:text-dim hover:underline"
@@ -1087,8 +1118,20 @@ function Bridge() {
             </Link>
           </p>
           {refundAsk && (
-            <div role="alertdialog" className="mt-3 rounded-2xl border border-line p-4 text-sm">
-              <p className="text-dim">{refundAsk}</p>
+            <div
+              ref={refundDialog}
+              role="alertdialog"
+              aria-labelledby="refund-ask-title"
+              aria-describedby="refund-ask-text"
+              tabIndex={-1}
+              className="mt-3 rounded-2xl border border-line p-4 text-sm"
+            >
+              <p id="refund-ask-title" className="font-medium">
+                Refund to your public t-address?
+              </p>
+              <p id="refund-ask-text" className="mt-1 text-dim">
+                {refundAsk}
+              </p>
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
@@ -1195,7 +1238,7 @@ function ActivityPanel({
       <div className="flex items-center justify-between px-3 pt-2 pb-3">
         <h2 className="font-display tracking-tight">Activity</h2>
         {s.transfers.length > 0 && (
-          <Link href="/app/activity" className="text-xs text-dim hover:text-fg">
+          <Link prefetch={false} href="/app/activity" className="text-xs text-dim hover:text-fg">
             All →
           </Link>
         )}
@@ -1271,7 +1314,7 @@ function ProofLinks({ t }: { t: Transfer }) {
         {rows.map((r) => (
           <li key={r.step} className="flex justify-between gap-4">
             <span className="text-faint">
-              {r.step} <span className="text-faint/70">· {r.chain}</span>
+              {r.step} <span className="text-faint">· {r.chain}</span>
             </span>
             {r.url ? (
               <a
@@ -1309,7 +1352,7 @@ function Progress({
       <div className="relative">
         <div
           aria-hidden
-          className="eclipse pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40 blur-3xl"
+          className="eclipse pointer-events-none absolute top-[22rem] left-1/2 -z-10 size-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40 blur-3xl"
         />
         <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
           <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-3">
@@ -1324,7 +1367,11 @@ function Progress({
           </div>
           <ProofLinks t={t} />
           <div className="flex items-center justify-between px-3 pt-4 pb-2 text-sm">
-            <Link href={`/app/transfer?id=${t.id}`} className="text-dim hover:text-fg">
+            <Link
+              prefetch={false}
+              href={`/app/transfer?id=${t.id}`}
+              className="text-dim hover:text-fg"
+            >
               Details →
             </Link>
             <button type="button" onClick={onNew} className="text-dim hover:text-fg">
@@ -1441,7 +1488,7 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolea
       {opt(
         false,
         "Full",
-        "Wait for more deposits and 24 hours, so the payout hides in a bigger crowd",
+        `Wait for more deposits and ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} hours, so the payout hides in a bigger crowd`,
       )}
       {opt(true, "Fast", "Go once the pool check passes; fewer deposits to hide among")}
     </span>

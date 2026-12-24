@@ -59,7 +59,15 @@ export function sizesOf(s: AssetStats | null | undefined): PoolSizes | null {
   };
   return { month: count(s.recent), open: count(s.crowd) };
 }
-export type PoolNumbers = { bnb: AssetStats; ppUsdt: AssetStats | null };
+export type PoolNumbers = {
+  bnb: AssetStats;
+  ppUsdt: AssetStats | null;
+  /**
+   * The relayer's fee for BNB, in basis points, when the endpoint sends it. Read there, not
+   * from the relayer, so a landing-page visitor's browser never calls the relayer.
+   */
+  relayerFeeBps?: number;
+};
 
 function isStats(v: unknown): v is AssetStats {
   const s = v as Partial<AssetStats> | null;
@@ -86,21 +94,54 @@ export function parsePoolNumbers(v: unknown): PoolNumbers | null {
       ...(recent && crowd ? { recent, crowd } : {}),
     };
   };
-  return { bnb: pick(v), ppUsdt: isStats(pp) ? pick(pp) : null };
+  const fee = (v as { relayerFeeBps?: unknown }).relayerFeeBps;
+  return {
+    bnb: pick(v),
+    ppUsdt: isStats(pp) ? pick(pp) : null,
+    ...(typeof fee === "number" && Number.isFinite(fee) && fee >= 0 ? { relayerFeeBps: fee } : {}),
+  };
 }
 
 let shared: Promise<PoolNumbers | null> | null = null;
 
-/** One fetch per page load: the numbers are cached for 15 minutes on the CDN anyway. */
+/**
+ * One fetch per page load: the numbers are cached for 15 minutes on the CDN anyway. A failed
+ * or malformed answer resolves to null and is asked again by the next page that wants it.
+ */
 function loadPoolNumbers(): Promise<PoolNumbers | null> {
   shared ??= fetch("/api/pool/stats", { signal: AbortSignal.timeout(30_000) })
     .then((r) => (r.ok ? r.json() : null))
     .then(parsePoolNumbers)
-    .catch(() => {
-      shared = null;
-      return null;
+    .catch(() => null)
+    .then((v) => {
+      if (!v) shared = null;
+      return v;
     });
   return shared;
+}
+
+export type PoolNumbersState =
+  | { state: "loading" }
+  | { state: "ok"; numbers: PoolNumbers }
+  | { state: "failed" }
+  | { state: "off" };
+
+/** The pool numbers with their state, so a page can say when they couldn't be read. */
+export function usePoolNumbersState(): PoolNumbersState {
+  const [s, setS] = useState<PoolNumbersState>(() =>
+    network.privacyPools ? { state: "loading" } : { state: "off" },
+  );
+  useEffect(() => {
+    if (!network.privacyPools) return;
+    let live = true;
+    void loadPoolNumbers().then((v) => {
+      if (live) setS(v ? { state: "ok", numbers: v } : { state: "failed" });
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return s;
 }
 
 /**
@@ -108,14 +149,6 @@ function loadPoolNumbers(): Promise<PoolNumbers | null> {
  * snapshot), so pages don't download the whole snapshot. Null until they load.
  */
 export function usePoolNumbers(): PoolNumbers | null {
-  const [n, setN] = useState<PoolNumbers | null>(null);
-  useEffect(() => {
-    if (!network.privacyPools) return;
-    let live = true;
-    void loadPoolNumbers().then((v) => live && v && setN(v));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return n;
+  const s = usePoolNumbersState();
+  return s.state === "ok" ? s.numbers : null;
 }

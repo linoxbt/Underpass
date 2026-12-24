@@ -1,10 +1,16 @@
 "use client";
 
+import { ANONYMITY_GATE_DEFAULTS as WAIT, RELEASE_DELAY } from "@underpass/core";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { between } from "@/lib/format";
 
 const STEPS = [
   ["Deposit", "Your BNB goes into Privacy Pools on BNB Chain."],
-  ["Blend", "It waits for 5 more deposits and 24 hours."],
+  [
+    "Blend",
+    `It waits for ${String(WAIT.minLaterDeposits)} more deposits and ${String(WAIT.minAgeSeconds / 3600)} hours, then ${between(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)} more at random.`,
+  ],
   ["Relay", "A relayer withdraws it to a one-time address."],
   ["Arrive", "NEAR Intents swaps it and pays your shielded address."],
 ] as const;
@@ -28,8 +34,25 @@ const LABELS = [
 ] as const;
 
 export function How() {
+  // The drawing animates once it scrolls into view, not on load when no one can see it.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e?.isIntersecting) {
+          el.classList.add("is-in");
+          io.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -15% 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div>
+    <div ref={ref} className="lp-how">
       {/* desktop: steps around the U */}
       <div className="relative mt-4 hidden aspect-[1000/400] md:block">
         <svg viewBox="0 0 1000 400" className="absolute inset-0 size-full" aria-hidden>
@@ -49,7 +72,7 @@ export function How() {
             strokeWidth="1.2"
             strokeDasharray="1200"
             strokeDashoffset="1200"
-            style={{ animation: "lp-dash 2.4s cubic-bezier(0.4,0,0.2,1) forwards" }}
+            className="lp-dash-path"
           />
           {DOTS.map(([x, y], i) => (
             <g key={i} className="lp-rise" style={{ animationDelay: `${String(300 + i * 220)}ms` }}>

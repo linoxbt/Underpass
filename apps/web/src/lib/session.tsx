@@ -17,17 +17,27 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { size, type Address, type Hex } from "viem";
+import { size, type Address } from "viem";
 import { useAccount, useConfig, useWalletClient } from "wagmi";
 import { watchAccount } from "wagmi/actions";
 import type { Advance } from "./flows/common";
 import { draftMayHaveDeposited } from "./flows/draft";
 import { network } from "./network";
-import { NOTIFY_CHANGED, syncWatches, watchKey } from "./notify";
+import { NOTIFY_CHANGED, renewNotify, syncWatches, watchKey } from "./notify";
 import type { PoolSession } from "./pools";
 import { tryTransferLock } from "./locks";
 import { plainError } from "./errors";
 import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
+import {
+  clearLegacyUnlocks,
+  forgetUnlocks,
+  hasRememberedUnlock,
+  pruneUnlockKeys,
+  recallVaultUnlock,
+  rememberVaultUnlock,
+  touchUnlockKey,
+} from "./unlock-cache";
+import { guardVault } from "./vault-guard";
 import {
   signaturesMatch,
   UnstableSignatureError,
@@ -48,6 +58,11 @@ type SessionValue = {
   owner: Address | undefined;
   vault: Vault | null;
   pool: PoolSession | null;
+  /**
+   * The vault is open but the pool account isn't: after a reload the pool signature is asked
+   * for again, when it is needed. `unlock()` asks for it alone.
+   */
+  poolLocked: boolean;
   unlocking: boolean;
   /** The wallet is asked for the same signature a second time, to check it signs the same. */
   confirming: boolean;
@@ -64,50 +79,15 @@ type SessionValue = {
   refresh(): Promise<void>;
 };
 
-/**
- * The two unlock signatures, kept for this tab only so a reload doesn't ask for them again.
- * sessionStorage is per tab and is cleared when the tab closes; Lock and a wallet change
- * clear it at once. Code running on the page could read the keys in memory anyway.
- */
-const UNLOCK_KEY = (owner: string) => `underpass:unlock:${owner.toLowerCase()}`;
-type CachedUnlock = { vault: Hex; pool?: Hex };
-
-function readUnlock(owner: string): CachedUnlock | null {
-  try {
-    const raw = window.sessionStorage.getItem(UNLOCK_KEY(owner));
-    if (!raw) return null;
-    const v = JSON.parse(raw) as CachedUnlock;
-    return typeof v.vault === "string" ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeUnlock(owner: string, v: CachedUnlock) {
-  try {
-    window.sessionStorage.setItem(UNLOCK_KEY(owner), JSON.stringify(v));
-  } catch {
-    // Storage blocked: the next reload asks again.
-  }
-}
-
-function forgetUnlocks() {
-  try {
-    for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
-      const k = window.sessionStorage.key(i);
-      if (k?.startsWith("underpass:unlock:")) window.sessionStorage.removeItem(k);
-    }
-  } catch {
-    // Nothing kept.
-  }
-}
+const POOL_LOCKED_DETAIL = "Sign once to open your pool account and continue.";
 
 const Ctx = createContext<SessionValue | null>(null);
 
 /**
  * One unlock per tab: the wallet signs a fixed message for the vault key and an EIP-712
- * payload for the Privacy Pools account. A reload in the same tab reopens the vault from
- * them without asking again; closing the tab, Lock or another wallet locks it.
+ * payload for the Privacy Pools account. A reload in the same tab reopens the vault without
+ * asking again (see unlock-cache); the pool signature is never kept, so the wallet is asked
+ * for it again when the pool is next needed. Closing the tab, Lock or another wallet locks it.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { address } = useAccount();
@@ -121,21 +101,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<Record<string, Live>>({});
   const [paused, setPaused] = useState<ReadonlySet<string>>(new Set());
 
+  // Bumped by every lock: work started before it may no longer write to the vault.
+  const epoch$ = useRef(0);
+
   const close = useCallback(() => {
+    epoch$.current++;
     setVault(null);
     setPool(null);
     setTransfers([]);
     setLive({});
     setPaused(new Set());
+    // Loaded on demand: confidential.ts pulls in the Privacy Pools SDK, which most pages don't need.
+    // If it was never loaded there is nothing to clear; if it was, this resolves to that instance.
+    void import("./confidential").then((m) => m.clearConfidentialSessions()).catch(() => undefined);
     void sdk()
       .then((m) => m.closeOneTimePools())
       .catch(() => undefined);
   }, []);
 
   const lock = useCallback(() => {
-    forgetUnlocks();
+    void forgetUnlocks();
     close();
   }, [close]);
+
+  // Signatures older builds kept in plain text go on load, and so do keys of closed tabs.
+  useEffect(() => {
+    clearLegacyUnlocks();
+    void pruneUnlockKeys();
+  }, []);
 
   // A different wallet means a different vault and pool account: lock rather than keep the
   // old one's keys in memory.
@@ -154,103 +147,126 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const unlocking$ = useRef(false);
-  const unlock = useCallback(async () => {
-    if (!address || !walletClient) {
-      setError("Connect a BNB Chain wallet first.");
-      return;
-    }
-    if (unlocking$.current) return;
-    unlocking$.current = true;
-    setUnlocking(true);
-    setError(null);
-    try {
-      // Keys come from signatures, so the signature must be the same on every visit. A smart
-      // contract wallet (EIP-1271) can't promise that; an EIP-7702 delegated account can.
-      const m = await sdk();
-      const code = await m.walletPublicClient.getCode({ address });
-      if (code && code !== "0x" && !isDelegatedEoaCode(code)) {
-        throw new Error(
-          "This wallet is a smart contract. Underpass needs a regular wallet (an EOA) whose " +
-            "signatures are the same every time.",
-        );
+  /**
+   * With `restoreOnly`, reopens the vault from this tab's sealed signature and asks the wallet
+   * for nothing; without it, asks for what is missing (the vault signature, the pool one).
+   */
+  const open = useCallback(
+    async (restoreOnly: boolean) => {
+      if (!address || !walletClient) {
+        if (!restoreOnly) setError("Connect a BNB Chain wallet first.");
+        return;
       }
-      // Already unlocked for this wallet (say the pool signature was declined): only the pool
-      // step is left.
-      let v = vault && vault.owner.toLowerCase() === address.toLowerCase() ? vault : null;
-      if (!v) {
-        // A first vault in this browser: ask twice and compare, before anything is stored.
-        // A wallet that signs differently each time would lock its owner out on the next visit.
-        const fresh = !(await vaultExists(address));
-        const signVault = () =>
-          walletClient.signMessage({ account: address, message: vaultUnlockMessage(address) });
-        const kept = fresh ? null : readUnlock(address);
-        const sig = kept?.vault ?? (await signVault());
-        if (size(sig) !== 65) throw new Error("The wallet returned a non-standard signature.");
-        if (fresh) {
-          setConfirming(true);
-          const again = await signVault();
-          setConfirming(false);
-          if (!signaturesMatch(sig, again)) throw new UnstableSignatureError();
+      if (unlocking$.current) return;
+      unlocking$.current = true;
+      setUnlocking(true);
+      setError(null);
+      try {
+        // Keys come from signatures, so the signature must be the same on every visit. A smart
+        // contract wallet (EIP-1271) can't promise that; an EIP-7702 delegated account can.
+        const m = await sdk();
+        const code = await m.walletPublicClient.getCode({ address });
+        if (code && code !== "0x" && !isDelegatedEoaCode(code)) {
+          throw new Error(
+            "This wallet is a smart contract. Underpass needs a regular wallet (an EOA) whose " +
+              "signatures are the same every time.",
+          );
         }
-        v = await Vault.open(address, sig);
-        // Kept only once the vault opened with it, so a reload never reuses a bad signature.
-        writeUnlock(address, { ...kept, vault: sig });
-        setVault(v);
-        setTransfers(await loadTransfers(v));
-        setPaused(await pausedTransfers(v));
-      }
-      if (network.privacyPools && !pool) {
-        const signPool = () =>
-          walletClient.signTypedData({
-            account: address,
-            ...m.poolKeysTypedData(address, network.bsc.id),
-          });
-        const kept = readUnlock(address);
-        const poolSig = kept?.pool ?? (await signPool());
-        if (size(poolSig) !== 65) throw new Error("The wallet returned a non-standard signature.");
-        const keys = m.deriveProtocolKeys(address, poolSig);
-        // The pool keys must be the ones this vault was set up with, or notes deposited now
-        // could not be spent later. The first time, sign twice and keep a fingerprint.
-        const print = m.protocolKeysFingerprint(keys);
-        const saved = await v.get<string>(m.POOL_KEY_CHECK);
-        if (saved === undefined) {
-          setConfirming(true);
-          const again = await signPool();
-          setConfirming(false);
-          if (m.protocolKeysFingerprint(m.deriveProtocolKeys(address, again)) !== print) {
-            throw new UnstableSignatureError();
+        // Already unlocked for this wallet (say the pool signature was declined): only the pool
+        // step is left.
+        const epoch = epoch$.current;
+        let v = vault && vault.owner.toLowerCase() === address.toLowerCase() ? vault : null;
+        if (!v) {
+          // A first vault in this browser: ask twice and compare, before anything is stored.
+          // A wallet that signs differently each time would lock its owner out on the next visit.
+          const fresh = !(await vaultExists(address));
+          const signVault = () =>
+            walletClient.signMessage({ account: address, message: vaultUnlockMessage(address) });
+          const kept = fresh ? null : await recallVaultUnlock(address);
+          if (!kept && restoreOnly) return;
+          const sig = kept ?? (await signVault());
+          if (size(sig) !== 65) throw new Error("The wallet returned a non-standard signature.");
+          if (fresh) {
+            setConfirming(true);
+            const again = await signVault();
+            setConfirming(false);
+            if (!signaturesMatch(sig, again)) throw new UnstableSignatureError();
           }
-          await v.put(m.POOL_KEY_CHECK, print);
-        } else if (saved !== print) {
-          throw new m.PoolKeyMismatchError();
+          const opened = await Vault.open(address, sig);
+          // Locked while the wallet was asked: this unlock no longer counts.
+          if (epoch !== epoch$.current) return;
+          // Kept only once the vault opened with it, so a reload never reuses a bad signature.
+          if (!kept) await rememberVaultUnlock(address, sig);
+          v = guardVault(opened, () => epoch === epoch$.current);
+          setVault(v);
+          setTransfers(await loadTransfers(v));
+          setPaused(await pausedTransfers(v));
         }
-        if (kept) writeUnlock(address, { ...kept, pool: poolSig });
-        setPool(
-          await m.openPool({
+        // A reload reopens the vault only: the pool signature is asked for when it is needed.
+        if (restoreOnly) return;
+        if (network.privacyPools && !pool) {
+          const signPool = () =>
+            walletClient.signTypedData({
+              account: address,
+              ...m.poolKeysTypedData(address, network.bsc.id),
+            });
+          const poolSig = await signPool();
+          if (size(poolSig) !== 65)
+            throw new Error("The wallet returned a non-standard signature.");
+          const keys = m.deriveProtocolKeys(address, poolSig);
+          // The pool keys must be the ones this vault was set up with, or notes deposited now
+          // could not be spent later. The first time, sign twice and keep a fingerprint.
+          const print = m.protocolKeysFingerprint(keys);
+          const saved = await v.get<string>(m.POOL_KEY_CHECK);
+          if (saved === undefined) {
+            setConfirming(true);
+            const again = await signPool();
+            setConfirming(false);
+            if (m.protocolKeysFingerprint(m.deriveProtocolKeys(address, again)) !== print) {
+              throw new UnstableSignatureError();
+            }
+            await v.put(m.POOL_KEY_CHECK, print);
+          } else if (saved !== print) {
+            throw new m.PoolKeyMismatchError();
+          }
+          const opened = await m.openPool({
             owner: address,
             keys,
             walletClient,
             vault: { store: v, name: `pool/${address.toLowerCase()}` },
             ownAccount: true,
-          }),
-        );
+          });
+          if (epoch !== epoch$.current) return;
+          setPool(opened);
+        }
+      } catch (e) {
+        // A failed restore asks nothing and says nothing: the Unlock button is still there.
+        if (!restoreOnly) setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        unlocking$.current = false;
+        setConfirming(false);
+        setUnlocking(false);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      unlocking$.current = false;
-      setConfirming(false);
-      setUnlocking(false);
-    }
-  }, [address, walletClient, vault, pool]);
+    },
+    [address, walletClient, vault, pool],
+  );
 
-  // A reload in the same tab: reopen with the kept signatures, no wallet prompt.
+  const unlock = useCallback(() => open(false), [open]);
+
+  // A reload in the same tab: reopen the vault from the sealed signature, no wallet prompt.
   useEffect(() => {
     if (!address || !walletClient || vault) return;
-    if (!readUnlock(address)) return;
-    const t = window.setTimeout(() => void unlock(), 0);
+    if (!hasRememberedUnlock(address)) return;
+    const t = window.setTimeout(() => void open(true), 0);
     return () => window.clearTimeout(t);
-  }, [address, walletClient, vault, unlock]);
+  }, [address, walletClient, vault, open]);
+
+  // While the vault is open, keep this tab's unlock key from expiring.
+  useEffect(() => {
+    if (!vault) return;
+    const id = window.setInterval(() => void touchUnlockKey(), 60 * 60_000);
+    return () => window.clearInterval(id);
+  }, [vault]);
 
   const upsert = useCallback((t: Transfer) => {
     setTransfers((all) =>
@@ -306,6 +322,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (WAITS_FOR_USER.includes(t.step) && !lookingForDeposit && !delivering && !canAutoRetry(t))
         continue;
       if (paused.has(t.id)) continue;
+      // The pool signature isn't kept across reloads; `shown` below says why this one waits.
       if (t.direction === "out" && !pool) continue;
       const due = live[t.id]?.nextAt ?? 0;
       const delay = Math.max(0, due - Date.now());
@@ -314,9 +331,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           running.current.add(t.id);
           // One tab at a time per transfer, working from the copy in the vault: another tab
           // may have moved it on since this tab last looked.
-          void tryTransferLock(t.id, async (): Promise<Advance<Transfer>> => {
-            const fresh = (await loadTransfer(vault, t.id)) ?? t;
+          const epoch = epoch$.current;
+          void tryTransferLock(t.id, async (): Promise<Advance<Transfer> | null> => {
+            const fresh = await loadTransfer(vault, t.id);
+            // Archived or deleted since this tab loaded it: nothing left to run.
+            if (!fresh) return null;
             if (fresh.updatedAt !== t.updatedAt) return { transfer: fresh };
+            if (epoch !== epoch$.current) return { transfer: fresh };
             const m = await sdk();
             return fresh.direction === "out"
               ? m.advanceBridgeOut(
@@ -327,6 +348,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               : m.advanceBridgeIn({ vault }, fresh);
           })
             .then((r) => {
+              // Locked meanwhile: nothing from this step belongs on screen.
+              if (epoch !== epoch$.current) return;
               if (r.busy) {
                 setLive((l) => ({
                   ...l,
@@ -337,21 +360,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 }));
                 return;
               }
-              upsert(r.value.transfer);
+              const step = r.value;
+              if (step === null) {
+                setTransfers((all) => all.filter((x) => x.id !== t.id));
+                setLive((l) => {
+                  const rest = { ...l };
+                  delete rest[t.id];
+                  return rest;
+                });
+                return;
+              }
+              upsert(step.transfer);
               // A step can start other transfers (the next part of a split): run those too.
-              for (const c of r.value.created ?? []) upsert(c);
-              if (isTerminal(r.value.transfer)) return;
+              for (const c of step.created ?? []) upsert(c);
+              if (isTerminal(step.transfer)) return;
               // A step that names no wait still pauses briefly, so a step that keeps returning
               // without progress can't spin.
               setLive((l) => ({
                 ...l,
                 [t.id]: {
-                  ...(r.value.detail ? { detail: r.value.detail } : {}),
-                  nextAt: Date.now() + Math.max(r.value.waitMs ?? 0, MIN_STEP_GAP_MS),
+                  ...(step.detail ? { detail: step.detail } : {}),
+                  nextAt: Date.now() + Math.max(step.waitMs ?? 0, MIN_STEP_GAP_MS),
                 },
               }));
             })
             .catch((e: unknown) => {
+              if (epoch !== epoch$.current) return;
               // A step that throws outside its own handling (a vault write, say): try again later.
               setLive((l) => ({
                 ...l,
@@ -410,18 +444,45 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [vaultOwner, address, watching]);
 
+  // The notification subscription is renewed on its own schedule, whether or not anything is
+  // watched and whether or not the vault is open, so renewals say nothing about transfers.
+  useEffect(() => {
+    const run = () => void renewNotify().catch(() => undefined);
+    run();
+    const id = window.setInterval(run, 60 * 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   // A different wallet means a different vault and pool account: treat it as locked.
   const sameOwner = Boolean(vault && vault.owner.toLowerCase() === address?.toLowerCase());
+  const poolLocked = sameOwner && !pool && Boolean(network.privacyPools);
+  // An out transfer the runner would move, held only because the pool account isn't open
+  // (after a reload): its line says so.
+  const shown = useMemo(() => {
+    if (!poolLocked) return live;
+    const held = transfers.filter(
+      (t) =>
+        t.direction === "out" &&
+        !isTerminal(t) &&
+        !paused.has(t.id) &&
+        (!WAITS_FOR_USER.includes(t.step) || canAutoRetry(t)),
+    );
+    if (held.length === 0) return live;
+    const out = { ...live };
+    for (const t of held) out[t.id] = { detail: POOL_LOCKED_DETAIL };
+    return out;
+  }, [poolLocked, live, transfers, paused]);
   const value = useMemo<SessionValue>(
     () => ({
       owner: address,
       vault: sameOwner ? vault : null,
       pool: sameOwner ? pool : null,
+      poolLocked,
       unlocking,
       confirming,
       error,
       transfers: sameOwner ? transfers : [],
-      live,
+      live: shown,
       paused,
       resume,
       unlock,
@@ -440,7 +501,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       confirming,
       error,
       transfers,
-      live,
+      shown,
+      poolLocked,
       unlock,
       lock,
       upsert,

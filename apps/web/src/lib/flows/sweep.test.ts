@@ -26,6 +26,7 @@ const world = {
   nonces: [] as (number | undefined)[],
   receipts: {} as Record<string, "success" | "reverted">,
   broadcastFails: false,
+  gas: 21_000n,
 };
 
 vi.mock("../transfers", () => ({
@@ -54,6 +55,11 @@ vi.mock("./common", () => ({
     return Promise.resolve({ hash: `0x${"5".repeat(64)}`, raw: `0xraw-${to}-${String(value)}` });
   },
   rawNonce: () => 7,
+  readGasPrice: () => Promise.resolve(1_000_000_000n),
+  checkPlainSendGas: (gas: bigint) => {
+    if (gas > 100_000n) throw new Error(`The node asked for ${gas.toString()} gas`);
+    return gas;
+  },
   broadcast: (raw: string) => {
     if (world.broadcastFails) return Promise.reject(new Error("network down"));
     world.broadcasts.push(raw);
@@ -67,7 +73,7 @@ vi.mock("./common", () => ({
   publicClient: {
     getBalance: () => Promise.resolve(world.balance),
     getGasPrice: () => Promise.resolve(1_000_000_000n),
-    estimateGas: () => Promise.resolve(21_000n),
+    estimateGas: () => Promise.resolve(world.gas),
     getCode: ({ address }: { address: Address }) =>
       Promise.resolve(address === CONTRACT ? "0x6080" : undefined),
     getTransactionReceipt: ({ hash }: { hash: string }) => {
@@ -98,6 +104,7 @@ beforeEach(() => {
     nonces: [],
     receipts: {},
     broadcastFails: false,
+    gas: 21_000n,
   });
 });
 
@@ -110,6 +117,13 @@ describe("sweepOneTime", () => {
     await expect(sweepOneTime(vault, t, ONE_TIME)).rejects.toThrow();
     await expect(sweepOneTime(vault, t, CONTRACT)).rejects.toThrow(/contract/);
     expect(world.broadcasts).toEqual([]);
+  });
+
+  it("refuses a plain sweep the node says needs more than 100,000 gas", async () => {
+    world.gas = 5_000_000n;
+    await expect(sweepOneTime(vault, refunded(), FRESH)).rejects.toThrow(/5000000 gas/);
+    expect(world.broadcasts).toEqual([]);
+    expect(world.saved).toEqual([]);
   });
 
   it("waits while another send from the address is pending", async () => {

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildPoolTick,
   buildPoolTicks,
+  coarseWatchSize,
+  coarseWatchTime,
   latestTickDeposit,
   tickFor,
   evaluateWatch,
@@ -312,5 +314,54 @@ describe("deposit sizes in a tick", () => {
     expect(wire.length).toBeLessThan(3_990);
     expect(parsePoolTick(JSON.parse(wire))).toEqual(tick);
     expect(parsePoolTick({ ...tick, sizes: [1, 2] })).not.toHaveProperty("sizes");
+  });
+});
+
+describe("what a watch stores on the device", () => {
+  const bnb = (hundredths: number) => BigInt(hundredths) * 10n ** 16n;
+
+  it("keeps a size to two significant figures, rounded up", () => {
+    expect(coarseWatchSize(bnb(10))).toBe(10);
+    expect(coarseWatchSize(bnb(25))).toBe(25);
+    expect(coarseWatchSize(bnb(100))).toBe(100);
+    expect(coarseWatchSize(bnb(1234))).toBe(1300);
+    expect(coarseWatchSize(bnb(123) + 1n)).toBe(130);
+    expect(coarseWatchSize(bnb(5000))).toBe(5000);
+    expect(coarseWatchSize(bnb(9_999))).toBe(10_000);
+    // Never smaller than the exact size, so a smaller deposit never counts for it.
+    for (const h of [7, 99, 101, 555, 12_345, 987_654]) {
+      expect(coarseWatchSize(bnb(h))).toBeGreaterThanOrEqual(watchSize(bnb(h)));
+    }
+  });
+
+  it("keeps a deposit's time as the next whole hour", () => {
+    expect(coarseWatchTime(7200)).toBe(7200);
+    expect(coarseWatchTime(7201)).toBe(10_800);
+    expect(coarseWatchTime(NOW + 1) % 3600).toBe(0);
+  });
+
+  it("takes a count of own later deposits off without their times, never early", () => {
+    const dep = NOW - 2 * DAY;
+    const tick = buildPoolTick(
+      [1, 2, 3, 4, 5, 6, 7].map((i) => ({ asset: BNB, timestamp: dep + i * 3600 })),
+      BNB,
+      NOW,
+    );
+    const counted = { ...watch(coarseWatchTime(dep)), ownLaterCount: 2 };
+    expect(evaluateWatch(counted, tick, NOW)).toMatchObject({ ready: true, laterDeposits: 5 });
+    expect(evaluateWatch({ ...counted, ownLaterCount: 3 }, tick, NOW)).toMatchObject({
+      ready: false,
+      laterDeposits: 4,
+    });
+    // With a release delay, the earliest later deposits come off, so the gate opens later.
+    const delayed = { ...counted, releaseDelay: 3600 };
+    const byTimes = {
+      ...watch(coarseWatchTime(dep)),
+      releaseDelay: 3600,
+      ownLater: [dep + 6 * 3600, dep + 7 * 3600],
+    };
+    expect(evaluateWatch(delayed, tick, NOW).secondsNeeded).toBeGreaterThanOrEqual(
+      evaluateWatch(byTimes, tick, NOW).secondsNeeded,
+    );
   });
 });

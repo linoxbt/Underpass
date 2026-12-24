@@ -138,6 +138,10 @@ describe("prepareRelayedSwap", () => {
     ),
   });
   const note = { commitment: "0x01" as const, value: `0x${NOTE.toString(16)}` as const };
+  // 0.01988 BNB at 608.65 USD is 12.1 USDT, LI.FI's estimate above.
+  const price = (usd: number) => () =>
+    Promise.resolve({ price: BigInt(Math.round(usd * 1e8)), decimals: 8 });
+  const atMarket = price(608.65);
 
   beforeEach(() => {
     swapLimit = 400_000_000_000_000_000n;
@@ -145,7 +149,7 @@ describe("prepareRelayedSwap", () => {
 
   it("quotes the whole note and relays the net amount to USDT", async () => {
     const pool = swapPool();
-    const p = await prepareRelayedSwap(pool as never, note, ME, 25_000);
+    const p = await prepareRelayedSwap(pool as never, note, ME, 25_000, atMarket);
     const asked = pool.prepareSwapQuote.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(BigInt(asked.amount as string)).toBe(NOTE);
     expect(asked.outputToken).toBe(USDT);
@@ -153,20 +157,49 @@ describe("prepareRelayedSwap", () => {
     expect(BigInt(p.params.amount)).toBe(NOTE - SWAP_FEE);
     expect(p.params.outputToken).toBe(USDT);
     expect(p.minOut).toBe(12_000_000_000_000_000_000n);
+    expect(p.estimatedOut).toBe(12_100_000_000_000_000_000n);
+    expect(Number(p.referenceOut) / 1e18).toBeCloseTo(12.1, 3);
     expect(p.fee).toBe(SWAP_FEE);
+  });
+
+  it("refuses a quote more than 3% from Chainlink's price, after asking again", async () => {
+    const pool = swapPool();
+    await expect(prepareRelayedSwap(pool as never, note, ME, 25_000, price(700))).rejects.toThrow(
+      /3% from the market/,
+    );
+    expect(pool.prepareSwapQuote).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuses a minimum further under the estimate than 1%", async () => {
+    const pool = swapPool();
+    pool.prepareSwapQuote.mockImplementation((p: { amount: string; recipientAddress: string }) =>
+      Promise.resolve({
+        selectedQuote: { quote: { feeCommitment: { expiration: Date.now() + 60_000 } } },
+        swapCalldata: "0xca11",
+        minOutputAmount: "0x1", // LI.FI could set any floor before
+        feeAmount: SWAP_FEE.toString(),
+        netAmount: `0x${(BigInt(p.amount) - SWAP_FEE).toString(16)}`,
+        estimatedOutput: "12100000000000000000",
+        swapTarget: "0x1111111111111111111111111111111111111111",
+        approvalAddress: "0x2222222222222222222222222222222222222222",
+      }),
+    );
+    await expect(prepareRelayedSwap(pool as never, note, ME, 25_000, atMarket)).rejects.toThrow(
+      /slippage/,
+    );
   });
 
   it("refuses a note over the relayer's swap limit", async () => {
     swapLimit = 10_000_000_000_000_000n;
-    await expect(prepareRelayedSwap(swapPool() as never, note, ME, 25_000)).rejects.toThrow(
-      /up to 0.01 BNB/,
-    );
+    await expect(
+      prepareRelayedSwap(swapPool() as never, note, ME, 25_000, atMarket),
+    ).rejects.toThrow(/up to 0.01 BNB/);
   });
 
   it("refuses when the relayer swaps nothing", async () => {
     swapLimit = null;
-    await expect(prepareRelayedSwap(swapPool() as never, note, ME, 25_000)).rejects.toThrow(
-      /isn't swapping/,
-    );
+    await expect(
+      prepareRelayedSwap(swapPool() as never, note, ME, 25_000, atMarket),
+    ).rejects.toThrow(/isn't swapping/);
   });
 });

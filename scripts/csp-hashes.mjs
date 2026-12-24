@@ -14,13 +14,18 @@ const OUT = "apps/web/out";
  * Scripts only from this site; the prover needs WebAssembly ('wasm-unsafe-eval') but never
  * eval. connect-src lists every host the app talks to: the BSC RPCs, the ASP and relayer, the
  * circuit fallbacks, NEAR's RPC and the wallet SDKs. 1Click goes through /api/1click on this
- * site. A build with a custom NEXT_PUBLIC_BSC_*_RPC_URL must add that host here.
+ * site. A build with a custom NEXT_PUBLIC_BSC_*_RPC_URL must add that host here. The testnet
+ * RPCs are listed only in a testnet build (NEXT_PUBLIC_NETWORK=testnet; core's default).
  */
+const TESTNET = (process.env.NEXT_PUBLIC_NETWORK?.trim() || "testnet") === "testnet";
+const TESTNET_RPCS = TESTNET
+  ? " https://bsc-testnet-rpc.publicnode.com https://data-seed-prebsc-1-s1.bnbchain.org:8545"
+  : "";
 const BASE = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://bsc.drpc.org https://bsc-testnet-rpc.publicnode.com https://data-seed-prebsc-1-s1.bnbchain.org:8545 https://api-v2.0xbow.io https://api.blockchair.com https://relayer-v2-prod-149184580131.us-east1.run.app https://gateway.pinata.cloud https://ipfs.filebase.io https://rpc.mainnet.near.org https://archival-rpc.mainnet.near.org https://*.walletconnect.org https://*.walletconnect.com wss://relay.walletconnect.org wss://relay.walletconnect.com https://api.web3modal.org https://metamask-sdk.api.cx.metamask.io wss://metamask-sdk.api.cx.metamask.io",
+  `connect-src 'self' https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://bsc.drpc.org${TESTNET_RPCS} https://api-v2.0xbow.io https://api.blockchair.com https://relayer-v2-prod-149184580131.us-east1.run.app https://gateway.pinata.cloud https://ipfs.filebase.io https://rpc.mainnet.near.org https://archival-rpc.mainnet.near.org https://*.walletconnect.org https://*.walletconnect.com wss://relay.walletconnect.org wss://relay.walletconnect.com https://api.web3modal.org https://metamask-sdk.api.cx.metamask.io wss://metamask-sdk.api.cx.metamask.io`,
   // Underpass loads no remote images; WalletConnect's wallet list loads its icons from these.
   "img-src 'self' data: blob: https://api.web3modal.org https://*.walletconnect.com https://*.walletconnect.org",
   "style-src 'self' 'unsafe-inline'",

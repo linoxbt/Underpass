@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ChainTag, explorerName, explorerUrl, num, txHref } from "@/components/app/trail";
 import { TxCheck } from "@/components/app/tx-check";
-import { Notice } from "@/components/app/ui";
+import { Notice, PageHead } from "@/components/app/ui";
 import { TRAIL, TRAIL_TXS } from "@/lib/trail";
 
 const REPO = "https://github.com/linoxbt/Underpass/blob/main/";
@@ -24,12 +24,15 @@ function TrailTxView() {
   const [copied, setCopied] = useState(false);
   if (!t) {
     return (
-      <Notice>
-        No such transaction.{" "}
-        <Link className="underline" href="/app/trace#transactions">
-          All transactions
-        </Link>
-      </Notice>
+      <>
+        <PageHead title="Transaction" />
+        <Notice>
+          No such transaction.{" "}
+          <Link prefetch={false} className="underline" href="/app/trace#transactions">
+            All transactions
+          </Link>
+        </Notice>
+      </>
     );
   }
   const run = TRAIL.find((r) => r.txs.some((x) => x.n === t.n));
@@ -37,7 +40,11 @@ function TrailTxView() {
   const next = TRAIL_TXS.find((x) => x.n === t.n + 1);
   return (
     <article className="max-w-2xl">
-      <Link href="/app/trace#transactions" className="font-mono text-xs text-faint hover:text-dim">
+      <Link
+        prefetch={false}
+        href="/app/trace#transactions"
+        className="font-mono text-xs text-faint hover:text-dim"
+      >
         ← All {TRAIL_TXS.length} transactions
       </Link>
 
@@ -122,14 +129,14 @@ function TrailTxView() {
 
       <nav className="mt-10 flex justify-between border-t border-line pt-4 font-mono text-xs">
         {prev ? (
-          <Link href={txHref(prev.n)} className="text-faint hover:text-dim">
+          <Link prefetch={false} href={txHref(prev.n)} className="text-faint hover:text-dim">
             ← {num(prev.n)}
           </Link>
         ) : (
           <span />
         )}
         {next && (
-          <Link href={txHref(next.n)} className="text-faint hover:text-dim">
+          <Link prefetch={false} href={txHref(next.n)} className="text-faint hover:text-dim">
             {num(next.n)} →
           </Link>
         )}

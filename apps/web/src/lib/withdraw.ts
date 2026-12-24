@@ -7,10 +7,12 @@ import {
   checkSwapQuote,
   checkWithdrawQuote,
   MIN_QUOTE_LIFE_TO_RELAY_MS,
+  referenceSwapOut,
   RelayerQuoteError,
+  SWAP_SLIPPAGE_BPS,
   withdrawAmountFor,
 } from "@underpass/core";
-import { formatEther, numberToHex, type Address, type Hex } from "viem";
+import { formatEther, numberToHex, parseAbi, type Address, type Hex } from "viem";
 import { network } from "./network";
 import type { PoolSession } from "./pools";
 import { estimateRelayerFee, loadRelayer } from "./relayer";
@@ -106,11 +108,43 @@ export type PreparedSwap = {
   minOut: bigint;
   /** LI.FI's estimate of the USDT out, for display. */
   estimatedOut: bigint;
+  /** The same swap at Chainlink's BNB/USD price; the estimate is within 3% of it. */
+  referenceOut: bigint;
   expiresAt: number;
 };
 
 /** Slippage on the swap, as a fraction: 1%. */
-const SWAP_SLIPPAGE = 0.01;
+const SWAP_SLIPPAGE = Number(SWAP_SLIPPAGE_BPS) / 10_000;
+
+/** Chainlink's BNB/USD feed on BNB Chain mainnet (8 decimals). */
+export const BNB_USD_FEED: Address = "0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE";
+/** A price older than this is not used: the feed updates at least hourly. */
+const PRICE_MAX_AGE_S = 2 * 3600;
+
+export type ReferencePrice = { price: bigint; decimals: number };
+
+/**
+ * BNB in USD from Chainlink, read on the read RPC. It asks for the price only, never an
+ * amount, so the read says nothing about the swap. USDT on BNB Chain is taken as one dollar.
+ */
+export async function bnbUsdReference(now = Date.now()): Promise<ReferencePrice> {
+  if (network.bsc.id !== 56)
+    throw new RelayerQuoteError("No reference price on this network.", false);
+  const { publicClient } = await import("./flows/common");
+  const abi = parseAbi([
+    "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
+    "function decimals() view returns (uint8)",
+  ]);
+  const [round, decimals] = await Promise.all([
+    publicClient.readContract({ address: BNB_USD_FEED, abi, functionName: "latestRoundData" }),
+    publicClient.readContract({ address: BNB_USD_FEED, abi, functionName: "decimals" }),
+  ]);
+  const [, answer, , updatedAt] = round;
+  if (answer <= 0n || Number(updatedAt) < now / 1000 - PRICE_MAX_AGE_S) {
+    throw new RelayerQuoteError("Chainlink's BNB price is stale; try again later.", true);
+  }
+  return { price: answer, decimals };
+}
 
 /**
  * Prepares a relayed withdraw-and-swap of a whole note: the relayer withdraws it, swaps the
@@ -123,6 +157,7 @@ export async function prepareRelayedSwap(
   note: { commitment: Hex; value: Hex },
   recipient: Address,
   minLifeMs: number,
+  referencePrice: () => Promise<ReferencePrice> = bnbUsdReference,
 ): Promise<PreparedSwap> {
   const pools = network.privacyPools;
   if (!pools?.usdt) throw new Error("USDT exits aren't available on this network.");
@@ -147,13 +182,23 @@ export async function prepareRelayedSwap(
         dustRecipient: recipient,
         slippage: SWAP_SLIPPAGE,
       });
+      // LI.FI sets the on-chain floor, so its estimate is held to an independent price.
+      const { price, decimals } = await referencePrice();
+      const swapIn = BigInt(q.netAmount) - BigInt(q.dustAmount ?? "0x0");
       const checked = checkSwapQuote(
         {
           feeAmount: q.feeAmount,
           minOutputAmount: BigInt(q.minOutputAmount).toString(),
+          estimatedOutput: BigInt(q.estimatedOutput).toString(),
           expiration: q.selectedQuote.quote.feeCommitment.expiration,
         },
-        { noteValue, now: Date.now(), minLifeMs },
+        {
+          noteValue,
+          now: Date.now(),
+          minLifeMs,
+          referenceOut: referenceSwapOut(swapIn, price, decimals),
+          slippageBps: SWAP_SLIPPAGE_BPS,
+        },
       );
       return {
         params: {
@@ -172,7 +217,8 @@ export async function prepareRelayedSwap(
         },
         fee: checked.fee,
         minOut: checked.minOut,
-        estimatedOut: BigInt(q.estimatedOutput),
+        estimatedOut: checked.estimatedOut,
+        referenceOut: checked.referenceOut,
         expiresAt: checked.expiresAt,
       };
     } catch (e) {

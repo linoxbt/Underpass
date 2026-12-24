@@ -9,7 +9,8 @@ const label = (wei: bigint) => fmtBnb(wei, 2).replace(" BNB", "");
 
 /**
  * Preset amounts, each with how many open deposits are exactly that size. The counts come with
- * the page's pool numbers, so picking or typing an amount sends nothing.
+ * the page's pool numbers, so picking or typing an amount sends nothing. The chips sit in a
+ * fixed grid and hold the count's place before it loads, so nothing moves when it arrives.
  */
 export function AmountPresets({
   sizes,
@@ -21,7 +22,7 @@ export function AmountPresets({
   onPick: (amount: string) => void;
 }) {
   return (
-    <div role="group" aria-label="Common amounts" className="mt-3 flex flex-wrap gap-1.5">
+    <div role="group" aria-label="Common amounts" className="mt-3 grid grid-cols-2 gap-1.5">
       {BNB_PRESETS.map((v) => {
         const same = sizes ? crowdFor(sizes, v).same : null;
         return (
@@ -30,14 +31,18 @@ export function AmountPresets({
             type="button"
             aria-pressed={wei === v}
             onClick={() => onPick(label(v))}
-            className={`rounded-full border px-2.5 py-1 font-mono text-[0.7rem] transition-colors ${wei === v ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
+            className={`truncate rounded-full border px-2.5 py-1 text-left font-mono text-[0.7rem] whitespace-nowrap transition-colors ${wei === v ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
           >
             {label(v)}
             <span className="sr-only"> BNB</span>
-            {same !== null && (
+            {same !== null ? (
               // No one else at this size: the deposit would stand out, so say so in the warning tone.
               <span className={`ml-1.5 ${same === 0 ? "text-public-light" : "text-faint"}`}>
                 · {same} others
+              </span>
+            ) : (
+              <span aria-hidden className="ml-1.5 text-faint/50">
+                · … others
               </span>
             )}
           </button>

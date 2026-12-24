@@ -11,6 +11,21 @@ export const FILL = {
   zec: "0.015",
 } as const;
 
+/**
+ * The shielding of the test ZEC, from evidence/chain/browser-2026-12-23/1-shield.json: it left a
+ * transparent address shortly before the payment above, so its timing points back at that
+ * address. Only the txid and time are kept here; the address stays in the evidence file.
+ */
+export const SHIELD = {
+  txid: "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e4782",
+  time: "2026-12-23T18:51:27Z",
+} as const;
+
+/** Whole minutes from the shielding to the payment. */
+export const SHIELD_MINUTES = Math.round(
+  (Date.parse(FILL.time) - Date.parse(SHIELD.time)) / 60_000,
+);
+
 export const PAID_BY = "0x073c8a225c8cf9d3f9157f5c1a1dbe02407f5720";
 export const RELAYER = "0xae6118f695e078da03d7c59ad84a6a810d37b707";
 /** The throwaway BNB Chain test wallet that was signed in to Underpass during the run. */
@@ -63,6 +78,10 @@ export async function readPayouts(fetcher: typeof fetch = fetch): Promise<Receip
           params: [hash],
         }),
       });
+      if (!r.ok)
+        throw new Error(
+          `BNB Chain's public node answered ${String(r.status)}. Try again in a minute.`,
+        );
       const { result } = (await r.json()) as { result?: Receipt | null };
       if (!result) throw new Error("BNB Chain's public node didn't return the payouts. Try again.");
       return result;
@@ -105,6 +124,8 @@ export const isAddress = (s: string) => /^0x[0-9a-fA-F]{40}$/.test(s);
 /** Transparent inputs of the Zcash payment: what an explorer would name as the payer. */
 export async function readZcashInputs(fetcher: typeof fetch = fetch): Promise<number> {
   const r = await fetcher(`https://api.blockchair.com/zcash/dashboards/transaction/${FILL.txid}`);
+  if (!r.ok)
+    throw new Error(`Blockchair answered ${String(r.status)}. Open the explorer link instead.`);
   const j = (await r.json()) as {
     data?: Record<string, { transaction?: { input_count?: number } }> | null;
   };

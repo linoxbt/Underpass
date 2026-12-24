@@ -8,7 +8,7 @@ import { useSession } from "@/lib/session";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
 import { BscButton } from "./wallets";
 import { plainError } from "@/lib/errors";
-import { Card, Notice } from "./ui";
+import { Card, Notice, PageHead } from "./ui";
 
 /**
  * Pages that touch funds render their body only once the vault is open. Unlocking is one
@@ -17,51 +17,69 @@ import { Card, Notice } from "./ui";
 export function RequireUnlock({
   children,
   needsBridge = true,
+  title,
 }: {
   children: ReactNode;
   needsBridge?: boolean;
+  /** For a page whose own title waits for the vault: shown above the prompt instead. */
+  title?: string;
 }) {
   const { isConnected } = useAccount();
   const s = useSession();
   const stored = useLockedTransferCount();
+  // The prompt is the page's main content: a heading under the page's title, or the title.
+  const head = title ? <PageHead title={title} /> : null;
 
   if (needsBridge && !canBridge(network)) {
-    return <Notice tone="warn">Testnet build: transfers run on mainnet only.</Notice>;
+    return (
+      <>
+        {head}
+        <Notice tone="warn">Testnet build: transfers run on mainnet only.</Notice>
+      </>
+    );
   }
   if (!isConnected) {
     return (
-      <Card className="max-w-xl">
-        <p className="font-display text-xl tracking-tight">Connect a BNB wallet</p>
-        <div className="mt-5">
-          <BscButton />
-        </div>
-      </Card>
+      <>
+        {head}
+        <Card className="max-w-xl">
+          <h2 className="font-display text-xl tracking-tight">Connect a BNB wallet</h2>
+          <div className="mt-5">
+            <BscButton />
+          </div>
+        </Card>
+      </>
     );
   }
   if (!s.vault) {
     return (
-      <Card className="max-w-xl">
-        <p className="font-display text-xl tracking-tight">
-          {stored ? `${transfersOnDevice(stored)}` : "Unlock"}
-        </p>
-        <p className="mt-1 text-sm text-dim">
-          {stored ? `Unlock to see ${stored === 1 ? "it" : "them"}. ` : ""}Two signatures, no
-          transactions.
-        </p>
-        <button
-          type="button"
-          className="btn btn-primary mt-6"
-          disabled={s.unlocking}
-          onClick={() => void s.unlock()}
-        >
-          {s.unlocking
-            ? s.confirming
-              ? "Sign once more to confirm…"
-              : "Sign in your wallet…"
-            : "Unlock"}
-        </button>
-        {s.error && <p className="mt-4 text-sm text-bad">{plainError(new Error(s.error)).text}</p>}
-      </Card>
+      <>
+        {head}
+        <Card className="max-w-xl">
+          <h2 className="font-display text-xl tracking-tight">
+            {stored ? `${transfersOnDevice(stored)}` : "Unlock"}
+          </h2>
+          <p className="mt-1 text-sm text-dim">
+            {stored ? `Unlock to see ${stored === 1 ? "it" : "them"}. ` : ""}Two signatures, no
+            transactions.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary mt-6"
+            disabled={s.unlocking}
+            onClick={() => void s.unlock()}
+          >
+            {s.unlocking
+              ? s.confirming
+                ? "Sign once more to confirm…"
+                : "Sign in your wallet…"
+              : "Unlock"}
+          </button>
+          {s.error && (
+            <p className="mt-4 text-sm text-bad">{plainError(new Error(s.error)).text}</p>
+          )}
+        </Card>
+      </>
     );
   }
   return <>{children}</>;

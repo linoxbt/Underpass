@@ -1,5 +1,6 @@
 import { loadDeposits, NATIVE_ASSET, PPUSDT_ASSET } from "../src/asp";
 import type { Config } from "../src/netlify";
+import { secured } from "../src/http";
 import { allPoolStats } from "../src/pool-stats";
 
 /**
@@ -7,7 +8,7 @@ import { allPoolStats } from "../src/pool-stats";
  * few bytes, and Netlify's CDN keeps the answer for 15 minutes so the ASP is read rarely.
  * Public data only: the request carries nothing about the visitor.
  */
-export default async (req: Request) => {
+export default secured(async (req: Request) => {
   // Each query string is its own CDN cache entry, so one could make every request read the ASP.
   if (new URL(req.url).search) {
     return Response.json(
@@ -34,6 +35,6 @@ export default async (req: Request) => {
       { status: 503, headers: { "cache-control": "no-store" } },
     );
   }
-};
+});
 
 export const config: Config = { path: "/api/pool/stats", method: "GET" };

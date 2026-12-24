@@ -17,6 +17,8 @@ const world = {
   reserve: RESERVE,
   signed: [] as { value: bigint; nonce?: number }[],
   rebroadcast: "sent" as "sent" | "dropped",
+  /** Deposit transactions the chain reverted. */
+  reverted: new Set<string>(),
 };
 
 vi.mock("../network", async () => {
@@ -49,7 +51,10 @@ vi.mock("../deposit", () => {
       await v.put(`deposit/${id}`, next);
       return next;
     },
-    settleDeposit: () => Promise.resolve({ state: "pending" }),
+    settleDeposit: (_: unknown, rec: { txHash?: string }) =>
+      Promise.resolve({
+        state: rec.txHash && world.reverted.has(rec.txHash) ? "reverted" : "pending",
+      }),
     restoreDepositSecret: () => Promise.resolve(false),
   };
 });
@@ -97,6 +102,7 @@ vi.mock("./common", async (orig) => {
 });
 
 const { advanceBridgeIn, cancelPayLink, createPayLink } = await import("./in");
+const { retryTransfer } = await import("@underpass/core");
 const { saveOneTimeKey, saveTransfer, loadTransfer } = await import("../transfers");
 const { newOneTimeKey } = await import("../keys");
 type Vault = import("../vault").Vault;
@@ -119,6 +125,7 @@ beforeEach(() => {
   world.reserve = RESERVE;
   world.signed = [];
   world.rebroadcast = "sent";
+  world.reverted = new Set();
 });
 
 describe("the pool deposit", () => {
@@ -153,6 +160,44 @@ describe("the pool deposit", () => {
     expect(world.signed).toEqual([{ value: DEPOSIT, nonce: 5 }]);
     expect(r.transfer.step).toBe("depositing");
     expect(r.transfer.facts.depositTx).toBe(`0x${"1".padStart(64, "0")}`);
+  });
+});
+
+describe("a reverted pool deposit", () => {
+  it("forgets the reverted transaction, so Try again signs a new deposit", async () => {
+    const id = "t-reverted" as TransferId;
+    const key = newOneTimeKey();
+    await saveOneTimeKey(vault, id, key);
+    const hash = `0x${"cd".repeat(32)}`;
+    world.reverted.add(hash);
+    await vault.put(`deposit/${id}`, {
+      pendingNote: { commitment: "0x01", label: 7n, value: "0x1" },
+      tx: { to: POOL, value: `0x${DEPOSIT.toString(16)}`, data: "0x" },
+      txHash: hash,
+    });
+    let t: InTransfer = createTransfer("in", "mainnet", id, Date.now(), {
+      oneTimeBscAddress: key.address,
+      noteValue: DEPOSIT.toString(),
+    });
+    for (const e of ["quote_accepted", "zec_sent", "swap_succeeded", "deposit_sent"] as const) {
+      t = applyEvent(t, e, Date.now(), e === "deposit_sent" ? { facts: { depositTx: hash } } : {});
+    }
+    await saveTransfer(vault, t);
+    let r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("failed");
+    expect(r.transfer.facts.depositReverted).toBe(true);
+    const record = await vault.get<{ txHash?: string; tx: unknown }>(`deposit/${id}`);
+    expect(record?.txHash).toBeUndefined();
+    expect(record?.tx).toBeDefined();
+
+    // Try again: a new deposit is signed, and the transfer no longer counts as reverted.
+    const again = retryTransfer(r.transfer);
+    await saveTransfer(vault, again);
+    r = await advanceBridgeIn({ vault }, again);
+    expect(world.signed).toHaveLength(1);
+    expect(r.transfer.step).toBe("depositing");
+    expect(r.transfer.facts.depositReverted).toBeUndefined();
+    expect(r.transfer.facts.depositTx).not.toBe(hash);
   });
 });
 

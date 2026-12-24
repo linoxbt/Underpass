@@ -39,8 +39,10 @@ import {
   stopForwardOut,
   stopQuoteOut,
   stopStep,
+  takeBackSplitRest,
   withdrawOutTo,
 } from "@/lib/flows/out";
+import { acceptHigherPrice } from "@/lib/flows/group";
 import { withTransferLock } from "@/lib/locks";
 import { extraOnOneTime, sweepExtra, sweepOneTime, type Extra } from "@/lib/flows/sweep";
 import { archiveDraft, loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
@@ -510,21 +512,26 @@ export function TransferActions({ t }: { t: Transfer }) {
     body = (
       <>
         <ErrorNotice error={new Error(t.error ?? "")} />
-        <button
-          type="button"
-          className="btn btn-ghost mt-4"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              // A held payout, either way, gets a fresh set of attempts.
-              const n = retryTransfer(t);
-              await saveTransfer(vault, n);
-              return n;
-            })
-          }
-        >
-          Try again
-        </button>
+        {t.facts.sweepTx ? (
+          // Going on would spend what the recovery is moving: check the recovery instead.
+          <p className="mt-4 text-sm text-dim">A recovery was sent. Check it below.</p>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-ghost mt-4"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                // A held payout, either way, gets a fresh set of attempts.
+                const n = retryTransfer(t);
+                await saveTransfer(vault, n);
+                return n;
+              })
+            }
+          >
+            Try again
+          </button>
+        )}
         {t.resumeStep === "pocket" || t.resumeStep === "paying_group"
           ? keyReveal(
               <>
@@ -921,9 +928,23 @@ export function TransferActions({ t }: { t: Transfer }) {
       </>
     );
   } else if (t.direction === "out" && (t.step === "splitting" || t.step === "split")) {
+    const rest = t.facts.splitRest;
     body = (
       <>
         <SplitParts t={t} />
+        {t.step === "splitting" && t.facts.quoteStopped && (
+          <>
+            <Notice tone="warn">Stopped. The rest waits in the pool.</Notice>
+            <button
+              type="button"
+              className="btn btn-ghost mt-4"
+              disabled={busy}
+              onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
+            >
+              Keep sending
+            </button>
+          </>
+        )}
         {t.step === "splitting" &&
           ((t.facts.splitPlan?.length ?? 0) > 0 || hasWaitingPart(t, s.transfers)) && (
             <>
@@ -931,6 +952,65 @@ export function TransferActions({ t }: { t: Transfer }) {
               {takeBack}
             </>
           )}
+        {t.step === "split" && rest && (
+          <div className="mt-5">
+            {t.facts.splitRestTx ? (
+              <p className="text-sm text-dim">
+                The rest, {fmtBnb(rest, 6)} BNB, went back to your wallet.{" "}
+                <ExtLink href={bscTx(t.facts.splitRestTx)}>View transaction</ExtLink>
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-dim">
+                  {fmtBnb(rest, 6)} BNB is left in the pool, too little to withdraw.
+                </p>
+                {confirmBack ? (
+                  <>
+                    <Notice tone="warn">Public: anyone can link this back to your wallet.</Notice>
+                    <div className="mt-3 flex gap-3">
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        disabled={busy || !s.pool || !s.owner}
+                        onClick={() =>
+                          s.pool &&
+                          s.owner &&
+                          run(() =>
+                            takeBackSplitRest(
+                              {
+                                vault,
+                                pool: s.pool as NonNullable<typeof s.pool>,
+                                owner: s.owner as NonNullable<typeof s.owner>,
+                              },
+                              t as OutTransfer,
+                            ),
+                          )
+                        }
+                      >
+                        Take back the rest
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => setConfirmBack(false)}
+                      >
+                        Leave it
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="mt-2 text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
+                    onClick={() => setConfirmBack(true)}
+                  >
+                    Take back the rest publicly
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </>
     );
   } else if (t.direction === "out" && t.step === "gated" && t.facts.quoteStopped) {
@@ -961,6 +1041,24 @@ export function TransferActions({ t }: { t: Transfer }) {
     );
   } else if (t.step === "awaiting_asp") {
     body = takeBack;
+  } else if (t.step === "swept" || (t.step === "refunded" && t.facts.oneTimeBscAddress)) {
+    // Recovered, or refunded: the one-time key stays available for anything sent there later.
+    body = (
+      <>
+        {t.step === "swept" && t.facts.sweepTx && (
+          <p className="text-sm text-dim">
+            Recovered to <span className="font-mono">{short(t.facts.sweepRecipient ?? "")}</span>.{" "}
+            <ExtLink href={bscTx(t.facts.sweepTx)}>View transaction</ExtLink>
+          </p>
+        )}
+        {keyReveal(
+          <>
+            Anyone with this key controls {short(t.facts.oneTimeBscAddress ?? "")}. Import it into a
+            wallet only to recover funds sent there yourself.
+          </>,
+        )}
+      </>
+    );
   } else if (t.direction === "out" && t.step === "withdrawn") {
     body = (
       <p className="text-sm text-dim">
@@ -981,6 +1079,26 @@ export function TransferActions({ t }: { t: Transfer }) {
         <span aria-hidden className="size-2 animate-pulse rounded-full bg-ember-light" />
         Proving… {provingSecs}s · usually under a minute
       </p>
+    ) : null;
+  const costNow = t.facts.groupCostNow;
+  const higherPrice =
+    t.direction === "in" && t.facts.group && !t.facts.pocket && costNow ? (
+      <div className="mt-6">
+        <Notice tone="warn">
+          Paying person {costNow.index + 1} now costs {fmtZec(costNow.amountIn, 8)} ZEC, more than
+          planned. Underpass waits for the rate.
+        </Notice>
+        <button
+          type="button"
+          className="btn btn-ghost mt-3"
+          disabled={busy}
+          onClick={() =>
+            runLocked(() => acceptHigherPrice({ vault }, t.id, costNow.index, costNow.amountIn))
+          }
+        >
+          Accept the higher price
+        </button>
+      </div>
     ) : null;
   const payees =
     t.direction === "in" && t.facts.pocket ? (
@@ -1031,11 +1149,12 @@ export function TransferActions({ t }: { t: Transfer }) {
         )}
       </div>
     ) : null;
-  if (!body && !provingNote && !payees && !extraPanel) return null;
+  if (!body && !provingNote && !payees && !extraPanel && !higherPrice) return null;
   return (
     <div className="mt-8 border-t border-line pt-6">
       {provingNote}
       {body}
+      {higherPrice}
       {payees}
       {extraPanel}
       {info && <p className="mt-3 text-sm text-dim">{info}</p>}

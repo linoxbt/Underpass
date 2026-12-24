@@ -64,4 +64,20 @@ describe("proxyLiFi", () => {
     );
     expect(res.status).toBe(502);
   });
+
+  it("forwards a 304 without a body, and answers 429 once the day's budget is spent", async () => {
+    const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 304 })));
+    const q = `${base}/status?txHash=0x1`;
+    const r = await proxyLiFi(new Request(q, { headers: same }), { fetch: f });
+    expect(r.status).toBe(304);
+    expect(r.body).toBeNull();
+    expect(r.headers.get("x-frame-options")).toBe("DENY");
+    const g = upstream();
+    const spent = await proxyLiFi(new Request(q, { headers: same }), {
+      fetch: g,
+      spend: (name) => Promise.resolve(name !== "lifi-status"),
+    });
+    expect(spent.status).toBe(429);
+    expect(g).not.toHaveBeenCalled();
+  });
 });

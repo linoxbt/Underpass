@@ -18,6 +18,15 @@ const AUTH_DEADLINE_MS = 5 * 60_000;
 
 let saltCache: { salt: string; at: number } | null = null;
 const sessions = new Map<string, { token: string; expiresAt: number }>();
+/** Bumped by Lock, so a sign-in that was under way then keeps no token. */
+let generation = 0;
+
+/** Lock: forgets every 1Click session token and the cached salt. */
+export function clearConfidentialSessions(): void {
+  generation++;
+  sessions.clear();
+  saltCache = null;
+}
 
 async function fetchJson(
   url: string,
@@ -70,6 +79,7 @@ async function currentSalt(fresh = false): Promise<string> {
 }
 
 async function signIn(key: OneTimeKey, account: string, freshSalt: boolean): Promise<string> {
+  const gen = generation;
   const now = Date.now();
   const nonce = encodeVersionedNonce({
     salt: await currentSalt(freshSalt),
@@ -96,7 +106,9 @@ async function signIn(key: OneTimeKey, account: string, freshSalt: boolean): Pro
     throw new Error(`1Click refused the sign-in${typeof why === "string" ? `: ${why}` : ""}.`);
   }
   const ttl = typeof expiresIn === "number" ? expiresIn * 1000 : 60_000;
-  sessions.set(account, { token: accessToken, expiresAt: now + ttl - 30_000 });
+  if (gen === generation) {
+    sessions.set(account, { token: accessToken, expiresAt: now + ttl - 30_000 });
+  }
   return accessToken;
 }
 

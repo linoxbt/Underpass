@@ -41,7 +41,6 @@ import {
   checkExitRecipient,
   isDelegatedEoaCode,
   MIN_QUOTE_LIFE_TO_RELAY_MS,
-  WITHDRAW_GRACE_MS,
   SPLIT_MIN_PART_WEI,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
@@ -83,7 +82,7 @@ import {
   saveOneTimeKey,
   saveTransfer,
 } from "../transfers";
-import { withPoolAccount } from "../locks";
+import { tryTransferLock, withPoolAccount } from "../locks";
 import { draftMayHaveDeposited } from "./draft";
 import {
   HoldBelowFloor,
@@ -523,6 +522,10 @@ async function advanceBridgeOutStep(
   };
   if (canAutoRetry(t)) return save(applyEvent(t, "retry", Date.now()));
   try {
+    // A take-back handed to the wallet: nothing else moves until it lands or is given up on.
+    if (t.facts.ragequitStartedAt !== undefined && RAGEQUIT_FROM.includes(t.step)) {
+      return await pooled(ctx, () => settleOutRagequit(ctx, t, save));
+    }
     switch (t.step) {
       case "draft": {
         // A prepared deposit the wallet may have sent: adopt it once it shows on-chain.
@@ -551,6 +554,8 @@ async function advanceBridgeOutStep(
         const note = await findNote(ctx.pool, t.facts.noteCommitment);
         if (note?.status === "ACTIVE") return save(applyEvent(t, "asp_approved", Date.now()));
         if (note?.status === "REJECTED") return save(applyEvent(t, "asp_rejected", Date.now()));
+        // Taken back already (from another tab, or a take-back whose answer was lost).
+        if (note?.status === "EXITED") return save(takenBack(t));
         return { transfer: t, waitMs: MINUTE };
       }
 
@@ -563,6 +568,15 @@ async function advanceBridgeOutStep(
         if (t.facts.splitPlan) return save(applyEvent(t, "split_started", Date.now()));
         const commitment = t.facts.noteCommitment;
         if (!commitment) throw new Error("This transfer has no note to spend.");
+        // A withdrawal to a wallet that was given up on can still land. Checked first, so a
+        // late one is found even while the gate is closed.
+        if (exitMayHaveLanded(t)) {
+          const note = await pooled(ctx, async () => {
+            await refreshPool(ctx);
+            return findNote(ctx.pool, commitment);
+          });
+          if (note?.status === "SPENT" && (await exitLandedLate(t))) return save(lateExit(t));
+        }
         const activity = await loadPoolActivity();
         const dep = findDeposit(activity, commitment as Hex);
         if (!dep) return { transfer: t, waitMs: MINUTE, detail: "Waiting for the ASP snapshot" };
@@ -610,18 +624,7 @@ async function advanceBridgeOutStep(
           // finds its money on the one-time address and goes on to the swap.
           if (note?.status === "SPENT") return save(applyEvent(t, "gate_passed", Date.now()));
           // Taken back already (from another tab, say): record it instead of waiting on it.
-          if (note?.status === "EXITED") {
-            return save(
-              applyEvent(
-                applyEvent(t, "ragequit_sent", Date.now()),
-                "ragequit_confirmed",
-                Date.now(),
-                {
-                  note: "The deposit was already taken back to the wallet it came from.",
-                },
-              ),
-            );
-          }
+          if (note?.status === "EXITED") return save(takenBack(t));
           if (note?.status !== "ACTIVE") {
             return { transfer: t, waitMs: 5 * MINUTE, detail: "Waiting for the ASP's approval" };
           }
@@ -802,10 +805,19 @@ async function advanceBridgeOutStep(
         if (prior && !t.facts.payoutIntentHash) {
           const { status } = await getStatus(prior);
           if (swapOutcome(status) === "success" || IN_FLIGHT.has(status) || held === 0n) {
+            // What the quote promised, saved with it, so the receipt doesn't show an old amount.
+            const quoted = t.facts.payoutQuotedOut;
+            const before = (t.facts.payoutsDone ?? []).reduce(
+              (a, p) => a + BigInt(p.amountOut),
+              0n,
+            );
             return save(
               applyEvent(t, "payout_sent", Date.now(), {
                 // It counts as an attempt, so a later retry quotes afresh instead of reusing it.
-                facts: { payoutAttempts: (t.facts.payoutAttempts ?? 0) + 1 },
+                facts: {
+                  payoutAttempts: (t.facts.payoutAttempts ?? 0) + 1,
+                  ...(quoted ? { amountOut: (before + BigInt(quoted)).toString() } : {}),
+                },
                 note: "Found the payout already under way after a reload.",
               }),
               { waitMs: 15 * SECOND },
@@ -944,7 +956,21 @@ async function takeBackWaitingParts(ctx: OutContext, t: OutTransfer): Promise<Ou
     ...leaving.map((p) => ({ at: Date.now(), shareBps: 10_000, to: p.facts.zcashRecipient ?? "" })),
     ...(t.facts.splitPlan ?? []),
   ];
-  for (const p of leaving) await archiveDraft(ctx.vault, p);
+  // Each part is set aside holding its own lock, so a tab running it can't start its
+  // withdrawal at the same moment. Only tried: the runner takes a part's lock before the pool
+  // account's, which this already holds, so waiting here could wait forever.
+  await withPartLocks(
+    leaving.map((p) => p.id),
+    async () => {
+      for (const p of leaving) {
+        const now = await loadTransfer(ctx.vault, p.id);
+        if (now?.updatedAt !== p.updatedAt) {
+          throw new Error("A part moved on while it was being taken back. Try again.");
+        }
+      }
+      for (const p of leaving) await archiveDraft(ctx.vault, p);
+    },
+  );
   const next: OutTransfer = {
     ...t,
     facts: {
@@ -965,6 +991,15 @@ async function takeBackWaitingParts(ctx: OutContext, t: OutTransfer): Promise<Ou
   };
   await saveTransfer(ctx.vault, next);
   return next;
+}
+
+/** Runs `fn` holding every part's transfer lock, or throws if another tab holds one. */
+async function withPartLocks<T>(ids: readonly string[], fn: () => Promise<T>): Promise<T> {
+  const [first, ...rest] = ids;
+  if (first === undefined) return fn();
+  const r = await tryTransferLock(first, () => withPartLocks(rest, fn));
+  if (r.busy) throw new Error("A part is busy in another tab. Try again in a moment.");
+  return r.value;
 }
 
 /** Steps a bridge out can be stopped from: taken back by ragequit, or withdrawn to a wallet. */
@@ -1030,10 +1065,17 @@ export async function stopQuoteOut(vault: Vault, given: OutTransfer): Promise<Ou
   return next;
 }
 
-/** Undoes {@link stopQuoteOut}: the transfer quotes again. */
+/**
+ * Undoes {@link stopQuoteOut}, or a stop left by a withdrawal to a wallet that didn't go out:
+ * the transfer quotes again, or a split sends its next part.
+ */
 export async function resumeQuoteOut(vault: Vault, given: OutTransfer): Promise<OutTransfer> {
   const t = ((await loadTransfer(vault, given.id)) as Transfer | undefined) ?? given;
-  if (t.direction !== "out" || t.step !== "gated" || !t.facts.quoteStopped) {
+  if (
+    t.direction !== "out" ||
+    (t.step !== "gated" && t.step !== "splitting") ||
+    !t.facts.quoteStopped
+  ) {
     throw new Error("This transfer isn't stopped.");
   }
   const facts = { ...t.facts };
@@ -1131,6 +1173,35 @@ async function advanceSplit(
   const plan = t.facts.splitPlan ?? [];
   const [head] = plan;
   if (!head) return save(applyEvent(t, "split_finished", Date.now()));
+  // The user chose to withdraw the rest to a wallet, and that withdrawal didn't go out:
+  // nothing more is sent as ZEC until they say.
+  if (t.facts.quoteStopped) {
+    // That withdrawal can still land after it was given up on.
+    const named = t.facts.splitNote;
+    if (t.facts.exitRecipient && named && !parts.some((p) => p.facts.noteCommitment === named)) {
+      const { landed, rest } = await pooled(ctx, async () => {
+        await refreshPool(ctx);
+        return {
+          landed: (await findNote(ctx.pool, named))?.status === "SPENT",
+          rest: currentSplitNote(await poolNotes(ctx.pool), t),
+        };
+      });
+      if (landed && (!rest || BigInt(rest.value) < SPLIT_MIN_PART_WEI)) {
+        const now = Date.now();
+        return save(
+          applyEvent(applyEvent(t, "exit_sent", now), "exit_confirmed", now, {
+            facts: { exitedAt: now, ...(rest ? { splitRest: BigInt(rest.value).toString() } : {}) },
+            note: "The withdrawal to your wallet landed after all.",
+          }),
+        );
+      }
+    }
+    return {
+      transfer: t,
+      waitMs: 5 * MINUTE,
+      detail: "Stopped. The rest waits in the pool. Withdraw it, take it back, or keep sending.",
+    };
+  }
   const index = (t.facts.splitChildren?.length ?? 0) + 1;
   const wait = head.at - Date.now();
   if (wait > 0) {
@@ -1161,7 +1232,7 @@ async function advanceSplit(
       const now = Date.now();
       return save(
         applyEvent(applyEvent(t, "exit_sent", now), "exit_confirmed", now, {
-          facts: { exitedAt: now },
+          facts: { exitedAt: now, ...(note ? { splitRest: BigInt(note.value).toString() } : {}) },
           note: "The withdrawal to your wallet landed after all.",
         }),
       );
@@ -1178,6 +1249,7 @@ async function advanceSplit(
     if (BigInt(note.value) < SPLIT_MIN_PART_WEI) {
       return save(
         applyEvent(t, "split_finished", Date.now(), {
+          facts: { splitRest: BigInt(note.value).toString() },
           note: `Only ${formatEther(BigInt(note.value))} BNB is left in the pool, too little to withdraw. The split ends here.`,
         }),
       );
@@ -1296,7 +1368,10 @@ export async function goFast(vault: Vault, given: OutTransfer): Promise<OutTrans
  * The user accepts the rate 1Click offered below their floor: the floor moves to just under
  * it, and the next quote goes ahead if the rate hasn't fallen further.
  */
-export async function acceptLowQuote(vault: Vault, t: OutTransfer): Promise<OutTransfer> {
+export async function acceptLowQuote(vault: Vault, given: OutTransfer): Promise<OutTransfer> {
+  // The runner may have moved the transfer on (a better quote, the swap) since the page read it.
+  const t = ((await loadTransfer(vault, given.id)) as Transfer | undefined) ?? given;
+  if (t.direction !== "out") throw new Error("There is no quote waiting for your OK.");
   // At quoting nothing is withdrawn yet; at swapping the funds wait on the one-time address
   // because the re-quote before the forward came in under the floor.
   if (
@@ -1344,6 +1419,17 @@ async function quoteAndWithdraw(ctx: OutContext, t: OutTransfer): Promise<OutTra
       });
       return applyEvent(accepted, "withdraw_confirmed", Date.now());
     }
+    // A withdrawal to the user's wallet, given up on, landed after all.
+    if (!t.facts.splitOf && (await exitLandedLate(t))) {
+      return lateExit(applyEvent(t, "quote_expired", Date.now()));
+    }
+    // Nothing of the note is left in the pool: what it paid can only be on the one-time
+    // address now, so recovering from there is safe.
+    await saveTransfer(ctx.vault, {
+      ...t,
+      facts: { ...t.facts, noteSpent: true },
+      updatedAt: Date.now(),
+    });
     throw new Error(
       "This note is already spent. If an earlier withdrawal for this transfer landed late, its " +
         "BNB is on the one-time address; check it before retrying.",
@@ -1487,6 +1573,12 @@ async function forwardAndTrack(
 ): Promise<Advance<OutTransfer>> {
   const deposit = t.facts.oneClickDepositAddress;
   if (!deposit) throw new Error("This transfer has no 1Click deposit address.");
+  // A recovery of the one-time address was signed: the money is going to the user, not 1Click.
+  if (t.facts.sweepTx) {
+    throw new Error(
+      "A recovery from the one-time address was sent. Check it below before trying again.",
+    );
+  }
 
   const key = await loadOneTimeKey(ctx.vault, t.id);
   if (!key) throw new Error("The one-time key for this transfer is missing from the vault.");
@@ -1844,7 +1936,8 @@ async function payOutHold(
     account,
     amount,
     attempts,
-    minOut: holdFloorApplies(t.facts.payoutAt)
+    // The wait for a better rate counts from the release's first try, not from a refund.
+    minOut: holdFloorApplies(t.facts.holdSince ?? t.facts.payoutAt)
       ? holdOutFloor(amount)
       : holdOutFloor(amount, HOLD_LATE_FLOOR_BPS),
     quote: holdPayoutQuote({
@@ -1855,13 +1948,14 @@ async function payOutHold(
       zcashRecipient,
     }),
     // Record the payout before submitting, so a reload finds it instead of paying twice.
-    onQuoted: async (depositAddress, deadline) => {
+    onQuoted: async (depositAddress, deadline, quotedOut) => {
       pending = {
         ...t,
         facts: {
           ...t.facts,
           payoutDepositAddress: depositAddress,
           payoutQuotedAt: Date.now(),
+          payoutQuotedOut: quotedOut.toString(),
           ...(deadline ? { payoutQuoteDeadline: deadline } : {}),
         },
         updatedAt: Date.now(),
@@ -1905,9 +1999,11 @@ async function trackPayout(
     case "success": {
       const parts = t.facts.payoutParts ?? [];
       const before = (t.facts.payoutsDone ?? []).reduce((a, p) => a + BigInt(p.amountOut), 0n);
-      // What this payout delivered: 1Click's settled amount when it reports one, else the quote.
-      // A payout found after a reload has no quote of its own on the transfer.
-      const partOut = settledOut ?? BigInt(t.facts.amountOut ?? "0") - before;
+      // What this payout delivered: 1Click's settled amount when it reports one, else its quote.
+      const quoted = t.facts.payoutQuotedOut;
+      const partOut =
+        settledOut ??
+        (quoted !== undefined ? BigInt(quoted) : BigInt(t.facts.amountOut ?? "0") - before);
       const amountOut = (before + partOut).toString();
       if (parts.length > 1) {
         // A part of a split release landed. Record it, then wait for the next part's time.
@@ -1931,7 +2027,10 @@ async function trackPayout(
               "payoutIntentHash",
               "payoutQuotedAt",
               "payoutQuoteDeadline",
+              "payoutQuotedOut",
               "payoutAttempts",
+              // The next part is a release of its own; its wait for a rate starts afresh.
+              "holdSince",
             ],
             note: `Part ${String((t.facts.payoutsDone?.length ?? 0) + 1)} paid; ${String(rest.length)} to go.`,
           }),
@@ -1961,7 +2060,10 @@ async function trackPayout(
       // Refunds go back to the private account, so the payout can be tried again shortly.
       return save(
         applyEvent(t, "payout_refunded", Date.now(), {
-          facts: { payoutAt: Date.now() + 2 * MINUTE },
+          facts: {
+            payoutAt: Date.now() + 2 * MINUTE,
+            holdSince: t.facts.holdSince ?? t.facts.payoutAt ?? Date.now(),
+          },
           note: `1Click reported ${status} for the payout; the ZEC stays in the private account.`,
         }),
       );
@@ -1983,18 +2085,33 @@ export function ragequitOut(ctx: OutContext, t: OutTransfer): Promise<OutTransfe
 }
 
 async function ragequitOutLocked(ctx: OutContext, given: OutTransfer): Promise<OutTransfer> {
-  const deposited = given.facts.noteCommitment;
+  // The background runner may have moved the transfer on since the page read it.
+  const fresh = ((await loadTransfer(ctx.vault, given.id)) as OutTransfer | undefined) ?? given;
+  const deposited = fresh.facts.noteCommitment;
   if (!deposited) throw new Error("This transfer has no note.");
-  if (given.facts.splitOf)
+  if (fresh.facts.splitOf)
     throw new Error("Take the rest back from the split transfer, not a part.");
   // A transfer that failed where it could be taken back (a split part-way, a quote that
   // couldn't be had) goes back to that step first; one waiting for a quote goes back to the
   // gate, since nothing was withdrawn.
-  let t = toStopStep(given);
+  let t = toStopStep(fresh);
   // Only from a step that may ragequit: checked before anything is sent.
   nextStep("out", t.step, "ragequit_sent");
   // Ragequit proves the deposit secret; make sure discovery hasn't left the note without it.
   await ctx.pool.discoverNotes();
+  // An earlier take-back whose answer was lost: record it if it landed, wait if it may still.
+  const earlier = t.facts.ragequitStartedAt;
+  if (earlier !== undefined) {
+    const c = t.facts.ragequitNote ?? deposited;
+    if ((await findNote(ctx.pool, c))?.status === "EXITED") {
+      const done = takenBack(t);
+      await saveTransfer(ctx.vault, done);
+      return done;
+    }
+    if (Date.now() - earlier < RAGEQUIT_GRACE_MS) {
+      throw new Error("A take-back is already on its way. Check it again shortly.");
+    }
+  }
   let commitment = deposited;
   if (t.step === "splitting") {
     // A part waiting for its quote is taken back first; one leaving the pool is waited for.
@@ -2007,23 +2124,180 @@ async function ragequitOutLocked(ctx: OutContext, given: OutTransfer): Promise<O
   // A ragequit that went through before the page heard back (a reload, a closed tab) shows as
   // an exited note: record it instead of sending one that would revert.
   if ((await findNote(ctx.pool, commitment))?.status === "EXITED") {
-    const done = applyEvent(
-      applyEvent(t, "ragequit_sent", Date.now()),
-      "ragequit_confirmed",
-      Date.now(),
-    );
+    const done = takenBack(t);
     await saveTransfer(ctx.vault, done);
     return done;
   }
   const record = await loadDepositRecord(ctx.vault, t.id);
   if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
-  const receipt = await ctx.pool.rageQuit({ commitment: commitment as Hex });
+  // Marked before the wallet sends it, so a reload finds the take-back instead of quoting,
+  // withdrawing or sending a second one.
+  const marked: OutTransfer = {
+    ...t,
+    facts: { ...t.facts, ragequitStartedAt: Date.now(), ragequitNote: commitment },
+    updatedAt: Date.now(),
+  };
+  await saveTransfer(ctx.vault, marked);
+  const unmark = () => saveTransfer(ctx.vault, withoutRagequitMark(marked));
+  let receipt;
+  try {
+    receipt = await ctx.pool.rageQuit({ commitment: commitment as Hex });
+  } catch (e) {
+    // Declined in the wallet: nothing was sent. Any other error may come after the send, so
+    // the mark stays and the runner settles it from the note.
+    if (declined(e)) await unmark();
+    throw e;
+  }
   if (!receipt.status) {
     // Nothing left the pool; the note can still be ragequit, so stay where we are.
+    await unmark();
     throw new Error(`The ragequit reverted (${receipt.txHash}). The note is untouched; try again.`);
   }
-  let next = applyEvent(t, "ragequit_sent", Date.now(), { facts: { ragequitTx: receipt.txHash } });
-  next = applyEvent(next, "ragequit_confirmed", Date.now());
+  const next = takenBack(withoutRagequitMark(marked), receipt.txHash);
+  await saveTransfer(ctx.vault, next);
+  return next;
+}
+
+/** Steps a take-back is sent from, where the runner settles one whose answer was lost. */
+const RAGEQUIT_FROM: readonly OutTransfer["step"][] = [
+  "awaiting_asp",
+  "gated",
+  "splitting",
+  "rejected",
+];
+
+/** How long a take-back handed to the wallet may take to show as exited before it is let go. */
+const RAGEQUIT_GRACE_MS = 30 * MINUTE;
+
+function withoutRagequitMark(t: OutTransfer): OutTransfer {
+  const facts = { ...t.facts };
+  delete facts.ragequitStartedAt;
+  delete facts.ragequitNote;
+  return { ...t, facts, updatedAt: Date.now() };
+}
+
+/** Records the deposit as taken back to the wallet it came from. */
+function takenBack(t: OutTransfer, txHash?: string): OutTransfer {
+  const sent = applyEvent(t, "ragequit_sent", Date.now(), {
+    ...(txHash ? { facts: { ragequitTx: txHash } } : {}),
+    unset: ["ragequitStartedAt", "ragequitNote"],
+  });
+  return applyEvent(sent, "ragequit_confirmed", Date.now(), {
+    ...(txHash ? {} : { note: "The deposit was taken back to the wallet it came from." }),
+  });
+}
+
+/**
+ * Settles a take-back whose result is unknown (a reload, an unclear wallet error): an exited
+ * note means it landed; a note still in the pool after the grace means it never will, and the
+ * transfer goes on waiting where it was.
+ */
+async function settleOutRagequit(
+  ctx: OutContext,
+  t: OutTransfer,
+  save: (
+    n: OutTransfer,
+    extra?: Omit<Advance<OutTransfer>, "transfer">,
+  ) => Promise<Advance<OutTransfer>>,
+): Promise<Advance<OutTransfer>> {
+  const c = t.facts.ragequitNote ?? t.facts.noteCommitment;
+  if (!c) return save(withoutRagequitMark(t));
+  await refreshPool(ctx);
+  const note = await findNote(ctx.pool, c);
+  if (note?.status === "EXITED") return save(takenBack(t));
+  if (Date.now() - (t.facts.ragequitStartedAt ?? 0) > RAGEQUIT_GRACE_MS) {
+    return save(
+      {
+        ...withoutRagequitMark(t),
+        history: [
+          ...t.history,
+          {
+            step: t.step,
+            at: Date.now(),
+            event: "ragequit_lost",
+            note: "The take-back never landed; the deposit is still in the pool.",
+          },
+        ],
+      },
+      { waitMs: SECOND },
+    );
+  }
+  return { transfer: t, waitMs: 30 * SECOND, detail: "Waiting for the take-back to land" };
+}
+
+/**
+ * A finished split leaves a little BNB in the pool, too little for a part. This takes it back
+ * to the wallet that deposited it (a ragequit: public, like any take-back). The transfer keeps
+ * its step; only the transaction is recorded.
+ */
+export function takeBackSplitRest(ctx: OutContext, t: OutTransfer): Promise<OutTransfer> {
+  return pooled(ctx, () => takeBackSplitRestLocked(ctx, t));
+}
+
+async function takeBackSplitRestLocked(ctx: OutContext, given: OutTransfer): Promise<OutTransfer> {
+  const t = ((await loadTransfer(ctx.vault, given.id)) as OutTransfer | undefined) ?? given;
+  if (
+    t.direction !== "out" ||
+    !t.facts.splitRest ||
+    (t.step !== "split" && t.step !== "withdrawn")
+  ) {
+    throw new Error("Nothing of this split is left in the pool.");
+  }
+  if (t.facts.splitRestTx) return t;
+  await ctx.pool.discoverNotes();
+  const done = (txHash?: string): OutTransfer => {
+    const facts = { ...t.facts, ...(txHash ? { splitRestTx: txHash } : {}) };
+    delete facts.splitRestStartedAt;
+    delete facts.ragequitNote;
+    return {
+      ...t,
+      facts,
+      history: [
+        ...t.history,
+        { step: t.step, at: Date.now(), event: "split_rest", note: "The rest was taken back." },
+      ],
+      updatedAt: Date.now(),
+    };
+  };
+  const earlier = t.facts.splitRestStartedAt;
+  if (earlier !== undefined && t.facts.ragequitNote) {
+    if ((await findNote(ctx.pool, t.facts.ragequitNote))?.status === "EXITED") {
+      const next = done();
+      await saveTransfer(ctx.vault, next);
+      return next;
+    }
+    if (Date.now() - earlier < RAGEQUIT_GRACE_MS) {
+      throw new Error("The take-back is already on its way. Check it again shortly.");
+    }
+  }
+  const rest = currentSplitNote(await poolNotes(ctx.pool), t);
+  if (!rest) throw new Error("Nothing of this split is left in the pool.");
+  const record = await loadDepositRecord(ctx.vault, t.id);
+  if (record) await restoreDepositSecret(ctx.pool, record.pendingNote);
+  const marked: OutTransfer = {
+    ...t,
+    facts: { ...t.facts, splitRestStartedAt: Date.now(), ragequitNote: rest.commitment },
+    updatedAt: Date.now(),
+  };
+  await saveTransfer(ctx.vault, marked);
+  const unmark = () => {
+    const facts = { ...marked.facts };
+    delete facts.splitRestStartedAt;
+    delete facts.ragequitNote;
+    return saveTransfer(ctx.vault, { ...marked, facts, updatedAt: Date.now() });
+  };
+  let receipt;
+  try {
+    receipt = await ctx.pool.rageQuit({ commitment: rest.commitment as Hex });
+  } catch (e) {
+    if (declined(e)) await unmark();
+    throw e;
+  }
+  if (!receipt.status) {
+    await unmark();
+    throw new Error(`The take-back reverted (${receipt.txHash}). Nothing moved; try again.`);
+  }
+  const next = done(receipt.txHash);
   await saveTransfer(ctx.vault, next);
   return next;
 }
@@ -2059,6 +2333,12 @@ async function withdrawOutToLocked(
   if (!deposited) throw new Error("This transfer has no note.");
   if (fresh.facts.splitOf)
     throw new Error("Withdraw the rest from the split transfer, not a part.");
+  if (
+    fresh.facts.ragequitStartedAt !== undefined &&
+    Date.now() - fresh.facts.ragequitStartedAt < RAGEQUIT_GRACE_MS
+  ) {
+    throw new Error("A take-back is on its way. Check it again shortly.");
+  }
   // A failure where it could stop is resumed first; a wait for a quote goes back to the gate.
   let t = toStopStep(fresh);
   const splitting = t.step === "splitting";
@@ -2123,6 +2403,9 @@ async function withdrawOutToLocked(
     facts: {
       exitStartedAt: Date.now(),
       exitRecipient: recipient,
+      // The user chose their wallet over the swap: if this withdrawal doesn't go out, the
+      // transfer waits for them instead of swapping to ZEC.
+      quoteStopped: true,
       ...(splitting ? { splitNote: commitment } : {}),
       relayerFee: prepared.fee.toString(),
       ...("relayParams" in prepared
@@ -2158,11 +2441,62 @@ async function withdrawOutToLocked(
   return done;
 }
 
-/** A withdrawal that certainly spent nothing: back to waiting, without the in-flight mark. */
-function outExitFailed(t: OutTransfer, error: string): OutTransfer {
+/**
+ * A withdrawal to a wallet that didn't go out: back to waiting, stopped, so nothing is swapped
+ * against the user's choice. One that certainly spent nothing drops its in-flight mark; one
+ * given up on after the grace keeps it (`exitStartedAt`), so a late landing is still found.
+ */
+function outExitFailed(t: OutTransfer, error: string, mayLand = false): OutTransfer {
   return applyEvent(t, "exit_failed", Date.now(), {
     error,
-    unset: ["exitStartedAt", "exitToken", "exitMinOut"],
+    facts: { quoteStopped: true },
+    unset: mayLand ? ["exitToken", "exitMinOut"] : ["exitStartedAt", "exitToken", "exitMinOut"],
+  });
+}
+
+/**
+ * How long a withdrawal to a wallet may take to show before the transfer goes back to waiting.
+ * Longer than the swap's: nothing waits on it, and one found later is still recorded.
+ */
+export const EXIT_GRACE_MS = 30 * MINUTE;
+
+/** A withdrawal to a wallet was given up on and might still land. */
+function exitMayHaveLanded(t: OutTransfer): boolean {
+  return (
+    t.facts.exitStartedAt !== undefined &&
+    Boolean(t.facts.exitRecipient) &&
+    !t.facts.splitPlan &&
+    !t.facts.forwardTx
+  );
+}
+
+/**
+ * Whether a spent note was spent by a withdrawal to the user's wallet given up on earlier:
+ * one was, and the one-time address doesn't hold what a withdrawal there would have paid.
+ */
+async function exitLandedLate(t: OutTransfer): Promise<boolean> {
+  if (!exitMayHaveLanded(t)) return false;
+  const addr = t.facts.oneTimeBscAddress as Address | undefined;
+  const expected = BigInt(t.facts.amountIn ?? "0");
+  if (addr && expected > 0n) {
+    const there =
+      t.facts.payToken === "USDT"
+        ? await usdtBalance(addr)
+        : await publicClient.getBalance({ address: addr });
+    if (there >= expected) return false;
+  }
+  return true;
+}
+
+/** Records a withdrawal to the user's wallet that landed after it was given up on. */
+function lateExit(t: OutTransfer): OutTransfer {
+  const now = Date.now();
+  const sent = applyEvent(t, "exit_sent", now, {
+    unset: ["lowQuoteOut", "lowQuoteIn"],
+  });
+  return applyEvent(sent, "exit_confirmed", now, {
+    facts: { exitedAt: now },
+    note: "The withdrawal to your wallet landed after all.",
   });
 }
 
@@ -2184,8 +2518,14 @@ async function settleOutExit(
     return [applyEvent(t, "exit_confirmed", Date.now(), { facts: { exitedAt: Date.now() } })];
   }
   const started = t.facts.exitStartedAt ?? t.updatedAt;
-  if (Date.now() - started > WITHDRAW_GRACE_MS) {
-    return [outExitFailed(t, "The relayer never sent the withdrawal; the deposit is unspent.")];
+  if (Date.now() - started > EXIT_GRACE_MS) {
+    return [
+      outExitFailed(
+        t,
+        "The withdrawal didn't land in 30 minutes, so the deposit waits in the pool. Withdraw it, take it back, or quote again.",
+        true,
+      ),
+    ];
   }
   return [t, { waitMs: 30 * SECOND, detail: "Waiting for the relayed withdrawal" }];
 }

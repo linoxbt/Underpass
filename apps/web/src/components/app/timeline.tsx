@@ -1,7 +1,15 @@
 "use client";
 
-import { ANONYMITY_GATE_DEFAULTS, attention, STEP_LABELS, type Transfer } from "@underpass/core";
+import {
+  ANONYMITY_GATE_DEFAULTS,
+  attention,
+  RELEASE_DELAY,
+  SPLIT_GAP,
+  STEP_LABELS,
+  type Transfer,
+} from "@underpass/core";
 import { useEffect, useState } from "react";
+import { between } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { groupAttention, partsOf } from "@/lib/split-view";
 
@@ -14,14 +22,14 @@ const EXPLAIN: Record<string, string> = {
   awaiting_asp: "Often hours; can take up to 7 days.",
   gated: `Pays out after ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits and ${String(
     ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
-  )} h, then a random 1–12 h, so it hides in a crowd.`,
+  )} h, then a random ${between(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)}, so it hides in a crowd.`,
   funding: "Send the ZEC below.",
   paying_group: "One payment at a time, each from NEAR's private shard.",
   pocket: "Nothing leaves until you spend it.",
   requested: "Share the link. It moves on once the payer's ZEC lands here as BNB.",
   swapping: "Usually a few minutes.",
   quoting: "A moment.",
-  splitting: "Each part leaves at its own random time, 30 min to 4 h apart.",
+  splitting: `Each part leaves at its own random time, ${between(SPLIT_GAP.minMs / 1000, SPLIT_GAP.maxMs / 1000, " to ")} apart.`,
   withdrawing: "The relayer pays the gas; usually under a minute.",
   exiting: "The relayer pays the gas; usually under a minute.",
 };

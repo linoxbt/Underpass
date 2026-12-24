@@ -283,6 +283,7 @@ vi.mock("../oneclick", () => {
           verifying_contract: CONFIDENTIAL_VERIFIER,
           signer_id: signerId,
           deadline: new Date(Date.now() + HOUR).toISOString(),
+          nonce: "Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=", // 32 bytes, as 1Click sends
           intents: [
             {
               intent: "transfer",
@@ -397,7 +398,9 @@ const {
   resumeDraftDeposit,
   reviveDiscardedDeposits,
   startBridgeOut,
+  takeBackSplitRest,
   withdrawOutTo,
+  EXIT_GRACE_MS,
 } = await import("./out");
 const { loadOneTimeKey, loadTransfer, loadTransfers, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
@@ -925,6 +928,37 @@ describe("bridge out, end to end", () => {
     expect(r.transfer.facts.zcashTx).toBe("zec-tx-2");
   });
 
+  it("keeps a held payout's first due time through a refund, and what each quote promised", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved(true);
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    await tick(t.id);
+    await tick(t.id);
+    let r = await tick(t.id);
+    r = await tick(t.id);
+    world.receipts.set(r.transfer.facts.forwardTx as Hex, "success");
+    world.oneClick.set(r.transfer.facts.oneClickDepositAddress!.toLowerCase(), {
+      status: "SUCCESS",
+      amountOut: 650_000n,
+    });
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("holding");
+    const due = r.transfer.facts.payoutAt!;
+    vi.setSystemTime(due + 1000);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("paying_out");
+    expect(r.transfer.facts.payoutQuotedOut).toBe("600000");
+    world.oneClick.set(r.transfer.facts.payoutDepositAddress!.toLowerCase(), {
+      status: "REFUNDED",
+    });
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("holding");
+    // The retry is due again in minutes, but the wait for a rate still counts from the first.
+    expect(r.transfer.facts.payoutAt).toBeGreaterThan(due);
+    expect(r.transfer.facts.holdSince).toBe(due);
+  });
+
   it("ends a split release when one part has to take everything left", async () => {
     const { t, commitment, nowSec } = await depositedAndApproved(true);
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
@@ -1405,13 +1439,17 @@ describe("bridge out, end to end", () => {
     expect(back.facts.ragequitTx).toBe(hex(990_099));
     expect(pool.rageQuit).toHaveBeenCalledTimes(1);
 
-    // A second tap after a reload finds the note exited and sends nothing.
+    // A second tap, with the answer lost (the vault still says waiting), finds the note
+    // exited and sends nothing.
     world.notes.get(t.facts.noteCommitment!.toLowerCase())!.status = "EXITED";
-    const again = await ragequitOut(ctx(), { ...(back as OutTransfer), step: "awaiting_asp" });
+    const lost: OutTransfer = { ...(back as OutTransfer), step: "awaiting_asp" };
+    await saveTransfer(vault, lost);
+    const again = await ragequitOut(ctx(), lost);
     expect(again.step).toBe("exited");
     expect(pool.rageQuit).toHaveBeenCalledTimes(1);
 
     const late = { ...(back as OutTransfer), step: "swapping" as const };
+    await saveTransfer(vault, late);
     await expect(ragequitOut(ctx(), late)).rejects.toThrow(/no transition/);
     expect(pool.rageQuit).toHaveBeenCalledTimes(1);
   });
@@ -2169,5 +2207,276 @@ describe("a split that stops", () => {
     const r = await tick(t.id);
     expect(r.transfer.step).toBe("withdrawn");
     expect(await loadTransfer(vault, `${t.id}-part2`)).toBeUndefined();
+  });
+});
+
+describe("a stop the user chose holds when its withdrawal doesn't go out", () => {
+  const elsewhere = "0x00000000000000000000000000000000000FE11a" as Address;
+
+  async function gatedAndOpen() {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    const note = world.notes.get(commitment.toLowerCase())!;
+    note.status = "ACTIVE";
+    const gated = (await tick(t.id)).transfer as OutTransfer;
+    expect(gated.step).toBe("gated");
+    addLaterDeposits(5, nowSec - 20 * 3600);
+    return { t: gated, note };
+  }
+
+  it("waits stopped, swapping nothing, when the withdrawal never reached the relayer", async () => {
+    const { t } = await gatedAndOpen();
+    pool.relayWithdraw.mockImplementationOnce(() => Promise.reject(new NotSent("quote expired")));
+    await expect(withdrawOutTo(ctx(), t, elsewhere)).rejects.toThrow(/quote expired/);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.transfer.facts.quoteStopped).toBe(true);
+    expect(r.detail).toMatch(/Stopped before the swap/);
+    r = await tick(t.id);
+    expect(world.quotes).toHaveLength(0);
+    expect(world.relayed).toHaveLength(0);
+    // Only the user's say-so sends it to Zcash after all.
+    await resumeQuoteOut(vault, r.transfer as OutTransfer);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+  });
+
+  it("waits stopped after giving up on a withdrawal, and records it when it lands late", async () => {
+    const { t, note } = await gatedAndOpen();
+    // The relayer took it but nothing has landed yet, and the answer is lost.
+    pool.relayWithdraw.mockImplementationOnce(() => Promise.reject(new Error("socket hang up")));
+    await expect(withdrawOutTo(ctx(), t, elsewhere)).rejects.toThrow(/socket/);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("exiting");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + EXIT_GRACE_MS + 60_000);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.transfer.facts.quoteStopped).toBe(true);
+    // The in-flight mark stays, so a late landing is still found.
+    expect(r.transfer.facts.exitStartedAt).toBeTypeOf("number");
+    r = await tick(t.id);
+    expect(r.detail).toMatch(/Stopped before the swap/);
+    expect(world.quotes).toHaveLength(0);
+    // It lands after all: recorded as withdrawn to the wallet, not failed.
+    note.status = "SPENT";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("withdrawn");
+    expect(r.transfer.error).toBeUndefined();
+    expect(r.transfer.history.at(-1)?.note).toMatch(/landed after all/);
+  });
+
+  it("finds a late withdrawal to a wallet while quoting, instead of failing", async () => {
+    const { t, note } = await gatedAndOpen();
+    pool.relayWithdraw.mockImplementationOnce(() => Promise.reject(new Error("socket hang up")));
+    await expect(withdrawOutTo(ctx(), t, elsewhere)).rejects.toThrow(/socket/);
+    await tick(t.id);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + EXIT_GRACE_MS + 60_000);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    // The user asks for the swap again; then the withdrawal lands.
+    await resumeQuoteOut(vault, r.transfer as OutTransfer);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    note.status = "SPENT";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("withdrawn");
+    expect(world.relayed).toHaveLength(0);
+  });
+
+  it("holds a take-back whose answer was lost until the note shows exited", async () => {
+    const { t, commitment } = await depositedAndApproved();
+    pool.rageQuit.mockImplementationOnce(() => Promise.reject(new Error("timeout")));
+    await expect(ragequitOut(ctx(), t)).rejects.toThrow(/timeout/);
+    const saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(saved.facts.ragequitStartedAt).toBeTypeOf("number");
+    // A second tap sends nothing while the first may still land.
+    await expect(ragequitOut(ctx(), saved)).rejects.toThrow(/already on its way/);
+    expect(pool.rageQuit).toHaveBeenCalledTimes(1);
+    // The ASP approves meanwhile: the runner does not move on past the take-back.
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(r.detail).toMatch(/take-back/);
+    world.notes.get(commitment.toLowerCase())!.status = "EXITED";
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("exited");
+    expect(r.transfer.facts.ragequitStartedAt).toBeUndefined();
+  });
+
+  it("lets a take-back go that never landed, and one the wallet declined at once", async () => {
+    const { t } = await depositedAndApproved();
+    pool.rageQuit.mockImplementationOnce(() =>
+      Promise.reject(Object.assign(new Error("User rejected the request."), { code: 4001 })),
+    );
+    await expect(ragequitOut(ctx(), t)).rejects.toThrow(/rejected/);
+    let saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(saved.facts.ragequitStartedAt).toBeUndefined();
+
+    pool.rageQuit.mockImplementationOnce(() => Promise.reject(new Error("timeout")));
+    await expect(ragequitOut(ctx(), saved)).rejects.toThrow(/timeout/);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("awaiting_asp");
+    expect(r.transfer.facts.ragequitStartedAt).toBeUndefined();
+    expect(r.transfer.history.at(-1)?.note).toMatch(/never landed/);
+    saved = (await loadTransfer(vault, t.id)) as OutTransfer;
+    const back = await ragequitOut(ctx(), saved);
+    expect(back.step).toBe("exited");
+  });
+
+  it("records a note taken back elsewhere while it waited for the ASP", async () => {
+    const { t, commitment } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "EXITED";
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("exited");
+  });
+
+  it("acts on the vault's copy when a low quote is accepted", async () => {
+    const { t } = await depositedAndApproved();
+    // The page shows an old copy; the runner has since moved the transfer on.
+    const stale = { ...t, step: "quoting" as const, facts: { ...t.facts, lowQuoteOut: "1" } };
+    await expect(acceptLowQuote(vault, stale)).rejects.toThrow(/no quote waiting/i);
+  });
+});
+
+describe("a split's leftovers and parts", () => {
+  async function splitting() {
+    const send = vi.fn(() => {
+      const h = hex(4000 + seq);
+      world.receipts.set(h, "success");
+      return Promise.resolve(h);
+    });
+    const t = await startBridgeOut(
+      ctx(),
+      {
+        amountWei: NOTE,
+        zcashRecipient: "",
+        estimate: EST,
+        split: { parts: 2, recipients: [ua.full] },
+      },
+      send,
+    );
+    const commitment = t.facts.noteCommitment as Hex;
+    world.notes.get(commitment.toLowerCase())!.label = "7";
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    const nowSec = Math.floor(Date.now() / 1000);
+    world.deposits.push({
+      commitment,
+      asset: NATIVE,
+      timestamp: nowSec - 40 * 3600,
+      txHash: t.facts.depositTx as Hex,
+    });
+    addLaterDeposits(5, nowSec - 30 * 3600);
+    await saveTransfer(vault, {
+      ...(await loadTransfer(vault, t.id))!,
+      facts: { ...t.facts, releaseDelaySeconds: 60 },
+    } as OutTransfer);
+    await tick(t.id);
+    await tick(t.id);
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("splitting");
+    return { t: r.transfer as OutTransfer, commitment };
+  }
+
+  it("keeps the dust a split leaves and takes it back on request", async () => {
+    const { t } = await splitting();
+    await tick(`${t.id}-part1`);
+    for (const n of world.notes.values()) if (n.label === "7") n.status = "SPENT";
+    const dust = hex(888_888);
+    world.notes.set(dust.toLowerCase(), {
+      commitment: dust,
+      value: numberToHex(5_000_000_000n),
+      status: "ACTIVE",
+      label: "7",
+    });
+    const parent = (await loadTransfer(vault, t.id)) as OutTransfer;
+    const plan = (parent.facts.splitPlan ?? []).map((p) => ({ ...p, at: Date.now() - 1 }));
+    await saveTransfer(vault, { ...parent, facts: { ...parent.facts, splitPlan: plan } });
+    let r = await tick(t.id);
+    for (let i = 0; i < 3 && r.transfer.step === "splitting"; i++) r = await tick(t.id);
+    expect(r.transfer.step).toBe("split");
+    expect(r.transfer.facts.splitRest).toBe("5000000000");
+    const done = await takeBackSplitRest(ctx(), r.transfer as OutTransfer);
+    expect(pool.rageQuit).toHaveBeenCalledWith({ commitment: dust });
+    expect(done.step).toBe("split");
+    expect(done.facts.splitRestTx).toBe(hex(990_099));
+    // Once is enough.
+    await takeBackSplitRest(ctx(), done);
+    expect(pool.rageQuit).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a split whose withdrawal to a wallet didn't go out, and goes on when asked", async () => {
+    const { t } = await splitting();
+    pool.relayWithdraw.mockImplementationOnce(() => Promise.reject(new NotSent("quote expired")));
+    await expect(withdrawOutTo(ctx(), t, OWNER, { force: true })).rejects.toThrow(/expired/);
+    let parent = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(parent.step).toBe("gated");
+    expect(parent.facts.quoteStopped).toBe(true);
+    // Back to the split, which starts no new part while stopped.
+    await tick(t.id);
+    parent = (await loadTransfer(vault, t.id)) as OutTransfer;
+    expect(parent.step).toBe("splitting");
+    const plan = (parent.facts.splitPlan ?? []).map((p) => ({ ...p, at: Date.now() - 1 }));
+    await saveTransfer(vault, { ...parent, facts: { ...parent.facts, splitPlan: plan } });
+    let r = await tick(t.id);
+    expect(r.detail).toMatch(/Stopped/);
+    expect(r.transfer.facts.splitChildren ?? []).toHaveLength(0);
+    await resumeQuoteOut(vault, r.transfer as OutTransfer);
+    r = await tick(t.id);
+    expect(r.transfer.facts.splitChildren?.length).toBe(1);
+  });
+
+  it("refuses to set a part aside while another tab runs it", async () => {
+    const { t } = await splitting();
+    const part = `${t.id}-part1`;
+    // Another tab holds the part's lock.
+    const held = new Set([`underpass:transfer:${part}`]);
+    const locks = {
+      request: (
+        name: string,
+        a: unknown,
+        b?: (l: unknown) => Promise<unknown>,
+      ): Promise<unknown> => {
+        const fn = (b ?? a) as (l: unknown) => Promise<unknown>;
+        const opts = (b ? a : {}) as { ifAvailable?: boolean };
+        if (held.has(name) && opts.ifAvailable) return fn(null);
+        return fn({ name });
+      },
+    };
+    vi.stubGlobal("navigator", { locks });
+    try {
+      await expect(ragequitOut(ctx(), t)).rejects.toThrow(/busy in another tab/);
+      expect(await loadTransfer(vault, part)).toBeDefined();
+      expect(pool.rageQuit).not.toHaveBeenCalled();
+      held.clear();
+      const back = await ragequitOut(ctx(), t);
+      expect(back.step).toBe("exited");
+      expect(await loadTransfer(vault, part)).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("a recovery in flight", () => {
+  it("refuses to forward the one-time address's BNB while a recovery of it is out", async () => {
+    const { t } = await depositedAndApproved();
+    const swapping = {
+      ...t,
+      step: "swapping" as const,
+      facts: {
+        ...t.facts,
+        oneTimeBscAddress: "0x00000000000000000000000000000000000000b1",
+        oneClickDepositAddress: "0x00000000000000000000000000000000000000d1",
+        sweepTx: hex(4242),
+      },
+    };
+    await saveTransfer(vault, swapping as OutTransfer);
+    const r = await tick(t.id);
+    expect(r.transfer.step).toBe("failed");
+    expect(r.transfer.error).toMatch(/recovery/);
+    expect(world.forwarded.size).toBe(0);
   });
 });

@@ -67,7 +67,7 @@ vi.mock("../oneclick", async (orig) => {
           verifying_contract: "intents.far",
           signer_id: account,
           deadline: new Date(Date.now() + world.intentLifeMs).toISOString(),
-          nonce: "n",
+          nonce: "Vij2xgDhEPMXQM52vu4q8xj0MkyeVys1JCQXExqr5PI=", // 32 bytes, as 1Click sends
           intents: [
             {
               intent: "transfer",
@@ -247,6 +247,90 @@ describe("bridge in with the hold", () => {
     expect(r.transfer.step).toBe("failed");
     expect(r.transfer.error).toMatch(/stays valid after its quote expires/);
     expect(world.submitted).toBe(0);
+  });
+
+  it("refunds the parked ZEC into the hold account, naming no Zcash address of the payer's", async () => {
+    const t0 = await startBridgeIn(
+      { vault },
+      { depositWei: 20_000_000_000_000_000n, zcash: wallet, hold: true },
+    );
+    const account = t0.facts.holdAccount!;
+    const park = world.quotes.at(-1)!;
+    expect(park).toMatchObject({
+      dry: false,
+      refundTo: account,
+      refundType: "CONFIDENTIAL_INTENTS",
+    });
+    // Only the dry pricing quote, which 1Click doesn't publish, carries the refund address.
+    expect(world.quotes.filter((q) => !q.dry && JSON.stringify(q).includes(ua.full))).toEqual([]);
+    expect(t0.facts.refundToAccount).toBe(true);
+
+    // 1Click refunds it into the account: released to BNB as planned.
+    let t: InTransfer = { ...t0, step: "swapping" };
+    await saveTransfer(vault, t);
+    world.status.set("deposit-2", "REFUNDED");
+    let r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("holding");
+    expect(r.transfer.facts.refundedToAccount).toBe(true);
+
+    // A short payment came back short: the floor shrinks with it, so the release goes.
+    world.held = BigInt(t0.facts.amountIn!) / 2n;
+    world.bnbOut = 10_750_000_000_000_000n;
+    t = { ...r.transfer, facts: { ...r.transfer.facts, payoutAt: Date.now() - 1 } };
+    r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("paying_out");
+    expect(world.submitted).toBe(1);
+  });
+
+  it("counts the wait for a better rate from the first try, through refunded releases", async () => {
+    const t0 = await startBridgeIn(
+      { vault },
+      { depositWei: 20_000_000_000_000_000n, zcash: wallet, hold: true },
+    );
+    world.held = 1_428_000n;
+    const first = Date.now() - 25 * 3_600_000;
+    let t: InTransfer = { ...t0, step: "holding", facts: { ...t0.facts, payoutAt: first } };
+    await saveTransfer(vault, t);
+    let r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("paying_out");
+    // The quote's own amount is kept, so a reload shows what this release promised.
+    expect(r.transfer.facts.payoutQuotedOut).toBe(world.bnbOut.toString());
+    world.status.set(r.transfer.facts.payoutDepositAddress!, "REFUNDED");
+    r = await advanceBridgeIn({ vault }, r.transfer);
+    expect(r.transfer.step).toBe("holding");
+    expect(r.transfer.facts.holdSince).toBe(first);
+    // The rate fell 10%: past a day since the first try, the wider limit applies at once.
+    world.bnbOut = 19_000_000_000_000_000n;
+    t = { ...r.transfer, facts: { ...r.transfer.facts, payoutAt: Date.now() - 1 } };
+    r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("paying_out");
+    expect(world.submitted).toBe(2);
+  });
+
+  it("shows what a release found after a reload promised", async () => {
+    const t0 = await startBridgeIn(
+      { vault },
+      { depositWei: 20_000_000_000_000_000n, zcash: wallet, hold: true },
+    );
+    world.held = 0n;
+    world.status.set("deposit-9", "PROCESSING");
+    const t: InTransfer = {
+      ...t0,
+      step: "holding",
+      facts: {
+        ...t0.facts,
+        payoutAt: Date.now() - 1,
+        payoutDepositAddress: "deposit-9",
+        payoutQuotedAt: Date.now(),
+        payoutQuotedOut: "20100000000000000",
+      },
+    };
+    await saveTransfer(vault, t);
+    const r = await advanceBridgeIn({ vault }, t);
+    expect(r.transfer.step).toBe("paying_out");
+    expect(r.transfer.facts.amountOut).toBe("20100000000000000");
+    // The agreement stays as it was, so a refund of this release can't lower the next floor.
+    expect(r.transfer.facts.agreedOut).toBe(t0.facts.amountOut);
   });
 
   it("deposits a held arrival on a round grid", () => {

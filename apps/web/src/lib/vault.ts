@@ -143,7 +143,8 @@ type Sealed = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
  */
 export type VaultBackup = {
   format: typeof BACKUP_FORMAT;
-  version: 1 | 2;
+  /** 3: record names are sealed as well as their contents. */
+  version: 1 | 2 | 3;
   owner?: Address;
   ownerTag?: Hex;
   /** Random per backup, so the tag can't be checked against a list of known wallets. */
@@ -328,6 +329,42 @@ export class Vault {
     }
   }
 
+  /** A record name for a backup file: encrypted, padded to hide its kind, as hex. */
+  private async sealName(name: string): Promise<Hex> {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const raw = enc.encode(name);
+    const padded = new Uint8Array(Math.ceil((raw.length + 1) / NAME_PAD) * NAME_PAD);
+    padded.set(raw);
+    const data = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: enc.encode(this.nameAad()) },
+      this.key,
+      padded,
+    );
+    return bytesToHex(concat([iv, new Uint8Array(data)]));
+  }
+
+  /** The name {@link sealName} hid, or undefined if this wallet's key doesn't open it. */
+  private async openName(sealed: Hex): Promise<string | undefined> {
+    const bytes = hexToBytes(sealed);
+    if (bytes.length <= 12 + 16) return undefined;
+    try {
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: enc.encode(this.nameAad()) },
+        this.key,
+        bytes.slice(12),
+      );
+      const raw = new Uint8Array(plain);
+      const end = raw.indexOf(0);
+      return dec.decode(end === -1 ? raw : raw.slice(0, end));
+    } catch {
+      return undefined;
+    }
+  }
+
+  private nameAad(): string {
+    return `underpass/backup-name:${this.owner.toLowerCase()}`;
+  }
+
   private getSealed(name: string): Promise<Sealed | undefined> {
     return tx<Sealed | undefined>(this.db, "readonly", (s) => s.get(this.id(name)));
   }
@@ -359,7 +396,11 @@ export class Vault {
       .filter((n) => n !== CHECK_NAME);
   }
 
-  /** Every record of this owner, still encrypted, plus the check record a restore verifies. */
+  /**
+   * Every record of this owner, still encrypted, plus the check record a restore verifies.
+   * Record names are sealed too: one names the wallet (`pool/<address>`), and the file must
+   * not.
+   */
   async exportBackup(now = Date.now()): Promise<VaultBackup> {
     const names = [CHECK_NAME, ...(await this.list(""))];
     const records: VaultBackup["records"] = [];
@@ -367,14 +408,14 @@ export class Vault {
       const sealed = await this.getSealed(name);
       if (!sealed) continue;
       records.push({
-        name,
+        name: await this.sealName(name),
         iv: bytesToHex(sealed.iv),
         data: bytesToHex(new Uint8Array(sealed.data)),
       });
     }
     return {
       format: BACKUP_FORMAT,
-      version: 2,
+      version: 3,
       ...(() => {
         const ownerSalt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
         return { ownerSalt, ownerTag: backupOwnerTag(this.owner, ownerSalt) };
@@ -403,16 +444,21 @@ export class Vault {
         iv: new Uint8Array(hexToBytes(r.iv)),
         data: new Uint8Array(hexToBytes(r.data)).buffer,
       };
-      const value = await this.tryOpen(r.name, sealed);
-      if (value === undefined) {
-        throw r.name === CHECK_NAME
-          ? new VaultKeyMismatchError()
-          : new Error(
-              `Backup record ${r.name} doesn't decrypt with this wallet. Nothing restored.`,
-            );
+      // Version 3 seals each name; older backups have them in the clear.
+      let name = r.name;
+      if (backup.version === 3) {
+        const opened = await this.openName(r.name as Hex);
+        if (opened === undefined) throw new VaultKeyMismatchError();
+        name = opened;
       }
-      if (r.name === CHECK_NAME) hasCheck = true;
-      else checked.push({ name: r.name, sealed, value });
+      const value = await this.tryOpen(name, sealed);
+      if (value === undefined) {
+        throw name === CHECK_NAME
+          ? new VaultKeyMismatchError()
+          : new Error(`Backup record ${name} doesn't decrypt with this wallet. Nothing restored.`);
+      }
+      if (name === CHECK_NAME) hasCheck = true;
+      else checked.push({ name, sealed, value });
     }
     if (!hasCheck) throw new Error("This backup has no check record. Nothing restored.");
     // A transfer that moved on another device: take the copy that changed last, so a backup
@@ -423,9 +469,14 @@ export class Vault {
       if (!name.startsWith("transfer/")) continue;
       const here = await this.getSealed(name);
       if (!here) continue;
-      const mine = await this.tryOpen<{ updatedAt?: number }>(name, here);
-      const theirs = value as { updatedAt?: number } | null;
-      if ((theirs?.updatedAt ?? 0) > (mine?.updatedAt ?? 0)) {
+      const mine = await this.tryOpen<{ updatedAt?: number; facts?: unknown }>(name, here);
+      const theirs = value as { updatedAt?: number; facts?: unknown } | null;
+      // A later copy that lacks something signed here (a send, a withdrawal, a recovery) is
+      // not taken: losing that record could send the same money twice, or forget it.
+      if (
+        (theirs?.updatedAt ?? 0) > (mine?.updatedAt ?? 0) &&
+        !signedOnlyHere(mine?.facts, theirs?.facts)
+      ) {
         newer.add(name.slice("transfer/".length));
       }
     }
@@ -464,6 +515,41 @@ export class Vault {
   }
 }
 
+/** Name lengths in a backup are padded to a multiple of this, so a name's kind doesn't show. */
+const NAME_PAD = 64;
+
+/** Facts that record something signed or sent; a copy holding one is never replaced by one without. */
+const SIGNED_FACTS = [
+  "forwardTx",
+  "forwardRawTx",
+  "withdrawTx",
+  "sweepTx",
+  "sweepRawTx",
+  "depositTx",
+  "payoutDepositAddress",
+  "payoutIntentHash",
+  "exitTx",
+  "exitStartedAt",
+  "ragequitTx",
+  "ragequitStartedAt",
+  "splitRestTx",
+  "splitRestStartedAt",
+] as const;
+
+/** Whether `here` records a signed step that `theirs` lacks. */
+export function signedOnlyHere(here: unknown, theirs: unknown): boolean {
+  const a = (here ?? {}) as Record<string, unknown>;
+  const b = (theirs ?? {}) as Record<string, unknown>;
+  if (SIGNED_FACTS.some((k) => a[k] !== undefined && b[k] === undefined)) return true;
+  // A group's payments and its leftover's return: each signed intent counts.
+  type Paid = { depositAddress?: string; intentHash?: string } | undefined;
+  const signed = (p: Paid) => Boolean(p?.intentHash ?? p?.depositAddress);
+  const mineGroup = (a.group ?? []) as Paid[];
+  const theirGroup = (b.group ?? []) as Paid[];
+  if (mineGroup.some((p, i) => signed(p) && !signed(theirGroup[i]))) return true;
+  return signed(a.groupRest as Paid) && !signed(b.groupRest as Paid);
+}
+
 function parseBackup(input: unknown): VaultBackup {
   const fail = (why: string): never => {
     throw new Error(`Not an Underpass vault backup: ${why}.`);
@@ -471,11 +557,13 @@ function parseBackup(input: unknown): VaultBackup {
   if (!input || typeof input !== "object") return fail("not a JSON object");
   const b = input as Partial<VaultBackup>;
   if (b.format !== BACKUP_FORMAT) fail("wrong format");
-  if (b.version !== 1 && b.version !== 2) fail(`unsupported version ${String(b.version)}`);
+  if (b.version !== 1 && b.version !== 2 && b.version !== 3) {
+    fail(`unsupported version ${String(b.version)}`);
+  }
   if (b.version === 1 && (typeof b.owner !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.owner))) {
     fail("bad owner");
   }
-  if (b.version === 2 && !isHex(b.ownerTag, { strict: true })) fail("bad owner tag");
+  if (b.version !== 1 && !isHex(b.ownerTag, { strict: true })) fail("bad owner tag");
   if (b.ownerSalt !== undefined && !isHex(b.ownerSalt, { strict: true })) fail("bad owner salt");
   if (!Array.isArray(b.records)) return fail("no records");
   for (const r of b.records as unknown[]) {
@@ -484,6 +572,7 @@ function parseBackup(input: unknown): VaultBackup {
       !rec ||
       typeof rec.name !== "string" ||
       rec.name.length === 0 ||
+      (b.version === 3 && !isHex(rec.name, { strict: true })) ||
       !isHex(rec.iv, { strict: true }) ||
       hexToBytes(rec.iv).length !== 12 ||
       !isHex(rec.data, { strict: true })

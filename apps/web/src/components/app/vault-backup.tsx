@@ -133,15 +133,16 @@ export function VaultBackup() {
           }}
         />
       </div>
-      <input
-        type="password"
-        aria-label="Backup passphrase (optional)"
-        value={passphrase}
-        onChange={(e) => setPassphrase(e.target.value)}
-        placeholder="Passphrase for the backup (optional, 8+ characters)"
-        autoComplete="new-password"
-        className="w-full rounded-xl border border-line bg-transparent px-4 py-3 text-sm outline-none focus:border-line-strong"
-      />
+      <label className="grid gap-1.5 text-sm">
+        <span className="text-dim">Backup passphrase (optional, 8+ characters)</span>
+        <input
+          type="password"
+          value={passphrase}
+          onChange={(e) => setPassphrase(e.target.value)}
+          autoComplete="new-password"
+          className="w-full rounded-xl border border-line bg-transparent px-4 py-3 text-sm outline-none focus:border-line-strong"
+        />
+      </label>
       <p className="text-xs text-faint">
         Keep the backup private: with your wallet’s signature it opens your one-time keys. Sign
         “Unlock Underpass on this device.” only on this site, since any page that gets that

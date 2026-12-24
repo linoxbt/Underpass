@@ -64,6 +64,18 @@ export function duration(seconds: number): string {
   return `${String(Math.round(seconds / 86_400))} days`;
 }
 
+/**
+ * A window between two lengths of time, e.g. "1–12 h" or "30 min–4 h", from the constants
+ * that set it. `joiner` goes between the two ends: "–" for tables, " to " in sentences.
+ */
+export function between(minSeconds: number, maxSeconds: number, joiner = "–"): string {
+  const a = duration(minSeconds);
+  const b = duration(maxSeconds);
+  const unit = (x: string) => x.replace(/^[\d.]+ /, "");
+  if (unit(a) === unit(b)) return `${a.replace(/ .*$/, "")}${joiner}${b}`;
+  return `${a}${joiner}${b}`;
+}
+
 const BSC_EXPLORER =
   network.network === "mainnet" ? "https://bscscan.com" : "https://testnet.bscscan.com";
 const ZEC_EXPLORER =

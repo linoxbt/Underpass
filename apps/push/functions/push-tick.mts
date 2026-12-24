@@ -12,6 +12,7 @@ import {
   loadSendCursor,
   recordFailure,
   loadBroadcastState,
+  pruneLimits,
   saveBroadcastState,
   saveSendCursor,
   vapidKeys,
@@ -29,6 +30,8 @@ const SEND_BUDGET_MS = 24_000;
  */
 export default async () => {
   const now = Math.floor(Date.now() / 1000);
+  // Last hour's new-subscription counter is no longer needed.
+  await pruneLimits().catch(() => undefined);
   const deposits = await loadDeposits(AbortSignal.timeout(12_000));
   const assets = [NATIVE_ASSET, PPUSDT_ASSET].filter((a): a is string => Boolean(a));
   const tick = buildPoolTicks(deposits, assets, now);

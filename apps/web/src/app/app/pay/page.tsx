@@ -1,8 +1,8 @@
 "use client";
 
-import { decodePayLink, type PayLink } from "@underpass/core";
+import { decodePayLink, orchardRefundAddress, type PayLink } from "@underpass/core";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { ZecPay } from "@/components/app/zec-pay";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
@@ -45,6 +45,16 @@ export default function PayPage() {
   const z = useZcashWallet();
   const connect = useConnectZcash();
   const shielded = useShieldedBalance();
+  // A pasted refund address is checked here, before 1Click is asked for a quote.
+  const refundBad = useMemo(() => {
+    if (!refundTo) return false;
+    try {
+      orchardRefundAddress(refundTo, network.network);
+      return false;
+    } catch {
+      return true;
+    }
+  }, [refundTo]);
 
   useEffect(() => {
     const read = () => {
@@ -131,16 +141,17 @@ export default function PayPage() {
   if (noLink)
     return (
       <>
-        <PageHead title="Pay an invoice" />
+        <PageHead title="Invoice" />
         <p className="max-w-xl text-dim">
           Open the pay link you were sent. It carries the address and amount, so this page is empty
           without one.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <Link href="/app/send" className="btn btn-primary">
+          <Link prefetch={false} href="/app/send" className="btn btn-primary">
             Pay people without a link
           </Link>
           <Link
+            prefetch={false}
             href="/app/keep?dir=in"
             className="text-sm text-dim underline-offset-4 hover:underline"
           >
@@ -161,9 +172,10 @@ export default function PayPage() {
   const sent = payment !== null && paymentInFlight(payment);
   return (
     <>
-      <PageHead title={`Pay ${fmtBnb(link.wei, 4)}`} />
+      <PageHead title="Invoice" />
       <p className="mb-6 max-w-xl text-dim">
-        Pay in shielded ZEC. It lands in their private pool account.
+        Pay <span className="font-mono text-fg">{fmtBnb(link.wei, 4)}</span> in shielded ZEC. It
+        lands in their private pool account.
       </p>
 
       {(err ?? pollErr) !== null && (
@@ -231,8 +243,15 @@ export default function PayPage() {
                   value={refundTo}
                   onChange={(e) => setRefundTo(e.target.value.trim())}
                   placeholder="u1… shielded address"
-                  className="rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
+                  aria-invalid={refundBad}
+                  aria-describedby={refundBad ? "pay-refund-bad" : undefined}
+                  className={`rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm ${refundBad ? "text-bad" : ""}`}
                 />
+                {refundBad && (
+                  <span id="pay-refund-bad" className="text-xs text-bad">
+                    Refund needs a u1… address with Orchard.
+                  </span>
+                )}
               </label>
             </>
           )}
@@ -252,7 +271,7 @@ export default function PayPage() {
             <button
               type="button"
               className="btn btn-primary mt-4 w-full"
-              disabled={busy || (!z.isConnected && !refundTo)}
+              disabled={busy || (!z.isConnected && (!refundTo || refundBad))}
               onClick={() => quote()}
             >
               {busy ? "Getting a quote…" : payment ? "Get a new quote" : "Get a quote"}

@@ -154,29 +154,74 @@ export type PayoutIntentExpectation = {
 export const PAYOUT_INTENT_MARGIN_MS = 5 * 60_000;
 
 /**
+ * Throws if `text` has an object with the same key twice. JSON.parse keeps the last one, but
+ * a verifier that reads the first would see a different intent from the one checked here.
+ * Only called after JSON.parse accepted the text, so the scanner can assume valid JSON.
+ */
+export function assertNoDuplicateKeys(text: string): void {
+  const stack: { keys: Set<string> | null; expectKey: boolean }[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      const top = stack.at(-1);
+      if (top?.keys && top.expectKey) {
+        const key = JSON.parse(text.slice(i, j + 1)) as string;
+        if (top.keys.has(key)) throw new Error(`duplicate key ${JSON.stringify(key)}`);
+        top.keys.add(key);
+        top.expectKey = false;
+      }
+      i = j;
+    } else if (c === "{") {
+      stack.push({ keys: new Set(), expectKey: true });
+    } else if (c === "[") {
+      stack.push({ keys: null, expectKey: false });
+    } else if (c === "}" || c === "]") {
+      stack.pop();
+    } else if (c === ",") {
+      const top = stack.at(-1);
+      if (top?.keys) top.expectKey = true;
+    }
+  }
+}
+
+/** A NEAR Intents nonce: 32 bytes, base64 (versioned or plain). */
+const NONCE = /^[A-Za-z0-9+/]{43}=$/;
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
  * Checks the intent 1Click asks the one-time key to sign before the key signs it. The
  * payload is built by 1Click's server, so the browser verifies it does exactly one thing:
  * move at most the quoted ZEC from this account to the quote's deposit address on the
- * private shard. Anything else is refused rather than signed.
+ * private shard. Anything else is refused rather than signed: an unknown field at any
+ * level, a key given twice, or a nonce that isn't 32 bytes.
  */
 export function checkPayoutIntent(payload: string, expect: PayoutIntentExpectation): void {
+  const fail = (why: string): never => {
+    throw new Error(`Refusing to sign the payout intent: ${why}.`);
+  };
   let parsed: unknown;
   try {
     parsed = JSON.parse(payload);
   } catch {
     throw new Error("1Click returned an intent that is not JSON.");
   }
-  const p = parsed as {
-    verifying_contract?: unknown;
-    signer_id?: unknown;
-    deadline?: unknown;
-    intents?: unknown;
-  };
-  const fail = (why: string): never => {
-    throw new Error(`Refusing to sign the payout intent: ${why}.`);
-  };
+  try {
+    assertNoDuplicateKeys(payload);
+  } catch (e) {
+    fail(`it has a ${e instanceof Error ? e.message : "duplicate key"}`);
+  }
+  if (!isPlainObject(parsed)) return fail("it is not an object");
+  const p = parsed;
+  const TOP = ["signer_id", "verifying_contract", "deadline", "nonce", "intents"];
+  const extra = Object.keys(p).find((k) => !TOP.includes(k));
+  if (extra !== undefined) fail(`it has a field Underpass doesn't sign (${extra})`);
   if (p.verifying_contract !== CONFIDENTIAL_VERIFIER) fail("it is not for the private shard");
   if (p.signer_id !== expect.signerId) fail("it names a different signer");
+  if (typeof p.nonce !== "string" || !NONCE.test(p.nonce)) fail("its nonce is malformed");
   const deadline = typeof p.deadline === "string" ? Date.parse(p.deadline) : NaN;
   if (!Number.isFinite(deadline) || deadline <= expect.now) fail("its deadline has passed");
   if (deadline > expect.now + 7 * 86_400_000) fail("its deadline is more than a week away");
@@ -186,16 +231,19 @@ export function checkPayoutIntent(payload: string, expect: PayoutIntentExpectati
   )
     fail("it stays valid after its quote expires");
   if (!Array.isArray(p.intents) || p.intents.length !== 1) fail("it is not a single intent");
-  const intent = (p.intents as unknown[])[0] as {
-    intent?: unknown;
-    receiver_id?: unknown;
-    tokens?: unknown;
-  };
+  const intent = (p.intents as unknown[])[0];
+  if (!isPlainObject(intent)) return fail("its intent is not an object");
+  const INTENT = ["intent", "receiver_id", "tokens", "memo"];
+  const extraIntent = Object.keys(intent).find((k) => !INTENT.includes(k));
+  if (extraIntent !== undefined)
+    fail(`its intent has a field Underpass doesn't sign (${extraIntent})`);
   if (intent.intent !== "transfer") fail("it is not a transfer");
   if (intent.receiver_id !== expect.depositAddress) fail("it pays someone other than the quote");
+  if (intent.memo !== undefined && (typeof intent.memo !== "string" || intent.memo.length > 256))
+    fail("its memo is malformed");
   const tokens = intent.tokens;
-  if (typeof tokens !== "object" || tokens === null) fail("it lists no tokens");
-  const entries = Object.entries(tokens as Record<string, unknown>);
+  if (!isPlainObject(tokens)) return fail("it lists no tokens");
+  const entries = Object.entries(tokens);
   if (entries.length !== 1) fail("it moves more than one token");
   const [token, amount] = entries[0] as [string, unknown];
   // Confidential balances are wrapped as `imt:<minter>:<token>`; only the pinned minter's is ZEC.

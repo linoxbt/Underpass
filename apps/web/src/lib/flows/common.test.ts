@@ -6,7 +6,34 @@ vi.mock("../network", async () => {
   return { network: getNetworkConfig("mainnet") };
 });
 
-const { transientNetworkError } = await import("./common");
+const { checkGasPrice, checkPlainSendGas, signTransfer, transientNetworkError } =
+  await import("./common");
+const { newOneTimeKey } = await import("../keys");
+
+describe("gas caps", () => {
+  it("signs at BNB Chain's usual price and refuses more than 5 gwei", () => {
+    expect(checkGasPrice(50_000_000n)).toBe(50_000_000n);
+    expect(checkGasPrice(5_000_000_000n)).toBe(5_000_000_000n);
+    expect(() => checkGasPrice(5_000_000_001n)).toThrow(/above the 5 gwei/);
+    expect(() => checkGasPrice(0n)).toThrow(/gas price/);
+  });
+
+  it("refuses a plain send over 100,000 gas", () => {
+    expect(checkPlainSendGas(21_000n)).toBe(21_000n);
+    expect(() => checkPlainSendGas(100_001n)).toThrow(/100000/);
+  });
+
+  it("won't sign a transfer at a price or gas over the caps", async () => {
+    const key = newOneTimeKey();
+    const to = "0x000000000000000000000000000000000000dEaD";
+    await expect(
+      signTransfer(key, to, 1n, undefined, { gasPrice: 6_000_000_000n }),
+    ).rejects.toThrow(/gwei/);
+    await expect(
+      signTransfer(key, to, 1n, undefined, { gasPrice: 50_000_000n, gas: 900_000n }),
+    ).rejects.toThrow(/plain send/);
+  });
+});
 
 const named = (name: string, message = "x", cause?: unknown) => {
   const e = new Error(message, cause === undefined ? undefined : { cause });

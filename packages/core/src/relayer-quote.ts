@@ -154,31 +154,88 @@ export function checkWithdrawQuote(
  */
 export const MAX_SWAP_FEE_BPS = 500n;
 
+/** The swap's slippage: the on-chain minimum may sit at most this far under LI.FI's estimate. */
+export const SWAP_SLIPPAGE_BPS = 100n;
+/** Rounding room on top of the slippage, for LI.FI's own integer maths. */
+export const SWAP_MIN_OUT_SLACK_BPS = 10n;
+/** How far LI.FI's estimate may stray from the independent reference price: 3%. */
+export const SWAP_REFERENCE_BAND_BPS = 300n;
+
 export type SwapQuoteExpectation = {
   noteValue: bigint;
   now: number;
   minLifeMs: number;
+  /**
+   * What the swapped amount is worth in the output token at an independent price (Chainlink's
+   * BNB/USD on BNB Chain), in the output token's base units. LI.FI sets the on-chain floor, so
+   * without this a bad quote could set a low floor and the swap would still go through.
+   */
+  referenceOut: bigint;
+  /** Defaults to {@link SWAP_SLIPPAGE_BPS}. */
+  slippageBps?: bigint;
 };
 
-export type CheckedSwapQuote = { fee: bigint; minOut: bigint; expiresAt: number };
+export type CheckedSwapQuote = {
+  fee: bigint;
+  minOut: bigint;
+  /** LI.FI's estimate of the output. */
+  estimatedOut: bigint;
+  /** The reference price's figure for the same swap. */
+  referenceOut: bigint;
+  expiresAt: number;
+};
+
+/**
+ * What `amountIn` base units (of an `inDecimals` token) are worth at `price` (with
+ * `priceDecimals`), in base units of an `outDecimals` token. BNB and BSC-USD both have 18.
+ */
+export function referenceSwapOut(
+  amountIn: bigint,
+  price: bigint,
+  priceDecimals: number,
+  inDecimals = 18,
+  outDecimals = 18,
+): bigint {
+  if (amountIn < 0n || price <= 0n) throw new RangeError("Amount and price must be positive");
+  return (
+    (amountIn * price * 10n ** BigInt(outDecimals)) / 10n ** BigInt(priceDecimals + inDecimals)
+  );
+}
 
 /**
  * What the SDK leaves to the caller on a withdraw-and-swap quote (it already checks the
  * signed routing pays our recipient in our output token and matches the swap calldata):
- * the fee is sane, the swap promises a real minimum, and there is time left to use it.
+ * the fee is sane, the on-chain minimum is LI.FI's estimate less the slippage and no lower,
+ * the estimate itself is within 3% of an independent price, and there is time left to use it.
  */
 export function checkSwapQuote(
-  q: { feeAmount: string; minOutputAmount: string; expiration: number },
+  q: { feeAmount: string; minOutputAmount: string; estimatedOutput: string; expiration: number },
   e: SwapQuoteExpectation,
 ): CheckedSwapQuote {
   const fee = BigInt(q.feeAmount);
   const minOut = BigInt(q.minOutputAmount);
+  const estimatedOut = BigInt(q.estimatedOutput);
+  const slippage = e.slippageBps ?? SWAP_SLIPPAGE_BPS;
   if (fee < 0n || fee * 10_000n > e.noteValue * MAX_SWAP_FEE_BPS) {
     throw new RelayerQuoteError("The swap's fee is too high for this note.", false);
   }
   if (minOut <= 0n) throw new RelayerQuoteError("The swap promises no minimum output.", false);
+  if (estimatedOut <= 0n || minOut > estimatedOut) {
+    throw new RelayerQuoteError("The swap's estimate is below its own minimum.", true);
+  }
+  if (minOut * 10_000n < estimatedOut * (10_000n - slippage - SWAP_MIN_OUT_SLACK_BPS)) {
+    throw new RelayerQuoteError("The swap's minimum is lower than its slippage allows.", true);
+  }
+  if (e.referenceOut <= 0n) throw new RelayerQuoteError("No reference price for the swap.", true);
+  const band = (e.referenceOut * SWAP_REFERENCE_BAND_BPS) / 10_000n;
+  if (estimatedOut < e.referenceOut - band || estimatedOut > e.referenceOut + band) {
+    throw new RelayerQuoteError(
+      "The swap's rate is more than 3% from the market price; quoting again.",
+      true,
+    );
+  }
   if (q.expiration - e.now < e.minLifeMs) {
     throw new RelayerQuoteError("The swap quote is about to expire; quoting again.", true);
   }
-  return { fee, minOut, expiresAt: q.expiration };
+  return { fee, minOut, estimatedOut, referenceOut: e.referenceOut, expiresAt: q.expiration };
 }

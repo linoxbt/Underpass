@@ -43,9 +43,43 @@ export function oneTimeWallet(key: OneTimeKey): WalletClient {
   });
 }
 
+/**
+ * The highest gas price a one-time key signs at. BNB Chain mainnet runs near 0.05 gwei, so 5
+ * gwei is a hundred times that: a read RPC quoting more is wrong or hostile, and signing at
+ * its price would hand the address's BNB to the block builder.
+ */
+export const MAX_GAS_PRICE_WEI = network.bsc.id === 56 ? 5_000_000_000n : 100_000_000_000n;
+/** The most gas a plain BNB send may use: 21,000, or a little more to a delegated account. */
+export const MAX_PLAIN_SEND_GAS = 100_000n;
+
+export function checkGasPrice(gasPrice: bigint): bigint {
+  if (gasPrice <= 0n || gasPrice > MAX_GAS_PRICE_WEI) {
+    throw new Error(
+      `The BNB Chain node quoted a gas price of ${String(Number(gasPrice) / 1e9)} gwei, above ` +
+        `the ${String(Number(MAX_GAS_PRICE_WEI) / 1e9)} gwei Underpass signs at. Nothing was sent; try again later.`,
+    );
+  }
+  return gasPrice;
+}
+
+export function checkPlainSendGas(gas: bigint): bigint {
+  if (gas <= 0n || gas > MAX_PLAIN_SEND_GAS) {
+    throw new Error(
+      `The BNB Chain node asked for ${gas.toString()} gas for a plain send, more than ` +
+        `${MAX_PLAIN_SEND_GAS.toString()}. Nothing was sent.`,
+    );
+  }
+  return gas;
+}
+
+/** Today's gas price from the read RPC, refused above {@link MAX_GAS_PRICE_WEI}. */
+export async function readGasPrice(): Promise<bigint> {
+  return checkGasPrice(await publicClient.getGasPrice());
+}
+
 /** BNB the one-time address keeps for gas: a plain transfer, priced at twice today's gas. */
 export async function transferGasReserve(): Promise<bigint> {
-  const gasPrice = await publicClient.getGasPrice();
+  const gasPrice = await readGasPrice();
   return gasPrice * 21_000n * 2n;
 }
 
@@ -54,7 +88,7 @@ export async function transferGasReserve(): Promise<bigint> {
  * upper bound on BSC is well under 1.5M gas; at 3x today's price this is still cents.
  */
 export async function poolGasReserve(): Promise<bigint> {
-  const gasPrice = await publicClient.getGasPrice();
+  const gasPrice = await readGasPrice();
   return gasPrice * 1_500_000n * 3n;
 }
 
@@ -73,7 +107,10 @@ export async function signTransfer(
   const wallet = oneTimeWallet(key);
   // A legacy transaction at a set price costs exactly price × gas used, so a caller that
   // checked the balance at this price knows the send can pay for itself.
-  const gasPrice = fees.gasPrice ?? (await publicClient.getGasPrice());
+  // The price and, for a plain send, the gas come from the read RPC: both are capped, so a
+  // wrong or hostile node can't make the key pay its balance in fees.
+  const gasPrice = checkGasPrice(fees.gasPrice ?? (await publicClient.getGasPrice()));
+  if (!data && fees.gas !== undefined) checkPlainSendGas(fees.gas);
   const request = await wallet.prepareTransactionRequest({
     account: oneTimeAccount(key),
     chain: network.bsc,

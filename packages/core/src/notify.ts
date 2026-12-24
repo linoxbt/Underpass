@@ -52,6 +52,28 @@ const tickSize = (value: bigint) => Number(value / SIZE_UNIT);
 /** A watched deposit's size: rounded up, so a smaller deposit is never counted for it. */
 export const watchSize = (value: bigint) => Number((value + SIZE_UNIT - 1n) / SIZE_UNIT);
 
+/**
+ * What a watch stores on the device, which holds it unencrypted: the deposit's size rounded
+ * up to two significant figures of hundredths (0.1234 BNB is kept as 0.13, 12.34 as 13), so
+ * an odd amount no longer names the deposit. Round amounts, which the app asks for, keep
+ * their value. Rounding up only ever leaves deposits out, so the device can be late, never early.
+ */
+export function coarseWatchSize(value: bigint): number {
+  const exact = watchSize(value);
+  if (exact < 100) return exact;
+  const step = 10 ** (Math.floor(Math.log10(exact)) - 1);
+  return Math.ceil(exact / step) * step;
+}
+
+/**
+ * A deposit's time as a watch stores it: rounded up to the next whole hour. Deposits in the
+ * hour before then are no longer counted, and the age is counted from the hour, so the device
+ * can only be late, never early; the app checks the real wait before it moves anything.
+ */
+export function coarseWatchTime(unixSeconds: number): number {
+  return Math.ceil(unixSeconds / 3600) * 3600;
+}
+
 /** Fewer deposits for the extra pools, so the whole tick stays under the push size cap. */
 export const TICK_MAX_EXTRA_DEPOSITS = 40;
 
@@ -72,8 +94,14 @@ export type Watch = {
   /**
    * Unix seconds of the user's own later deposits of `asset`. The gate doesn't count them,
    * since they hide nothing from the user, so the device takes them off the tick's count.
+   * Older builds stored these; newer ones store only {@link Watch.ownLaterCount}.
    */
   ownLater?: number[];
+  /**
+   * How many of the user's own deposits of `asset` came after this one and are at least its
+   * size. The device takes that many off the tick's count without knowing when they were.
+   */
+  ownLaterCount?: number;
   /** The user chose to go once the ASP approves, so only the review is waited on. */
   fast?: boolean;
   /** The transfer's random wait after the gate opens, in seconds (see releaseDelaySeconds). */
@@ -214,11 +242,15 @@ export function evaluateWatch(
   );
   const events = counted.map((timestamp) => ({ asset: tick.asset, timestamp }));
   let later = sameAsset ? countLaterDeposits(events, tick.asset, watch.depositedAt) : 0;
-  // The user's own deposits are in the tick like anyone's; only those counted come off.
+  // The user's own deposits are in the tick like anyone's; only those counted come off. A
+  // count alone takes the earliest later deposits off, which can only make the wait longer.
   const mine = new Set(counted);
-  const own = (watch.ownLater ?? []).filter(
-    (ts) => ts > watch.depositedAt && ts >= tick.since && ts <= tick.at && mine.has(ts),
-  ).length;
+  const byCount = watch.ownLaterCount !== undefined;
+  const own = byCount
+    ? Math.max(0, Math.floor(watch.ownLaterCount ?? 0))
+    : (watch.ownLater ?? []).filter(
+        (ts) => ts > watch.depositedAt && ts >= tick.since && ts <= tick.at && mine.has(ts),
+      ).length;
   later = Math.max(0, later - own);
   if (sameAsset && watch.depositedAt < tick.since) later = Math.max(later, rule.minLaterDeposits);
   const gate = evaluateGate(watch.depositedAt, later, now, watch.fast ? FAST_RULE : rule);
@@ -226,13 +258,15 @@ export function evaluateWatch(
   let secondsNeeded = gate.secondsNeeded;
   if (sameAsset && gate.ready && !watch.fast && watch.releaseDelay) {
     const ownTimes = [...(watch.ownLater ?? [])];
-    const times = counted.filter((ts) => {
-      if (ts <= watch.depositedAt) return false;
-      const i = ownTimes.indexOf(ts);
-      if (i < 0) return true;
-      ownTimes.splice(i, 1);
-      return false;
-    });
+    const after = counted.filter((ts) => ts > watch.depositedAt);
+    const times = byCount
+      ? after.slice(own)
+      : after.filter((ts) => {
+          const i = ownTimes.indexOf(ts);
+          if (i < 0) return true;
+          ownTimes.splice(i, 1);
+          return false;
+        });
     secondsNeeded = releaseWaitSeconds(watch.depositedAt, times, now, watch.releaseDelay, rule);
   }
   return {

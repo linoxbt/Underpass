@@ -7,6 +7,8 @@ import {
   PAID_BY,
   PAYOUTS,
   RELAYER,
+  SHIELD,
+  SHIELD_MINUTES,
   SIGNED_IN,
   SPAN_MINUTES,
   WAIT_MINUTES,
@@ -127,7 +129,7 @@ export function FindWhoPaid() {
           autoComplete="off"
           aria-label="Any BNB Chain address"
           placeholder="0x… any BNB Chain address"
-          className="lp-mono min-w-0 flex-1 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-[0.8rem] placeholder:text-white/35"
+          className="lp-mono min-w-0 flex-1 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-[0.8rem] placeholder:text-white/60"
         />
         <button type="submit" className="lp-pill" disabled={busy || !ready || !guess.trim()}>
           Check
@@ -175,8 +177,8 @@ export function FindWhoPaid() {
             </p>
           )}
         </div>
-        <div className="lp-card p-5">
-          <p className="text-sm">What a good analyst could still work out</p>
+        <div id="analyst" className="lp-card scroll-mt-6 p-5">
+          <h3 className="text-sm font-normal">What a good analyst could still work out</h3>
           <ul className="lp-sub mt-2 list-disc space-y-1.5 pl-4 text-sm leading-relaxed">
             <li>
               Three payouts in {SPAN_MINUTES} minutes look like one payer. When you pay a list,
@@ -188,6 +190,22 @@ export function FindWhoPaid() {
               That&apos;s a guess by timing, and it still names no one.
             </li>
             <li>1Click ran the swaps, so it knows both ends.</li>
+            <li>
+              1Click&apos;s public status for a Pocket fill or a Bring back names the Zcash refund
+              address the payer gave. Payments that share it are tied together.
+            </li>
+            <li>
+              The test ZEC was{" "}
+              <a
+                href={`https://blockchair.com/zcash/transaction/${SHIELD.txid}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline decoration-white/25 underline-offset-2 hover:text-white"
+              >
+                shielded from a transparent address
+              </a>{" "}
+              {SHIELD_MINUTES} minutes before this payment, so its timing points at that address.
+            </li>
           </ul>
         </div>
       </div>

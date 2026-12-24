@@ -1,8 +1,15 @@
 import type { Config } from "../src/netlify";
+import { secured, text } from "../src/http";
 import { sendHello } from "../src/send";
-import { deleteOwnSubscription, hasSubscription, saveSubscription, vapidKeys } from "../src/store";
+import {
+  admitNewSubscription,
+  deleteOwnSubscription,
+  hasSubscription,
+  saveSubscription,
+  vapidKeys,
+} from "../src/store";
 import { crossSite } from "../src/origin";
-import { isCurvePoint, parseSubscription, subscriptionKey } from "../src/subscription";
+import { isCurvePoint, parseSubscription } from "../src/subscription";
 
 const MAX_BODY = 4096;
 
@@ -11,46 +18,49 @@ const MAX_BODY = 4096;
  * wallet, transfer or deposit, so the service can't tell what a subscriber is waiting for.
  * Removing or replacing one needs its keys, which only the subscribing browser holds.
  */
-export default async (req: Request) => {
+export default secured(async (req: Request) => {
   // Only Underpass's own pages subscribe, and only as JSON: a page elsewhere can't fill the
   // store with real subscriptions from its visitors' browsers.
-  if (crossSite(req, new URL(req.url))) return new Response("Not allowed", { status: 403 });
+  if (crossSite(req, new URL(req.url))) return text("Not allowed", 403);
   if (!(req.headers.get("content-type") ?? "").startsWith("application/json"))
-    return new Response("Expected JSON", { status: 415 });
+    return text("Expected JSON", 415);
   const declared = Number(req.headers.get("content-length") ?? "0");
-  if (declared > MAX_BODY) return new Response("Too large", { status: 413 });
-  const text = await req.text();
-  if (text.length > MAX_BODY) return new Response("Too large", { status: 413 });
-  let body: unknown;
+  if (declared > MAX_BODY) return text("Too large", 413);
+  const body = await req.text();
+  if (body.length > MAX_BODY) return text("Too large", 413);
+  let parsed: unknown;
   try {
-    body = JSON.parse(text);
+    parsed = JSON.parse(body);
   } catch {
-    return new Response("Expected JSON", { status: 400 });
+    return text("Expected JSON", 400);
   }
-  const sub = parseSubscription(body);
+  const sub = parseSubscription(parsed);
   if (!sub || !(await isCurvePoint(sub.keys.p256dh))) {
-    return new Response("Not a push subscription", { status: 400 });
+    return text("Not a push subscription", 400);
   }
-  const key = await subscriptionKey(sub.endpoint);
   if (req.method === "DELETE") {
-    const r = await deleteOwnSubscription(key, sub);
+    const r = await deleteOwnSubscription(sub);
     return new Response(null, { status: r === "conflict" ? 403 : 204 });
   }
-  // A new subscription gets one test push first; one the push service refuses isn't stored.
-  if (!(await hasSubscription(key))) {
+  // A new subscription counts against the site's hourly allowance and gets one test push
+  // first; one the push service refuses isn't stored. Renewals skip both.
+  if (!(await hasSubscription(sub.endpoint))) {
+    if (!(await admitNewSubscription())) {
+      return text("Too many new subscriptions right now; try again in an hour", 429);
+    }
     const hello = await sendHello(sub, await vapidKeys());
-    if (hello === "gone") return new Response("The push service refused it", { status: 400 });
-    if (hello === "failed") return new Response("Push service unreachable", { status: 502 });
+    if (hello === "gone") return text("The push service refused it", 400);
+    if (hello === "failed") return text("Push service unreachable", 502);
   }
-  const r = await saveSubscription(key, sub);
-  if (r === "conflict") return new Response("Subscription exists", { status: 409 });
-  if (r === "full") return new Response("Notifications are full right now", { status: 503 });
+  const r = await saveSubscription(sub);
+  if (r === "conflict") return text("Subscription exists", 409);
+  if (r === "full") return text("Notifications are full right now", 503);
   return new Response(null, { status: 204 });
-};
+});
 
 export const config: Config = {
   path: "/api/push/subscription",
   method: ["POST", "DELETE"],
-  // A browser subscribes once and renews at most daily, so a few a minute is plenty.
+  // A browser subscribes once and renews about daily, so a few a minute is plenty.
   rateLimit: { windowLimit: 6, windowSize: 60, aggregateBy: ["ip", "domain"] },
 };

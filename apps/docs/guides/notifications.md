@@ -24,7 +24,7 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 
 The ready notification rings again every 6 hours while the transfer is still waiting for you.
 
-The service sends every later deposit, because it doesn't know which are yours. Your device does: it keeps the times of your own later deposits next to each watch and leaves them out, the same way the app's wait does. A deposit the ASP hasn't listed yet can still be counted once, so the app checks the wait again when you open it and keeps waiting if the crowd is short.
+The service sends every later deposit, because it doesn't know which are yours. Your device does: it keeps a count of your own later deposits next to each watch and takes that many off, so it may say ready a little later than the app would, never earlier. A deposit the ASP hasn't listed yet can still be counted once, so the app checks the wait again when you open it and keeps waiting if the crowd is short.
 
 ## Finishing the transfer
 
@@ -39,12 +39,12 @@ Finishing needs your vault, so it can't happen without you. That's deliberate: P
 
 Underpass runs one small service for this, on Netlify.
 
-- **It knows:** that a device asked for notifications, the push address its browser gave (from Google, Mozilla, Apple or Microsoft), and the time and IP address of that request.
+- **It knows:** that a device asked for notifications, the push address its browser gave (from Google, Mozilla, Apple or Microsoft), the time and IP address of each request, and the week the device first subscribed and last renewed. It stores weeks, not exact times.
 - **It doesn't know:** which deposit, transfer, wallet or Zcash address is yours. Every device receives the same message: the times and rounded sizes of recent public BNB deposits into the pool. Your device checks them against its own list and decides what to show.
 
-Your device's list holds only each transfer's id, its kind, and when and roughly how large its deposit was. It stays on the device, outside the vault, because the browser needs it while the vault is locked. Deposit times and amounts are public, so someone who gets into the device could match them to your deposit and the wallet that made it. Each watch is removed once its transfer moves past the wait, and turning notifications off removes them all.
+Your device's list holds only each transfer's id, its kind, the hour after its deposit, the deposit's size rounded up to two figures (0.1234 BNB is kept as 0.13), and how many of your own deposits came after it. It stays on the device, outside the vault, because the browser needs it while the vault is locked. Deposit times and amounts are public, so someone who gets into the device could still narrow the hour and size down to a few deposits. Each rounding makes the device later, never earlier; the app checks the exact wait before it moves anything. Each watch is removed once its transfer moves past the wait, and turning notifications off removes them all.
 
-The subscription doesn't start and stop with each transfer: that would show the service when your deposits and withdrawals happen. Once nothing is waiting, it lapses on its own after a random 2 to 5 days, with quiet notifications until then. Turning notifications off removes the subscription and the list at once.
+The subscription doesn't start and stop with each transfer: that would show the service when your deposits and withdrawals happen. While notifications are on, the app renews it about once a day (20 to 28 hours apart, at random) whenever it is open, whether anything is waiting or not and whether the vault is unlocked or not. A subscription that isn't renewed for 30 days is dropped. Once nothing is waiting, the device also lets it lapse after a random 2 to 5 days, with quiet notifications until then; the next visit with notifications on subscribes again. Turning notifications off removes the subscription and the list at once.
 
 Only the browser that subscribed can remove or replace its subscription: the service checks the subscription's keys, which only that browser holds.
 

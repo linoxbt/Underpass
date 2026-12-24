@@ -1,11 +1,13 @@
+import { ANONYMITY_GATE_DEFAULTS as WAIT, RELEASE_DELAY } from "@underpass/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Beam } from "@/components/landing/beam";
 import { How } from "@/components/landing/how";
 import { Reveal } from "@/components/landing/motion";
-import { RelayerFee } from "@/components/landing/pool-stats";
+import { RelayerFee, RelayerFeeSentence } from "@/components/landing/pool-stats";
 import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
+import { between as span } from "@/lib/format";
 import { network } from "@/lib/network";
 import deposit from "../../../../evidence/chain/bridge-out/1-deposit.json";
 import zcashPayout from "../../../../evidence/chain/bridge-out/5-zcash.json";
@@ -28,11 +30,19 @@ const FAQ = [
   ],
   [
     "What exactly is private?",
-    "When you keep BNB in Zcash: which BNB Chain wallet funds which Zcash wallet. Your deposit, the relayer's withdrawal and the swap's deposit are public, and the Zcash payout is shielded. When you spend: which Zcash wallet paid, and who else it paid. The payouts and their amounts are public.",
+    <>
+      When you keep BNB in Zcash: which BNB Chain wallet funds which Zcash wallet. Your deposit, the
+      relayer&apos;s withdrawal and the swap&apos;s deposit are public, and the Zcash payout is
+      shielded. When you spend, no explorer shows which Zcash wallet paid, or who else it paid; the
+      payouts and their amounts are public.{" "}
+      <Link prefetch={false} href="/replay#analyst" className="underline underline-offset-2">
+        What an analyst could still work out
+      </Link>
+    </>,
   ],
   [
     "Why do I have to wait?",
-    "A withdrawal soon after a deposit is easy to match to it. Underpass holds your note until at least 5 more deposits big enough to hide it and 24 hours have passed, and shows you the live count. Spending from shielded Zcash has no such wait.",
+    `A withdrawal soon after a deposit is easy to match to it. Underpass holds your note until at least ${String(WAIT.minLaterDeposits)} more deposits big enough to hide it and ${String(WAIT.minAgeSeconds / 3600)} hours have passed, then releases it at a random time ${span(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds, " to ")} later. It shows you the live count. Spending from shielded Zcash has no such wait.`,
   ],
   [
     "Who holds my funds?",
@@ -41,8 +51,8 @@ const FAQ = [
   [
     "What does it cost?",
     <>
-      The relayer&apos;s fee (<RelayerFee /> right now), the NEAR Intents swap spread, and a little
-      BNB Chain gas for one-time addresses.
+      <RelayerFeeSentence />, the NEAR Intents swap spread, and a little BNB Chain gas for one-time
+      addresses.
     </>,
   ],
   [
@@ -108,9 +118,9 @@ export default function Landing() {
                 target="_blank"
                 rel="noreferrer"
               >
-                0.02 BNB went in
+                {RECEIPT.depositBnb} BNB went in
               </a>{" "}
-              on Dec 18 and came out as{" "}
+              on {RECEIPT.depositDay} and came out as{" "}
               <a
                 href={RECEIPT.payoutUrl}
                 className="underline decoration-white/25 underline-offset-2 hover:text-white"
@@ -119,8 +129,8 @@ export default function Landing() {
               >
                 shielded ZEC
               </a>{" "}
-              on Dec 22. None of the <span className="text-white/80">{between}</span> addresses in
-              between is that wallet.
+              on {RECEIPT.payoutDay}. None of the <span className="text-white/80">{between}</span>{" "}
+              addresses in between is that wallet.
             </p>
             <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
               <Link prefetch={false} href="/app/keep" className="lp-pill">
@@ -137,18 +147,9 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* echo and stats */}
+        {/* stats */}
         <section className="mx-auto max-w-4xl px-5 pt-16 pb-36">
-          <Reveal>
-            <p className="lp-sub text-center text-sm leading-relaxed">
-              Earn it where everyone looks.
-              <br />
-              Keep it where no one can.
-              <br />
-              Spend it without a trail.
-            </p>
-          </Reveal>
-          <Reveal className="mt-14" delay={120}>
+          <Reveal delay={120}>
             <Stats />
           </Reveal>
         </section>
@@ -181,7 +182,19 @@ export default function Landing() {
             <Feature
               icon={<IconShield />}
               label="Spend it without a trail"
-              body="Pay people on BNB Chain from shielded ZEC. No payment names your wallet, or the others you paid."
+              body={
+                <>
+                  Pay people on BNB Chain from shielded ZEC. No explorer shows who paid, or the
+                  others you paid.{" "}
+                  <Link
+                    prefetch={false}
+                    href="/replay#analyst"
+                    className="underline underline-offset-2 hover:text-white"
+                  >
+                    What an analyst could still work out
+                  </Link>
+                </>
+              }
               delay={240}
             >
               <SpendProof />
@@ -298,7 +311,7 @@ export default function Landing() {
                 title="Hidden"
                 items={[
                   "Which BNB wallet funds which Zcash wallet",
-                  "Which Zcash wallet paid someone, and who else it paid",
+                  "On any explorer: which Zcash wallet paid someone, and who else it paid",
                   "What your Zcash wallet holds",
                 ]}
               />
@@ -316,6 +329,7 @@ export default function Landing() {
                 title="Seen by services"
                 items={[
                   "1Click: the one-time address and your shielded address",
+                  "1Click's public status: the Zcash refund address a payer gives",
                   "RPC, ASP and host: your IP address",
                 ]}
               />
@@ -378,7 +392,7 @@ function Nav() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-black/80 to-transparent backdrop-blur-[2px]">
       <nav className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="Underpass home">
+        <Link prefetch={false} href="/" aria-label="Underpass home">
           <Logo />
         </Link>
         <div className="hidden items-center gap-6 text-[0.82rem] text-white/60 md:flex">
@@ -388,7 +402,7 @@ function Nav() {
           <a href="#privacy" className="hover:text-white">
             Privacy
           </a>
-          <Link href="/replay" className="hover:text-white">
+          <Link prefetch={false} href="/replay" className="hover:text-white">
             Find who paid
           </Link>
           <Link prefetch={false} href="/app/trace" className="hover:text-white">
@@ -408,6 +422,21 @@ function Nav() {
         >
           Launch app
         </Link>
+      </nav>
+      {/* Phones: the pages a visitor checks without a wallet, under the bar. */}
+      <nav
+        aria-label="Check it"
+        className="mx-auto -mt-2 flex max-w-5xl gap-5 px-5 pb-3 text-[0.78rem] text-white/70 md:hidden"
+      >
+        <Link prefetch={false} href="/replay" className="hover:text-white">
+          Find who paid
+        </Link>
+        <Link prefetch={false} href="/app/trace" className="hover:text-white">
+          Trace
+        </Link>
+        <a href="/docs/" className="hover:text-white">
+          Docs
+        </a>
       </nav>
     </header>
   );
@@ -450,7 +479,7 @@ function Feature({
 }: {
   icon: ReactNode;
   label: string;
-  body: string;
+  body: ReactNode;
   delay: number;
   children: ReactNode;
 }) {
@@ -601,9 +630,13 @@ function KeepCard() {
             </span>
           </p>
         </div>
-        <div className="rounded-xl bg-white py-3 text-center text-sm font-medium text-black">
+        <Link
+          prefetch={false}
+          href="/app/keep"
+          className="block rounded-xl bg-white py-3 text-center text-sm font-medium text-black hover:bg-white/85"
+        >
           Keep in Zcash
-        </div>
+        </Link>
       </div>
     </div>
   );
@@ -716,13 +749,16 @@ function Footer() {
         ["Keep", "/app/keep"],
         ["Spend", "/app/send"],
         ["Activity", "/app/activity"],
-        ["Trace", "/app/trace"],
+        ["Withdraw", "/app/exit"],
+        ["Settings", "/app/settings"],
       ],
     ],
     [
       "Learn",
       [
         ["How it works", "#how"],
+        ["Find who paid", "/replay"],
+        ["Trace it yourself", "/app/trace"],
         ["Privacy model", "/app/trace#privacy"],
         ["FAQ", "#faq"],
         ["Docs", "/docs/"],
@@ -751,9 +787,16 @@ function Footer() {
             <ul className="mt-3 space-y-2">
               {links.map(([name, href]) => (
                 <li key={name}>
-                  <a href={href} className="lp-sub text-sm hover:text-white">
-                    {name}
-                  </a>
+                  {/* App routes go through the router; anchors, the docs and other sites don't. */}
+                  {href.startsWith("/app") || href === "/replay" ? (
+                    <Link prefetch={false} href={href} className="lp-sub text-sm hover:text-white">
+                      {name}
+                    </Link>
+                  ) : (
+                    <a href={href} className="lp-sub text-sm hover:text-white">
+                      {name}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

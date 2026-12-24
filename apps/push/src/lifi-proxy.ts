@@ -2,8 +2,12 @@
  * A narrow pass-through to the LI.FI API for the Privacy Pools SDK's swap-on-withdraw quotes,
  * so LI.FI sees this server, not the user's IP, next to the recipient address and amount.
  * Only the two GET endpoints the SDK calls for a same-chain swap are forwarded, only on BNB
- * Chain, and nothing is logged or stored.
+ * Chain, and nothing is logged or stored. A site-wide daily budget per endpoint (see
+ * budget.ts) bounds what a script that forges browser headers can send through it.
  */
+
+import type { BudgetName, Spend } from "./budget";
+import { bodyless, secondsToUtcMidnight, SECURITY_HEADERS } from "./http";
 
 export const LIFI_UPSTREAM = "https://li.quest/v1";
 export const LIFI_PREFIX = "/api/lifi";
@@ -12,12 +16,15 @@ const MAX_QUERY = 4096;
 /** BNB Chain: the only chain whose pool Underpass uses. */
 const CHAIN = "56";
 
-const ALLOWED = new Set(["/quote", "/status"]);
+const ALLOWED: Record<string, BudgetName> = { "/quote": "lifi-quote", "/status": "lifi-status" };
 
-export type LiFiProxyDeps = { upstream?: string; fetch?: typeof fetch };
+export type LiFiProxyDeps = { upstream?: string; fetch?: typeof fetch; spend?: Spend };
 
-function deny(status: number, message: string): Response {
-  return Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
+function deny(status: number, message: string, extra: Record<string, string> = {}): Response {
+  return Response.json(
+    { message },
+    { status, headers: { ...SECURITY_HEADERS, "cache-control": "no-store", ...extra } },
+  );
 }
 
 /**
@@ -42,7 +49,8 @@ export async function proxyLiFi(req: Request, deps: LiFiProxyDeps = {}): Promise
   if (req.method !== "GET") return deny(405, "Method not allowed");
   if (!url.pathname.startsWith(`${LIFI_PREFIX}/`)) return deny(404, "Not found");
   const path = url.pathname.slice(LIFI_PREFIX.length);
-  if (!ALLOWED.has(path)) return deny(404, "Not a LI.FI endpoint Underpass uses");
+  const budget = Object.hasOwn(ALLOWED, path) ? ALLOWED[path] : undefined;
+  if (!budget) return deny(404, "Not a LI.FI endpoint Underpass uses");
   if (url.search.length > MAX_QUERY) return deny(414, "Too long");
   const q = url.searchParams;
   // A repeated parameter could pass the check below with one value and reach LI.FI with another.
@@ -55,6 +63,12 @@ export async function proxyLiFi(req: Request, deps: LiFiProxyDeps = {}): Promise
   const headers = new Headers({ accept: "application/json" });
   const integrator = req.headers.get("x-lifi-integrator");
   if (integrator && /^[\w.-]{1,64}$/.test(integrator)) headers.set("x-lifi-integrator", integrator);
+
+  if (deps.spend && !(await deps.spend(budget))) {
+    return deny(429, "Underpass's daily allowance for swap quotes is used up; try again tomorrow", {
+      "retry-after": String(secondsToUtcMidnight()),
+    });
+  }
 
   let res: Response;
   try {
@@ -69,10 +83,12 @@ export async function proxyLiFi(req: Request, deps: LiFiProxyDeps = {}): Promise
     return deny(timedOut ? 504 : 502, timedOut ? "LI.FI timed out" : "LI.FI unreachable");
   }
   const out = new Headers({
+    ...SECURITY_HEADERS,
     "cache-control": "no-store",
     "content-type": "application/json; charset=utf-8",
-    "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; sandbox",
   });
-  return new Response(await res.arrayBuffer(), { status: res.status, headers: out });
+  return new Response(bodyless(res.status) ? null : await res.arrayBuffer(), {
+    status: res.status,
+    headers: out,
+  });
 }

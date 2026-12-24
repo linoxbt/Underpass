@@ -1,6 +1,5 @@
 import {
   applyEvent,
-  bridgeInHoldQuote,
   checkExitRecipient,
   bridgeInQuote,
   confidentialAccountId,
@@ -29,7 +28,7 @@ import { formatEther, getAddress, hexToBigInt, type Address, type Hex } from "vi
 import { swapLimitWei } from "../relayer-details";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { exitKnown, exitNote, gateFor, trackExit } from "./exit";
-import { payGroup } from "./group";
+import { cancelled, intoAccountRefund, payGroup } from "./group";
 import {
   HoldBelowFloor,
   holdFloorApplies,
@@ -47,6 +46,7 @@ import {
   recordDepositSent,
   restoreDepositSecret,
   settleDeposit,
+  type DepositRecord,
 } from "../deposit";
 import { deriveOneTimeProtocolKeys, newOneTimeKey, type OneTimeKey } from "../keys";
 import { duration } from "../format";
@@ -336,15 +336,9 @@ export async function startBridgeIn(
     // The hold first parks ZEC privately and swaps it hours later, so it takes what the
     // direct swap would cost today plus a margin for the rate to move in between.
     const today = await getQuote(direct);
-    return getQuote(
-      bridgeInHoldQuote({
-        dry: false,
-        now: Date.now(),
-        amountZec: withHoldMargin(today.amountIn),
-        account: holdAccount,
-        zcashRefundTo,
-      }),
-    );
+    // The real quote refunds into the hold account, so 1Click's public status for it names
+    // no Zcash address of the payer's; a refund there is released like the held ZEC.
+    return getQuote(intoAccountRefund(withHoldMargin(today.amountIn), holdAccount));
   };
   let q;
   if (shielded) {
@@ -367,7 +361,7 @@ export async function startBridgeIn(
     oneTimeBscAddress: key.address,
     noteValue: input.depositWei.toString(),
     amountOut: bnbOutWei.toString(),
-    ...(holdAccount ? { holdRequested: true, holdAccount } : {}),
+    ...(holdAccount ? { holdRequested: true, holdAccount, refundToAccount: true } : {}),
     ...deliveryFacts(deliverTo, input),
   });
   t = applyEvent(t, "quote_accepted", Date.now(), {
@@ -596,8 +590,9 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
             : { ...t, facts: { ...t.facts, incompleteDeposit: true }, updatedAt: Date.now() };
           return save(marked, {
             waitMs: 30 * SECOND,
-            detail:
-              "1Click received less ZEC than quoted. It refunds it to your refund address after the deadline.",
+            detail: t.facts.refundToAccount
+              ? "1Click received less ZEC than quoted. It refunds it after the deadline, and Underpass sends it on."
+              : "1Click received less ZEC than quoted. It refunds it to your refund address after the deadline.",
           });
         }
         if (status !== "PENDING_DEPOSIT") {
@@ -657,6 +652,7 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
             );
           }
           case "refunded":
+            if (t.facts.refundToAccount && t.facts.holdAccount) return save(refundedIntoAccount(t));
             return save(
               applyEvent(t, "swap_refunded", Date.now(), { note: "1Click refunded the ZEC." }),
             );
@@ -796,6 +792,40 @@ type Save = (
 ) => Promise<Advance<InTransfer>>;
 
 /**
+ * 1Click refunded a payment into the one-time account instead of to a Zcash address. A
+ * Pocket or a group sends all of it back to the payer's shielded address; a held bridge in
+ * releases it to BNB as planned.
+ */
+function refundedIntoAccount(t: InTransfer): InTransfer {
+  const now = Date.now();
+  const facts = { refundedToAccount: true };
+  if (t.facts.pocket) {
+    return applyEvent(t, "pocket_funded", now, {
+      facts: { ...facts, pocketClosing: true },
+      note: "1Click refunded the payment into the Pocket's account; Underpass sends it back to your shielded address.",
+    });
+  }
+  if (t.facts.group) {
+    return applyEvent(t, "group_funded", now, {
+      facts: { ...facts, group: cancelled(t.facts.group, () => true) },
+      note: "1Click refunded the payment into the private account; nobody is paid, and Underpass sends it back to your shielded address.",
+    });
+  }
+  return applyEvent(t, "swap_to_hold", now, {
+    facts: { ...facts, payoutAt: pickPayoutAt(now, secureRandom01()) },
+    note: "1Click refunded the ZEC into the private account; it is released to BNB as planned.",
+  });
+}
+
+/** Drops a reverted pool deposit's hash and bytes from its record; the prepared deposit stays. */
+async function forgetDepositSend(vault: Vault, id: string, record: DepositRecord): Promise<void> {
+  const next: DepositRecord = { ...record };
+  delete next.txHash;
+  delete next.rawTx;
+  await vault.put(`deposit/${id}`, next);
+}
+
+/**
  * Bridge in's pool deposit, made by the one-time key. Prepared and saved first (see
  * `lib/deposit.ts`), then signed and saved, then broadcast, so a reload at any point resumes
  * the same deposit instead of starting a second one or losing the note's deposit secret.
@@ -851,10 +881,19 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
     record.txHash && record.rawTx
       ? await checkSignedSend(key.address, record.txHash, record.rawTx)
       : NOT_SIGNED;
-  const sentFacts = (hash: string) =>
-    t.step === "received"
-      ? applyEvent(t, "deposit_sent", Date.now(), { facts: { depositTx: hash } })
-      : { ...t, facts: { ...t.facts, depositTx: hash }, updatedAt: Date.now() };
+  const sentFacts = (hash: string): InTransfer => {
+    if (t.step === "received") {
+      return applyEvent(t, "deposit_sent", Date.now(), {
+        facts: { depositTx: hash },
+        unset: ["depositReverted"],
+      });
+    }
+    // A new send after a revert: the BNB is on its way into the pool again, so it can no
+    // longer be swept as if no note could come of it.
+    const facts = { ...t.facts, depositTx: hash };
+    delete facts.depositReverted;
+    return { ...t, facts, updatedAt: Date.now() };
+  };
   switch (record.txHash && !record.rawTx ? "track" : resumeSignedSend(check)) {
     case "send": {
       const signed = await signTransfer(
@@ -914,10 +953,13 @@ async function depositIn(ctx: InContext, t: InTransfer, save: Save): Promise<Adv
     case "pending":
       return { transfer: t, waitMs: 15 * SECOND, detail: "Pool deposit pending on BNB Chain" };
     case "reverted":
+      // Forget the reverted transaction, so Try again signs a new one at a fresh nonce
+      // instead of finding the same revert every time.
+      await forgetDepositSend(ctx.vault, t.id, record);
       return save(
         applyEvent(t, "fail", Date.now(), {
           error:
-            "The pool deposit reverted, so no note was made. Recover the BNB from the one-time address.",
+            "The pool deposit reverted, so no note was made. Recover the BNB from the one-time address, or try again.",
           facts: { depositReverted: true },
         }),
       );
@@ -974,8 +1016,13 @@ async function releaseHold(
   if (prior && !t.facts.payoutIntentHash) {
     const { status } = await getStatus(prior);
     if (swapOutcome(status) === "success" || IN_FLIGHT.has(status) || held === 0n) {
+      // What the quote promised, saved with it, so the receipt doesn't show an old amount.
+      const quoted = t.facts.payoutQuotedOut;
+      const agreedOut = t.facts.agreedOut ?? t.facts.amountOut;
       return save(
         applyEvent(t, "payout_sent", Date.now(), {
+          // The agreement is kept apart, so a refunded release can't lower the next floor.
+          ...(quoted ? { facts: { amountOut: quoted, ...(agreedOut ? { agreedOut } : {}) } } : {}),
           note: "Found the release already under way after a reload.",
         }),
         { waitMs: 15 * SECOND },
@@ -1001,10 +1048,16 @@ async function releaseHold(
   // The amount agreed at the start, kept apart from each release's own quote, so a refunded
   // release can't lower the floor for the next one.
   const agreedText = t.facts.agreedOut ?? t.facts.amountOut;
-  const agreed = agreedText ? BigInt(agreedText) : 0n;
+  const paidIn = BigInt(t.facts.amountIn ?? "0");
+  // A refund of less than was quoted (a short payment) releases what came back, so the
+  // floor shrinks with it; otherwise it would wait for a rate it can never get.
+  const base = agreedText ? BigInt(agreedText) : 0n;
+  const agreed =
+    t.facts.refundedToAccount && paidIn > 0n && held < paidIn ? (base * held) / paidIn : base;
   const minOut =
     agreed > 0n
-      ? holdFloorApplies(t.facts.payoutAt)
+      ? // The wait for a better rate counts from the release's first try, not from a refund.
+        holdFloorApplies(t.facts.holdSince ?? t.facts.payoutAt)
         ? holdInFloor(agreed)
         : holdLateFloor(agreed)
       : undefined;
@@ -1023,13 +1076,14 @@ async function releaseHold(
         account,
         oneTimeBscAddress,
       }),
-      onQuoted: async (depositAddress, deadline) => {
+      onQuoted: async (depositAddress, deadline, quotedOut) => {
         pending = {
           ...t,
           facts: {
             ...t.facts,
             payoutDepositAddress: depositAddress,
             payoutQuotedAt: Date.now(),
+            payoutQuotedOut: quotedOut.toString(),
             ...(deadline ? { payoutQuoteDeadline: deadline } : {}),
           },
           updatedAt: Date.now(),
@@ -1054,7 +1108,8 @@ async function releaseHold(
         payoutIntentHash: sent.intentHash,
         payoutAttempts: attempts + 1,
         amountOut: sent.amountOut.toString(),
-        ...(agreed > 0n ? { agreedOut: agreed.toString() } : {}),
+        // The agreement itself, not this release's share of it, so it never shrinks twice.
+        ...(base > 0n ? { agreedOut: base.toString() } : {}),
       },
     }),
     { waitMs: 15 * SECOND, detail: "Release sent" },
@@ -1073,7 +1128,10 @@ async function trackRelease(t: InTransfer, save: Save): Promise<Advance<InTransf
       // Refunds go back to the private account, so the release can be tried again shortly.
       return save(
         applyEvent(t, "payout_refunded", Date.now(), {
-          facts: { payoutAt: Date.now() + 2 * MINUTE },
+          facts: {
+            payoutAt: Date.now() + 2 * MINUTE,
+            holdSince: t.facts.holdSince ?? t.facts.payoutAt ?? Date.now(),
+          },
           note: `1Click reported ${status} for the release; the ZEC stays in the private account.`,
         }),
       );

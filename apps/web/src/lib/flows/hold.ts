@@ -110,8 +110,12 @@ export async function sendHeldZec(opts: {
   quote: QuoteBody;
   /** The least the release may pay out; a lower quote throws {@link HoldBelowFloor}. */
   minOut?: bigint | undefined;
-  /** Saves the deposit address and the quote's deadline before anything is signed. */
-  onQuoted: (depositAddress: string, deadline: string | undefined) => Promise<void>;
+  /** Saves the deposit address, the quote's deadline and its amount before anything is signed. */
+  onQuoted: (
+    depositAddress: string,
+    deadline: string | undefined,
+    amountOut: bigint,
+  ) => Promise<void>;
 }): Promise<HeldPayout> {
   const { key, account, amount, attempts } = opts;
   if (attempts >= MAX_PAYOUT_ATTEMPTS) {
@@ -129,7 +133,7 @@ export async function sendHeldZec(opts: {
   if (opts.minOut !== undefined && q.minAmountOut < opts.minOut) {
     throw new HoldBelowFloor(q.amountOut, opts.minOut);
   }
-  await opts.onQuoted(q.depositAddress, q.deadline);
+  await opts.onQuoted(q.depositAddress, q.deadline, q.amountOut);
 
   const payload = await generatePayoutIntent(q.depositAddress, account);
   checkPayoutIntent(payload, {

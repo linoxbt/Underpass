@@ -1,6 +1,12 @@
 "use client";
 
-import { isTerminal, watchSize, type Transfer, type Watch } from "@underpass/core";
+import {
+  coarseWatchSize,
+  coarseWatchTime,
+  isTerminal,
+  type Transfer,
+  type Watch,
+} from "@underpass/core";
 import { findDeposit, loadPoolActivity } from "./asp";
 import { network } from "./network";
 import { clearWatches, getWatches, setWatchesFor } from "./notify-store";
@@ -15,12 +21,23 @@ import type { Vault } from "./vault";
 
 const PREF_KEY = "underpass.notify";
 /**
- * The endpoint last registered with the service and when, as `endpoint|ms`. It is sent again
- * once a day: the service drops a subscription after repeated send failures, and the browser
- * would otherwise never find out.
+ * The endpoint last registered with the service and when it is next due, as `endpoint|ms`. It
+ * is sent again about once a day: the service drops a subscription after repeated send
+ * failures or a month without renewal, and the browser would otherwise never find out. The
+ * day is jittered and runs whether or not anything is watched, so renewals say nothing about
+ * when a transfer was waiting.
  */
-const SENT_KEY = "underpass.notify.endpoint";
-const RESEND_MS = 24 * 60 * 60 * 1000;
+const SENT_KEY = "underpass.notify.renew";
+/** The format before Dec 24, `endpoint|sentAt`. Removed on the next renewal. */
+const OLD_SENT_KEY = "underpass.notify.endpoint";
+/** The next renewal is due 20 to 28 hours after the last one. */
+export const RENEW_MIN_MS = 20 * 60 * 60 * 1000;
+export const RENEW_SPREAD_MS = 8 * 60 * 60 * 1000;
+
+/** When the renewal after one at `now` is due. */
+export function nextRenewal(now: number, random = Math.random()): number {
+  return now + RENEW_MIN_MS + Math.floor(random * RENEW_SPREAD_MS);
+}
 export const NOTIFY_CHANGED = "underpass:notify-changed";
 
 /** The push service watches the mainnet pool only. */
@@ -89,8 +106,8 @@ async function sendSubscription(method: "POST" | "DELETE", sub: PushSubscription
 /**
  * Subscribes this device and registers it with the service. Needs permission, so the first
  * call must come from a tap. Later calls send nothing unless the browser has a new
- * subscription (it dropped the old one, or the worker let it lapse while idle) or a day has
- * passed since the last registration.
+ * subscription (it dropped the old one, or the worker let it lapse while idle) or the next
+ * renewal is due (see nextRenewal).
  */
 async function subscribe(): Promise<void> {
   const reg = await registration();
@@ -105,14 +122,26 @@ async function subscribe(): Promise<void> {
       applicationServerKey: b64urlToBytes(publicKey),
     });
   }
-  const [sentFor, sentAt] = (localStorage.getItem(SENT_KEY) ?? "").split("|");
-  if (sentFor === sub.endpoint && Date.now() - Number(sentAt) < RESEND_MS) return;
+  const [sentFor, due] = (localStorage.getItem(SENT_KEY) ?? "").split("|");
+  if (sentFor === sub.endpoint && Date.now() < Number(due)) return;
   await sendSubscription("POST", sub);
-  localStorage.setItem(SENT_KEY, `${sub.endpoint}|${Date.now()}`);
+  localStorage.removeItem(OLD_SENT_KEY);
+  localStorage.setItem(SENT_KEY, `${sub.endpoint}|${String(nextRenewal(Date.now()))}`);
+}
+
+/**
+ * Renews this device's subscription when it is due. Called on every page and hourly while
+ * the app is open, with notifications on, whatever is or isn't watched and whether or not
+ * the vault is unlocked. A subscription the worker let lapse while idle comes back here.
+ */
+export async function renewNotify(): Promise<void> {
+  if (!notifyEnabled() || !notifyNetwork) return;
+  await subscribe();
 }
 
 async function unsubscribe(): Promise<void> {
   localStorage.removeItem(SENT_KEY);
+  localStorage.removeItem(OLD_SENT_KEY);
   const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
@@ -185,14 +214,44 @@ function watchSlot(vault: Vault): Promise<string> {
   return slot;
 }
 
-function ownLaterOf(
+/**
+ * How many of the user's own deposits of the same asset came after `dep`: the device takes
+ * that many off its count. Only the number is stored, not when they were, and every size
+ * counts, so the device can be late but never early.
+ */
+export function ownLaterCountOf(
   own: readonly { asset: string; timestamp: number }[],
   dep: { asset: string; timestamp: number },
-): { ownLater?: number[] } {
-  const later = own
-    .filter((o) => o.asset.toLowerCase() === dep.asset.toLowerCase() && o.timestamp > dep.timestamp)
-    .map((o) => o.timestamp);
-  return later.length ? { ownLater: later } : {};
+): { ownLaterCount?: number } {
+  const n = own.filter(
+    (o) => o.asset.toLowerCase() === dep.asset.toLowerCase() && o.timestamp > dep.timestamp,
+  ).length;
+  return n ? { ownLaterCount: n } : {};
+}
+
+/**
+ * A watch for one waiting transfer, as the device stores it unencrypted: the deposit's hour
+ * and its size rounded up (see coarseWatchTime, coarseWatchSize), and the random wait after
+ * the gate rounded up to the hour. Each rounding makes the device later, never earlier; the
+ * app checks the exact wait before it moves anything.
+ */
+export function watchFor(
+  t: Transfer,
+  dep: { asset: string; timestamp: number; value: bigint },
+  own: readonly { asset: string; timestamp: number }[],
+): Watch {
+  const delay = t.facts.releaseDelaySeconds;
+  return {
+    id: t.id,
+    kind: t.direction === "out" ? "bridge-out" : "exit",
+    asset: dep.asset,
+    depositedAt: coarseWatchTime(dep.timestamp),
+    size: coarseWatchSize(dep.value),
+    ...(t.step === "awaiting_asp" ? { inReview: true } : {}),
+    ...(t.facts.fastMode ? { fast: true } : {}),
+    ...(delay ? { releaseDelay: Math.ceil(delay / 3600) * 3600 } : {}),
+    ...ownLaterCountOf(own, dep),
+  };
 }
 
 /** Syncs run one after another, so the latest transfers always win. */
@@ -220,20 +279,10 @@ async function syncWatchesNow(vault: Vault, transfers: readonly Transfer[]): Pro
       const dep = findDeposit(activity, t.facts.noteCommitment as `0x${string}`);
       // Not in the ASP's list yet: the next sync adds it.
       if (!dep) continue;
-      watches.push({
-        id: t.id,
-        kind: t.direction === "out" ? "bridge-out" : "exit",
-        asset: dep.asset,
-        depositedAt: dep.timestamp,
-        size: watchSize(dep.value),
-        ...(t.step === "awaiting_asp" ? { inReview: true } : {}),
-        ...(t.facts.fastMode ? { fast: true } : {}),
-        ...(t.facts.releaseDelaySeconds ? { releaseDelay: t.facts.releaseDelaySeconds } : {}),
-        ...ownLaterOf(own, dep),
-      });
+      watches.push(watchFor(t, dep, own));
     }
   }
   await setWatchesFor(await watchSlot(vault), watches, vault.owner);
-  // A lapsed subscription comes back while something is watched (it sends only when new).
+  // A lapsed subscription comes back while something is watched; renewNotify does the rest.
   if ((await getWatches()).length) await subscribe();
 }

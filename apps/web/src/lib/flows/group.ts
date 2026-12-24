@@ -30,13 +30,7 @@ import {
 import { readHeldZec } from "../confidential";
 import { newOneTimeKey, oneTimeAccount, type OneTimeKey } from "../keys";
 import { network } from "../network";
-import {
-  generatePayoutIntent,
-  getQuote,
-  getStatus,
-  OneClickError,
-  submitPayoutIntent,
-} from "../oneclick";
+import { generatePayoutIntent, getQuote, getStatus, submitPayoutIntent } from "../oneclick";
 import { withTransferLock } from "../locks";
 import {
   loadOneTimeKey,
@@ -241,20 +235,25 @@ async function fundPrivateAccount(
   const id = newTransferId();
   const key: OneTimeKey = newOneTimeKey();
   const account = confidentialAccountId(key.address);
-  const ask = (zcashRefundTo: string) =>
-    getQuote(
-      bridgeInHoldQuote({ dry: false, now: Date.now(), amountZec: total, account, zcashRefundTo }),
-    );
   let q;
-  let refundTo = shielded ?? (transparent as string);
-  try {
-    q = await ask(refundTo);
-  } catch (e) {
-    const refundRefused = e instanceof OneClickError && /refund/i.test(e.message);
-    if (!shielded || !refundRefused || !transparent) throw e;
-    if (!allowTransparentRefund) throw new TransparentRefundNeeded();
-    refundTo = transparent;
-    q = await ask(refundTo);
+  if (shielded) {
+    // A refund goes into the new account, not to the payer's shielded address: 1Click's
+    // public status for this payment then names nothing the payer uses again. Underpass
+    // sends a refund on to the shielded address from there.
+    q = await getQuote(intoAccountRefund(total, account));
+  } else {
+    // Transparent only, with the payer's consent: the refund goes back to that address, as
+    // nothing shielded could take what is left.
+    if (!allowTransparentRefund || !transparent) throw new TransparentRefundNeeded();
+    q = await getQuote(
+      bridgeInHoldQuote({
+        dry: false,
+        now: Date.now(),
+        amountZec: total,
+        account,
+        zcashRefundTo: transparent,
+      }),
+    );
   }
   if (!q.depositAddress) throw new Error("1Click returned no deposit address.");
 
@@ -263,7 +262,7 @@ async function fundPrivateAccount(
     ...facts,
     holdAccount: account,
     // Leftover ZEC goes back only to a shielded address; a transparent one would show it.
-    ...(shielded && refundTo === shielded ? { groupRestTo: shielded } : {}),
+    ...(shielded ? { groupRestTo: shielded, refundToAccount: true } : {}),
   });
   t = applyEvent(t, "quote_accepted", Date.now(), {
     facts: {
@@ -274,6 +273,24 @@ async function fundPrivateAccount(
   });
   await saveTransfer(ctx.vault, t);
   return t;
+}
+
+/**
+ * The ZEC payment into a private-shard account, with any refund paid into that same account
+ * (where the one-time key can spend it) instead of to a Zcash address.
+ */
+export function intoAccountRefund(amountZec: bigint, account: string): QuoteBody {
+  return {
+    ...bridgeInHoldQuote({
+      dry: false,
+      now: Date.now(),
+      amountZec,
+      account,
+      zcashRefundTo: account,
+    }),
+    refundTo: account,
+    refundType: "CONFIDENTIAL_INTENTS",
+  };
 }
 
 /**
@@ -378,7 +395,10 @@ export function canCancelPayment(p: GroupPayee, now = Date.now()): boolean {
 }
 
 /** Marks every payment `pick` names, and that can be cancelled, as cancelled. */
-function cancelled(group: readonly GroupPayee[], pick: (i: number) => boolean): GroupPayee[] {
+export function cancelled(
+  group: readonly GroupPayee[],
+  pick: (i: number) => boolean,
+): GroupPayee[] {
   return group.map((p, i) =>
     pick(i) && canCancelPayment(p) ? { ...identity(p), status: "skipped", cancelled: true } : p,
   );
@@ -403,11 +423,22 @@ async function cancelPoolLinks(
   );
   const done: InTransfer[] = [];
   for (const l of links) {
-    const next = applyEvent(l, "link_cancelled", Date.now(), {
-      note: "Its Pocket spend was cancelled.",
+    // Each link under its own lock, read again: its runner may have seen the payment land.
+    // Nothing takes a link's lock and then a Pocket's, so waiting for it here is safe.
+    const next = await withTransferLock(l.id, async () => {
+      const now = await loadTransfer(ctx.vault, l.id);
+      if (now?.direction !== "in" || now.step !== "requested") return null;
+      const to = now.facts.oneTimeBscAddress;
+      const wei = now.facts.amountOut;
+      // BNB already there goes into the pool on its own; that link is left to finish.
+      if (to && wei && (await linkState(to, BigInt(wei))) !== "open") return null;
+      const cancelledLink = applyEvent(now, "link_cancelled", Date.now(), {
+        note: "Its Pocket spend was cancelled.",
+      });
+      await saveTransfer(ctx.vault, cancelledLink);
+      return cancelledLink;
     });
-    await saveTransfer(ctx.vault, next);
-    done.push(next);
+    if (next) done.push(next);
   }
   return done;
 }
@@ -437,9 +468,45 @@ export async function cancelPayment(
       throw new GroupError("This payment is already on its way; wait for it to finish.");
     }
     const group = cancelled(t.facts.group, (i) => i === index);
-    const saved: InTransfer = { ...t, facts: { ...t.facts, group }, updatedAt: Date.now() };
+    const facts = { ...t.facts, group };
+    if (facts.groupCostNow?.index === index) delete facts.groupCostNow;
+    const saved: InTransfer = { ...t, facts, updatedAt: Date.now() };
     await saveTransfer(ctx.vault, saved);
     await cancelPoolLinks(ctx, t.facts.group, group);
+    return saved;
+  });
+}
+
+/**
+ * Accepts the higher cost a payment is waiting on: it becomes the plan, so the payment goes
+ * ahead at about that price. Only the cost the user was shown is accepted, not a later one.
+ */
+export async function acceptHigherPrice(
+  ctx: InContext,
+  id: string,
+  index: number,
+  amountIn: string,
+): Promise<InTransfer> {
+  return withTransferLock(id, async () => {
+    const t = await loadTransfer(ctx.vault, id);
+    if (t?.direction !== "in" || !t.facts.group || !holdsPayments(t)) {
+      throw new Error("This payment isn't waiting for a price.");
+    }
+    const ask = t.facts.groupCostNow;
+    const p = t.facts.group[index];
+    if (!p || ask?.index !== index || ask.amountIn !== amountIn || !canCancelPayment(p)) {
+      throw new GroupError("The price changed. Check it again.");
+    }
+    const group = t.facts.group.map((x, j) => {
+      if (j !== index) return x;
+      const next: GroupPayee = { ...x, quotedIn: amountIn };
+      delete next.floorSince;
+      return next;
+    });
+    const facts = { ...t.facts, group };
+    delete facts.groupCostNow;
+    const saved: InTransfer = { ...t, facts, updatedAt: Date.now() };
+    await saveTransfer(ctx.vault, saved);
     return saved;
   });
 }
@@ -720,28 +787,45 @@ export async function payGroup(
   }
   // Nothing is signed on its own at a price far from the plan: a ZEC spend must deliver close
   // to what it sends, and a payout may cost little more than it did when it was planned. The
-  // payment waits for the rate (a day at the close limit, then a wider one) or for the user
-  // to cancel it; nothing was signed, so it can be.
+  // payment waits for the rate or for the user: a ZEC spend a day at the close limit and then
+  // a wider one; a payout at its planned cost until the user accepts the higher one or
+  // cancels it. Nothing was signed, so either can be.
   const late = !holdFloorApplies(p.floorSince);
   let refusal: string | null = null;
+  let costNow: string | undefined;
   if (spendToken === "ZEC") {
     const floor = holdOutFloor(BigInt(p.amount), late ? HOLD_LATE_FLOOR_BPS : HOLD_OUT_FLOOR_BPS);
     if (q.minAmountOut < floor) {
       refusal = `Sending ${who} would deliver ${zatsToZecString(q.minAmountOut)} ZEC, below the ${zatsToZecString(floor)} expected.`;
     }
   } else if (p.quotedIn) {
-    const ceiling = costCeiling(BigInt(p.quotedIn), late);
+    const ceiling = costCeiling(BigInt(p.quotedIn));
     if (q.amountIn > ceiling) {
       refusal = `Paying ${who} now costs ${zatsToZecString(q.amountIn)} ZEC, more than the ${zatsToZecString(BigInt(p.quotedIn))} planned.`;
+      costNow = q.amountIn.toString();
     }
   }
   if (refusal) {
-    const detail = `${refusal} Waiting for the rate; cancel it to keep the ZEC.`;
-    if (p.floorSince !== undefined) return { transfer: t, waitMs: 10 * MINUTE, detail };
-    return save(set({ floorSince: Date.now() }), { waitMs: 10 * MINUTE, detail });
+    const detail = costNow
+      ? `${refusal} Waiting for the rate; accept the higher price, or cancel it to keep the ZEC.`
+      : `${refusal} Waiting for the rate; cancel it to keep the ZEC.`;
+    const ask = costNow ? { index: i, amountIn: costNow } : undefined;
+    const same =
+      p.floorSince !== undefined &&
+      t.facts.groupCostNow?.index === ask?.index &&
+      t.facts.groupCostNow?.amountIn === ask?.amountIn;
+    if (same) return { transfer: t, waitMs: 10 * MINUTE, detail };
+    const waiting = set({ floorSince: p.floorSince ?? Date.now() });
+    const facts = { ...waiting.facts };
+    if (ask) facts.groupCostNow = ask;
+    else delete facts.groupCostNow;
+    return save({ ...waiting, facts }, { waitMs: 10 * MINUTE, detail });
   }
   const fresh: GroupPayee = {
     ...identity(p),
+    // A payment planned without a cost (an older one) keeps its first live quote as the
+    // plan, so a later quote can't cost more than that without the user's OK.
+    ...(spendToken !== "ZEC" && !p.quotedIn ? { quotedIn: q.amountIn.toString() } : {}),
     status: "pending",
     depositAddress: q.depositAddress,
     quotedAt: Date.now(),
@@ -749,6 +833,7 @@ export async function payGroup(
     ...(p.attempts !== undefined ? { attempts: p.attempts } : {}),
   };
   const quoted = withPayee(t, group, i, fresh);
+  delete quoted.facts.groupCostNow;
   await saveTransfer(ctx.vault, quoted);
   // The intent may move only what this payment costs, never the rest of the account.
   const cap = spendToken === "ZEC" ? BigInt(p.amount) : q.amountIn;
@@ -788,7 +873,9 @@ async function finishGroup(
     const outcome = swapOutcome(s.status);
     if (outcome === "success") {
       return done(
-        `Everyone is paid; ${zatsToZecString(BigInt(rest.amount))} ZEC went back to your shielded address.`,
+        t.facts.refundedToAccount
+          ? `1Click refunded the payment; ${zatsToZecString(BigInt(rest.amount))} ZEC went back to your shielded address.`
+          : `Everyone is paid; ${zatsToZecString(BigInt(rest.amount))} ZEC went back to your shielded address.`,
         { status: "paid" },
       );
     }

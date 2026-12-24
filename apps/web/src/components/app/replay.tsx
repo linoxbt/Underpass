@@ -190,7 +190,11 @@ export function Replay() {
               <span className="font-mono text-faint">+{since(e.at - start)}</span>
               {e.kind === "own" ? (
                 <span>
-                  <Link href={txHref(e.tx.n)} className="text-fg hover:text-ember-light">
+                  <Link
+                    prefetch={false}
+                    href={txHref(e.tx.n)}
+                    className="text-fg hover:text-ember-light"
+                  >
                     {e.tx.label}
                   </Link>
                   {e.tx.sees[0] && (
