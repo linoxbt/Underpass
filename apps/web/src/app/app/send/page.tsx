@@ -140,6 +140,8 @@ export default function SendPage() {
     };
   }, [costKey, parsed.group, token, spread]);
   const zat = cost?.key === costKey ? cost.zat : undefined;
+  // NoirWallet would refuse to sign more than it holds; say so before the quote is locked.
+  const shieldedZat = shielded === null ? null : parseAmount(shielded, ZEC_DECIMALS);
 
   const start = (allowTransparentRefund = false) => {
     if (!s.vault || !parsed.group) return;
@@ -194,6 +196,8 @@ export default function SendPage() {
   else if (zat === undefined) action = { label: "Getting a price…" };
   else if (zat === null) action = { label: cost?.err ? "No price right now" : "Getting a price…" };
   else if (busy) action = { label: "Locking quote…" };
+  else if (z.isConnected && shieldedZat !== null && shieldedZat < zat)
+    action = { label: "Not enough shielded ZEC in NoirWallet" };
   else action = { label: `Pay ${String(n)} ${n === 1 ? "person" : "people"}`, run: () => start() };
 
   return (
