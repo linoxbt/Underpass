@@ -16,6 +16,8 @@ const link = (label, url) => `[${label}](${url})`;
 const rec = (f, label = "record") => `[${label}](${f})`;
 const n = (v) => Number(v).toLocaleString("en-US");
 const zats = (v) => `${(Number(v) / 1e8).toFixed(8)} ZEC`;
+/** Wei as BNB, trimmed: 20000000000000000 → "0.02 BNB". */
+const bnb = (v) => `${(Number(BigInt(v) / 10n ** 10n) / 1e8).toString()} BNB`;
 
 const DEPOSIT = "0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167";
 const WITHDRAWAL = "0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7";
@@ -89,7 +91,7 @@ const ROWS = [
     "browser_hold_in_released",
     "Dec 24",
     "That transfer released 6 h 54 min later, with the tab left open: BNB deposited into Privacy Pools v2 from a one-time address",
-    () => "0.02 BNB",
+    (c) => bnb(c.value),
     (c) =>
       `${link("BscScan", bsc("0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765"))} · ${rec(c.file)} · ${rec("evidence/runs/2026-12-24T01-58Z-hold-in-release-PASS.json", "run")}`,
   ],
@@ -111,7 +113,7 @@ const ROWS = [
     "browser_bridge_out_deposit",
     "Dec 23",
     "A Keep in Zcash transfer pressed in the same browser: BNB deposited into Privacy Pools v2 from a throwaway test wallet, still waiting for the ASP",
-    () => "0.02 BNB",
+    (c) => bnb(c.value),
     (c) => `${link("BscScan", bsc(BROWSER_DEPOSIT))} · ${rec(c.file)} · ${rec(BROWSER_RUN, "run")}`,
   ],
   [
@@ -194,7 +196,7 @@ const ROWS = [
     "refusals",
     "Dec 23",
     "Bad inputs from a frozen set that the app refuses before paying, signing or sending",
-    (c) => `${c.value} of ${c.value}; 8 of 8 good inputs accepted`,
+    (c) => `${c.value} ${c.unit.replace(/ refused for the right reason/, "")}`,
     (c) => `${rec(c.file, "run")} · ${rec("evidence/frozen/refusals.json", "set")}`,
   ],
   [
@@ -350,6 +352,34 @@ function rowsOf(list, C) {
   );
 }
 
+/**
+ * Check types that read public data (a chain, an explorer, 1Click's status, the ASP snapshot).
+ * The rest (json, sha256, glob-count) read files in this repo: recorded runs and frozen sets.
+ */
+export const NETWORK_CHECKS = new Set([
+  "bsc-tx",
+  "direct-sender",
+  "pool-crowd",
+  "pool-between",
+  "pool-candidates",
+  "pool-window",
+  "oneclick-status",
+  "oneclick-deposit",
+  "bep20-transfers",
+  "gap-minutes",
+  "shared-addresses",
+  "http",
+  "near-txs",
+  "zcash-tx",
+]);
+
+/** How many VERIFIED claims `pnpm verify` rechecks from public data, and how many from files. */
+export function sourceCounts(claims) {
+  const verified = Object.values(claims.claims).filter((c) => c.status === "VERIFIED");
+  const fromPublic = verified.filter((c) => NETWORK_CHECKS.has(c.check.type)).length;
+  return { public: fromPublic, files: verified.length - fromPublic, all: verified.length };
+}
+
 export function render(claims) {
   const C = claims.claims;
   if (C.bridge_out_unlinked.value !== 0)
@@ -361,7 +391,7 @@ export function render(claims) {
     `${n(C.pocket_wait_minutes.value)} minutes later it paid three people on BNB Chain exactly ${C.group_paid.value.replace(/, (?=[^,]*$)/, " and ")} USDT. ` +
     `The Zcash payment has ${n(C.browser_pocket_transparent_inputs.value)} transparent inputs, so no explorer names who paid. ` +
     `Before that, on Dec 18, 0.02 BNB left a public wallet and arrived on Dec 22 as ${zats(C.bridge_out_delivered.value)} shielded, ` +
-    `through 4 addresses, none of them that wallet.`;
+    `through ${C.bridge_out_unlinked.unit.match(/of (\d+)/)[1]} addresses, none of them that wallet.`;
   return [
     START,
     "",

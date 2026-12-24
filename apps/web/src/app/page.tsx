@@ -7,6 +7,7 @@ import { RelayerFee } from "@/components/landing/pool-stats";
 import { Stats } from "@/components/landing/stats";
 import { Logo, LogoMark } from "@/components/logo";
 import { network } from "@/lib/network";
+import claims from "../../../../evidence/claims.json";
 
 const BUILT_ON = [
   ["Privacy Pools v2", "0xbow", "The shielded pool on BNB Chain your deposit joins."],
@@ -47,6 +48,10 @@ const FAQ = [
   ],
 ] as const;
 
+/** The headline from evidence/claims.json, as "0 of 3": the count, then what it is out of. */
+const head = claims.claims.bridge_out_unlinked;
+const unlinked = `${String(head.value)} ${head.unit.split(" ").slice(0, 2).join(" ")}`;
+
 export default function Landing() {
   return (
     <div className="lp relative overflow-x-clip">
@@ -84,8 +89,8 @@ export default function Landing() {
             >
               shielded ZEC
             </a>{" "}
-            on Dec 22. <span className="text-white/80">0 of 4</span> addresses in between link the
-            two ends.
+            on Dec 22. <span className="text-white/80">{unlinked}</span> addresses in between link
+            the two ends.
           </p>
           <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
             <Link href="/app/keep" className="lp-pill">

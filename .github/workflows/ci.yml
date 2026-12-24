@@ -32,6 +32,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: node scripts/verify.mjs --offline
+      # Every number in the README comes from evidence/claims.json.
+      - run: node scripts/fill-readme.mjs --check
       - run: pnpm refusals
       # One build per network: each must compile on its own settings.
       - name: Build (testnet)
