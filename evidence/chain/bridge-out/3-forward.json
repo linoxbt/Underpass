@@ -21,7 +21,7 @@
     "amountIn": "19916900000000000",
     "amountOut": "1415297",
     "amountOutFormatted": "0.01415297 ZEC",
-    "how": "GET /v0/status?depositAddress=0x9df7…3b8f through the Underpass 1Click proxy; pnpm verify asks again. The recipient field is left out here because it is the owner's shielded address.",
+    "how": "GET /v0/status?depositAddress=0x9df7…3b8f from 1Click's public status endpoint; pnpm verify asks it again directly, with no key and nothing Underpass runs. The recipient field is left out here because it is the owner's shielded address.",
     "depositAddress": "0x9df7cea43d7fe58250f495734aacd5107f493b8f",
     "zcashTx": "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644"
   }

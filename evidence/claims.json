@@ -95,7 +95,11 @@
       "date": "2026-12-23",
       "status": "VERIFIED",
       "check": {
-        "type": "near-txs"
+        "type": "near-txs",
+        "oneClick": [
+          "0x71C4053Ad45b95CBfC624444896c4873A3a00874",
+          "ac0bdf0366de3dc80599b7f561790c28082353fe1de5b67c8998538e5dfc4b2c"
+        ]
       },
       "tracks": ["NEAR Intents"]
     },
@@ -130,7 +134,7 @@
     "bridge_out_unlinked": {
       "text": "A real Keep in Zcash transfer in the live app (Dec 18–22): addresses on the payout path that are the deposit wallet",
       "value": 0,
-      "unit": "of 4 addresses (relayer, one-time recipient, forward sender, 1Click deposit address)",
+      "unit": "of 3 addresses on the payout path (relayer, one-time address, 1Click deposit address)",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
       "command": "pnpm verify",
       "date": "2026-12-23",
@@ -186,7 +190,8 @@
       "check": {
         "type": "pool-candidates",
         "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
-        "leaveOutExits": true
+        "leaveOutExits": true,
+        "exitsBefore": 141196962
       },
       "tracks": ["Privacy Pools"]
     },
@@ -202,7 +207,8 @@
         "type": "pool-candidates",
         "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
         "exactWei": "20000000000000000",
-        "leaveOutExits": true
+        "leaveOutExits": true,
+        "exitsBefore": 141196962
       },
       "tracks": ["Privacy Pools"]
     },
@@ -217,7 +223,8 @@
       "check": {
         "type": "pool-candidates",
         "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
-        "countExited": true
+        "countExited": true,
+        "exitsBefore": 141196962
       },
       "tracks": ["Privacy Pools"]
     },
@@ -244,7 +251,8 @@
       "date": "2026-12-23",
       "status": "VERIFIED",
       "check": {
-        "type": "near-txs"
+        "type": "near-txs",
+        "oneClick": ["0x9df7cea43d7fe58250f495734aacd5107f493b8f"]
       },
       "tracks": ["NEAR Intents"]
     },
@@ -531,6 +539,21 @@
       },
       "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
     },
+    "browser_hold_in_minutes": {
+      "text": "Minutes that Bring back transfer's ZEC sat on NEAR's private shard, from the Zcash payment to the BNB deposit into the pool",
+      "value": 414,
+      "unit": "minutes (6 h 54 min)",
+      "file": "evidence/chain/browser-2026-12-23/6-hold-in-release.json",
+      "command": "pnpm verify",
+      "date": "2026-12-24",
+      "status": "VERIFIED",
+      "check": {
+        "type": "gap-minutes",
+        "zcashTx": "fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce",
+        "bscBlock": 141132706
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet"]
+    },
     "browser_shield": {
       "text": "ZEC that NoirWallet's Shield moved into the shielded pool before those payments",
       "value": 3546400,
@@ -600,7 +623,7 @@
       "total": 14,
       "file": "evidence/runs/2026-12-24T08-26-39-546Z-browser-PASS.json",
       "command": "node tests/browser/judge-path.cjs",
-      "why": "Desktop and phone, against the live site: the sentence and headline, the Zcash payout link, the BNB deposit link, the status page, the trace page's verdict from live data, and a live 1Click rate. Earlier runs that day failed on the rate: 1Click quoted no pair that morning (it was quoting again by 10:19 UTC), and the test also looked for the amount and its unit in one element, which the page splits. Both failures are kept. On Dec 24 a run failed 8 of 12: the test still looked for a bare headline number the landing page now prints as \"0 of 4\", and the live site still showed the crowd count from before ragequit exits were left out. The test was fixed, the site redeployed, and the next run passed 12 of 12. The failed run is kept."
+      "why": "Desktop and phone, against the live site: the sentence and headline, the Zcash payout link, the BNB deposit link, the status page, the trace page's verdict from live data, and a live 1Click rate. Earlier runs that day failed on the rate: 1Click quoted no pair that morning (it was quoting again by 10:19 UTC), and the test also looked for the amount and its unit in one element, which the page splits. Both failures are kept. On Dec 24 a run failed 8 of 12: the test still looked for a bare headline number the landing page now prints as \"0 of 4\", and the live site still showed the crowd count from before ragequit exits were left out. The test was fixed, the site redeployed, and the next run passed 12 of 12. The failed run is kept. Later on Dec 24 the test added Find who paid and its two checks, and passed 14 of 14. The headline then became \"0 of 3\" (each payout-path address counted once); the live site shows it after its next deploy, and until then this test fails on the landing step."
     },
     "deploy": {
       "result": "PASS",

@@ -10,6 +10,7 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  NETWORK_CHECKS,
   ALL_END,
   ALL_START,
   LIMITS_END,
@@ -49,6 +50,16 @@ async function bsc(method, params) {
   throw new Error(`BNB Chain RPC failed: ${last?.message}`);
 }
 
+/** A 1Click swap's status from 1Click's public endpoint: no key, nothing Underpass runs. */
+async function oneClickStatus(depositAddress) {
+  const r = await fetch(
+    `https://1click.chaindefuser.com/v0/status?depositAddress=${encodeURIComponent(depositAddress)}`,
+    { signal: AbortSignal.timeout(30000) },
+  );
+  if (!r.ok) throw new Error(`1Click status HTTP ${r.status}`);
+  return r.json();
+}
+
 let snapshot;
 async function aspSnapshot(url) {
   snapshot ??= await fetch(url, { signal: AbortSignal.timeout(300000) }).then((r) => {
@@ -62,11 +73,13 @@ async function aspSnapshot(url) {
 // publiclyExitedDeposits in packages/core/src/exits.ts (this script runs without a build): a
 // ragequit of the deposit's own note has its commitment; one of a changed note is paired with
 // its sender's closest earlier unmatched deposit of the same asset that holds at least as much.
-function exitedDeposits(s) {
+function exitedDeposits(s, beforeBlock = Infinity) {
   const byC = new Set(s.deposits.map((d) => d.outputCommitment));
   const out = new Set();
   const rest = [];
-  for (const e of s.ragequits ?? []) byC.has(e.commitment) ? out.add(e.commitment) : rest.push(e);
+  // Only exits before the claim's cutoff, so a later ragequit doesn't change a recorded count.
+  const exits = (s.ragequits ?? []).filter((e) => Number(e.blockNumber) < beforeBlock);
+  for (const e of exits) byC.has(e.commitment) ? out.add(e.commitment) : rest.push(e);
   rest.sort((a, b) => Number(a.blockNumber) - Number(b.blockNumber));
   for (const e of rest) {
     const left = BigInt(e.withdrawnValue);
@@ -161,7 +174,10 @@ const CHECKS = {
     const drawn = BigInt(t.withdrawnValue);
     // With leaveOutExits, deposits a ragequit has named don't count: they left in public, so
     // they can't have funded this withdrawal. countExited returns how many were left out.
-    const exited = c.check.leaveOutExits || c.check.countExited ? exitedDeposits(s) : new Set();
+    const exited =
+      c.check.leaveOutExits || c.check.countExited
+        ? exitedDeposits(s, c.check.exitsBefore ?? Infinity)
+        : new Set();
     const earlier = s.deposits.filter(
       (d) => lc(d.asset) === pool.nativeAsset && Number(d.blockNumber) < w.block,
     );
@@ -186,21 +202,11 @@ const CHECKS = {
       return lc(d.asset) === pool.nativeAsset && t >= from && t < to;
     }).length;
   },
-  // A NEAR Intents 1Click swap, from its status endpoint (through the Underpass proxy, which adds
-  // the partner key and asks for nothing else). It must have succeeded and paid the recorded Zcash
-  // transaction. Returns the asked field: what 1Click delivered, or the quote's confidentiality.
+  // A NEAR Intents 1Click swap, from 1Click's own public status endpoint (no key, not through
+  // Underpass). It must have succeeded and paid the recorded Zcash transaction. Returns the asked field: what 1Click delivered, or the quote's confidentiality.
   "oneclick-status": async (c) => {
     const rec = readJson(c.file);
-    const site = "https://underpass.linoxbt.tech";
-    const r = await fetch(
-      `${site}/api/1click/v0/status?depositAddress=${rec.oneClick.depositAddress}`,
-      {
-        headers: { origin: site, referer: `${site}/app/keep`, "sec-fetch-site": "same-origin" },
-        signal: AbortSignal.timeout(30000),
-      },
-    );
-    if (!r.ok) throw new Error(`1Click status HTTP ${r.status}`);
-    const st = await r.json();
+    const st = await oneClickStatus(rec.oneClick.depositAddress);
     if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
     const paid = (st.swapDetails?.destinationChainTxHashes ?? []).map((h) => h.hash);
     if (!paid.includes(rec.oneClick.zcashTx))
@@ -211,16 +217,7 @@ const CHECKS = {
   // recorded Zcash transaction as the deposit it took.
   "oneclick-deposit": async (c) => {
     const rec = readJson(c.file);
-    const site = "https://underpass.linoxbt.tech";
-    const r = await fetch(
-      `${site}/api/1click/v0/status?depositAddress=${rec.oneClick.depositAddress}`,
-      {
-        headers: { origin: site, referer: `${site}/app/keep`, "sec-fetch-site": "same-origin" },
-        signal: AbortSignal.timeout(30000),
-      },
-    );
-    if (!r.ok) throw new Error(`1Click status HTTP ${r.status}`);
-    const st = await r.json();
+    const st = await oneClickStatus(rec.oneClick.depositAddress);
     if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
     // A swap paid in from Zcash names the Zcash payment it took; one paid out to Zcash, the payout.
     const side = rec.oneClick.zcashTx ? "originChainTxHashes" : "destinationChainTxHashes";
@@ -256,39 +253,58 @@ const CHECKS = {
     return out.join(", ");
   },
   // Whole minutes between a Zcash payment (Blockchair's time) and the first payout's BNB Chain block.
+  // The claim can name its own pair: check.zcashTx and check.bscBlock.
   "gap-minutes": async (c) => {
     const rec = readJson(c.file);
-    const r = await fetch(
-      `https://api.blockchair.com/zcash/dashboards/transaction/${rec.fill.txid}`,
-      {
-        signal: AbortSignal.timeout(30000),
-      },
-    );
+    const txid = c.check.zcashTx ?? rec.fill.txid;
+    const block = c.check.bscBlock ?? rec.payouts[0].block;
+    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${txid}`, {
+      signal: AbortSignal.timeout(30000),
+    });
     if (!r.ok) throw new Error(`Blockchair HTTP ${r.status}`);
-    const t = (await r.json()).data?.[rec.fill.txid]?.transaction;
-    if (!t) throw new Error(`Zcash transaction ${rec.fill.txid} not found`);
-    const b = await bsc("eth_getBlockByNumber", ["0x" + rec.payouts[0].block.toString(16), false]);
+    const t = (await r.json()).data?.[txid]?.transaction;
+    if (!t) throw new Error(`Zcash transaction ${txid} not found`);
+    const b = await bsc("eth_getBlockByNumber", ["0x" + block.toString(16), false]);
     const zec = Date.parse(t.time.replace(" ", "T") + "Z") / 1000;
     return Math.floor((parseInt(b.timestamp, 16) - zec) / 60);
   },
-  // Public links between the deposit wallet and the payout path. Reads the chain: the withdrawal's
-  // sender, the address its receipt pays (the pool's Withdrawn log), and the forward's sender and
-  // receiver. The recipient must have no contract code and no transaction but the forward. Returns
-  // how many of those addresses are the deposit wallet.
+  // Public links between the deposit wallet and the payout path, read from the chain alone: the
+  // deposit's sender and value, the withdrawal's sender, the address the pool paid, and the
+  // forward's sender and receiver. The deposit must be into the pool's entrypoint before the
+  // withdrawal; the withdrawal must pay the recipient in a log from the pool's relay contract; the
+  // recipient must have no code and no transaction but the forward; and the forward must go to the
+  // recorded 1Click deposit address. Returns how many distinct payout-path addresses are the
+  // deposit wallet.
   "shared-addresses": async (c) => {
     const [dep, wd, fw] = c.check.files.map(readJson);
-    const [wtx, wrc, ftx] = await Promise.all([
+    const [dtx, drc, wtx, wrc, ftx, frc] = await Promise.all([
+      bsc("eth_getTransactionByHash", [dep.hash]),
+      bsc("eth_getTransactionReceipt", [dep.hash]),
       bsc("eth_getTransactionByHash", [wd.hash]),
       bsc("eth_getTransactionReceipt", [wd.hash]),
       bsc("eth_getTransactionByHash", [fw.hash]),
+      bsc("eth_getTransactionReceipt", [fw.hash]),
     ]);
-    if (!wtx || !wrc || !ftx) throw new Error("a transaction was not found");
-    if (wrc.status !== "0x1") throw new Error("the withdrawal reverted");
-    const paid = wrc.logs.some((l) =>
-      l.topics.some((t) => lc(t) === `0x${"0".repeat(24)}${lc(wd.recipient).slice(2)}`),
+    if (!dtx || !drc || !wtx || !wrc || !ftx || !frc)
+      throw new Error("a transaction was not found");
+    if (drc.status !== "0x1" || wrc.status !== "0x1" || frc.status !== "0x1")
+      throw new Error("a transaction reverted");
+    if (lc(dtx.to) !== lc(dep.pool.entrypoint)) throw new Error("the deposit is not into the pool");
+    if (BigInt(dtx.value).toString() !== dep.valueWei)
+      throw new Error(`the deposit moved ${BigInt(dtx.value)} wei, not ${dep.valueWei}`);
+    if (lc(dtx.from) !== lc(dep.from))
+      throw new Error("the deposit's sender differs from the file");
+    if (parseInt(drc.blockNumber, 16) >= parseInt(wrc.blockNumber, 16))
+      throw new Error("the withdrawal is not after the deposit");
+    if (lc(wtx.to) !== lc(wd.to)) throw new Error("the withdrawal is not to the relay contract");
+    const topic = `0x${"0".repeat(24)}${lc(wd.recipient).slice(2)}`;
+    const paid = wrc.logs.some(
+      (l) => lc(l.address) === lc(wd.to) && l.topics.some((t) => lc(t) === topic),
     );
-    if (!paid) throw new Error(`no log in the withdrawal pays ${wd.recipient}`);
+    if (!paid) throw new Error(`no log from the relay contract pays ${wd.recipient}`);
     if (lc(ftx.from) !== lc(wd.recipient)) throw new Error("the forward is not from the recipient");
+    if (lc(ftx.to) !== lc(fw.oneClick.depositAddress))
+      throw new Error("the forward is not to the recorded 1Click deposit address");
     const [nonce, code] = await Promise.all([
       bsc("eth_getTransactionCount", [wd.recipient, "latest"]),
       bsc("eth_getCode", [wd.recipient, "latest"]),
@@ -298,8 +314,8 @@ const CHECKS = {
       throw new Error(
         `the recipient sent ${parseInt(nonce, 16)} transactions, not just the forward`,
       );
-    const path = [wtx.from, wd.recipient, ftx.from, ftx.to].map(lc);
-    return path.filter((a) => a === lc(dep.from)).length;
+    const path = new Set([wtx.from, wd.recipient, ftx.to].map(lc));
+    return [...path].filter((a) => a === lc(dtx.from)).length;
   },
   // How many files in a folder have a given marker in their name (e.g. failed runs, never deleted).
   "glob-count": async (c) =>
@@ -308,8 +324,20 @@ const CHECKS = {
     ).length,
   // NEAR transactions, from the NearBlocks API: each one exists and succeeded, with the recorded
   // signer, receiver and action. Returns how many match.
+  // With check.oneClick, the deposit addresses of the swaps: 1Click's own status must list every
+  // recorded NEAR transaction among its nearTxHashes, so the NEAR side is tied to those swaps.
   "near-txs": async (c) => {
     const rec = readJson(c.file);
+    if (c.check.oneClick) {
+      const listed = new Set();
+      for (const a of c.check.oneClick) {
+        const st = await oneClickStatus(a);
+        for (const h of st.swapDetails?.nearTxHashes ?? [])
+          listed.add(typeof h === "string" ? h : h.hash);
+      }
+      const missing = rec.nearTxs.filter((t) => !listed.has(t.hash)).map((t) => t.hash);
+      if (missing.length) throw new Error(`1Click's status does not list ${missing.join(", ")}`);
+    }
     let ok = 0;
     for (const want of rec.nearTxs) {
       const r = await fetch(`https://api.nearblocks.io/v1/txns/${want.hash}`, {
@@ -355,22 +383,7 @@ const CHECKS = {
     return c.value;
   },
 };
-const NETWORK = new Set([
-  "bsc-tx",
-  "direct-sender",
-  "pool-crowd",
-  "pool-between",
-  "pool-candidates",
-  "pool-window",
-  "oneclick-status",
-  "oneclick-deposit",
-  "bep20-transfers",
-  "gap-minutes",
-  "shared-addresses",
-  "http",
-  "near-txs",
-  "zcash-tx",
-]);
+const NETWORK = NETWORK_CHECKS;
 
 let pass = 0;
 let fail = 0;
@@ -394,7 +407,8 @@ for (const [key, c] of Object.entries(claims.claims)) {
   try {
     const got = await CHECKS[c.check.type](c);
     if (String(got) !== String(c.value)) throw new Error(`expected ${c.value}, got ${got}`);
-    console.log(`PASS  ${key}: ${c.value} ${c.unit}`);
+    const from = NETWORK.has(c.check.type) ? "public data" : "a file in this repo";
+    console.log(`PASS  ${key}: ${c.value} ${c.unit} (from ${from})`);
     pass++;
   } catch (e) {
     console.log(`FAIL  ${key}: ${e.message}`);

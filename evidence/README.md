@@ -1,6 +1,6 @@
 # Evidence
 
-Everything a number in the README stands on. `claims.json` lists each claim with its value, the file it comes from, the command that checks it, and whether it is VERIFIED. The README's results block is generated from it (`pnpm readme`) and `pnpm verify` fails if the two differ. `pnpm verify` rechecks every VERIFIED claim from public data; see [verify.md](verify.md).
+Everything a number in the README stands on. `claims.json` lists each claim with its value, the file it comes from, the command that checks it, and whether it is VERIFIED. The README's results block is generated from it (`pnpm readme`) and `pnpm verify` fails if the two differ. `pnpm verify` rechecks every VERIFIED claim: most from public data, and the test results and frozen sets from the files here, saying which for each; see [verify.md](verify.md).
 
 | Path                               | What it holds                                                                                                                                                                                                 |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

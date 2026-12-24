@@ -18,8 +18,9 @@
   "relayFeeWei": "80919000000000",
   "withdrawnValueHow": "withdrawnValue and relayFee of this txHash in the ASP snapshot's transacts",
   "depositsBetween": 7,
-  "depositsBetweenHow": "deposits with asset 0xeee\u2026eee and 140093314 < blockNumber < 140856489 in the ASP snapshot",
+  "depositsBetweenHow": "deposits with asset 0xeee…eee and 140093314 < blockNumber < 140856489 in the ASP snapshot",
   "nativeDepositsBefore": 119,
   "exactly002Before": 40,
-  "crowdHow": "Of the 119 BNB deposits made before this withdrawal, all are large enough to fund it and 40 were exactly 0.02 BNB. Ragequits and already-spent notes are not subtracted, so the real set is smaller; see docs/limits.md."
+  "crowdHow": "Of the 119 BNB deposits made before this withdrawal, all are large enough to fund it and 40 were exactly 0.02 BNB. Ragequits and already-spent notes are not subtracted, so the real set is smaller; see docs/limits.md.",
+  "correction": "2026-12-24: nativeDepositsBefore (119) and exactly002Before (40) count every earlier BNB deposit. The README's crowd claims now leave out the deposits a ragequit names, since those left the pool in public and cannot have funded this withdrawal: 47 of the 119, leaving 72, and 29 of the 40 same-size ones. Ragequits are counted up to block 141196962, so a later exit doesn't change the recorded numbers. Notes withdrawn before this one are still not subtracted: withdrawals don't say which deposit they spent."
 }
