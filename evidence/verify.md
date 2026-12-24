@@ -44,6 +44,8 @@ Any mismatch prints FAIL and the command exits 1. Claims marked UNVERIFIED are l
 The last online run, `NODE_USE_ENV_PROXY=1 node scripts/verify.mjs`, exit code 0 (the variable only makes Node use this sandbox's proxy; elsewhere `pnpm verify` is enough):
 
 ```
+(node:10061) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
 PASS  crowd_at_deposit: 116 earlier deposits (from public data)
 PASS  pool_deposit: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  baseline_sender_candidates: 1 wallet (from public data)
@@ -65,7 +67,7 @@ PASS  bridge_out_confidential: advanced confidentiality (from public data)
 PASS  bridge_out_delivered: 1415297 zatoshis (0.01415297 ZEC) (from public data)
 PASS  bridge_out_payout: 1427297 zatoshis (0.01427297 ZEC) (from public data)
 SKIP  test_deposit_unlinked: UNVERIFIED (its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it)
-PASS  unit_tests: 1670 tests in 59 files (from a file in this repo)
+PASS  unit_tests: 1682 tests in 62 files (from a file in this repo)
 PASS  frozen_set: 91a4c9086612bd6909ed6d718843461a23a6275045c8bfe34c30a210dc99804b sha256 (from a file in this repo)
 PASS  refusals: 37 of 37 refused for the right reason; 8 of 8 good inputs accepted (from a file in this repo)
 PASS  refusal_set: 375240f8ff85c49a57dca24501d166d8d3d60a614fe4030a33f4eebf28b15749 sha256 (from a file in this repo)
