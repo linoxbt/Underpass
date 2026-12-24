@@ -644,7 +644,11 @@ async function advanceBridgeOutStep(
             )} h wait`,
           );
         }
-        const eta = estimateGateWait(gate, depositRatePerDay(activity.deposits, dep.asset, nowSec));
+        // The rate of deposits the rule would count: as large as this note, and not exited.
+        const eta = estimateGateWait(
+          gate,
+          depositRatePerDay(activity.deposits, dep.asset, nowSec, 30, dep.value),
+        );
         parts.push(eta === null ? "quiet pool, no estimate" : `opens in ~${duration(eta)}`);
         return { transfer: t, waitMs: 5 * MINUTE, detail: parts.join(", ") };
       }

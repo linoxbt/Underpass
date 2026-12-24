@@ -176,31 +176,48 @@
       "tracks": ["Privacy Pools"]
     },
     "bridge_out_candidates": {
-      "text": "BNB deposits made before the withdrawal that hold enough to fund it",
-      "value": 119,
+      "text": "BNB deposits made before the withdrawal that hold enough to fund it, leaving out those a ragequit has named",
+      "value": 72,
       "unit": "deposits",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "status": "VERIFIED",
       "check": {
         "type": "pool-candidates",
-        "poolFrom": "evidence/chain/bridge-out/1-deposit.json"
+        "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
+        "leaveOutExits": true
       },
       "tracks": ["Privacy Pools"]
     },
     "bridge_out_same_size": {
       "text": "Of those, deposits of exactly 0.02 BNB, the same size as that deposit",
-      "value": 40,
+      "value": 29,
       "unit": "deposits",
       "file": "evidence/chain/bridge-out/2-withdrawal.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "status": "VERIFIED",
       "check": {
         "type": "pool-candidates",
         "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
-        "exactWei": "20000000000000000"
+        "exactWei": "20000000000000000",
+        "leaveOutExits": true
+      },
+      "tracks": ["Privacy Pools"]
+    },
+    "bridge_out_exited": {
+      "text": "Earlier deposits left out of that count because a ragequit named them: they left the pool in public, so they can't have funded it",
+      "value": 47,
+      "unit": "deposits",
+      "file": "evidence/chain/bridge-out/2-withdrawal.json",
+      "command": "pnpm verify",
+      "date": "2026-12-24",
+      "status": "VERIFIED",
+      "check": {
+        "type": "pool-candidates",
+        "poolFrom": "evidence/chain/bridge-out/1-deposit.json",
+        "countExited": true
       },
       "tracks": ["Privacy Pools"]
     },
@@ -285,11 +302,11 @@
     },
     "unit_tests": {
       "text": "Unit tests passing (pnpm -r test)",
-      "value": 1319,
-      "unit": "tests in 49 files",
-      "file": "evidence/runs/2026-12-23T08-31-unit-PASS.json",
+      "value": 1636,
+      "unit": "tests in 56 files",
+      "file": "evidence/runs/2026-12-24T01-49-28-032Z-unit-PASS.json",
       "command": "pnpm -r test",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "status": "VERIFIED",
       "check": {
         "type": "json",

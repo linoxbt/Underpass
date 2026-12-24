@@ -144,6 +144,16 @@ async function run(t: InTransfer, times = 1): Promise<InTransfer> {
   return cur;
 }
 
+/** Moves every waiting payout's random gap into the past, as if the time had come. */
+async function pastGap(t: InTransfer): Promise<InTransfer> {
+  const group = (t.facts.group ?? []).map((p) =>
+    p.notBefore === undefined ? p : { ...p, notBefore: Date.now() - 1 },
+  );
+  const next = { ...t, facts: { ...t.facts, group } };
+  await saveTransfer(vault, next);
+  return next;
+}
+
 /** Starts a group of two and takes it to paying_group with the ZEC in the account. */
 async function funded(): Promise<InTransfer> {
   const t0 = await startGroupPay({ vault }, { payees, token: "USDT", zcash });
@@ -230,6 +240,15 @@ describe("pay a group", () => {
     expect(t.facts.group?.[0]?.payoutTx).toMatch(/^0xpaid-/);
 
     world.held -= world.perPayout;
+    // Person 2 waits a random gap after person 1's payout, drawn once and kept.
+    t = await run(t);
+    const gapUntil = t.facts.group?.[1]?.notBefore ?? 0;
+    expect(gapUntil - Date.now()).toBeGreaterThan(9 * 60_000);
+    expect(gapUntil - Date.now()).toBeLessThanOrEqual(90 * 60_000);
+    t = await run(t);
+    expect(world.submitted).toBe(1);
+    expect(t.facts.group?.[1]?.notBefore).toBe(gapUntil);
+    t = await pastGap(t);
     t = await run(t); // person 2
     expect(world.submitted).toBe(2);
     world.status.set(t.facts.group?.[1]?.depositAddress ?? "", "SUCCESS");

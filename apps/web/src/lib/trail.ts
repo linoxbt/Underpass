@@ -498,14 +498,17 @@ export const TRAIL: TrailRun[] = [
           ["Paid to", "0x4587…b07f (one-time address)"],
           ["Withdrawn", "0.019999919 BNB"],
           ["Relayer fee", "0.000080919 BNB"],
-          ["Deposits that could have funded it", "119, 40 of them exactly 0.02 BNB"],
+          [
+            "Deposits that could have funded it",
+            "72, 29 of them exactly 0.02 BNB, leaving out the 47 that ragequits name",
+          ],
           ["Deposits between deposit and withdrawal", "7"],
           ["Block", "140856489"],
         ],
         sees: [
           "The relayer withdrawing 0.02 BNB to a fresh one-time address. The depositing wallet signs nothing here.",
         ],
-        hidden: ["Which of the 119 earlier deposits it spends. That is the link the pool breaks."],
+        hidden: ["Which of the 72 earlier deposits it spends. That is the link the pool breaks."],
       },
       {
         n: 22,

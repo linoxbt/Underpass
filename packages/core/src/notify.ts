@@ -75,7 +75,8 @@ export function buildPoolTick(
   const a = asset.toLowerCase();
   let since = now - windowDays * 86_400;
   let times = deposits
-    .filter((d) => d.asset.toLowerCase() === a && d.timestamp >= since)
+    // A deposit a ragequit has named hides no one, so the tick leaves it out.
+    .filter((d) => d.asset.toLowerCase() === a && d.timestamp >= since && d.exited !== true)
     .map((d) => d.timestamp)
     .sort((x, y) => x - y);
   if (times.length > max) {

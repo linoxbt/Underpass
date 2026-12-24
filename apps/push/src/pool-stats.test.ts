@@ -28,6 +28,24 @@ describe("poolStats", () => {
   });
 });
 
+describe("poolStats by size", () => {
+  it("lists the values the rule counts, leaving out exited deposits, and rates only those", () => {
+    const now = 100 * DAY;
+    const deposits = [
+      { asset: BNB, timestamp: now - 40 * DAY, value: 50n },
+      { asset: BNB, timestamp: now - 10 * DAY, value: 20n },
+      { asset: BNB, timestamp: now - 5 * DAY, value: 20n, exited: true },
+      { asset: BNB, timestamp: now - DAY, value: 100n },
+    ];
+    const s = poolStats(deposits, BNB, now);
+    expect(s.total).toBe(4);
+    expect(s.recent).toEqual(["100", "20"]);
+    expect(s.crowd).toEqual(["100", "20", "50"]);
+    // The exited deposit is not part of the rate the wait is worked out from.
+    expect(s.rate).toBe(2 / 30);
+  });
+});
+
 describe("allPoolStats", () => {
   it("keeps BNB at the top level and adds ppUSDT", () => {
     const now = 100 * DAY;

@@ -10,6 +10,7 @@ import { TrailList } from "@/components/app/trail";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { bscAddress, bscTx, duration, fmtBnb, fmtZec, short } from "@/lib/format";
 import { network } from "@/lib/network";
+import { publiclyExitedDeposits } from "@underpass/core";
 import { bscRpcUrl } from "@/lib/rpc";
 
 // Receipts weeks old count as archive reads on some providers; BNB Chain's own endpoint serves
@@ -33,6 +34,7 @@ const BLOCKCHAIR = "https://api.blockchair.com/zcash/dashboards";
 
 type Deposit = {
   txHash: string;
+  outputCommitment: string;
   depositAddress: string;
   depositedValue: string;
   blockNumber: string;
@@ -46,7 +48,14 @@ type Transact = {
   blockTimestamp: string;
   asset: string;
 };
-type Ragequit = { txHash: string; ragequitter: string; blockNumber: string; asset: string };
+type Ragequit = {
+  txHash: string;
+  ragequitter: string;
+  commitment: string;
+  withdrawnValue: string;
+  blockNumber: string;
+  asset: string;
+};
 type Snapshot = { deposits: Deposit[]; transacts: Transact[]; ragequits: Ragequit[] };
 type ZecIo = { recipient: string; value: number };
 type ZecTx = {
@@ -66,7 +75,9 @@ type Trace = {
   laterNamingWallet: string[];
   ragequits: Ragequit[];
   /** The withdrawal closest before the payout, if one left in the hour before it. */
-  nearest?: { tx: Transact; inHour: number; funders: number; sameSize: number } | undefined;
+  nearest?:
+    | { tx: Transact; inHour: number; funders: number; sameSize: number; exitedBefore: number }
+    | undefined;
   zec: ZecTx;
   /** Addresses the Zcash transaction pays that are not its own inputs (change). */
   zecNamedRecipients: string[];
@@ -171,6 +182,8 @@ async function runTrace(wallet: string, zcashTx: string): Promise<Trace> {
   const snap = (await snapRes.json()) as Snapshot;
 
   const native = snap.deposits.filter((d) => lc(d.asset) === NATIVE);
+  const exited = publiclyExitedDeposits(snap.deposits, snap.ragequits);
+  const stayed = native.filter((d) => !exited.has(d.outputCommitment));
   const mine = native.filter((d) => lc(d.depositAddress) === lc(wallet));
   // The trace follows the wallet's last BNB deposit before the payout.
   const payoutAt = ts(zec.time);
@@ -217,15 +230,19 @@ async function runTrace(wallet: string, zcashTx: string): Promise<Trace> {
     ? {
         tx: last,
         inHour: inHour.length,
-        funders: native.filter(
+        // A deposit a ragequit has named left in public, so it can't have funded this one.
+        funders: stayed.filter(
           (d) =>
             Number(d.blockNumber) < Number(last.blockNumber) &&
             BigInt(d.depositedValue) >= BigInt(last.withdrawnValue),
         ).length,
-        sameSize: native.filter(
+        sameSize: stayed.filter(
           (d) =>
             Number(d.blockNumber) < Number(last.blockNumber) &&
             d.depositedValue === deposit.depositedValue,
+        ).length,
+        exitedBefore: native.filter(
+          (d) => Number(d.blockNumber) < Number(last.blockNumber) && exited.has(d.outputCommitment),
         ).length,
       }
     : undefined;
@@ -428,6 +445,10 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
           />
           <Row k="Earlier deposits that could have funded it" v={String(t.nearest.funders)} />
           <Row k="Of those, the same size as this wallet's" v={String(t.nearest.sameSize)} />
+          <Row
+            k="Left out: earlier deposits a ragequit has named"
+            v={String(t.nearest.exitedBefore)}
+          />
           <p className="mt-3 text-sm text-dim">
             Timing points at that withdrawal, not back at this wallet.
           </p>

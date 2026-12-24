@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePoolNumbers } from "./pool-stats";
+import { atAmount, parsePoolNumbers } from "./pool-stats";
 
 describe("parsePoolNumbers", () => {
   const bnb = { total: 113, month: 26, rate: 0.87, gateWait: 518_400, at: 1 };
@@ -22,5 +22,37 @@ describe("parsePoolNumbers", () => {
     expect(parsePoolNumbers({ ...bnb, gateWait: null })?.bnb.gateWait).toBeNull();
     expect(parsePoolNumbers({ message: "unavailable" })).toBeNull();
     expect(parsePoolNumbers({ ...bnb, gateWait: "soon" })).toBeNull();
+  });
+});
+
+describe("atAmount", () => {
+  it("waits for and hides among deposits at least as large as the amount", () => {
+    const n = parsePoolNumbers({
+      total: 5,
+      month: 3,
+      rate: 0.1,
+      gateWait: 1,
+      recent: ["20", "20", "50"],
+      crowd: ["20", "20", "20", "50", "100"],
+    });
+    // 3 deposits of 20 or more in 30 days: 5 take 50 days. Only 1 of 50 or more: 150 days.
+    expect(atAmount(n?.bnb, 20n)).toEqual({ wait: 50 * 86_400, crowd: 5 });
+    expect(atAmount(n?.bnb, 50n)).toEqual({ wait: 150 * 86_400, crowd: 2 });
+    expect(atAmount(n?.bnb, 200n)).toEqual({ wait: null, crowd: 0 });
+  });
+
+  it("gives nothing without per-size values or with a malformed list", () => {
+    expect(atAmount(parsePoolNumbers({ total: 1, month: 1, rate: 1, gateWait: 1 })?.bnb, 1n)).toBe(
+      undefined,
+    );
+    const bad = parsePoolNumbers({
+      total: 1,
+      month: 1,
+      rate: 1,
+      gateWait: 1,
+      recent: ["x"],
+      crowd: [],
+    });
+    expect(atAmount(bad?.bnb, 1n)).toBe(undefined);
   });
 });

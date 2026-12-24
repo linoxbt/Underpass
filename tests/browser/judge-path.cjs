@@ -32,8 +32,9 @@ async function steps(page) {
   await step("landing: one sentence and headline number visible", async () => {
     await page.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.getByText(claims.oneSentence).first().waitFor({ state: "visible", timeout: 20000 });
+    // The landing prints the headline as "0 of 4": the claim's value, then what it is out of.
     await page
-      .getByText(String(headline.value), { exact: true })
+      .getByText(new RegExp(`^${String(headline.value)}( of \\d+)?$`))
       .first()
       .waitFor({ state: "visible", timeout: 10000 });
   });

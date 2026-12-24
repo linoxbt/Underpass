@@ -1,8 +1,15 @@
-import { getNetworkConfig, type PoolDepositEvent } from "@underpass/core";
+import {
+  getNetworkConfig,
+  publiclyExitedDeposits,
+  type PoolDepositEvent,
+  type SnapshotDepositRow,
+  type SnapshotExitRow,
+} from "@underpass/core";
 
 type Snapshot = {
   snapshotBlockNumber: string;
-  deposits: { asset: string; blockTimestamp: string }[];
+  deposits: (SnapshotDepositRow & { blockTimestamp: string })[];
+  ragequits?: SnapshotExitRow[];
 };
 
 const mainnet = getNetworkConfig("mainnet");
@@ -18,8 +25,12 @@ export async function loadDeposits(signal?: AbortSignal): Promise<PoolDepositEve
   const res = await fetch(url, signal ? { signal } : {});
   if (!res.ok) throw new Error(`ASP snapshot: HTTP ${String(res.status)}`);
   const snap = (await res.json()) as Snapshot;
+  // A ragequit names the deposit it exits; such a deposit hides no one, so counts skip it.
+  const exited = publiclyExitedDeposits(snap.deposits, snap.ragequits ?? []);
   return snap.deposits.map((d) => ({
     asset: d.asset,
     timestamp: Math.floor(Date.parse(d.blockTimestamp) / 1000),
+    value: BigInt(d.depositedValue),
+    exited: exited.has(d.outputCommitment),
   }));
 }

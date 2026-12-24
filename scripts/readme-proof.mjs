@@ -153,7 +153,7 @@ const ROWS = [
   [
     "bridge_out_candidates",
     "Dec 22",
-    "Deposits made before the withdrawal that could have funded it",
+    "Deposits made before the withdrawal that could have funded it, leaving out those a ragequit has named",
     (c) => n(c.value),
     (c) => rec(c.file),
   ],
@@ -161,6 +161,13 @@ const ROWS = [
     "bridge_out_same_size",
     "Dec 22",
     "Of those, deposits of exactly 0.02 BNB, the same size",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
+  [
+    "bridge_out_exited",
+    "Dec 22",
+    "Earlier deposits left out because a ragequit named them: they left in public, so they can't have funded it",
     (c) => n(c.value),
     (c) => rec(c.file),
   ],
@@ -228,9 +235,9 @@ const ROWS = [
   ],
   [
     "unit_tests",
-    "Dec 23",
+    "Dec 24",
     "Unit tests passing",
-    (c) => `${n(c.value)} in 49 files`,
+    (c) => `${n(c.value)} ${c.unit.replace(/^tests /, "")}`,
     (c) => rec(c.file, "run"),
   ],
   [

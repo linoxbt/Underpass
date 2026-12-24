@@ -38,7 +38,7 @@ import { ago, cleanAmountInput, duration, fmtZec, fmtOutIn, inTitle, short } fro
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
-import { usePoolNumbers } from "@/lib/pool-stats";
+import { atAmount, usePoolNumbers } from "@/lib/pool-stats";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
 import { groupAttention, listed } from "@/lib/split-view";
@@ -109,7 +109,8 @@ function Bridge() {
   const sendTx = useSendTx();
   const proving = useProving();
 
-  const [amount, setAmount] = useState("0.05");
+  // 0.02 BNB is the pool's most common size, so it waits least and hides among the most deposits.
+  const [amount, setAmount] = useState("0.02");
   /** Bridge in: the ZEC the user typed, while it sets the BNB amount. */
   const [zecText, setZecText] = useState<string | null>(null);
   /** Bridge in: the ZEC cost of a known BNB amount, to turn typed ZEC into BNB. */
@@ -177,6 +178,9 @@ function Bridge() {
 
   const wei = parseAmount(amount, BNB_DECIMALS);
   const usdtIn = dir === "out" && payUsdt;
+  // The rule counts only later deposits at least this large, so the wait and the crowd depend
+  // on the amount: a rare size waits longer and hides among fewer.
+  const sized = atAmount(usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb, wei);
   const inUnit = usdtIn ? "USDT" : "BNB";
   const min = usdtIn ? USDT_MIN : (network.privacyPools?.nativeMinDepositWei ?? 0n);
   const amountOk = wei !== null && wei >= min;
@@ -563,7 +567,7 @@ function Bridge() {
                 setPayUsdt(tk === "USDT");
                 // An amount in the other unit means nothing here; keep only an empty field's default.
                 setAmount((a) =>
-                  a === "" || a === "25" || a === "0.05" ? (tk === "USDT" ? "25" : "0.05") : "",
+                  a === "" || a === "25" || a === "0.02" ? (tk === "USDT" ? "25" : "0.02") : "",
                 );
                 setErr(null);
               }}
@@ -925,8 +929,25 @@ function Bridge() {
                 />
                 <Line
                   k="Ready in"
-                  v={readyIn(fast, (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait)}
+                  v={readyIn(
+                    fast,
+                    sized?.wait ?? (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait,
+                  )}
                 />
+                {!fast && sized && (
+                  <Line
+                    k="Hidden among"
+                    v={
+                      sized.crowd < 10 ? (
+                        <span className="text-ember-light">
+                          {sized.crowd} deposits this size or more · try less
+                        </span>
+                      ) : (
+                        `${String(sized.crowd)} deposits this size or more`
+                      )
+                    }
+                  />
+                )}
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
               </>
             ) : pocketOn ? (
@@ -985,7 +1006,10 @@ function Bridge() {
                 {delivery.address && (
                   <>
                     <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
-                    <Line k="Ready in" v={readyIn(fast, poolNumbers?.bnb.gateWait)} />
+                    <Line
+                      k="Ready in"
+                      v={readyIn(fast, sized?.wait ?? poolNumbers?.bnb.gateWait)}
+                    />
                   </>
                 )}
                 <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
@@ -1062,7 +1086,7 @@ function Bridge() {
             <p className="px-3 pt-3 text-center text-xs text-faint">
               {usdtIn
                 ? "Whole-dollar amounts (like 25 or 100) are harder to pair with their withdrawal."
-                : "Round amounts (like 0.05 or 0.1) are harder to pair with their withdrawal."}
+                : "Amounts in steps of 0.01 BNB, like 0.02, are harder to pair with their withdrawal."}
             </p>
           )}
           {(err ?? s.error ?? quoteErr) && <InlineError raw={err ?? s.error ?? quoteErr ?? ""} />}

@@ -22,6 +22,7 @@ import {
   type GroupToken,
   type InTransfer,
   type QuoteBody,
+  groupGapMs,
 } from "@underpass/core";
 import { readHeldZec } from "../confidential";
 import { newOneTimeKey, oneTimeAccount, type OneTimeKey } from "../keys";
@@ -43,7 +44,7 @@ import {
 } from "../transfers";
 import { exitKnown } from "./exit";
 import { errorMessage, MINUTE, SECOND, type Advance } from "./common";
-import { IN_FLIGHT, MAX_PAYOUT_ATTEMPTS, payoutMaySettle } from "./hold";
+import { IN_FLIGHT, MAX_PAYOUT_ATTEMPTS, payoutMaySettle, secureRandom01 } from "./hold";
 import { createPayLink, TransparentRefundNeeded, type InContext, type ZcashSender } from "./in";
 import { linkState } from "./pay";
 import { env } from "../env";
@@ -396,13 +397,16 @@ export async function closePocket(ctx: InContext, id: string): Promise<InTransfe
 }
 
 /** What a payment is, without how far it got: kept across a refund and a new quote. */
-function identity(p: GroupPayee): Pick<GroupPayee, "to" | "amount" | "invoice" | "token" | "pool"> {
+function identity(
+  p: GroupPayee,
+): Pick<GroupPayee, "to" | "amount" | "invoice" | "token" | "pool" | "notBefore"> {
   return {
     to: p.to,
     amount: p.amount,
     ...(p.invoice ? { invoice: true as const } : {}),
     ...(p.token ? { token: p.token } : {}),
     ...(p.pool ? { pool: true as const } : {}),
+    ...(p.notBefore !== undefined ? { notBefore: p.notBefore } : {}),
   };
 }
 
@@ -531,6 +535,25 @@ export async function payGroup(
       waitMs: SECOND,
       detail: `Invoice ${String(i + 1)} was already paid; skipped`,
     });
+  }
+
+  // Each payout after one that went out waits its own random gap, drawn once and saved, so a
+  // group's payouts don't land together. A Pocket spend goes when the user asks: its timing is
+  // theirs.
+  const afterAPayout = group.slice(0, i).some((q) => q.status === "paid");
+  if (!t.facts.pocket && !p.depositAddress && afterAPayout) {
+    if (p.notBefore === undefined) {
+      return save(set({ notBefore: Date.now() + groupGapMs(secureRandom01()) }), {
+        waitMs: SECOND,
+      });
+    }
+    if (Date.now() < p.notBefore) {
+      return {
+        transfer: t,
+        waitMs: Math.min(p.notBefore - Date.now(), 5 * MINUTE),
+        detail: `Paying ${who} at ${new Date(p.notBefore).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}, after a random gap`,
+      };
+    }
   }
 
   if ((p.attempts ?? 0) >= MAX_PAYOUT_ATTEMPTS) {

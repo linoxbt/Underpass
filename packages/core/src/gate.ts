@@ -19,6 +19,8 @@ export type PoolDepositEvent = {
   commitment?: bigint;
   /** Value the note holds, in the asset's smallest unit, when the source reports it. */
   value?: bigint;
+  /** It left by a public exit (a ragequit) that names it, so it hides no one. See exits.ts. */
+  exited?: boolean;
 };
 
 /**
@@ -26,7 +28,8 @@ export type PoolDepositEvent = {
  * denominations, so a deposit hides a withdrawal only if it holds at least as much: with
  * `minValue`, smaller deposits are left out, since none of them could have paid it.
  * Deposits whose commitment is in `own` are the user's own and are left out: they hide the
- * user from no one, so counting them would open the gate on a crowd of one.
+ * user from no one, so counting them would open the gate on a crowd of one. Deposits that left
+ * by a public exit are left out for the same reason: the exit names them.
  */
 export function countLaterDeposits(
   deposits: readonly PoolDepositEvent[],
@@ -52,6 +55,7 @@ export function laterDepositTimes(
       (d) =>
         d.asset.toLowerCase() === a &&
         d.timestamp > after &&
+        d.exited !== true &&
         !(d.commitment !== undefined && own.has(d.commitment)) &&
         !(minValue !== undefined && d.value !== undefined && d.value < minValue),
     )

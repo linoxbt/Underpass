@@ -12,6 +12,13 @@ export type PoolStats = {
   rate: number;
   /** Seconds a deposit made now likely waits for the anonymity gate; null on a quiet pool. */
   gateWait: number | null;
+  /**
+   * The values, in wei, of deposits the rule counts (not exited by a ragequit): `recent` over
+   * the last 30 days, for the wait at a given amount, and `crowd` over all time, for how many
+   * deposits of at least that amount a withdrawal hides among.
+   */
+  recent: string[];
+  crowd: string[];
   at: number;
 };
 
@@ -24,11 +31,15 @@ export function poolStats(
   const a = asset.toLowerCase();
   const same = deposits.filter((d) => d.asset.toLowerCase() === a);
   const rate = depositRatePerDay(deposits, asset, now);
+  const kept = same.filter((d) => d.exited !== true && d.value !== undefined);
+  const wei = (list: typeof kept) => list.map((d) => String(d.value)).sort();
   return {
     total: same.length,
     month: same.filter((d) => d.timestamp > now - 30 * 86_400).length,
     rate,
     gateWait: estimateGateWait(evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS), rate),
+    recent: wei(kept.filter((d) => d.timestamp > now - 30 * 86_400)),
+    crowd: wei(kept),
     at: now,
   };
 }

@@ -5,6 +5,11 @@
 - **Replay a real transfer.** Trace plays the owner's Dec 18–22 Keep in Zcash transfer step by step from its public records, with every other deposit that entered the pool while it waited, and marks the 24 hours and the fifth later deposit. No wallet needed.
 - **What a quick withdrawal gives away.** A panel on Trace measures every BNB deposit of the last 90 days from the ASP's snapshot: withdrawn 35 minutes later, more than half would have had no other deposit in between; withdrawn after Underpass's wait, none. It also shows what the wait costs: a median of about 3 days.
 - **The mainnet-fork test passes.** Deposit and ragequit on a local fork of BNB Chain mainnet, driven through the live site. The failed runs before it are kept.
+- **The crowd counts only deposits that can still hide you.** A deposit whose owner ragequit is public: everyone knows where it went. The wait, the Pool page and Trace now leave those out. The Dec 22 withdrawal could have been paid for by 72 earlier deposits, 29 of them exactly 0.02 BNB; the 47 that ragequits name are left out.
+- **The wait depends on your amount.** A new deposit only counts toward your wait if it is at least as large as yours, so Keep now shows the wait and the crowd for the amount you type. The default is 0.02 BNB, the most common size. The Pool page has a By amount table.
+- **Spend spaces payouts out.** Each payout after the first waits a random 10 to 90 minutes, so a group's payouts don't land together. A Pocket spend still goes when you press Spend.
+- **What the confidentiality level covers.** 1Click's quote signature doesn't cover it; the security page says what that means.
+- **Who sees your IP.** The security page lists every service a visit contacts, including WalletConnect's servers on every page load.
 - **No "bridge" in the docs.** The guides and reference pages say Keep in Zcash, Bring back and transfer. Old links still work.
 
 ## December 23, 2026

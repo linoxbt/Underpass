@@ -43,6 +43,11 @@ export type GroupPayee = {
   payoutTx?: string;
   /** Set when the user cancelled this payment before anything was signed (status "skipped"). */
   cancelled?: true;
+  /**
+   * Not paid before this time (ms). Each payout after the first waits a random gap, drawn once,
+   * so the payouts of one group don't land on BNB Chain together for an observer to group.
+   */
+  notBefore?: number;
 };
 
 /** The leftover ZEC going back to the payer's shielded address, tracked like a payee. */
@@ -113,6 +118,16 @@ export function groupFundAmount(payoutsZat: bigint): bigint {
 }
 
 /** The next person to work on: the first not yet paid or skipped, or -1 when everyone is done. */
+/** The random gap before each payout after the first: 10 to 90 minutes. */
+export const GROUP_GAP_MIN_MS = 10 * 60_000;
+export const GROUP_GAP_MAX_MS = 90 * 60_000;
+
+/** A gap drawn from `random01` in [0, 1): uniform between the two bounds. */
+export function groupGapMs(random01: number): number {
+  if (!(random01 >= 0 && random01 < 1)) throw new RangeError("random01 must be in [0, 1)");
+  return Math.floor(GROUP_GAP_MIN_MS + random01 * (GROUP_GAP_MAX_MS - GROUP_GAP_MIN_MS));
+}
+
 export function nextGroupPayee(group: readonly GroupPayee[]): number {
   return group.findIndex((p) => p.status !== "paid" && p.status !== "skipped");
 }

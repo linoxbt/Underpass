@@ -33,7 +33,8 @@ export function TimingSection() {
       (a) => {
         const native = pools.nativeAsset.toLowerCase();
         const deps = a.deposits
-          .filter((d) => d.asset.toLowerCase() === native)
+          // A deposit a ragequit has named hides no one, so it is not counted in between.
+          .filter((d) => d.asset.toLowerCase() === native && d.exited !== true)
           .map((d) => ({ timestamp: d.timestamp, value: d.value }));
         setErr(null);
         setRows(

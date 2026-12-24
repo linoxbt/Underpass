@@ -58,6 +58,31 @@ async function aspSnapshot(url) {
   return snapshot;
 }
 
+// The deposits a ragequit has exited, by output commitment. The same pairing as
+// publiclyExitedDeposits in packages/core/src/exits.ts (this script runs without a build): a
+// ragequit of the deposit's own note has its commitment; one of a changed note is paired with
+// its sender's closest earlier unmatched deposit of the same asset that holds at least as much.
+function exitedDeposits(s) {
+  const byC = new Set(s.deposits.map((d) => d.outputCommitment));
+  const out = new Set();
+  const rest = [];
+  for (const e of s.ragequits ?? []) byC.has(e.commitment) ? out.add(e.commitment) : rest.push(e);
+  rest.sort((a, b) => Number(a.blockNumber) - Number(b.blockNumber));
+  for (const e of rest) {
+    const left = BigInt(e.withdrawnValue);
+    let best;
+    for (const d of s.deposits) {
+      if (out.has(d.outputCommitment)) continue;
+      if (lc(d.depositAddress) !== lc(e.ragequitter) || lc(d.asset) !== lc(e.asset)) continue;
+      if (Number(d.blockNumber) >= Number(e.blockNumber) || BigInt(d.depositedValue) < left)
+        continue;
+      if (!best || BigInt(d.depositedValue) < BigInt(best.depositedValue)) best = d;
+    }
+    if (best) out.add(best.outputCommitment);
+  }
+  return out;
+}
+
 // Each check returns the value it observed; the runner compares it with claim.value.
 const CHECKS = {
   // A recorded file field equals the claim's value.
@@ -134,10 +159,16 @@ const CHECKS = {
     if (t.withdrawnValue !== w.withdrawnValueWei || t.relayFee !== w.relayFeeWei)
       throw new Error(`amounts: snapshot says ${t.withdrawnValue} + ${t.relayFee}`);
     const drawn = BigInt(t.withdrawnValue);
-    return s.deposits.filter(
+    // With leaveOutExits, deposits a ragequit has named don't count: they left in public, so
+    // they can't have funded this withdrawal. countExited returns how many were left out.
+    const exited = c.check.leaveOutExits || c.check.countExited ? exitedDeposits(s) : new Set();
+    const earlier = s.deposits.filter(
+      (d) => lc(d.asset) === pool.nativeAsset && Number(d.blockNumber) < w.block,
+    );
+    if (c.check.countExited) return earlier.filter((d) => exited.has(d.outputCommitment)).length;
+    return earlier.filter(
       (d) =>
-        lc(d.asset) === pool.nativeAsset &&
-        Number(d.blockNumber) < w.block &&
+        !exited.has(d.outputCommitment) &&
         (c.check.exactWei
           ? d.depositedValue === c.check.exactWei
           : BigInt(d.depositedValue) >= drawn),

@@ -13,6 +13,9 @@ import { loadPoolActivity, type PoolActivity } from "@/lib/asp";
 import { duration, fmtBnb, fmtPpUsdt } from "@/lib/format";
 import { network } from "@/lib/network";
 
+/** The amounts the By amount table shows: 0.02, 0.05 and 0.1 BNB. */
+const SIZES = [2n * 10n ** 16n, 5n * 10n ** 16n, 10n ** 17n];
+
 export function PoolSection() {
   const [loaded, setLoaded] = useState<{ a: PoolActivity; now: number } | null>(null);
   const [err, setErr] = useState<unknown>(null);
@@ -116,6 +119,44 @@ export function PoolSection() {
               />
             </Card>
           </div>
+          {token === "BNB" && (
+            <Card>
+              <p className="eyebrow mb-1">By amount</p>
+              <p className="mb-4 text-sm text-dim">
+                The wait counts only later deposits at least as large as yours, so a larger amount
+                waits longer and hides among fewer. Deposits a ragequit has named are left out.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" data-testid="by-amount">
+                  <thead>
+                    <tr className="text-left font-mono text-[0.7rem] tracking-wider text-faint uppercase">
+                      <th className="py-2 font-normal">Amount</th>
+                      <th className="py-2 font-normal">Deposits this size or more</th>
+                      <th className="py-2 font-normal">In the last 30 days</th>
+                      <th className="py-2 font-normal">New deposit waits</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {SIZES.map((wei) => {
+                      const kept = same.filter((d) => d.exited !== true && d.value >= wei);
+                      const recent = kept.filter((d) => d.timestamp > now - 30 * 86_400).length;
+                      const w = estimateGateWait(fresh, recent / 30);
+                      return (
+                        <tr key={wei.toString()} className="border-t border-line">
+                          <td className="py-2 font-mono">{fmtBnb(wei, 2)}</td>
+                          <td className="py-2 font-mono">{a ? kept.length : "…"}</td>
+                          <td className="py-2 font-mono">{a ? recent : "…"}</td>
+                          <td className="py-2 font-mono">
+                            {a ? (w === null ? "quiet pool" : `~${duration(w)}`) : "…"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
           <Card>
             <p className="eyebrow mb-4">Per day · 30 days</p>
             {a ? (

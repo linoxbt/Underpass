@@ -291,6 +291,8 @@ export default function SendPage() {
           )}
           <p className="text-xs text-faint">
             Includes 3% for rate moves. Leftover comes back to you.
+            {lines.length > 1 &&
+              " Payouts go 10–90 min apart, at random, so they don't land together."}
           </p>
         </div>
 

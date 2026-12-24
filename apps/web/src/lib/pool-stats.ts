@@ -1,9 +1,48 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ANONYMITY_GATE_DEFAULTS, estimateGateWait, evaluateGate } from "@underpass/core";
 import { network } from "./network";
 
-export type AssetStats = { total: number; month: number; rate: number; gateWait: number | null };
+export type AssetStats = {
+  total: number;
+  month: number;
+  rate: number;
+  gateWait: number | null;
+  /** Values of the deposits the rule counts, in wei: the last 30 days, and all time. */
+  recent?: bigint[];
+  crowd?: bigint[];
+};
+
+const weiList = (v: unknown): bigint[] | undefined => {
+  if (!Array.isArray(v)) return undefined;
+  try {
+    return v.map((x) => {
+      if (typeof x !== "string" || !/^[0-9]{1,40}$/.test(x)) throw new Error("not wei");
+      return BigInt(x);
+    });
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The wait and the crowd at one amount. The rule counts only later deposits holding at least as
+ * much as yours, so a larger amount waits for rarer deposits and hides among fewer. Undefined
+ * when the endpoint sent no per-size values.
+ */
+export function atAmount(
+  s: AssetStats | null | undefined,
+  amount: bigint | null,
+): { wait: number | null; crowd: number } | undefined {
+  if (!s?.recent || !s.crowd || amount === null || amount <= 0n) return undefined;
+  const rate = s.recent.filter((v) => v >= amount).length / 30;
+  const now = 0;
+  return {
+    wait: estimateGateWait(evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS), rate),
+    crowd: s.crowd.filter((v) => v >= amount).length,
+  };
+}
 export type PoolNumbers = { bnb: AssetStats; ppUsdt: AssetStats | null };
 
 function isStats(v: unknown): v is AssetStats {
@@ -20,12 +59,17 @@ function isStats(v: unknown): v is AssetStats {
 export function parsePoolNumbers(v: unknown): PoolNumbers | null {
   if (!isStats(v)) return null;
   const pp = (v as { ppUsdt?: unknown }).ppUsdt;
-  const pick = (s: AssetStats): AssetStats => ({
-    total: s.total,
-    month: s.month,
-    rate: s.rate,
-    gateWait: s.gateWait ?? null,
-  });
+  const pick = (s: AssetStats): AssetStats => {
+    const recent = weiList((s as { recent?: unknown }).recent);
+    const crowd = weiList((s as { crowd?: unknown }).crowd);
+    return {
+      total: s.total,
+      month: s.month,
+      rate: s.rate,
+      gateWait: s.gateWait ?? null,
+      ...(recent && crowd ? { recent, crowd } : {}),
+    };
+  };
   return { bnb: pick(v), ppUsdt: isStats(pp) ? pick(pp) : null };
 }
 

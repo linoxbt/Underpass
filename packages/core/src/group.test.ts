@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  groupGapMs,
   checkGroup,
   groupFundAmount,
   groupTotal,
@@ -179,5 +180,15 @@ describe("pocket steps", () => {
     t = applyEvent(t, "group_paid", 5);
     expect(t.step).toBe("paid");
     expect(IN_TERMINAL).toContain(t.step);
+  });
+});
+
+describe("groupGapMs", () => {
+  it("draws a gap between 10 and 90 minutes", () => {
+    expect(groupGapMs(0)).toBe(10 * 60_000);
+    expect(groupGapMs(0.5)).toBe(50 * 60_000);
+    expect(groupGapMs(0.999999)).toBeLessThan(90 * 60_000);
+    expect(() => groupGapMs(1)).toThrow(RangeError);
+    expect(() => groupGapMs(Number.NaN)).toThrow(RangeError);
   });
 });

@@ -1,4 +1,8 @@
-import type { PoolDepositEvent } from "@underpass/core";
+import {
+  publiclyExitedDeposits,
+  type PoolDepositEvent,
+  type SnapshotExitRow,
+} from "@underpass/core";
 import { hexToBigInt, type Hex } from "viem";
 import { network } from "./network";
 
@@ -18,6 +22,7 @@ type Snapshot = {
   snapshotBlockNumber: string;
   generatedAt: string;
   deposits: SnapshotDeposit[];
+  ragequits?: SnapshotExitRow[];
   leaves?: SnapshotLeaf[];
   keystoreLeaves?: SnapshotLeaf[];
 };
@@ -100,6 +105,8 @@ export function loadPoolActivity(opts: { fresh?: boolean } = {}): Promise<PoolAc
 
 function parseSnapshot(snap: Snapshot): PoolActivity {
   const snapshotBlock = BigInt(snap.snapshotBlockNumber);
+  // A ragequit names the deposit it exits; such a deposit hides no one, so counts skip it.
+  const exited = publiclyExitedDeposits(snap.deposits, snap.ragequits ?? []);
   return {
     generatedAt: snap.generatedAt,
     snapshotBlock,
@@ -114,6 +121,7 @@ function parseSnapshot(snap: Snapshot): PoolActivity {
       txHash: d.txHash,
       blockNumber: BigInt(d.blockNumber),
       timestamp: Math.floor(Date.parse(d.blockTimestamp) / 1000),
+      exited: exited.has(d.outputCommitment),
     })),
   };
 }
