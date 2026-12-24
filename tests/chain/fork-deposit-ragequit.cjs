@@ -378,7 +378,26 @@ async function walletRequest(method, params) {
   finish();
 });
 
+/** The commit this run tested, and whether the working tree had changes on top of it. */
+function gitState() {
+  try {
+    const commit = require("child_process")
+      .execSync("git rev-parse HEAD", { cwd: ROOT })
+      .toString()
+      .trim();
+    const dirty =
+      require("child_process")
+        .execSync("git status --porcelain", { cwd: ROOT })
+        .toString()
+        .trim() !== "";
+    return { commit, dirty };
+  } catch {
+    return { commit: null };
+  }
+}
+
 function finish() {
+  Object.assign(record, gitState());
   record.log = lines;
   const out = path.join(
     ROOT,

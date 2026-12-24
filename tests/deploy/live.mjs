@@ -2,6 +2,7 @@
 // Deploy gate: hits the LIVE site (not a dev server). Asserts HTTP 200, the one sentence, and the
 // headline number from evidence/claims.json. Writes the result to evidence/runs/, pass or fail.
 //   node tests/deploy/live.mjs [base-url]
+import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,9 +31,58 @@ await check("landing shows the one sentence and the headline number", "/", [
   // The page writes the number with its unit's count, as in "0 of 4".
   `>${headline.value} ${headline.unit.split(" ").slice(0, 2).join(" ")}<`,
 ]);
-await check("bridge page loads", "/app/keep");
-await check("trace page loads", "/app/trace");
-await check("docs load", "/docs/");
+await check("Keep page serves the app's menu", "/app/keep", ["Keep", "Spend", "Check the trail"]);
+await check("trace page serves its two tools", "/app/trace", [
+  "Trace it yourself",
+  "Replay the Dec 18–22 transfer",
+]);
+await check("docs load", "/docs/", ["<title>Underpass Docs</title>"]);
+
+// The pool stats the landing reads: live numbers from the ASP snapshot, not a placeholder.
+try {
+  const url = BASE + "/api/pool/stats";
+  const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  const j = r.ok ? await r.json() : {};
+  const ok =
+    r.status === 200 && Number.isInteger(j.total) && j.total > 0 && Number.isInteger(j.month);
+  results.push({ name: "pool stats answer with live counts", url, status: r.status, ok });
+} catch (e) {
+  results.push({ name: "pool stats answer with live counts", ok: false, error: e.message });
+}
+
+// The app is served with its content security policy, which pins where it may connect.
+try {
+  const url = BASE + "/app/keep";
+  const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  const csp = r.headers.get("content-security-policy") ?? "";
+  // No source that allows any host: a bare * or a scheme alone such as https:.
+  const src = (/connect-src([^;]*)/.exec(csp)?.[1] ?? "").trim().split(/\s+/);
+  const ok =
+    r.status === 200 && src.length > 1 && !src.some((x) => x === "*" || /^[a-z]+:$/.test(x));
+  results.push({
+    name: "app pages carry a CSP with a closed connect-src",
+    url,
+    status: r.status,
+    ok,
+  });
+} catch (e) {
+  results.push({
+    name: "app pages carry a CSP with a closed connect-src",
+    ok: false,
+    error: e.message,
+  });
+}
+
+/** The commit this run tested, and whether the working tree had changes on top of it. */
+function gitState() {
+  try {
+    const commit = execSync("git rev-parse HEAD", { cwd: ROOT }).toString().trim();
+    const dirty = execSync("git status --porcelain", { cwd: ROOT }).toString().trim() !== "";
+    return { commit, dirty };
+  } catch {
+    return { commit: null };
+  }
+}
 
 const pass = results.every((r) => r.ok);
 const at = new Date().toISOString();
@@ -46,6 +96,7 @@ writeFileSync(
     {
       run: "tests/deploy/live.mjs",
       at,
+      ...gitState(),
       base: BASE,
       result: pass ? "PASS" : "FAIL",
       checks: results,

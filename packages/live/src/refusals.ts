@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -123,8 +124,20 @@ const slippedThrough = rows
 const at = new Date().toISOString();
 const result = passed === rows.length ? "PASS" : "FAIL";
 const label = NO_SIGNATURE ? "refusals-without-signature" : "refusals";
+/** The commit this run tested, and whether the working tree had changes on top of it. */
+function gitState(): { commit: string | null; dirty?: boolean } {
+  try {
+    const commit = execSync("git rev-parse HEAD", { cwd: ROOT }).toString().trim();
+    const dirty = execSync("git status --porcelain", { cwd: ROOT }).toString().trim() !== "";
+    return { commit, dirty };
+  } catch {
+    return { commit: null };
+  }
+}
+
 const record = {
   gate: label,
+  ...gitState(),
   ...(NO_SIGNATURE && {
     note: "Ablation: the same set with 1Click's quote signature check off. Cases that now pass the checks are the ones only the signature stops.",
   }),

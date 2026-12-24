@@ -5,6 +5,24 @@ const { chromium, devices } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
+/** The commit this run tested, and whether the working tree had changes on top of it. */
+function gitState() {
+  try {
+    const commit = require("child_process")
+      .execSync("git rev-parse HEAD", { cwd: ROOT })
+      .toString()
+      .trim();
+    const dirty =
+      require("child_process")
+        .execSync("git status --porcelain", { cwd: ROOT })
+        .toString()
+        .trim() !== "";
+    return { commit, dirty };
+  } catch {
+    return { commit: null };
+  }
+}
+
 const ROOT = path.join(__dirname, "../..");
 const BASE = process.argv[2] || "https://underpass.linoxbt.tech";
 const claims = JSON.parse(fs.readFileSync(path.join(ROOT, "evidence/claims.json"), "utf8"));
@@ -32,9 +50,10 @@ async function steps(page) {
   await step("landing: one sentence and headline number visible", async () => {
     await page.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.getByText(claims.oneSentence).first().waitFor({ state: "visible", timeout: 20000 });
-    // The landing prints the headline as "0 of 4": the claim's value, then what it is out of.
+    // The landing prints the headline as "0 of 3": the claim's value, then the count in its unit.
+    const outOf = headline.unit.match(/of (\d+)/)?.[1];
     await page
-      .getByText(new RegExp(`^${String(headline.value)}( of \\d+)?$`))
+      .getByText(new RegExp(`^${String(headline.value)}${outOf ? ` of ${outOf}` : ""}$`))
       .first()
       .waitFor({ state: "visible", timeout: 10000 });
   });
@@ -51,8 +70,9 @@ async function steps(page) {
   });
   await step("click 3: status page shows the live confidential-intents checks", async () => {
     await page.goto(BASE + "/app/status", { waitUntil: "domcontentloaded", timeout: 60000 });
+    // A result of the live hourly checks, not just a heading: passing, or which are failing.
     await page
-      .getByText(/confidential/i)
+      .getByText(/Confidential intents: all checks passing|Some checks are failing/)
       .first()
       .waitFor({ state: "visible", timeout: 30000 });
   });
@@ -129,6 +149,7 @@ async function steps(page) {
   const record = {
     run: "tests/browser/judge-path.cjs",
     at,
+    ...gitState(),
     base: BASE,
     result: pass ? "PASS" : "FAIL",
     passed: all.filter((s) => s.ok).length,
