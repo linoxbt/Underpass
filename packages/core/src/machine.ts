@@ -450,6 +450,8 @@ export type TransferFacts = {
   payoutAttempts?: number;
   /** When the latest payout was quoted, before its intent went to 1Click. */
   payoutQuotedAt?: number;
+  /** That quote's deadline: an intent signed for it can still land until then. */
+  payoutQuoteDeadline?: string;
   /**
    * Bridge out, split release: the parts still to pay, the current one first. Unset when the
    * hold pays out in one go.

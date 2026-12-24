@@ -771,7 +771,7 @@ async function advanceBridgeOutStep(
               { waitMs: 15 * SECOND },
             );
           }
-          if (payoutMaySettle(t.facts.payoutQuotedAt)) {
+          if (payoutMaySettle(t.facts.payoutQuotedAt, Date.now(), t.facts.payoutQuoteDeadline)) {
             return {
               transfer: t,
               waitMs: 30 * SECOND,
@@ -1582,13 +1582,19 @@ async function payOutHold(
       zcashRecipient,
     }),
     // Record the payout before submitting, so a reload finds it instead of paying twice.
-    onQuoted: async (depositAddress) => {
+    onQuoted: async (depositAddress, deadline) => {
       pending = {
         ...t,
-        facts: { ...t.facts, payoutDepositAddress: depositAddress, payoutQuotedAt: Date.now() },
+        facts: {
+          ...t.facts,
+          payoutDepositAddress: depositAddress,
+          payoutQuotedAt: Date.now(),
+          ...(deadline ? { payoutQuoteDeadline: deadline } : {}),
+        },
         updatedAt: Date.now(),
       };
       delete pending.facts.payoutIntentHash;
+      if (!deadline) delete pending.facts.payoutQuoteDeadline;
       await saveTransfer(ctx.vault, pending);
     },
   });
@@ -1642,7 +1648,13 @@ async function trackPayout(
               payoutsDone: [...(t.facts.payoutsDone ?? []), part],
               payoutAt: Math.max(rest[0]?.at ?? now, now + PART_GAP_MS),
             },
-            unset: ["payoutDepositAddress", "payoutIntentHash", "payoutQuotedAt", "payoutAttempts"],
+            unset: [
+              "payoutDepositAddress",
+              "payoutIntentHash",
+              "payoutQuotedAt",
+              "payoutQuoteDeadline",
+              "payoutAttempts",
+            ],
             note: `Part ${String((t.facts.payoutsDone?.length ?? 0) + 1)} paid; ${String(rest.length)} to go.`,
           }),
           { waitMs: 15 * SECOND },

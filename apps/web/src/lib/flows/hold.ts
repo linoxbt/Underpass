@@ -1,5 +1,6 @@
 import {
   checkPayoutIntent,
+  QUOTE_DEADLINE_MS,
   encodeErc191Signature,
   type QuoteBody,
   ZEC_PAYOUT_FEE_ZAT,
@@ -56,14 +57,27 @@ export function holdFloorApplies(payoutAt: number | undefined, now = Date.now())
 
 export type HeldPayout = { depositAddress: string; intentHash: string; amountOut: bigint };
 
-/**
- * After a reload, a payout quoted this recently may have had its intent submitted with the
- * answer lost: 1Click can take a little while to show it. Wait that long before quoting again.
- */
-export const PAYOUT_SETTLE_MS = 5 * 60_000;
+/** Time past a payout quote's deadline before an intent signed for it is taken as dead. */
+export const PAYOUT_EXPIRY_MARGIN_MS = 5 * 60_000;
 
-export function payoutMaySettle(quotedAt: number | undefined, now = Date.now()): boolean {
-  return quotedAt !== undefined && now - quotedAt < PAYOUT_SETTLE_MS;
+/**
+ * Whether a payout quoted earlier could still land. After a reload its intent may have been
+ * submitted with the answer lost, and 1Click can execute it until the quote's deadline. A new
+ * quote and intent before then could pay the same person twice. After the deadline, a late
+ * intent is refunded to the private account, so quoting again is safe.
+ *
+ * Without a recorded deadline the quote is taken to run for {@link QUOTE_DEADLINE_MS}, which
+ * Underpass asks for in every payout quote.
+ */
+export function payoutMaySettle(
+  quotedAt: number | undefined,
+  now = Date.now(),
+  deadline?: string,
+): boolean {
+  if (quotedAt === undefined) return false;
+  const parsed = deadline ? Date.parse(deadline) : NaN;
+  const end = Math.max(quotedAt + QUOTE_DEADLINE_MS, Number.isFinite(parsed) ? parsed : 0);
+  return now < end + PAYOUT_EXPIRY_MARGIN_MS;
 }
 
 /**
@@ -79,8 +93,8 @@ export async function sendHeldZec(opts: {
   quote: QuoteBody;
   /** The least the release may pay out; a lower quote throws {@link HoldBelowFloor}. */
   minOut?: bigint | undefined;
-  /** Saves the deposit address before anything is signed. */
-  onQuoted: (depositAddress: string) => Promise<void>;
+  /** Saves the deposit address and the quote's deadline before anything is signed. */
+  onQuoted: (depositAddress: string, deadline: string | undefined) => Promise<void>;
 }): Promise<HeldPayout> {
   const { key, account, amount, attempts } = opts;
   if (attempts >= MAX_PAYOUT_ATTEMPTS) {
@@ -96,7 +110,7 @@ export async function sendHeldZec(opts: {
   if (opts.minOut !== undefined && q.amountOut < opts.minOut) {
     throw new HoldBelowFloor(q.amountOut, opts.minOut);
   }
-  await opts.onQuoted(q.depositAddress);
+  await opts.onQuoted(q.depositAddress, q.deadline);
 
   const payload = await generatePayoutIntent(q.depositAddress, account);
   checkPayoutIntent(payload, {

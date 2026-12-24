@@ -424,6 +424,36 @@ describe("pay a group", () => {
     expect(world.submitted).toBe(0);
   });
 
+  it("after a reload, waits out a quote whose intent may still land, then pays once", async () => {
+    let t = await funded();
+    // Quoted 10 minutes ago, nothing recorded since: the intent may be with 1Click's solver.
+    const quotedAt = Date.now() - 10 * 60_000;
+    const quoteDeadline = new Date(quotedAt + 30 * 60_000).toISOString();
+    const lost = (at: number, deadline: string) =>
+      (t.facts.group ?? []).map((p, i) =>
+        i === 0
+          ? { ...p, depositAddress: "deposit-lost", quotedAt: at, quoteDeadline: deadline }
+          : p,
+      );
+    t = { ...t, facts: { ...t.facts, group: lost(quotedAt, quoteDeadline) } };
+    await saveTransfer(vault, t);
+    world.status.set("deposit-lost", "PENDING_DEPOSIT");
+    const quotesBefore = world.quotes.length;
+    const r = await advanceBridgeIn({ vault }, t);
+    expect(world.submitted).toBe(0);
+    expect(world.quotes).toHaveLength(quotesBefore);
+    expect(r.detail).toMatch(/after the reload/);
+    // Past the deadline and its margin, a late intent would be refunded: quote and pay again.
+    const old = Date.now() - 40 * 60_000;
+    t = {
+      ...t,
+      facts: { ...t.facts, group: lost(old, new Date(old + 30 * 60_000).toISOString()) },
+    };
+    await saveTransfer(vault, t);
+    t = await run(t);
+    expect(world.submitted).toBe(1);
+  });
+
   it("pays an invoice like a person, and refuses one already paid or asked for in USDT", async () => {
     const invoice = [{ to: A, amount: 20_225_000_000_000_000n, invoice: true }];
     await expect(

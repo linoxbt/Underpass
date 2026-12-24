@@ -902,7 +902,7 @@ async function releaseHold(
         { waitMs: 15 * SECOND },
       );
     }
-    if (payoutMaySettle(t.facts.payoutQuotedAt)) {
+    if (payoutMaySettle(t.facts.payoutQuotedAt, Date.now(), t.facts.payoutQuoteDeadline)) {
       return {
         transfer: t,
         waitMs: 30 * SECOND,
@@ -944,13 +944,19 @@ async function releaseHold(
         account,
         oneTimeBscAddress,
       }),
-      onQuoted: async (depositAddress) => {
+      onQuoted: async (depositAddress, deadline) => {
         pending = {
           ...t,
-          facts: { ...t.facts, payoutDepositAddress: depositAddress, payoutQuotedAt: Date.now() },
+          facts: {
+            ...t.facts,
+            payoutDepositAddress: depositAddress,
+            payoutQuotedAt: Date.now(),
+            ...(deadline ? { payoutQuoteDeadline: deadline } : {}),
+          },
           updatedAt: Date.now(),
         };
         delete pending.facts.payoutIntentHash;
+        if (!deadline) delete pending.facts.payoutQuoteDeadline;
         await saveTransfer(ctx.vault, pending);
       },
     });

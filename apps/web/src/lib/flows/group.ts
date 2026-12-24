@@ -323,7 +323,7 @@ export function canCancelPayment(p: GroupPayee, now = Date.now()): boolean {
   return (
     p.status === "pending" &&
     !p.intentHash &&
-    (!p.depositAddress || !payoutMaySettle(p.quotedAt, now))
+    (!p.depositAddress || !payoutMaySettle(p.quotedAt, now, p.quoteDeadline))
   );
 }
 
@@ -569,7 +569,7 @@ export async function payGroup(
     if (swapOutcome(s.status) === "success" || IN_FLIGHT.has(s.status)) {
       return save(set({ status: "sent" }), { waitMs: 15 * SECOND });
     }
-    if (payoutMaySettle(p.quotedAt)) {
+    if (payoutMaySettle(p.quotedAt, Date.now(), p.quoteDeadline)) {
       return {
         transfer: t,
         waitMs: 30 * SECOND,
@@ -659,6 +659,7 @@ export async function payGroup(
     status: "pending",
     depositAddress: q.depositAddress,
     quotedAt: Date.now(),
+    ...(q.deadline ? { quoteDeadline: q.deadline } : {}),
     ...(p.attempts !== undefined ? { attempts: p.attempts } : {}),
   };
   const quoted = withPayee(t, group, i, fresh);
@@ -729,7 +730,7 @@ async function finishGroup(
         { waitMs: 15 * SECOND },
       );
     }
-    if (payoutMaySettle(rest.quotedAt)) {
+    if (payoutMaySettle(rest.quotedAt, Date.now(), rest.quoteDeadline)) {
       return { transfer: t, waitMs: 30 * SECOND, detail: "Checking the leftover ZEC's return" };
     }
   }
@@ -762,6 +763,7 @@ async function finishGroup(
     amount: held.toString(),
     depositAddress: q.depositAddress,
     quotedAt: Date.now(),
+    ...(q.deadline ? { quoteDeadline: q.deadline } : {}),
     status: "pending",
     ...(t.facts.groupRestAttempts ? { attempts: t.facts.groupRestAttempts } : {}),
   };

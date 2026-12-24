@@ -34,6 +34,8 @@ export type GroupPayee = {
   /** The payout quote's deposit address, saved before anything is signed. */
   depositAddress?: string;
   quotedAt?: number;
+  /** The payout quote's deadline: an intent signed for it can land until then. */
+  quoteDeadline?: string;
   /** Set once the funding intent was submitted. */
   intentHash?: string;
   /** ZEC the payout took from the private account. */
@@ -52,6 +54,7 @@ export type GroupRest = {
   amount: string;
   depositAddress?: string;
   quotedAt?: number;
+  quoteDeadline?: string;
   intentHash?: string;
   status: GroupPayeeStatus;
   /** Returns 1Click refunded; the return is quoted again up to a limit. */
