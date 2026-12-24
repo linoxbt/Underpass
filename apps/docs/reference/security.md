@@ -64,8 +64,8 @@ The site is served with:
 
 `pnpm audit --prod` lists advisories in packages the app pulls in through its wallet adapters. The ones with a fix inside the version their parent asks for are overridden in `pnpm-workspace.yaml`. These remain in the browser bundle's dependency tree:
 
-- **bigint-buffer** (via Solana's web3.js in the Rhea Zcash adapter): no fixed version exists. The overflow needs a too-short buffer passed to `toBigIntLE`; Underpass parses no Solana data.
-- **zod 3.22.4** (same adapter): the fix is zod 4, which the adapter doesn't support. The memory use needs an oversized collection from the attacker; the adapter validates its own wallet's replies.
+- **bigint-buffer** (via Solana's token library, inside the Rhea Zcash adapter's cross-chain SDK): no fixed version exists. The overflow needs a too-short buffer passed to `toBigIntLE`. Underpass's own code makes no Solana calls.
+- **zod 3.22.4** (via WalletConnect's AppKit wallet code): the fix is zod 4, which AppKit 1.7 doesn't take. The memory use needs an oversized collection in data AppKit validates.
 - **decode-uri-component 0.2.2** (via WalletConnect's query-string): the fix is ESM-only, which query-string 7 can't load. The slowdown needs a crafted URI string.
 
 The rest reach only `packages/live`, the test harness, which never ships.
