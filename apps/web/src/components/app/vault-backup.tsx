@@ -7,6 +7,7 @@ import { loadTransfers, pauseTransfer } from "@/lib/transfers";
 import { isWrappedBackup, unwrapBackup, wrapBackup } from "@/lib/vault";
 import { Notice } from "./ui";
 import { UnlockInline } from "./unlock";
+import { Roll } from "@/components/landing/roll";
 
 type Msg = { tone: "ok" | "bad"; text: string };
 
@@ -111,7 +112,7 @@ export function VaultBackup() {
           disabled={busy}
           onClick={() => void download()}
         >
-          Download encrypted backup
+          <Roll>Download encrypted backup</Roll>
         </button>
         <button
           type="button"
@@ -119,7 +120,7 @@ export function VaultBackup() {
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          Restore from backup
+          <Roll>Restore from backup</Roll>
         </button>
         <input
           ref={input}

@@ -9,6 +9,7 @@ import { network } from "@/lib/network";
 import { notifyNetwork } from "@/lib/notify";
 import { bscRpcUrl, poolAccountRpcUrl, walletRpcUrl } from "@/lib/rpc";
 import { useSession } from "@/lib/session";
+import { Roll } from "@/components/landing/roll";
 
 export default function SettingsPage() {
   const s = useSession();
@@ -82,7 +83,7 @@ export default function SettingsPage() {
             </span>
             {s.vault ? (
               <button type="button" className="btn btn-ghost" onClick={s.lock}>
-                Lock now
+                <Roll>Lock now</Roll>
               </button>
             ) : (
               <UnlockInline />

@@ -13,6 +13,50 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
  */
 export type RevealVariant = "rise" | "head" | "card" | "left" | "right";
 
+/*
+ * One observer for every block that arrives on scroll. Blocks that come into view together
+ * arrive one after another, 80 ms apart, as metamask.io's do.
+ */
+let observer: IntersectionObserver | null = null;
+const waiting = new Map<Element, (stagger: number) => void>();
+function sharedObserver() {
+  observer ??= new IntersectionObserver(
+    (entries) => {
+      let n = 0;
+      for (const e of entries) {
+        const show = e.isIntersecting ? waiting.get(e.target) : undefined;
+        if (!show) continue;
+        waiting.delete(e.target);
+        observer?.unobserve(e.target);
+        show(n++ * 80);
+      }
+    },
+    { rootMargin: "0px 0px -8% 0px" },
+  );
+  return observer;
+}
+
+/**
+ * For an element that arrives once it scrolls into view: a ref to put on it, and false until
+ * then, after which the delay in ms it arrives with, so blocks shown together arrive in turn.
+ */
+export function useReveal<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [shown, setShown] = useState<false | number>(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const o = sharedObserver();
+    waiting.set(el, setShown);
+    o.observe(el);
+    return () => {
+      waiting.delete(el);
+      o.unobserve(el);
+    };
+  }, []);
+  return [ref, shown] as const;
+}
+
 export function Reveal({
   children,
   className,
@@ -24,28 +68,13 @@ export function Reveal({
   delay?: number;
   variant?: RevealVariant;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e?.isIntersecting) {
-          el.classList.add("is-in");
-          io.disconnect();
-        }
-      },
-      { rootMargin: "0px 0px -12% 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  const [ref, shown] = useReveal<HTMLDivElement>();
   return (
     <div
       ref={ref}
       data-v={variant}
-      className={`reveal ${className ?? ""}`}
-      style={{ ["--d" as string]: `${String(delay)}ms` }}
+      className={`reveal ${shown === false ? "" : "is-in"} ${className ?? ""}`}
+      style={{ ["--d" as string]: `${String(delay || (shown === false ? 0 : shown))}ms` }}
     >
       {children}
     </div>
@@ -81,17 +110,29 @@ export function StickyHeader({ children }: { children: ReactNode }) {
  * Smooth scrolling for the landing: one wheel step glides to a stop instead of jumping. Off for
  * anyone who prefers reduced motion, and inside an open dialog, which scrolls natively.
  */
-export function SmoothScroll() {
+export function SmoothScroll({ paused = false }: { paused?: boolean }) {
+  const lenis = useRef<Lenis | null>(null);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const lenis = new Lenis({
+    const l = new Lenis({
       autoRaf: true,
       lerp: 0.09,
       anchors: { offset: -88 },
-      prevent: (node) => node.closest("dialog") !== null,
+      // Lists and panels that scroll on their own keep their own scrolling.
+      allowNestedScroll: true,
+      prevent: (node) => node.closest('dialog, [role="dialog"], [data-lenis-prevent]') !== null,
     });
-    return () => lenis.destroy();
+    lenis.current = l;
+    return () => {
+      l.destroy();
+      lenis.current = null;
+    };
   }, []);
+  // A menu or wallet chooser over the page holds it still.
+  useEffect(() => {
+    if (paused) lenis.current?.stop();
+    else lenis.current?.start();
+  }, [paused]);
   return null;
 }
 

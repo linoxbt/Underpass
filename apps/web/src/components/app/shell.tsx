@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useScrolled } from "@/components/landing/motion";
+import { SmoothScroll, useScrolled } from "@/components/landing/motion";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { NetworkBadge } from "@/components/network-badge";
 import { useZcashChooserOpen } from "@/lib/zcash";
@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={`sticky top-0 z-30 transition-[background-color,box-shadow] duration-500 ease-[var(--ease-glide)] ${scrolled ? "bg-base/80 shadow-[0_1px_0_var(--color-line)] backdrop-blur-xl" : ""}`}
       >
         <div
-          className={`mx-auto flex max-w-6xl items-center gap-3 px-4 transition-[height] duration-500 ease-[var(--ease-glide)] sm:px-6 ${scrolled ? "h-16" : "h-[4.5rem]"}`}
+          className={`lp-drop mx-auto flex max-w-6xl items-center gap-3 px-4 transition-[height] duration-500 ease-[var(--ease-glide)] sm:px-6 ${scrolled ? "h-16" : "h-[4.5rem]"}`}
         >
           <Link prefetch={false} href="/app/keep" className="flex items-center gap-2.5">
             <LogoMark size={34} />
@@ -72,9 +72,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-controls="app-drawer"
               aria-expanded={open}
               onClick={() => setOpen(true)}
-              className="group grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-[background-color,transform] duration-300 ease-[var(--ease-glide)] hover:bg-plum active:scale-95"
+              className="group grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-[background-color,transform] duration-500 ease-[var(--ease-spring)] hover:bg-plum active:scale-95"
             >
-              <span className="flex w-[1.1rem] flex-col gap-[5px]">
+              <span className="flex w-[1.1rem] flex-col gap-[5px] transition-[gap] duration-500 ease-[var(--ease-spring)] group-hover:gap-[8px]">
                 <span className="h-[2px] w-full rounded bg-current" />
                 <span className="h-[2px] w-full rounded bg-current" />
               </span>
@@ -86,11 +86,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Drawer open={open} onClose={() => setOpen(false)} pathname={pathname} />
 
       <main inert={open || chooser} className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        {/* Each page fades up as it opens, so moving between pages reads as one motion. */}
-        <div key={pathname} className="animate-page">
+        {/* Each page's title rises as it opens, and its panels lift in as they scroll into view. */}
+        <div key={pathname} className="mm-page">
           {children}
         </div>
       </main>
+      <SmoothScroll paused={open || chooser} />
     </div>
   );
 }

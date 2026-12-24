@@ -9,6 +9,7 @@ import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-tran
 import { BscButton } from "./wallets";
 import { plainError } from "@/lib/errors";
 import { Card, Notice, PageHead } from "./ui";
+import { Roll } from "@/components/landing/roll";
 
 /**
  * Pages that touch funds render their body only once the vault is open. Unlocking is one
@@ -69,11 +70,13 @@ export function RequireUnlock({
             disabled={s.unlocking}
             onClick={() => void s.unlock()}
           >
-            {s.unlocking
-              ? s.confirming
-                ? "Sign once more to confirm…"
-                : "Sign in your wallet…"
-              : "Unlock"}
+            <Roll>
+              {s.unlocking
+                ? s.confirming
+                  ? "Sign once more to confirm…"
+                  : "Sign in your wallet…"
+                : "Unlock"}
+            </Roll>
           </button>
           {s.error && (
             <p className="mt-4 text-sm text-bad">{plainError(new Error(s.error)).text}</p>
@@ -98,11 +101,13 @@ export function UnlockInline({ label = "Unlock" }: { label?: string }) {
         disabled={s.unlocking}
         onClick={() => void s.unlock()}
       >
-        {s.unlocking
-          ? s.confirming
-            ? "Sign once more to confirm…"
-            : "Sign in your wallet…"
-          : label}
+        <Roll>
+          {s.unlocking
+            ? s.confirming
+              ? "Sign once more to confirm…"
+              : "Sign in your wallet…"
+            : label}
+        </Roll>
       </button>
       {s.error && <p className="text-xs text-bad">{plainError(new Error(s.error)).text}</p>}
     </div>

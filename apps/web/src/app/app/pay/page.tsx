@@ -22,6 +22,7 @@ import {
 import { bscTx, fmtBnb, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
+import { Roll } from "@/components/landing/roll";
 
 /**
  * Pay someone's Underpass pay link in ZEC. The link names a one-time BNB Chain address and an
@@ -148,7 +149,7 @@ export default function PayPage() {
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <Link prefetch={false} href="/app/send" className="btn btn-primary">
-            Pay people without a link
+            <Roll>Pay people without a link</Roll>
           </Link>
           <Link
             prefetch={false}
@@ -233,7 +234,7 @@ export default function PayPage() {
                 disabled={busy}
                 onClick={() => run(connect)}
               >
-                Connect NoirWallet
+                <Roll>Connect NoirWallet</Roll>
               </button>
               <label className="mt-4 grid gap-1 text-sm">
                 <span className="text-faint">Or, from any Zcash wallet: your refund address</span>
@@ -264,7 +265,7 @@ export default function PayPage() {
                 disabled={busy}
                 onClick={() => quote(true)}
               >
-                Use the transparent address for refunds
+                <Roll>Use the transparent address for refunds</Roll>
               </button>
             </div>
           ) : (
@@ -274,7 +275,7 @@ export default function PayPage() {
               disabled={busy || (!z.isConnected && (!refundTo || refundBad))}
               onClick={() => quote()}
             >
-              {busy ? "Getting a quote…" : payment ? "Get a new quote" : "Get a quote"}
+              <Roll>{busy ? "Getting a quote…" : payment ? "Get a new quote" : "Get a quote"}</Roll>
             </button>
           )}
         </Card>
@@ -309,7 +310,7 @@ export default function PayPage() {
                   })
                 }
               >
-                {busy ? "Confirm in NoirWallet…" : "Pay with NoirWallet"}
+                <Roll>{busy ? "Confirm in NoirWallet…" : "Pay with NoirWallet"}</Roll>
               </button>
               <button
                 type="button"
@@ -330,7 +331,7 @@ export default function PayPage() {
                   void refresh();
                 }}
               >
-                I&apos;ve sent it
+                <Roll>I&apos;ve sent it</Roll>
               </button>
             </>
           )}

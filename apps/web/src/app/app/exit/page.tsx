@@ -20,6 +20,7 @@ import { loadTransfer } from "@/lib/transfers";
 import { withTransferLock } from "@/lib/locks";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
+import { Roll } from "@/components/landing/roll";
 
 export default function ExitPage() {
   return (
@@ -45,7 +46,7 @@ function ExitList() {
       <Card className="max-w-xl">
         <p className="text-dim">No private balances yet.</p>
         <Link prefetch={false} href="/app/keep?dir=in" className="btn btn-primary mt-5">
-          Bring back to BNB Chain
+          <Roll>Bring back to BNB Chain</Roll>
         </Link>
       </Card>
     );
@@ -133,7 +134,7 @@ function ExitCard({ t }: { t: InTransfer }) {
           <span className="font-mono text-fg">{short(t.facts.deliverTo)}</span> when ready.
         </p>
         <Link prefetch={false} href={`/app/transfer?id=${t.id}`} className="btn btn-ghost mt-4">
-          Change or cancel
+          <Roll>Change or cancel</Roll>
         </Link>
       </Card>
     );
@@ -266,7 +267,7 @@ function ExitCard({ t }: { t: InTransfer }) {
         disabled={disabled}
         onClick={() => exit(to as Address, { force, token: asUsdt ? "USDT" : "BNB" })}
       >
-        {label}
+        <Roll>{label}</Roll>
       </button>
       {/* A disabled button can't be focused, so say what it waits for out loud. */}
       <p className="sr-only" aria-live="polite">

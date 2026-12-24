@@ -54,6 +54,7 @@ import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 import { useProvingSeconds } from "@/lib/use-proving";
+import { Roll } from "@/components/landing/roll";
 
 /** The buttons a transfer needs from its user at its current step, if any. */
 /** Steps whose work includes a zero-knowledge proof. */
@@ -205,7 +206,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => run(() => goFast(vault, t as OutTransfer))}
         >
-          Go fast
+          <Roll>Go fast</Roll>
         </button>
         <button
           type="button"
@@ -213,7 +214,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => setConfirmFast(false)}
         >
-          Keep waiting
+          <Roll>Keep waiting</Roll>
         </button>
       </div>
     </div>
@@ -295,10 +296,10 @@ export function TransferActions({ t }: { t: Transfer }) {
           )}
           <div className="flex gap-3">
             <button type="button" className="btn btn-ghost" disabled={stopBlocked} onClick={doStop}>
-              Withdraw {token}
+              <Roll>{`Withdraw ${token}`}</Roll>
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              Keep waiting
+              <Roll>Keep waiting</Roll>
             </button>
           </div>
         </div>
@@ -355,10 +356,10 @@ export function TransferActions({ t }: { t: Transfer }) {
                 )
               }
             >
-              Withdraw the rest
+              <Roll>Withdraw the rest</Roll>
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              Keep sending
+              <Roll>Keep sending</Roll>
             </button>
           </div>
         </div>
@@ -387,10 +388,10 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={ragequitBlocked}
               onClick={doRagequit}
             >
-              Take it back
+              <Roll>Take it back</Roll>
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              Keep waiting
+              <Roll>Keep waiting</Roll>
             </button>
           </div>
         </>
@@ -423,7 +424,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             )
           }
         >
-          Show key
+          <Roll>Show key</Roll>
         </button>
       )}
     </details>
@@ -474,7 +475,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             })
           }
         >
-          {pending ? "Check recovery" : `Recover ${token}`}
+          <Roll>{pending ? "Check recovery" : `Recover ${token}`}</Roll>
         </button>
         {/* A way out that doesn't depend on Underpass: import the key into any wallet. */}
         {keyReveal(
@@ -504,7 +505,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               .finally(() => setBusy(false));
           }}
         >
-          Resume in this browser
+          <Roll>Resume in this browser</Roll>
         </button>
       </>
     );
@@ -529,7 +530,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               })
             }
           >
-            Try again
+            <Roll>Try again</Roll>
           </button>
         )}
         {t.resumeStep === "pocket" || t.resumeStep === "paying_group"
@@ -582,7 +583,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               })
             }
           >
-            Check deposit
+            <Roll>Check deposit</Roll>
           </button>
           <button
             type="button"
@@ -600,7 +601,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 .finally(() => setBusy(false));
             }}
           >
-            Discard
+            <Roll>Discard</Roll>
           </button>
         </div>
       </>
@@ -615,7 +616,7 @@ export function TransferActions({ t }: { t: Transfer }) {
         </Notice>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link className="btn btn-primary" href="/app/keep?dir=in">
-            Start again
+            <Roll>Start again</Roll>
           </Link>
           <button
             type="button"
@@ -633,7 +634,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 .finally(() => setBusy(false));
             }}
           >
-            Discard
+            <Roll>Discard</Roll>
           </button>
         </div>
       </>
@@ -668,7 +669,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => runLocked(() => cancelPayLink({ vault }, t.id))}
         >
-          Cancel link
+          <Roll>Cancel link</Roll>
         </button>
       </>
     );
@@ -713,7 +714,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 )
               }
             >
-              {busy ? "Confirm in NoirWallet…" : "Send ZEC"}
+              <Roll>{busy ? "Confirm in NoirWallet…" : "Send ZEC"}</Roll>
             </button>
             {shielded !== null && (
               <p className="mt-2 text-center font-mono text-xs text-faint">
@@ -740,7 +741,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => markFundingSent({ vault }, t as InTransfer))}
             >
-              I&apos;ve sent it
+              <Roll>I&apos;ve sent it</Roll>
             </button>
             {z.isConnected ? (
               <button
@@ -786,7 +787,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             disabled={busy}
             onClick={() => run(() => acceptLowQuote(vault, t as OutTransfer))}
           >
-            Accept {fmtZec(t.facts.lowQuoteOut, 4)} ZEC
+            <Roll>{`Accept ${fmtZec(t.facts.lowQuoteOut, 4)} ZEC`}</Roll>
           </button>
           {canStopQuote(t) && (
             <button
@@ -795,7 +796,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => stopQuoteOut(vault, t as OutTransfer))}
             >
-              Stop waiting
+              <Roll>Stop waiting</Roll>
             </button>
           )}
           {canStopForward(t) && (
@@ -805,7 +806,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => stopForwardOut(vault, t as OutTransfer))}
             >
-              Stop and recover
+              <Roll>Stop and recover</Roll>
             </button>
           )}
         </div>
@@ -834,7 +835,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={ragequitBlocked}
           onClick={doRagequit}
         >
-          Ragequit
+          <Roll>Ragequit</Roll>
         </button>
       </>
     );
@@ -870,7 +871,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => setNewTo("")}
             >
-              Change address
+              <Roll>Change address</Roll>
             </button>
             <button
               type="button"
@@ -878,7 +879,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => setDelivery({ vault }, t as InTransfer, null))}
             >
-              Cancel delivery
+              <Roll>Cancel delivery</Roll>
             </button>
           </div>
         ) : (
@@ -907,10 +908,10 @@ export function TransferActions({ t }: { t: Transfer }) {
             </label>
             <div className="flex gap-3">
               <button type="submit" className="btn btn-primary" disabled={busy || !newTo.trim()}>
-                Save
+                <Roll>Save</Roll>
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setNewTo(null)}>
-                Keep {short(to)}
+                <Roll>{`Keep ${short(to)}`}</Roll>
               </button>
             </div>
           </form>
@@ -922,7 +923,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     body = (
       <>
         <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
-          Exit privately
+          <Roll>Exit privately</Roll>
         </Link>
         {takeBack}
       </>
@@ -941,7 +942,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
             >
-              Keep sending
+              <Roll>Keep sending</Roll>
             </button>
           </>
         )}
@@ -987,14 +988,14 @@ export function TransferActions({ t }: { t: Transfer }) {
                           )
                         }
                       >
-                        Take back the rest
+                        <Roll>Take back the rest</Roll>
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost"
                         onClick={() => setConfirmBack(false)}
                       >
-                        Leave it
+                        <Roll>Leave it</Roll>
                       </button>
                     </div>
                   </>
@@ -1023,7 +1024,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
         >
-          Quote again
+          <Roll>Quote again</Roll>
         </button>
         {stopOut}
       </>
@@ -1096,7 +1097,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             runLocked(() => acceptHigherPrice({ vault }, t.id, costNow.index, costNow.amountIn))
           }
         >
-          Accept the higher price
+          <Roll>Accept the higher price</Roll>
         </button>
       </div>
     ) : null;
@@ -1143,7 +1144,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy || !extraCheck?.ok}
               onClick={() => run(() => sweepExtra(vault, t, extraTo))}
             >
-              Move the extra {extra?.token ?? "BNB"}
+              <Roll>{`Move the extra ${extra?.token ?? "BNB"}`}</Roll>
             </button>
           </>
         )}

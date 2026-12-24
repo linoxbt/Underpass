@@ -8,6 +8,7 @@ import { StepBadge } from "@/components/app/timeline";
 import { groupAttention, listed } from "@/lib/split-view";
 import { ago, fmtBnb, fmtOutIn, fmtZec, inTitle } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import { Roll } from "@/components/landing/roll";
 
 /** A short badge for what a transfer is: Keep, Spend (pay people), Pocket, a pay link, or Bring back. */
 function badge(t: Transfer): { label: string; shielded: boolean } {
@@ -43,7 +44,7 @@ function ActivityList() {
       <Card className="max-w-xl">
         <p className="text-dim">No transfers yet.</p>
         <Link prefetch={false} href="/app/keep" className="btn btn-primary mt-5">
-          Keep
+          <Roll>Keep</Roll>
         </Link>
       </Card>
     );

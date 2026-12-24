@@ -26,6 +26,7 @@ import { cleanAmountInput, duration, fmtBnb, fmtUsdt, fmtZec, bscTx, short } fro
 import { network } from "@/lib/network";
 import { loadOneTimeKey } from "@/lib/transfers";
 import type { Vault } from "@/lib/vault";
+import { Roll } from "@/components/landing/roll";
 
 type Kind = PocketSpend["kind"];
 const KINDS: readonly [Kind, string][] = [
@@ -358,7 +359,7 @@ export function PocketPanel({
               disabled={busy || busySpend || problem !== null}
               onClick={spend}
             >
-              {busySpend ? "Spending…" : (problem ?? "Spend")}
+              <Roll>{busySpend ? "Spending…" : (problem ?? "Spend")}</Roll>
             </button>
             <button
               type="button"
@@ -367,7 +368,7 @@ export function PocketPanel({
               onClick={empty}
               title="Send what is left back to your shielded address"
             >
-              Empty to Zcash
+              <Roll>Empty to Zcash</Roll>
             </button>
           </div>
         </div>
@@ -379,7 +380,7 @@ export function PocketPanel({
           disabled={busy || !t.facts.groupRestTo}
           onClick={empty}
         >
-          Empty to Zcash
+          <Roll>Empty to Zcash</Roll>
         </button>
       )}
       {t.facts.pocketClosing && t.step === "pocket" && (

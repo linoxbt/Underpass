@@ -4,6 +4,7 @@ import type { InTransfer } from "@underpass/core";
 import encodeQR from "qr";
 import { useMemo, useState } from "react";
 import { payLinkUrl } from "@/lib/flows/in";
+import { Roll } from "@/components/landing/roll";
 
 /**
  * The receiver's pay link, to share with whoever pays. It names a one-time address and an
@@ -37,7 +38,7 @@ export function PayLinkShare({ t }: { t: InTransfer }) {
       />
       <div className="min-w-0 space-y-2 text-sm">
         <button type="button" className="btn btn-primary w-full" onClick={copy}>
-          {copied ? "Copied" : "Copy pay link"}
+          <Roll>{copied ? "Copied" : "Copy pay link"}</Roll>
         </button>
         {canShare && (
           <button
@@ -45,7 +46,7 @@ export function PayLinkShare({ t }: { t: InTransfer }) {
             className="btn w-full"
             onClick={() => void navigator.share({ url }).catch(() => undefined)}
           >
-            Share
+            <Roll>Share</Roll>
           </button>
         )}
         <p className="text-xs text-faint">

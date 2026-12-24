@@ -14,6 +14,7 @@ import { bscAddress, bscTx, duration, fmtBnb, fmtZec, short } from "@/lib/format
 import { network } from "@/lib/network";
 import { publiclyExitedDeposits } from "@underpass/core";
 import { bscRpcUrl } from "@/lib/rpc";
+import { Roll } from "@/components/landing/roll";
 
 // Receipts weeks old count as archive reads on some providers; BNB Chain's own endpoint serves
 // them. Mainnet tries it first, then the app's usual RPC.
@@ -348,7 +349,7 @@ export default function TracePage() {
             disabled={busy || !wallet.trim() || !zcashTx.trim()}
             className="btn btn-primary justify-self-start"
           >
-            {busy ? "Reading public data…" : "Trace"}
+            <Roll>{busy ? "Reading public data…" : "Trace"}</Roll>
           </button>
         </form>
       </Card>

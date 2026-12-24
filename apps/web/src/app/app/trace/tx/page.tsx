@@ -7,6 +7,7 @@ import { ChainTag, explorerName, explorerUrl, num, txHref } from "@/components/a
 import { TxCheck } from "@/components/app/tx-check";
 import { Notice, PageHead } from "@/components/app/ui";
 import { TRAIL, TRAIL_TXS } from "@/lib/trail";
+import { Roll } from "@/components/landing/roll";
 
 const REPO = "https://github.com/linoxbt/Underpass/blob/main/";
 
@@ -99,7 +100,7 @@ function TrailTxView() {
         <p className="font-mono text-xs break-all text-dim">{t.hash}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a href={explorerUrl(t)} target="_blank" rel="noreferrer" className="btn btn-primary">
-            Open in {explorerName(t.chain)} ↗
+            <Roll>{`Open in ${explorerName(t.chain)} ↗`}</Roll>
           </a>
           <button
             type="button"
@@ -110,7 +111,7 @@ function TrailTxView() {
               })
             }
           >
-            {copied ? "Copied" : "Copy hash"}
+            <Roll>{copied ? "Copied" : "Copy hash"}</Roll>
           </button>
         </div>
       </div>

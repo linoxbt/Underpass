@@ -8,6 +8,7 @@ import { loadPoolActivity, type PoolDeposit } from "@/lib/asp";
 import { bscTx, fmtBnb } from "@/lib/format";
 import { network } from "@/lib/network";
 import { TRAIL, type TrailTx } from "@/lib/trail";
+import { Roll } from "@/components/landing/roll";
 
 /** The run the replay plays: the owner's own Keep in Zcash transfer, Dec 18–22. */
 const RUN = TRAIL.find((r) => r.title.startsWith("Dec 18–22"));
@@ -138,7 +139,9 @@ export function Replay() {
               setPlaying((p) => !p || done);
             }}
           >
-            {others === null ? "Loading the pool…" : running ? "Pause" : done ? "Replay" : "Play"}
+            <Roll>
+              {others === null ? "Loading the pool…" : running ? "Pause" : done ? "Replay" : "Play"}
+            </Roll>
           </button>
           <button
             type="button"
@@ -149,7 +152,7 @@ export function Replay() {
               setShown(events.length);
             }}
           >
-            Skip to the end
+            <Roll>Skip to the end</Roll>
           </button>
           <span className="ml-auto font-mono text-sm text-dim" data-testid="replay-clock">
             {shown ? `${clock(now)} · +${since(now - start)}` : clock(start)}

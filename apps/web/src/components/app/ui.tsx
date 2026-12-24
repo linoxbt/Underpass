@@ -1,6 +1,7 @@
 "use client";
 
 import type { KeyboardEvent, ReactNode } from "react";
+import { useReveal } from "@/components/landing/motion";
 import { plainError } from "@/lib/errors";
 
 /** A section of a page that holds several, with an anchor for links. */
@@ -13,10 +14,20 @@ export function SectionHead({
   title: ReactNode;
   aside?: ReactNode;
 }) {
+  const [ref, shown] = useReveal<HTMLElement>();
   return (
-    <header id={id} className="mt-14 mb-6 flex scroll-mt-24 items-end justify-between gap-4">
-      <h2 className="font-display text-4xl sm:text-5xl">{title}</h2>
-      {aside}
+    <header
+      ref={ref}
+      id={id}
+      data-v="head"
+      className={`reveal mt-14 mb-6 flex scroll-mt-24 items-end justify-between gap-4 ${shown === false ? "" : "is-in"}`}
+    >
+      <h2 className="font-display text-4xl sm:text-5xl">
+        <span className="mm-line">
+          <span>{title}</span>
+        </span>
+      </h2>
+      {aside && <div>{aside}</div>}
     </header>
   );
 }
@@ -24,16 +35,31 @@ export function SectionHead({
 /** App pages carry a title and nothing else; the landing page does the explaining. */
 export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
   return (
-    <header className="mb-10 flex animate-reveal items-end justify-between gap-4">
-      <h1 className="font-display text-5xl font-extrabold sm:text-7xl">{title}</h1>
-      {aside}
+    <header className="mb-10 flex items-end justify-between gap-4">
+      {/* As each page opens its title rises out of its line, and the rest follows. */}
+      <h1 className="font-display text-5xl font-extrabold sm:text-7xl">
+        <span className="mm-line mm-line-in">
+          <span>{title}</span>
+        </span>
+      </h1>
+      {aside && (
+        <div className="lp-in" style={{ ["--i" as string]: 2 }}>
+          {aside}
+        </div>
+      )}
     </header>
   );
 }
 
+/** A panel that lifts in as it scrolls into view; panels shown together arrive in turn. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  const [ref, shown] = useReveal<HTMLElement>();
   return (
-    <section className={`glass rounded-[1.25rem] p-6 sm:p-7 ${className ?? ""}`}>
+    <section
+      ref={ref}
+      className={`reveal glass rounded-[1.25rem] p-6 sm:p-7 ${shown === false ? "" : "is-in"} ${className ?? ""}`}
+      style={{ ["--d" as string]: `${String(shown === false ? 0 : shown + 120)}ms` }}
+    >
       {children}
     </section>
   );

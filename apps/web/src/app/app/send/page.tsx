@@ -27,6 +27,7 @@ import { between, cleanAmountInput, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
+import { Roll } from "@/components/landing/roll";
 
 /** A row: an address and amount typed in, or an invoice read from a pasted pay link. */
 type Line = { to: string; amount: string; invoice?: true; bad?: string };
@@ -446,7 +447,7 @@ export default function SendPage() {
               disabled={busy}
               onClick={() => start(true)}
             >
-              Use the transparent address for refunds
+              <Roll>Use the transparent address for refunds</Roll>
             </button>
             <button
               type="button"
@@ -459,7 +460,7 @@ export default function SendPage() {
                 setTimeout(() => refundInput.current?.focus(), 0);
               }}
             >
-              Use a shielded refund address instead
+              <Roll>Use a shielded refund address instead</Roll>
             </button>
           </div>
         ) : (
@@ -469,7 +470,7 @@ export default function SendPage() {
             disabled={!action.run || busy}
             onClick={action.run}
           >
-            {action.label}
+            <Roll>{action.label}</Roll>
           </button>
         )}
         {/* A disabled button can't be focused, so say what it is waiting for out loud. */}
