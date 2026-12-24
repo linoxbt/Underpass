@@ -25,12 +25,5 @@
   "devDependencies": {
     "prettier": "3.10.3",
     "typescript": "5.9.3"
-  },
-  "pnpm": {
-    "overrides": {
-      "elliptic@<6.6.1": "^6.6.1",
-      "base-x@>=2 <3.0.11": "^3.0.11",
-      "underscore@<1.13.8": "^1.13.8"
-    }
   }
 }
