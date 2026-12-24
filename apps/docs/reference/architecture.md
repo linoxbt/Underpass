@@ -24,19 +24,19 @@ Only one tab works on a transfer at a time. Underpass takes a Web Lock named aft
 
 ## Where things live
 
-| Data                          | Stored                       | Protected by                                      |
-| ----------------------------- | ---------------------------- | ------------------------------------------------- |
-| Transfers and their history   | IndexedDB vault              | AES-GCM-256                                       |
-| One-time BNB keys             | IndexedDB vault              | AES-GCM-256                                       |
-| Pool account (notes, secrets) | IndexedDB vault              | AES-GCM-256                                       |
-| Vault key                     | Memory only                  | Derived from your wallet signature through HKDF   |
-| Last Zcash wallet used        | localStorage                 | Not secret: a wallet name                         |
-| Notification watches          | IndexedDB, outside the vault | Not secret: transfer ids, kinds and deposit times |
-| Push subscriptions            | Netlify Blobs                | The push address only; no wallet or transfer      |
+| Data                          | Stored                       | Protected by                                                     |
+| ----------------------------- | ---------------------------- | ---------------------------------------------------------------- |
+| Transfers and their history   | IndexedDB vault              | AES-GCM-256                                                      |
+| One-time BNB keys             | IndexedDB vault              | AES-GCM-256                                                      |
+| Pool account (notes, secrets) | IndexedDB vault              | AES-GCM-256                                                      |
+| Vault key                     | Memory only                  | Derived from your wallet signature through HKDF                  |
+| Last Zcash wallet used        | localStorage                 | Not secret: a wallet name                                        |
+| Notification watches          | IndexedDB, outside the vault | Not secret: transfer ids, kinds, deposit times and rounded sizes |
+| Push subscriptions            | Netlify Blobs                | The push address only; no wallet or transfer                     |
 
 ## Ready notifications
 
-Every 15 minutes a scheduled function reads the ASP's public deposit list. When there is a new BNB deposit, or every 3 hours, it sends every subscribed device the same encrypted Web Push message: the times of recent BNB deposits. The service worker on each device checks them against its own watches with the same anonymity-wait rule the app uses and shows "waiting" or "ready". The service never learns which watch belongs to which device. See [Ready notifications](/guides/notifications).
+Every 15 minutes a scheduled function reads the ASP's public deposit list. When there is a new BNB deposit, or every 3 hours, it sends every subscribed device the same encrypted Web Push message: the times and rounded sizes of recent BNB deposits. The service worker on each device checks them against its own watches with the same anonymity-wait rule the app uses and shows "waiting" or "ready". The service never learns which watch belongs to which device. See [Ready notifications](/guides/notifications).
 
 Nothing about your transfers is sent to an Underpass server. Clearing site data removes the vault, so keep an encrypted backup from the **Settings** menu.
 

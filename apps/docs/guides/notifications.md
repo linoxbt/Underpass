@@ -15,12 +15,12 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 
 ## What you'll get
 
-| Notification                       | When                                                                  |
-| ---------------------------------- | --------------------------------------------------------------------- |
-| A transfer is waiting for the pool | Quietly, when the pool changes or every few hours. It shows progress. |
-| Your transfer is ready to finish   | When the 24 hours have passed and 5 later deposits have arrived.      |
-| Your transfer may be ready         | The same, for a deposit the ASP hadn't approved when you last looked. |
-| Ready for a Withdraw               | When a Bring back note has waited the same way.                       |
+| Notification                       | When                                                                                      |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| A transfer is waiting for the pool | Quietly, when the pool changes or every few hours. It shows progress.                     |
+| Your transfer is ready to finish   | When the 24 hours have passed and 5 later deposits big enough to hide yours have arrived. |
+| Your transfer may be ready         | The same, for a deposit the ASP hadn't approved when you last looked.                     |
+| Ready for a Withdraw               | When a Bring back note has waited the same way.                                           |
 
 The ready notification rings again every 6 hours while the transfer is still waiting for you.
 
@@ -40,9 +40,9 @@ Finishing needs your vault, so it can't happen without you. That's deliberate: P
 Underpass runs one small service for this, on Netlify.
 
 - **It knows:** that a device asked for notifications, the push address its browser gave (from Google, Mozilla, Apple or Microsoft), and the time and IP address of that request.
-- **It doesn't know:** which deposit, transfer, wallet or Zcash address is yours. Every device receives the same message: the times of recent public BNB deposits into the pool. Your device checks them against its own list and decides what to show.
+- **It doesn't know:** which deposit, transfer, wallet or Zcash address is yours. Every device receives the same message: the times and rounded sizes of recent public BNB deposits into the pool. Your device checks them against its own list and decides what to show.
 
-Your device's list holds only each transfer's id, its kind and when its deposit was made. It stays on the device, outside the vault, because the browser needs it while the vault is locked. Deposit times are public, so someone who gets into the device could match them to your deposit and the wallet that made it. Each watch is removed once its transfer moves past the wait, and turning notifications off removes them all.
+Your device's list holds only each transfer's id, its kind, and when and roughly how large its deposit was. It stays on the device, outside the vault, because the browser needs it while the vault is locked. Deposit times and amounts are public, so someone who gets into the device could match them to your deposit and the wallet that made it. Each watch is removed once its transfer moves past the wait, and turning notifications off removes them all.
 
 The subscription doesn't start and stop with each transfer: that would show the service when your deposits and withdrawals happen. Once nothing is waiting, it lapses on its own after a random 2 to 5 days, with quiet notifications until then. Turning notifications off removes the subscription and the list at once.
 

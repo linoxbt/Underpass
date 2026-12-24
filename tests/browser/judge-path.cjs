@@ -56,6 +56,17 @@ async function steps(page) {
       .first()
       .waitFor({ state: "visible", timeout: 30000 });
   });
+  await step("also: Find who paid names a payee but not the payer, from live data", async () => {
+    await page.goto(BASE + "/replay", { waitUntil: "domcontentloaded", timeout: 60000 });
+    const verdict = page.getByTestId("verdict");
+    for (const [suspect, want] of [
+      ["Person 1", "In 1 of 3 payouts."],
+      ["The payer's own BNB wallet", "In 0 of 3 payouts."],
+    ]) {
+      await page.getByRole("button", { name: suspect }).click();
+      await verdict.getByText(want).waitFor({ state: "visible", timeout: 30000 });
+    }
+  });
   await step(
     "click 4: trace page finds no public link from the wallet to the payout, from live data",
     async () => {

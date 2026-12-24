@@ -11,7 +11,7 @@ export const APP_PAGES = [
   { href: "/app/keep", label: "Keep" },
   { href: "/app/send", label: "Spend" },
   { href: "/app/activity", label: "Activity" },
-  { href: "/app/trace", label: "Trace" },
+  { href: "/app/trace", label: "Check the trail" },
   { href: "/app/settings", label: "Settings" },
 ] as const;
 

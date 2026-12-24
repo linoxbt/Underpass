@@ -1,0 +1,36 @@
+{
+  "run": "tests/deploy/live.mjs",
+  "at": "2026-12-24T01:41:07.237Z",
+  "base": "http://localhost:4173",
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "landing shows the one sentence and the headline number",
+      "url": "http://localhost:4173/",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "bridge page loads",
+      "url": "http://localhost:4173/app/keep",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "trace page loads",
+      "url": "http://localhost:4173/app/trace",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "docs load",
+      "url": "http://localhost:4173/docs/",
+      "status": 200,
+      "ok": true,
+      "missing": []
+    }
+  ]
+}

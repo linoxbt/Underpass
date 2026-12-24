@@ -6,7 +6,7 @@ Get paid in BNB and hold it as shielded Zcash that no one can connect to that wa
 
 For a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance. The Dec 18 run below is the owner of Underpass moving their own BNB earnings into shielded ZEC.
 
-**Live app:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) · **Video:** not published yet · **Code:** [github.com/linoxbt/Underpass](https://github.com/linoxbt/Underpass) · **Verify:** [what `pnpm verify` checks, and its output](evidence/verify.md) · **Trace it yourself:** [underpass.linoxbt.tech/app/trace](https://underpass.linoxbt.tech/app/trace)
+**Live app:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) · **Video:** not published yet · **Code:** [github.com/linoxbt/Underpass](https://github.com/linoxbt/Underpass) · **Verify:** [what `pnpm verify` checks, and its output](evidence/verify.md) · **Trace it yourself:** [underpass.linoxbt.tech/app/trace](https://underpass.linoxbt.tech/app/trace) · **Find who paid:** [underpass.linoxbt.tech/replay](https://underpass.linoxbt.tech/replay)
 
 ## What it has done
 
@@ -38,7 +38,7 @@ No install, no key, no wallet.
 1. **The shielded payment.** [Zcash transaction 143ef944…](https://blockchair.com/zcash/transaction/143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0): NoirWallet pays 1Click's deposit address from the shielded pool on Dec 23. It has no transparent input, so no explorer shows who paid.
 2. **What landed on BNB Chain.** [BNB Chain transaction 0x146ca6…](https://bscscan.com/tx/0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae): NEAR Intents' contract pays a person exactly 1.00 USDT about an hour later. The other two payments are in [the record](evidence/chain/pay-people/payouts.json).
 3. **The other direction.** [Zcash transaction 53ee577e…](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644): BNB that entered Privacy Pools v2 from a public wallet on Dec 18 arrives as shielded ZEC on Dec 22. No explorer shows the recipient.
-4. **Try to link them.** [Trace](https://underpass.linoxbt.tech/app/trace#transactions) lists this payment's public transactions and traces the Dec 18 Keep in Zcash transfer from public data only.
+4. **Try to link them.** [Find who paid](https://underpass.linoxbt.tech/replay) walks through this payment and checks any address you paste against its public records. [Trace](https://underpass.linoxbt.tech/app/trace#transactions) traces the Dec 18 Keep in Zcash transfer from public data only.
 
 ## Limits
 
@@ -47,7 +47,9 @@ No install, no key, no wallet.
 - **The crowd is a count, not proof of anonymity.** 72 earlier deposits could have funded the withdrawal, 29 of them the same 0.02 BNB, after leaving out the 47 that ragequits name. Matching amounts and timing leaves fewer.
 - **The pool is quiet:** 32 deposits in 30 days, so the 5-deposit wait takes 3 to 5 days.
 - **The Dec 22 run skipped the pool and the wait.** It shows the NEAR and Zcash half only.
-- **The Bring back transfer (ZEC → BNB) is paid but not finished.** Its 0.01329954 ZEC is held on NEAR's private shard; the 0.02 BNB has not reached the pool yet.
+- **The Bring back transfer (ZEC → BNB) is in the pool but not withdrawn.** Its 0.02 BNB reached Privacy Pools after 6 h 54 min on NEAR's private shard; it now waits for 5 later deposits and 24 hours.
+- **The largest group paid is three.** They were paid 4 minutes apart, close enough to guess one payer. Lists of up to 20, and the random wait between people, have not run with real funds.
+- **Confidentiality is 1Click's word.** Its status reports `advanced`; its signature doesn't cover that field.
 - **USDT has run only as a payout.** USDT pay-in, split payouts and Withdraw are unit-tested but not run with real funds.
 - **Not audited.** It has no contracts of its own and uses the official Privacy Pools v2 contracts.
 
