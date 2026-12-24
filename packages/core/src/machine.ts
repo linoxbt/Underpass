@@ -331,6 +331,12 @@ export type TransferFacts = {
   group?: GroupPayee[];
   /** Pay a group: what they are paid in. */
   groupToken?: GroupToken;
+  /** Pay a group: leave a random time between people, so the payments don't go out as a batch. */
+  groupSpread?: boolean;
+  /** Pay a group, spread out: epoch ms before which the next person isn't paid. */
+  groupNextAt?: number;
+  /** The confidentiality 1Click's status reports for the main swap's quote. */
+  swapConfidentiality?: string;
   /** Pay a group: the payer's shielded address, where ZEC left over goes back. */
   groupRestTo?: string;
   /** A Pocket: the ZEC stays in the private account until the user spends it. */

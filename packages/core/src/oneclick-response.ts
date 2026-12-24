@@ -156,6 +156,14 @@ export function checkQuote(raw: unknown, sent: QuoteBody, now: number): CheckedQ
 
 const statusSchema = z.object({
   status: z.string(),
+  // The quote the status is about, as 1Click stored it. Only its confidentiality is read.
+  quoteResponse: z
+    .looseObject({
+      quoteRequest: z.looseObject({ confidentiality: z.string().optional().nullable() }).optional(),
+    })
+    .optional()
+    .nullable()
+    .catch(undefined),
   swapDetails: z
     .object({
       amountOut: units.optional().nullable(),
@@ -178,13 +186,15 @@ export type CheckedStatus = {
   /** What 1Click sent back on a refund, in the origin asset's base units. */
   refundedAmount: bigint | undefined;
   payoutTxHash: string | undefined;
+  /** The confidentiality of the quote 1Click ran, in its own words; undefined when not said. */
+  confidentiality: string | undefined;
 };
 
 /** Validates a `GET /v0/status` response. */
 export function checkStatus(raw: unknown): CheckedStatus {
   const parsed = statusSchema.safeParse(raw);
   if (!parsed.success) throw new QuoteCheckError("1Click sent a status Underpass can't read.");
-  const { status, swapDetails } = parsed.data;
+  const { status, swapDetails, quoteResponse } = parsed.data;
   const known = (ONE_CLICK_STATUSES as readonly string[]).includes(status);
   const out = swapDetails?.amountOut;
   return {
@@ -193,6 +203,7 @@ export function checkStatus(raw: unknown): CheckedStatus {
     amountOut: out ? BigInt(out) : undefined,
     refundedAmount: swapDetails?.refundedAmount ? BigInt(swapDetails.refundedAmount) : undefined,
     payoutTxHash: swapDetails?.destinationChainTxHashes?.[0]?.hash,
+    confidentiality: /^[\w-]{1,32}$/.exec(quoteResponse?.quoteRequest?.confidentiality ?? "")?.[0],
   };
 }
 
@@ -222,7 +233,8 @@ export function describeOneClickFailure(
   }
   if (httpStatus === 401 || httpStatus === 403) {
     return {
-      message: "1Click refused the partner key. Check ONE_CLICK_API_KEY on the server.",
+      // 401 or 403: the site's partner key (ONE_CLICK_API_KEY on the server) was refused.
+      message: "Swap quotes are off on this site right now. Nothing was sent. Try again later.",
       retryable: false,
       detail,
     };

@@ -7,12 +7,16 @@ import {
   confidentialAccountId,
   createTransfer,
   encodeErc191Signature,
+  GROUP_GAP,
+  GROUP_MARGIN_BPS,
+  GROUP_SPREAD_MARGIN_BPS,
   groupFundAmount,
   groupPayoutQuote,
   holdPayoutQuote,
   newTransferId,
   nextGroupPayee,
   orchardRefundAddress,
+  pickGroupGap,
   shieldedRefundAddress,
   swapOutcome,
   ZEC_PAYOUT_FEE_ZAT,
@@ -22,7 +26,6 @@ import {
   type GroupToken,
   type InTransfer,
   type QuoteBody,
-  groupGapMs,
 } from "@underpass/core";
 import { readHeldZec } from "../confidential";
 import { newOneTimeKey, oneTimeAccount, type OneTimeKey } from "../keys";
@@ -56,6 +59,8 @@ export type GroupInput = {
   /** People to pay; an invoice is an Underpass pay link, paid into its owner's pool account. */
   payees: { to: string; amount: bigint; invoice?: boolean }[];
   token: GroupToken;
+  /** Leave a random time between people, so the payments don't go out as a batch. */
+  spread?: boolean;
   /** Where refunds and leftover ZEC go: NoirWallet's address or a pasted one. */
   zcash: Pick<ZcashSender, "shieldedAddress" | "transparentAddress">;
   allowTransparentRefund?: boolean;
@@ -84,32 +89,46 @@ async function refuseLinkedRecipients(
   }
 }
 
+/** Price quotes asked at once; a longer list goes in turns, under the site's request limit. */
+const QUOTES_AT_ONCE = 5;
+
 /**
  * What a group costs today, in zatoshis: each person's exact payout, quoted from a
- * private-shard account, plus the margin. Quotes nothing that can be paid.
+ * private-shard account, plus the margin. Quotes nothing that can be paid. Two people paid
+ * the same amount cost the same, so each different amount is quoted once.
  */
 export async function quoteGroup(
-  input: Pick<GroupInput, "payees" | "token">,
+  input: Pick<GroupInput, "payees" | "token" | "spread">,
 ): Promise<{ perPerson: bigint[]; total: bigint }> {
-  const group = checkGroup(input.payees);
+  const group = checkGroup(input.payees, input.token);
   // Any account id works for a dry quote; the real one comes from the transfer's own key.
   const account = confidentialAccountId(newOneTimeKey().address);
-  const perPerson = await Promise.all(
-    group.map(async (p) => {
-      const q = await getQuote(
-        groupPayoutQuote({
-          dry: true,
-          now: Date.now(),
-          amountOut: BigInt(p.amount),
-          token: input.token,
-          account,
-          recipient: p.to,
-        }),
-      );
-      return q.amountIn;
-    }),
-  );
-  return { perPerson, total: groupFundAmount(perPerson.reduce((a, b) => a + b, 0n)) };
+  const byAmount = new Map(group.map((p) => [p.amount, p.to]));
+  const asks = [...byAmount];
+  const cost = new Map<string, bigint>();
+  for (let i = 0; i < asks.length; i += QUOTES_AT_ONCE) {
+    await Promise.all(
+      asks.slice(i, i + QUOTES_AT_ONCE).map(async ([amount, recipient]) => {
+        const q = await getQuote(
+          groupPayoutQuote({
+            dry: true,
+            now: Date.now(),
+            amountOut: BigInt(amount),
+            token: input.token,
+            account,
+            recipient,
+          }),
+        );
+        cost.set(amount, q.amountIn);
+      }),
+    );
+  }
+  const perPerson = group.map((p) => cost.get(p.amount) ?? 0n);
+  const sum = perPerson.reduce((a, b) => a + b, 0n);
+  return {
+    perPerson,
+    total: groupFundAmount(sum, input.spread ? GROUP_SPREAD_MARGIN_BPS : GROUP_MARGIN_BPS),
+  };
 }
 
 /**
@@ -133,7 +152,7 @@ async function checkInvoices(group: readonly GroupPayee[], token: GroupToken): P
  */
 export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<InTransfer> {
   if (!groupPayAvailable) throw new Error("Paying a group needs NEAR's private shard.");
-  const group = checkGroup(input.payees);
+  const group = checkGroup(input.payees, input.token);
   await refuseLinkedRecipients(ctx, group);
   await checkInvoices(group, input.token);
   const refunds = refundAddresses(input);
@@ -141,6 +160,7 @@ export async function startGroupPay(ctx: InContext, input: GroupInput): Promise<
   return fundPrivateAccount(ctx, total, refunds, input.allowTransparentRefund, {
     group,
     groupToken: input.token,
+    ...(input.spread ? { groupSpread: true } : {}),
   });
 }
 
@@ -280,7 +300,7 @@ export async function addPocketSpend(
       if (spend.amount <= ZEC_PAYOUT_FEE_ZAT) throw new GroupError("That is less than the fee.");
       next = { to, amount: spend.amount.toString(), status: "pending", token: "ZEC" };
     } else {
-      const [checked] = checkGroup([{ to: spend.to, amount: spend.amount }]);
+      const [checked] = checkGroup([{ to: spend.to, amount: spend.amount }], spend.token);
       if (!checked) throw new GroupError("Add someone to pay.");
       await refuseLinkedRecipients(ctx, [checked]);
       next = { ...checked, token: spend.token };
@@ -396,17 +416,30 @@ export async function closePocket(ctx: InContext, id: string): Promise<InTransfe
   });
 }
 
+/** Stops leaving time between people: whoever is left is paid one after another from now. */
+export async function payRestNow(ctx: InContext, id: string): Promise<InTransfer> {
+  return withTransferLock(id, async () => {
+    const t = await loadTransfer(ctx.vault, id);
+    if (t?.direction !== "in" || !t.facts.groupSpread || !holdsPayments(t)) {
+      throw new Error("These payments aren't waiting.");
+    }
+    const facts = { ...t.facts };
+    delete facts.groupSpread;
+    delete facts.groupNextAt;
+    const saved: InTransfer = { ...t, facts, updatedAt: Date.now() };
+    await saveTransfer(ctx.vault, saved);
+    return saved;
+  });
+}
+
 /** What a payment is, without how far it got: kept across a refund and a new quote. */
-function identity(
-  p: GroupPayee,
-): Pick<GroupPayee, "to" | "amount" | "invoice" | "token" | "pool" | "notBefore"> {
+function identity(p: GroupPayee): Pick<GroupPayee, "to" | "amount" | "invoice" | "token" | "pool"> {
   return {
     to: p.to,
     amount: p.amount,
     ...(p.invoice ? { invoice: true as const } : {}),
     ...(p.token ? { token: p.token } : {}),
     ...(p.pool ? { pool: true as const } : {}),
-    ...(p.notBefore !== undefined ? { notBefore: p.notBefore } : {}),
   };
 }
 
@@ -420,6 +453,16 @@ function withPayee(
   return {
     ...t,
     facts: { ...t.facts, group: group.map((x, j) => (j === i ? p : x)) },
+    updatedAt: Date.now(),
+  };
+}
+
+/** Draws the random time the next person waits for, when payments are spread out. */
+function withNextGap(t: InTransfer): InTransfer {
+  if (!t.facts.groupSpread || nextGroupPayee(t.facts.group ?? []) === -1) return t;
+  return {
+    ...t,
+    facts: { ...t.facts, groupNextAt: pickGroupGap(Date.now(), secureRandom01()) },
     updatedAt: Date.now(),
   };
 }
@@ -488,7 +531,13 @@ export async function payGroup(
     switch (swapOutcome(s.status)) {
       case "success":
         return save(
-          set({ status: "paid", ...(s.payoutTxHash ? { payoutTx: s.payoutTxHash } : {}) }),
+          withNextGap(
+            set({
+              status: "paid",
+              ...(s.payoutTxHash ? { payoutTx: s.payoutTxHash } : {}),
+              ...(s.confidentiality ? { confidentiality: s.confidentiality } : {}),
+            }),
+          ),
           {
             waitMs: SECOND,
             detail: `Paid ${who}`,
@@ -529,31 +578,31 @@ export async function payGroup(
     }
   }
 
+  // Spread out: nothing is quoted or signed for this person until their time comes. A payment
+  // that was refunded has already waited, so it goes again at once.
+  if (t.facts.groupSpread && !t.facts.pocket && !p.depositAddress && !p.attempts) {
+    const now = Date.now();
+    const at = t.facts.groupNextAt;
+    // No time drawn yet, or one the device's clock has jumped far behind: draw it now.
+    if (at === undefined || at - now > GROUP_GAP.maxMs) {
+      return save(withNextGap(t), { waitMs: SECOND });
+    }
+    if (now < at) {
+      const min = Math.max(1, Math.round((at - now) / MINUTE));
+      return {
+        transfer: t,
+        waitMs: Math.min(at - now, MINUTE),
+        detail: `Paying ${who} in about ${String(min)} min, at a random time`,
+      };
+    }
+  }
+
   // An invoice paid by someone else since the start: skip it, so it isn't paid twice.
   if (p.invoice && !p.depositAddress && (await linkState(p.to, BigInt(p.amount))) !== "open") {
     return save(set({ status: "skipped" }), {
       waitMs: SECOND,
       detail: `Invoice ${String(i + 1)} was already paid; skipped`,
     });
-  }
-
-  // Each payout after one that went out waits its own random gap, drawn once and saved, so a
-  // group's payouts don't land together. A Pocket spend goes when the user asks: its timing is
-  // theirs.
-  const afterAPayout = group.slice(0, i).some((q) => q.status === "paid");
-  if (!t.facts.pocket && !p.depositAddress && afterAPayout) {
-    if (p.notBefore === undefined) {
-      return save(set({ notBefore: Date.now() + groupGapMs(secureRandom01()) }), {
-        waitMs: SECOND,
-      });
-    }
-    if (Date.now() < p.notBefore) {
-      return {
-        transfer: t,
-        waitMs: Math.min(p.notBefore - Date.now(), 5 * MINUTE),
-        detail: `Paying ${who} at ${new Date(p.notBefore).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}, after a random gap`,
-      };
-    }
   }
 
   if ((p.attempts ?? 0) >= MAX_PAYOUT_ATTEMPTS) {

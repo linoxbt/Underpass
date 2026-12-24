@@ -36,6 +36,11 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
     if (hash) rows.push({ step, chain: "Zcash", ref: hash, url: zecTx(hash) });
   };
 
+  // Once 1Click reports on the swap, its own word for the setting; before that, what was asked.
+  const mainSwap = f.swapConfidentiality
+    ? `1Click swap (1Click reports confidentiality: ${f.swapConfidentiality})`
+    : "1Click swap (confidential)";
+
   if (t.direction === "out") {
     bsc("Pool deposit", f.depositTx);
     bsc(
@@ -53,7 +58,7 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
       });
     }
     bsc("Forward to 1Click", f.forwardTx);
-    swap("1Click swap (confidential)", f.oneClickDepositAddress);
+    swap(mainSwap, f.oneClickDepositAddress);
     // A split release pays in parts; each part is its own public swap and Zcash payout.
     const done = f.payoutsDone ?? [];
     const total = done.length + (f.payoutParts?.length ?? 0);
@@ -72,7 +77,7 @@ export function evidenceRows(t: Transfer): EvidenceRow[] {
     bsc("Recovery", f.sweepTx);
   } else {
     zec("Shielded ZEC payment", f.zcashTx);
-    swap("1Click swap (confidential)", f.oneClickDepositAddress);
+    swap(mainSwap, f.oneClickDepositAddress);
     swap("Private release swap", f.payoutDepositAddress);
     // An emptied Pocket sends what is left back to Zcash through its own 1Click swap.
     swap("Leftover back to Zcash", f.groupRest?.depositAddress);

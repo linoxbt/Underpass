@@ -3,7 +3,7 @@
 import type { InTransfer, Transfer } from "@underpass/core";
 import { useState } from "react";
 import { ErrorNotice, ExtLink } from "@/components/app/ui";
-import { canCancelPayment, cancelPayment } from "@/lib/flows/group";
+import { canCancelPayment, cancelPayment, payRestNow } from "@/lib/flows/group";
 import { bscTx, fmtBnb, fmtZec, short } from "@/lib/format";
 import type { Vault } from "@/lib/vault";
 
@@ -23,15 +23,16 @@ export function GroupPayees({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const live = t.step === "paying_group" || t.resumeStep === "paying_group";
-  const skip = (i: number) => {
+  const change = (next: Promise<Transfer>) => {
     setBusy(true);
     setErr(null);
-    cancelPayment({ vault }, t.id, i)
+    next
       .then(onChange)
       .catch((e: unknown) => setErr(e))
       .finally(() => setBusy(false));
   };
   const group = t.facts.group ?? [];
+  const spreading = live && t.facts.groupSpread && group.some((p) => p.status === "pending");
   const usdt = t.facts.groupToken === "USDT";
   const amount = (wei: string) =>
     usdt
@@ -71,7 +72,7 @@ export function GroupPayees({
                   type="button"
                   className="ml-3 text-faint underline-offset-4 hover:text-fg hover:underline"
                   disabled={busy}
-                  onClick={() => skip(i)}
+                  onClick={() => change(cancelPayment({ vault }, t.id, i))}
                 >
                   Skip
                 </button>
@@ -80,6 +81,19 @@ export function GroupPayees({
           </li>
         ))}
       </ul>
+      {spreading && (
+        <p className="mt-2 text-xs text-dim">
+          Each person waits a random 5 to 30 minutes, so the payments don&apos;t go out as a batch.{" "}
+          <button
+            type="button"
+            className="underline underline-offset-4 hover:text-fg"
+            disabled={busy}
+            onClick={() => change(payRestNow({ vault }, t.id))}
+          >
+            Pay the rest now
+          </button>
+        </p>
+      )}
       {t.facts.groupRest?.status === "paid" && (
         <p className="mt-2 text-xs text-dim">
           {fmtZec(t.facts.groupRest.amount, 8)} left over went back to your shielded address.

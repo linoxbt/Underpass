@@ -102,8 +102,15 @@ vi.mock("../oneclick", async (orig) => {
   };
 });
 
-const { startGroupPay, quoteGroup, startPocket, addPocketSpend, closePocket, cancelPayment } =
-  await import("./group");
+const {
+  startGroupPay,
+  quoteGroup,
+  startPocket,
+  addPocketSpend,
+  closePocket,
+  cancelPayment,
+  payRestNow,
+} = await import("./group");
 const { advanceBridgeIn } = await import("./in");
 const { loadOneTimeKey, loadTransfer, saveTransfer } = await import("../transfers");
 type Vault = import("../vault").Vault;
@@ -144,19 +151,9 @@ async function run(t: InTransfer, times = 1): Promise<InTransfer> {
   return cur;
 }
 
-/** Moves every waiting payout's random gap into the past, as if the time had come. */
-async function pastGap(t: InTransfer): Promise<InTransfer> {
-  const group = (t.facts.group ?? []).map((p) =>
-    p.notBefore === undefined ? p : { ...p, notBefore: Date.now() - 1 },
-  );
-  const next = { ...t, facts: { ...t.facts, group } };
-  await saveTransfer(vault, next);
-  return next;
-}
-
 /** Starts a group of two and takes it to paying_group with the ZEC in the account. */
-async function funded(): Promise<InTransfer> {
-  const t0 = await startGroupPay({ vault }, { payees, token: "USDT", zcash });
+async function funded(spread = false): Promise<InTransfer> {
+  const t0 = await startGroupPay({ vault }, { payees, token: "USDT", zcash, spread });
   world.status.set(t0.facts.oneClickDepositAddress ?? "", "PROCESSING");
   let t = await run(t0); // funding → swapping
   world.status.set(t0.facts.oneClickDepositAddress ?? "", "SUCCESS");
@@ -240,15 +237,6 @@ describe("pay a group", () => {
     expect(t.facts.group?.[0]?.payoutTx).toMatch(/^0xpaid-/);
 
     world.held -= world.perPayout;
-    // Person 2 waits a random gap after person 1's payout, drawn once and kept.
-    t = await run(t);
-    const gapUntil = t.facts.group?.[1]?.notBefore ?? 0;
-    expect(gapUntil - Date.now()).toBeGreaterThan(9 * 60_000);
-    expect(gapUntil - Date.now()).toBeLessThanOrEqual(90 * 60_000);
-    t = await run(t);
-    expect(world.submitted).toBe(1);
-    expect(t.facts.group?.[1]?.notBefore).toBe(gapUntil);
-    t = await pastGap(t);
     t = await run(t); // person 2
     expect(world.submitted).toBe(2);
     world.status.set(t.facts.group?.[1]?.depositAddress ?? "", "SUCCESS");
@@ -259,6 +247,60 @@ describe("pay a group", () => {
     t = await run(t);
     expect(t.step).toBe("paid");
     expect(t.history.at(-1)?.note).toMatch(/stays in the private account/);
+  });
+
+  it("spread out, signs nothing for a person until their random time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let t = await funded(true);
+      const landed = Date.now();
+      t = await run(t); // draws the first gap
+      const first = t.facts.groupNextAt ?? 0;
+      expect(first - landed).toBeGreaterThanOrEqual(5 * 60_000);
+      expect(first - landed).toBeLessThanOrEqual(30 * 60_000);
+      const waiting = await advanceBridgeIn({ vault }, t);
+      expect(waiting.detail).toMatch(/person 1 of 2 in about \d+ min/);
+      expect(waiting.waitMs).toBeLessThanOrEqual(60_000);
+      expect(world.submitted).toBe(0);
+
+      vi.setSystemTime(first);
+      t = await run(t); // person 1 goes out
+      expect(world.submitted).toBe(1);
+      world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
+      t = await run(t); // paid: a new gap is drawn and saved, so a reload keeps it
+      const second = t.facts.groupNextAt ?? 0;
+      expect(second - first).toBeGreaterThanOrEqual(5 * 60_000);
+      expect((await loadTransfer(vault, t.id))?.facts).toMatchObject({ groupNextAt: second });
+      t = await run(t, 3);
+      expect(world.submitted).toBe(1);
+
+      t = await payRestNow({ vault }, t.id);
+      expect(t.facts.groupSpread).toBeUndefined();
+      t = await run(t);
+      expect(world.submitted).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("draws a new time when the device's clock has moved far back", async () => {
+    let t = await funded(true);
+    t = { ...t, facts: { ...t.facts, groupNextAt: Date.now() + 9 * 3_600_000 } };
+    await saveTransfer(vault, t);
+    t = await run(t);
+    expect((t.facts.groupNextAt ?? 0) - Date.now()).toBeLessThanOrEqual(30 * 60_000);
+    expect(world.submitted).toBe(0);
+  });
+
+  it("prices twenty people, asking once for each different amount", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      to: `0x${String(i + 1).padStart(40, "0")}`,
+      amount: BigInt(1 + (i % 7)) * E17,
+    }));
+    const r = await quoteGroup({ payees: many, token: "USDT", spread: true });
+    expect(world.quotes).toHaveLength(7);
+    expect(r.perPerson).toHaveLength(20);
+    expect(r.total).toBe((20n * 500_000n * 105n) / 100n);
   });
 
   it("sends a worthwhile leftover back to the payer's shielded address", async () => {

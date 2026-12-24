@@ -1,6 +1,7 @@
 "use client";
 
 import { decodePayLink, type PayLink } from "@underpass/core";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNotice, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { ZecPay } from "@/components/app/zec-pay";
@@ -30,6 +31,7 @@ import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash
 export default function PayPage() {
   const [link, setLink] = useState<PayLink | null>(null);
   const [linkErr, setLinkErr] = useState<unknown>(null);
+  const [noLink, setNoLink] = useState(false);
   const [state, setState] = useState<"open" | "paid" | "collected" | null>(null);
   const [payment, setPayment] = useState<LinkPayment | null>(null);
   const [progress, setProgress] = useState<PaymentProgress | null>(null);
@@ -44,6 +46,8 @@ export default function PayPage() {
 
   useEffect(() => {
     const read = () => {
+      // Opened without a link: say what the page is for, not that something is broken.
+      setNoLink(window.location.hash.length < 2);
       try {
         const l = decodePayLink(
           window.location.hash,
@@ -118,6 +122,27 @@ export default function PayPage() {
       }
     });
 
+  if (noLink)
+    return (
+      <>
+        <PageHead title="Pay an invoice" />
+        <p className="max-w-xl text-dim">
+          Open the pay link you were sent. It carries the address and amount, so this page is empty
+          without one.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          <Link href="/app/send" className="btn btn-primary">
+            Pay people without a link
+          </Link>
+          <Link
+            href="/app/keep?dir=in"
+            className="text-sm text-dim underline-offset-4 hover:underline"
+          >
+            Get paid by link
+          </Link>
+        </div>
+      </>
+    );
   if (linkErr !== null)
     return (
       <>
