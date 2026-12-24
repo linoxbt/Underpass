@@ -178,6 +178,18 @@ function Bridge() {
     relayerFeeBps().then(setFeeBps, () => setFeeBps(null));
   }, []);
 
+  // USDT is only paid in on the way to Zcash: on a change of direction a USDT amount like
+  // "25" would read as 25 BNB, so the choice and its amount reset. Done during render, so the
+  // back button resets it too.
+  const [seenDir, setSeenDir] = useState(dir);
+  if (seenDir !== dir) {
+    setSeenDir(dir);
+    if (payUsdt) {
+      setPayUsdt(false);
+      setAmount("0.02");
+    }
+  }
+
   const wei = parseAmount(amount, BNB_DECIMALS);
   const usdtIn = dir === "out" && payUsdt;
   // The rule counts only later deposits at least this large, so the wait and the crowd depend

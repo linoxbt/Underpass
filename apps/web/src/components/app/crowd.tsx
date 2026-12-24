@@ -42,13 +42,6 @@ export function AmountPresets({
   );
 }
 
-/** "34 the same size, 78 large enough", for the form's crowd line. */
-export function crowdText(sizes: PoolSizes | null | undefined, wei: bigint | null): string {
-  if (!sizes || wei === null) return "—";
-  const c = crowdFor(sizes, wei);
-  return `${String(c.same)} the same size · ${String(c.enough)} large enough`;
-}
-
 /** Said when few open deposits share the amount, with the one that hides best to switch to. */
 export function RareAmount({
   sizes,
