@@ -4,7 +4,7 @@ import { useState } from "react";
 
 export type DayCount = { day: string; count: number };
 
-const BAR = "#2aa89d"; // validated: lightness, chroma and contrast pass on #121214
+const BAR = "#a64dff"; // the public side's purple: 3.6:1 against the white card
 
 /** Deposits per day. One series, so no legend; hover any day for its count. */
 export function DepositChart({ data }: { data: DayCount[] }) {
@@ -30,7 +30,7 @@ export function DepositChart({ data }: { data: DayCount[] }) {
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="rgb(250 250 250 / 0.07)" />
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="rgb(10 10 10 / 0.08)" />
             <text
               x={pad.l - 8}
               y={y(t) + 4}
@@ -69,7 +69,7 @@ export function DepositChart({ data }: { data: DayCount[] }) {
           x2={W - pad.r}
           y1={H - pad.b}
           y2={H - pad.b}
-          stroke="rgb(250 250 250 / 0.18)"
+          stroke="rgb(10 10 10 / 0.25)"
         />
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
           <text

@@ -52,7 +52,7 @@ export function SplitParts({ t }: { t: Transfer }) {
               <span className="block">Part {parts.length + i + 1}</span>
               <span className="block truncate font-mono text-xs text-faint">{short(w.to)}</span>
             </span>
-            <span className="font-mono text-[0.68rem] tracking-wider text-faint uppercase">
+            <span className="text-[0.75rem] font-medium text-faint">
               {w.at > now ? `in ~${duration((w.at - now) / 1000)}` : "next"}
             </span>
           </li>

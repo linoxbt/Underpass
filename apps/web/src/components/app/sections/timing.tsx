@@ -77,9 +77,7 @@ export function TimingSection() {
             const rule = r.label === RULE;
             return (
               <Card key={r.label} className={rule ? "border-ember/50" : ""}>
-                <p className="font-mono text-[0.7rem] tracking-wider text-faint uppercase">
-                  {r.label}
-                </p>
+                <p className="text-[0.8rem] font-semibold text-faint">{r.label}</p>
                 <p className="mt-3 font-display text-4xl tracking-[-0.02em]">
                   {row ? pct(row.alone, row.considered) : "…"}
                 </p>

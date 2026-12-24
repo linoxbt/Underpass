@@ -274,7 +274,7 @@ export default function SendPage() {
               tabIndex={token === x ? 0 : -1}
               disabled={x === "USDT" && hasInvoice}
               onClick={() => setToken(x)}
-              className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${token === x ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+              className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${token === x ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
             >
               {x}
             </button>
@@ -386,7 +386,7 @@ export default function SendPage() {
                 aria-checked={spread === v}
                 tabIndex={spread === v ? 0 : -1}
                 onClick={() => setSpread(v)}
-                className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${spread === v ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${spread === v ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
               >
                 {name}
               </button>

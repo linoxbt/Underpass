@@ -25,17 +25,20 @@ export function Stats() {
   ];
   return (
     <div>
-      <dl className="grid grid-cols-2 gap-y-10 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
         {items.map((i) => (
           // The label comes first for a screen reader and sits under the number on screen.
-          <div key={i.k} className="flex flex-col-reverse text-center">
-            <dt className="lp-sub mt-2 flex items-center justify-center gap-1.5 text-xs">
+          <div key={i.k} className="flex flex-col-reverse">
+            <dt className="lp-sub mt-2 flex items-start gap-1.5 text-[0.82rem] leading-snug">
               {i.live === "ok" && (
-                <span className="size-1 animate-pulse rounded-full bg-[#ff7a2e]" aria-hidden />
+                <span
+                  className="mt-[0.4em] size-1.5 shrink-0 animate-pulse rounded-full bg-lime"
+                  aria-hidden
+                />
               )}
               {i.k}
             </dt>
-            <dd className="lp-h text-[2.4rem] font-light tabular-nums sm:text-5xl">
+            <dd className="lp-h text-[3.4rem] tabular-nums sm:text-[4rem]">
               {i.v}
               {i.live === "failed" && <span className="sr-only"> (unavailable right now)</span>}
             </dd>
@@ -43,7 +46,7 @@ export function Stats() {
         ))}
       </dl>
       {(pool.state === "failed" || fee.state === "failed") && (
-        <p className="lp-sub mt-8 text-center text-xs">
+        <p className="lp-sub mt-8 text-[0.82rem]">
           {pool.state === "failed"
             ? "Live pool numbers are unavailable right now. The app shows them before you start."
             : "The app shows the relayer fee before you start."}

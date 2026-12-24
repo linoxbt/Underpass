@@ -280,7 +280,7 @@ export function PocketPanel({
                   setKind(k);
                   setAmount("");
                 }}
-                className={`rounded-full border px-3 py-1 text-xs transition-colors ${kind === k ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${kind === k ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
               >
                 {label}
               </button>
@@ -331,7 +331,7 @@ export function PocketPanel({
                     aria-checked={token === x}
                     tabIndex={token === x ? 0 : -1}
                     onClick={() => setToken(x)}
-                    className={`rounded-full border px-2 py-1 font-mono text-xs ${token === x ? "border-shield-light/60 text-shield-light" : "border-line text-faint"}`}
+                    className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${token === x ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                   >
                     {x}
                   </button>

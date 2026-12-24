@@ -40,7 +40,7 @@ const time = (iso: string | null) =>
 
 export function ChainTag({ chain }: { chain: Chain }) {
   return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-[0.68rem] tracking-wider text-faint uppercase">
+    <span className="inline-flex items-center gap-1.5 text-[0.75rem] font-medium text-faint">
       <span aria-hidden className={`size-1.5 rounded-full ${DOT[chain]}`} />
       {CHAIN_NAME[chain]}
     </span>
@@ -60,9 +60,7 @@ export function TrailList() {
       <ol data-testid="transactions">
         {TRAIL.map((run) => (
           <li key={run.title}>
-            <p className="pt-6 pb-2 font-mono text-[0.7rem] tracking-wider text-faint uppercase">
-              {run.title}
-            </p>
+            <p className="pt-6 pb-2 text-[0.8rem] font-semibold text-faint">{run.title}</p>
             <ol className="divide-y divide-line/60 border-y border-line/60">
               {run.txs.map((t) => (
                 <li

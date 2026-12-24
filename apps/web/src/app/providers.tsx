@@ -1,7 +1,7 @@
 "use client";
 
 import "@rainbow-me/rainbowkit/styles.css";
-import { RainbowKitProvider, darkTheme, useConnectModal } from "@rainbow-me/rainbowkit";
+import { RainbowKitProvider, lightTheme, useConnectModal } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { WagmiProvider } from "wagmi";
@@ -24,7 +24,13 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider theme={darkTheme({ accentColor: "#e8b04b", borderRadius: "small" })}>
+        <RainbowKitProvider
+          theme={lightTheme({
+            accentColor: "#0a0a0a",
+            accentColorForeground: "#ffffff",
+            borderRadius: "large",
+          })}
+        >
           <WalletConnectOnDemand />
           <ZcashProvider>
             <SessionProvider>{children}</SessionProvider>

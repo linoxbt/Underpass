@@ -15,7 +15,7 @@ export function SectionHead({
 }) {
   return (
     <header id={id} className="mt-14 mb-6 flex scroll-mt-24 items-end justify-between gap-4">
-      <h2 className="font-display text-2xl font-medium tracking-[-0.02em]">{title}</h2>
+      <h2 className="font-display text-4xl sm:text-5xl">{title}</h2>
       {aside}
     </header>
   );
@@ -24,8 +24,8 @@ export function SectionHead({
 /** App pages carry a title and nothing else; the landing page does the explaining. */
 export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
   return (
-    <header className="mb-8 flex animate-reveal items-end justify-between gap-4">
-      <h1 className="font-display text-3xl font-medium tracking-[-0.03em] sm:text-4xl">{title}</h1>
+    <header className="mb-10 flex animate-reveal items-end justify-between gap-4">
+      <h1 className="font-display text-5xl font-extrabold sm:text-7xl">{title}</h1>
       {aside}
     </header>
   );
@@ -33,7 +33,9 @@ export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`glass rounded-2xl p-6 sm:p-7 ${className ?? ""}`}>{children}</section>
+    <section className={`glass rounded-[1.25rem] p-6 sm:p-7 ${className ?? ""}`}>
+      {children}
+    </section>
   );
 }
 
@@ -41,7 +43,7 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
   return (
     <div>
       <p className="eyebrow">{label}</p>
-      <p className="mt-2 font-display text-2xl tracking-tight">{value}</p>
+      <p className="mt-2 font-display text-4xl">{value}</p>
       {sub && <p className="mt-1 text-sm text-dim">{sub}</p>}
     </div>
   );

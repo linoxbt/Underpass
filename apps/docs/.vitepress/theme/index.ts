@@ -1,5 +1,6 @@
 // One text face and one mono. (The app uses Inter; it is not a docs dependency yet.)
-import "@fontsource-variable/work-sans";
+import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/inter/opsz.css";
 import "@fontsource-variable/jetbrains-mono";
 import { inBrowser, useRoute, type Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";

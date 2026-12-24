@@ -132,7 +132,7 @@ export function PoolSection() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="by-amount">
                   <thead>
-                    <tr className="text-left font-mono text-[0.7rem] tracking-wider text-faint uppercase">
+                    <tr className="text-left text-[0.8rem] font-semibold text-faint">
                       <th className="py-2 font-normal">Amount</th>
                       <th className="py-2 font-normal">Deposits this size or more</th>
                       <th className="py-2 font-normal">In the last {WINDOW_DAYS} days</th>

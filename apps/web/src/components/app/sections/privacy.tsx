@@ -23,7 +23,7 @@ export function PrivacySection() {
         <Column tone="shield" label="Hidden" items={HIDDEN} />
         <Column tone="public" label="Public" items={PUBLIC} />
       </div>
-      <p className="mt-6 font-mono text-xs tracking-wider text-faint uppercase">
+      <p className="mt-6 text-[0.8rem] font-medium text-faint">
         ASP-checked · declined deposits can always ragequit
       </p>
     </>

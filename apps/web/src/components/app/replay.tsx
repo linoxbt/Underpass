@@ -177,7 +177,7 @@ export function Replay() {
             />
           ))}
         </div>
-        <p className="mb-4 font-mono text-[0.7rem] tracking-wider text-faint uppercase">
+        <p className="mb-4 text-[0.8rem] font-semibold text-faint">
           Other deposits so far: {othersSoFar}
         </p>
 

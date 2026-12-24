@@ -8,16 +8,15 @@ export const metadata: Metadata = { title: "Page not found" };
 export default function NotFound() {
   return (
     <div className="lp relative min-h-dvh overflow-x-clip">
-      <div className="lp-grain" aria-hidden />
-      <header className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4">
+      <header className="mx-auto flex h-[5.5rem] max-w-5xl items-center px-5 sm:px-8">
         <Link prefetch={false} href="/" aria-label="Underpass home">
-          <Logo />
+          <Logo size={34} />
         </Link>
       </header>
-      <main className="mx-auto max-w-4xl px-5 pt-16 pb-28">
+      <main className="mx-auto max-w-5xl px-5 pt-16 pb-28 sm:px-8">
         <p className="lp-label">Not found</p>
-        <h1 className="lp-h mt-5 text-4xl sm:text-5xl">There&apos;s no page here.</h1>
-        <p className="lp-sub mt-4 max-w-md text-[0.95rem] leading-relaxed">
+        <h1 className="lp-h mt-5 text-[clamp(3.4rem,9vw,8rem)]">There&apos;s no page here.</h1>
+        <p className="mt-6 max-w-md text-[1.1rem] leading-relaxed">
           The link may be old or mistyped. Nothing was sent, and nothing about your wallet is on
           this page.
         </p>
@@ -25,11 +24,7 @@ export default function NotFound() {
           <Link prefetch={false} href="/" className="lp-pill">
             Home
           </Link>
-          <Link
-            prefetch={false}
-            href="/app/keep"
-            className="px-3 text-[0.82rem] text-white/70 underline-offset-4 hover:text-white hover:underline"
-          >
+          <Link prefetch={false} href="/app/keep" className="lp-pill-line">
             Launch app
           </Link>
         </div>

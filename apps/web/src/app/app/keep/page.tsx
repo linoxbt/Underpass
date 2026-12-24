@@ -698,14 +698,14 @@ function Bridge() {
   return (
     <Layout side={side}>
       <div className="relative">
-        {/* Pinned from the top, not centred: the card grows as numbers load, and the ring stays. */}
+        {/* The slab sits behind the card's top right, pinned from the top as the card grows. */}
         <div
           aria-hidden
-          className="eclipse pointer-events-none absolute top-[22rem] left-1/2 -z-10 size-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40 blur-3xl"
+          className="slab pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-24"
         />
-        <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
+        <div className="glass rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
           <div className="flex items-center justify-between px-3 pt-2 pb-3">
-            <h1 className="font-display text-lg tracking-tight">
+            <h1 className="font-display text-4xl font-extrabold">
               {dir === "out" ? "Keep" : "Bring back"}
             </h1>
             <div className="flex gap-1.5">
@@ -718,7 +718,7 @@ function Bridge() {
                   }}
                   aria-pressed={pocketOn}
                   title="Keep the ZEC on NEAR's private shard and spend it later"
-                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${pocketOn ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${pocketOn ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Pocket
                 </button>
@@ -733,7 +733,7 @@ function Bridge() {
                   onClick={() => setSplit((x) => !x)}
                   aria-pressed={split}
                   title="Pay out in parts to up to five of your shielded addresses"
-                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${split ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${split ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Split into parts
                 </button>
@@ -747,7 +747,7 @@ function Bridge() {
                   }}
                   aria-pressed={byLink}
                   title="Someone else pays the ZEC through an invoice link"
-                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${byLink ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${byLink ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Invoice
                 </button>
@@ -758,7 +758,7 @@ function Bridge() {
                   onClick={() => setHold((h) => !h)}
                   aria-pressed={hold}
                   title="Hold the ZEC on NEAR's private shard for a random time first"
-                  className={`rounded-full border px-3 py-1 font-mono text-[0.68rem] tracking-wider uppercase transition-colors ${hold ? "border-shield-light/60 text-shield-light" : "border-line text-faint hover:text-dim"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${hold ? "bg-ink text-white" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                 >
                   Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
                   first
@@ -1352,11 +1352,11 @@ function Progress({
       <div className="relative">
         <div
           aria-hidden
-          className="eclipse pointer-events-none absolute top-[22rem] left-1/2 -z-10 size-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40 blur-3xl"
+          className="slab pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-24"
         />
-        <div className="glass rounded-[1.75rem] p-2.5 shadow-2xl shadow-black/60">
+        <div className="glass rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
           <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-3">
-            <h1 className="font-display text-lg tracking-tight">
+            <h1 className="font-display text-3xl font-extrabold">
               {out ? `${fmtOutIn(t.facts)} → ZEC` : inTitle(t.facts)}
             </h1>
             <StepBadge t={t} />
@@ -1424,7 +1424,7 @@ function Panel({
         </span>
         {tag && (
           <span
-            className={`font-mono text-[0.65rem] tracking-wider uppercase ${tagTone === "public" ? "text-faint" : "text-shield-light"}`}
+            className={`text-[0.75rem] font-medium ${tagTone === "public" ? "text-faint" : "text-shield-light"}`}
           >
             {tag}
           </span>

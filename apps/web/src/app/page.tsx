@@ -1,8 +1,7 @@
 import { ANONYMITY_GATE_DEFAULTS as WAIT, RELEASE_DELAY } from "@underpass/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Beam } from "@/components/landing/beam";
-import { How } from "@/components/landing/how";
+import { HeroReceipt, LandingMenu, type ReceiptStep } from "@/components/landing/hero-receipt";
 import { Reveal } from "@/components/landing/motion";
 import { RelayerFee, RelayerFeeSentence } from "@/components/landing/pool-stats";
 import { Stats } from "@/components/landing/stats";
@@ -10,6 +9,9 @@ import { Logo, LogoMark } from "@/components/logo";
 import { between as span } from "@/lib/format";
 import { network } from "@/lib/network";
 import deposit from "../../../../evidence/chain/bridge-out/1-deposit.json";
+import withdrawal from "../../../../evidence/chain/bridge-out/2-withdrawal.json";
+import forward from "../../../../evidence/chain/bridge-out/3-forward.json";
+import near from "../../../../evidence/chain/bridge-out/4-near.json";
 import zcashPayout from "../../../../evidence/chain/bridge-out/5-zcash.json";
 import payPeople from "../../../../evidence/chain/pay-people/payouts.json";
 import claims from "../../../../evidence/claims.json";
@@ -35,7 +37,7 @@ const FAQ = [
       relayer&apos;s withdrawal and the swap&apos;s deposit are public, and the Zcash payout is
       shielded. When you spend, no explorer shows which Zcash wallet paid, or who else it paid; the
       payouts and their amounts are public.{" "}
-      <Link prefetch={false} href="/replay#analyst" className="underline underline-offset-2">
+      <Link prefetch={false} href="/replay#analyst" className="lp-link">
         What an analyst could still work out
       </Link>
     </>,
@@ -71,6 +73,8 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const zec = (zat: number) => (zat / 1e8).toFixed(8);
+const bnb = (wei: string) => (Number(BigInt(wei) / 10n ** 9n) / 1e9).toFixed(5);
+const nearTx = near.nearTxs[0]?.hash ?? "";
 const RECEIPT = {
   wallet: short(deposit.from),
   depositBnb: deposit.value.replace(" BNB", ""),
@@ -88,143 +92,269 @@ const RECEIPT = {
   })),
 };
 
+const STEPS: ReceiptStep[] = [
+  {
+    label: "Deposit",
+    sub: `Into Privacy Pools, ${RECEIPT.depositDay}`,
+    value: `${RECEIPT.depositBnb} BNB`,
+    url: deposit.explorer,
+  },
+  {
+    label: "Relayer withdraws",
+    sub: `After ${String(RECEIPT.between)} more deposits, to a one-time address`,
+    value: `${bnb(withdrawal.withdrawnValueWei)} BNB`,
+    url: withdrawal.explorer,
+  },
+  {
+    label: "Confidential swap",
+    sub: "Forwarded to NEAR Intents, 5 seconds later",
+    value: "BNB → ZEC",
+    url: forward.explorer,
+  },
+  {
+    label: "On NEAR",
+    sub: "The swap ran as intents on intents.near",
+    value: "intents",
+    url: `https://nearblocks.io/txns/${nearTx}`,
+  },
+  {
+    label: "Shielded payout",
+    sub: `Into the Zcash shielded pool, ${RECEIPT.payoutDay}`,
+    value: `${RECEIPT.payoutZec} ZEC`,
+    url: zcashPayout.explorer,
+  },
+];
+
+/** The marquee under the hero: every on-chain step of both mainnet runs, each one a link. */
+const TICKER = [
+  {
+    t: "Deposit",
+    s: `BNB Chain, ${RECEIPT.depositDay}`,
+    v: `${RECEIPT.depositBnb} BNB`,
+    u: deposit.explorer,
+    c: "bg-lilac",
+  },
+  {
+    t: "Later deposits",
+    s: "Privacy Pools, before the exit",
+    v: String(RECEIPT.between),
+    u: withdrawal.explorer,
+    c: "bg-lilac",
+  },
+  {
+    t: "Relayer withdrawal",
+    s: `To a one-time address, ${day(withdrawal.time)}`,
+    v: `${bnb(withdrawal.withdrawnValueWei)} BNB`,
+    u: withdrawal.explorer,
+    c: "bg-peach",
+  },
+  {
+    t: "Swap",
+    s: "NEAR Intents, confidential",
+    v: "BNB → ZEC",
+    u: forward.explorer,
+    c: "bg-peach",
+  },
+  {
+    t: "Payout",
+    s: `Zcash shielded pool, ${RECEIPT.payoutDay}`,
+    v: `${RECEIPT.payoutZec} ZEC`,
+    u: zcashPayout.explorer,
+    c: "bg-lime",
+  },
+  ...RECEIPT.spends.map((x) => ({
+    t: x.who,
+    s: `Paid from shielded ZEC, ${RECEIPT.spendDay}`,
+    v: x.amount,
+    u: x.url,
+    c: "bg-sky",
+  })),
+];
+
 export default function Landing() {
   return (
     <div className="lp relative overflow-x-clip">
-      <div className="lp-grain" aria-hidden />
       {/* Without JavaScript nothing scrolls into view, so show every section at once. */}
       <noscript>
-        <style>{".reveal{opacity:1;filter:none;transform:none}"}</style>
+        <style>{".reveal{opacity:1;transform:none}"}</style>
       </noscript>
       <Nav />
       <main>
         {/* hero */}
-        <section className="relative flex min-h-[100svh] flex-col items-center justify-end px-5 pb-[12vh]">
-          <Beam className="absolute inset-0" />
-          <div className="relative max-w-5xl text-center">
-            <h1 className="lp-h lp-rise text-[clamp(2.1rem,5.2vw,4rem)] [animation-delay:200ms]">
-              <span className="block text-balance">Earn it where everyone looks.</span>
-              <span className="block text-balance">Keep it where no one can.</span>
-              <span className="block text-balance">Spend it without a trail.</span>
+        <section className="mx-auto grid max-w-[90rem] items-center gap-10 px-5 pt-6 pb-16 sm:px-8 grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100svh-5.5rem)] lg:grid-cols-[1.08fr_0.92fr] lg:pb-20">
+          <div className="animate-reveal">
+            <h1 className="lp-h text-[clamp(2.5rem,10.6vw,4.8rem)] lg:text-[clamp(3.1rem,7vw,7.4rem)]">
+              <span className="block">Earn it where everyone looks.</span>
+              <span className="block">Keep it where no one can.</span>
+              <span className="block">Spend it without a trail.</span>
             </h1>
-            <p className="lp-sub lp-rise mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed [animation-delay:380ms]">
+            <p className="mt-7 max-w-xl text-[1.2rem] leading-snug font-medium sm:text-[1.4rem]">
               Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
             </p>
-            <p className="lp-rise mt-3 text-[0.78rem] text-white/50 [animation-delay:460ms]">
-              On mainnet:{" "}
-              <a
-                href={RECEIPT.depositUrl}
-                className="underline decoration-white/25 underline-offset-2 hover:text-white"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {RECEIPT.depositBnb} BNB went in
-              </a>{" "}
-              on {RECEIPT.depositDay} and came out as{" "}
-              <a
-                href={RECEIPT.payoutUrl}
-                className="underline decoration-white/25 underline-offset-2 hover:text-white"
-                target="_blank"
-                rel="noreferrer"
-              >
-                shielded ZEC
-              </a>{" "}
-              on {RECEIPT.payoutDay}. None of the <span className="text-white/80">{between}</span>{" "}
-              addresses in between is that wallet.
-            </p>
-            <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link prefetch={false} href="/app/keep" className="lp-pill">
                 Launch app
               </Link>
-              <Link
-                prefetch={false}
-                href="/app/trace"
-                className="px-3 text-[0.82rem] text-white/60 hover:text-white"
-              >
+              <Link prefetch={false} href="/app/trace" className="lp-pill-line">
                 Trace it yourself
               </Link>
             </div>
+            <p className="mt-6 max-w-lg text-[0.9rem] leading-relaxed text-dim">
+              On mainnet,{" "}
+              <a href={RECEIPT.depositUrl} className="lp-link" target="_blank" rel="noreferrer">
+                {RECEIPT.depositBnb} BNB went in
+              </a>{" "}
+              on {RECEIPT.depositDay} and came out as{" "}
+              <a href={RECEIPT.payoutUrl} className="lp-link" target="_blank" rel="noreferrer">
+                shielded ZEC
+              </a>{" "}
+              on {RECEIPT.payoutDay}. None of the {between} addresses in between is that wallet.
+            </p>
+          </div>
+          <div className="animate-reveal [animation-delay:150ms]">
+            <HeroReceipt
+              from={RECEIPT.wallet}
+              amount={`${RECEIPT.depositBnb} BNB`}
+              arrived={`${RECEIPT.payoutZec} ZEC, shielded`}
+              days={`${RECEIPT.depositDay} to ${RECEIPT.payoutDay}`}
+              steps={STEPS}
+            />
           </div>
         </section>
 
-        {/* stats */}
-        <section className="mx-auto max-w-4xl px-5 pt-16 pb-36">
-          <Reveal delay={120}>
-            <Stats />
+        <Ticker />
+
+        {/* earn, keep, spend */}
+        <section id="what" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 py-24 sm:px-8">
+          <Reveal>
+            <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">Earn. Keep. Spend.</h2>
+            <p className="mt-5 max-w-2xl text-[1.15rem] leading-snug">
+              Each step below happened on mainnet. Open any of them and check it yourself.
+            </p>
           </Reveal>
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Tile
+              tone="bg-lilac"
+              title="Earn"
+              body="Clients pay your BNB Chain wallet. It is public, and it can stay that way."
+              art={<EarnArt />}
+              cta={
+                <a href={RECEIPT.depositUrl} className="lp-pill" target="_blank" rel="noreferrer">
+                  See the deposit
+                </a>
+              }
+              by="BNB Chain"
+            />
+            <Tile
+              tone="bg-lime"
+              title="Keep"
+              body="Underpass puts it in Privacy Pools, waits for the crowd, and lands it in your shielded Zcash."
+              art={<KeepArt />}
+              cta={
+                <Link prefetch={false} href="/app/keep" className="lp-pill">
+                  Open Keep
+                </Link>
+              }
+              by="Privacy Pools"
+              delay={80}
+            />
+            <Tile
+              tone="bg-sky"
+              title="Spend"
+              body="Pay people on BNB Chain from shielded ZEC. No explorer shows who paid, or the others you paid."
+              art={<SpendArt />}
+              cta={
+                <Link prefetch={false} href="/app/send" className="lp-pill">
+                  Open Spend
+                </Link>
+              }
+              by="NoirWallet"
+              delay={160}
+            />
+            <Tile
+              tone="bg-peach"
+              title="Trace"
+              body="Try to link the wallet to the payout from public data alone. No wallet needed."
+              art={<TraceArt />}
+              cta={
+                <Link prefetch={false} href="/app/trace" className="lp-pill">
+                  Trace it
+                </Link>
+              }
+              by="public explorers"
+              delay={240}
+            />
+          </div>
+          <p className="mt-6 max-w-2xl text-[0.9rem] leading-relaxed text-dim">
+            The three payouts went to the owner&apos;s own test accounts.{" "}
+            <Link prefetch={false} href="/replay#analyst" className="lp-link">
+              What an analyst could still work out
+            </Link>
+          </p>
         </section>
 
-        {/* what it does */}
-        <Section
-          id="what"
-          label="What Underpass does"
-          title="Earn. Keep. Spend."
-          sub="Each step below happened on mainnet. Open any of them and check it yourself."
-          align="left"
-        >
-          <div className="grid gap-4 md:grid-cols-3">
-            <Feature
-              icon={<IconChain />}
-              label="Earn it where everyone looks"
-              body="Clients pay your BNB Chain wallet. It is public, and it can stay that way."
-              delay={0}
-            >
-              <EarnProof />
-            </Feature>
-            <Feature
-              icon={<IconCrowd />}
-              label="Keep it where no one can"
-              body="Underpass puts it in Privacy Pools, waits for the crowd, and lands it in your shielded Zcash."
-              delay={120}
-            >
-              <KeepProof />
-            </Feature>
-            <Feature
-              icon={<IconShield />}
-              label="Spend it without a trail"
-              body={
-                <>
-                  Pay people on BNB Chain from shielded ZEC. No explorer shows who paid, or the
-                  others you paid.{" "}
-                  <Link
-                    prefetch={false}
-                    href="/replay#analyst"
-                    className="underline underline-offset-2 hover:text-white"
-                  >
-                    What an analyst could still work out
-                  </Link>
-                </>
-              }
-              delay={240}
-            >
-              <SpendProof />
-            </Feature>
-          </div>
-        </Section>
-
-        {/* how it works */}
-        <Section
-          id="how"
-          label="How it works"
-          title="Under, across, and out."
-          sub="Four steps from your BNB wallet to your shielded Zcash. Your wallet signs to unlock and to deposit; your browser runs the rest."
-        >
-          <How />
-        </Section>
-
-        {/* the app */}
-        <Section
-          id="app"
-          label="The app"
-          title="Everything happens in your browser."
-          sub="No account, and no server that holds keys or funds."
-        >
-          <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
+        {/* how it works, on the ink band */}
+        <section id="how" className="lp-dark scroll-mt-20 bg-ink text-white">
+          <div className="mx-auto grid max-w-[90rem] gap-14 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1fr] lg:gap-20">
             <Reveal>
-              <KeepCard />
+              <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">Under, across, and out.</h2>
+              <p className="lp-sub mt-5 max-w-lg text-[1.1rem] leading-snug">
+                Four steps from your BNB wallet to your shielded Zcash. Your wallet signs to unlock
+                and to deposit; your browser runs the rest.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link prefetch={false} href="/app/keep" className="lp-pill">
+                  Keep in Zcash
+                </Link>
+                <Link prefetch={false} href="/app/keep?dir=in" className="lp-pill-line">
+                  Bring it back
+                </Link>
+              </div>
+              <div className="mt-16 border-t border-white/15 pt-10">
+                <Stats />
+              </div>
             </Reveal>
             <Reveal delay={120}>
-              <ul className="space-y-8">
+              <ol className="rounded-[1.5rem] border border-white/15 p-3 sm:p-4">
+                {HOW.map(([title, body, icon], i) => (
+                  <li
+                    key={title}
+                    className="flex gap-5 rounded-2xl p-4 transition-colors hover:bg-white/[0.06] sm:p-5"
+                  >
+                    <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-lime text-moss">
+                      {icon}
+                    </span>
+                    <span>
+                      <span className="lp-h block text-[2rem]">
+                        <span className="sr-only">Step {i + 1}: </span>
+                        {title}
+                      </span>
+                      <span className="lp-sub mt-1.5 block text-[0.98rem] leading-relaxed">
+                        {body}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <p className="lp-sub mt-5 text-[0.9rem] leading-relaxed">
+                Need it back on BNB Chain? Send ZEC from NoirWallet, and it lands as a private
+                balance in the pool that you can withdraw to any address.
+              </p>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* the app */}
+        <section id="app" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 py-24 sm:px-8">
+          <div className="grid items-center gap-14 lg:grid-cols-[1fr_1fr] lg:gap-20">
+            <Reveal>
+              <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">
+                Everything happens in your browser.
+              </h2>
+              <p className="mt-5 max-w-lg text-[1.15rem] leading-snug">
+                No account, and no server that holds keys or funds.
+              </p>
+              <ul className="mt-10 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
                 <Point icon={<IconKey />} title="Your keys stay with you">
                   One-time keys and records are encrypted with a key only your wallet&apos;s
                   signature unlocks.
@@ -239,76 +369,74 @@ export default function Landing() {
                 </Point>
               </ul>
             </Reveal>
+            <Reveal delay={120}>
+              <KeepCard />
+            </Reveal>
           </div>
-        </Section>
+        </section>
 
         {/* what each chain sees */}
-        <Section
-          id="ledgers"
-          label="What each chain sees"
-          title="Three ledgers. No single story."
-          sub={`Each chain saw one piece of the ${RECEIPT.depositDay} transfer. None of them saw who sent what to whom.`}
-        >
+        <section id="ledgers" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 pb-24 sm:px-8">
           <Reveal>
-            <Fan />
+            <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">
+              Three ledgers. No single story.
+            </h2>
+            <p className="mt-5 max-w-2xl text-[1.15rem] leading-snug">
+              Each chain saw one piece of the {RECEIPT.depositDay} transfer. None of them saw who
+              sent what to whom.
+            </p>
           </Reveal>
-          <ul className="mt-16 grid gap-8 sm:grid-cols-3">
-            <Point icon={<IconChain />} title="BNB Chain">
-              A deposit into a shared pool, then a relayer&apos;s withdrawal to a fresh address.
-            </Point>
-            <Point icon={<IconSwap />} title="NEAR Intents">
-              A swap from a one-time address. The quote is confidential.
-            </Point>
-            <Point icon={<IconShield />} title="Zcash">
-              A payout into a shielded address. The recipient isn&apos;t public.
-            </Point>
-          </ul>
-        </Section>
+          <div className="mt-12 grid gap-4 md:grid-cols-3">
+            {LEDGERS.map((l, i) => (
+              <Reveal key={l.chain} delay={i * 80} className="h-full">
+                <article className="cut h-full rounded-[1.25rem] bg-raised p-6 sm:p-7">
+                  <span className="grid size-11 place-items-center rounded-xl bg-ink text-lime">
+                    {l.icon}
+                  </span>
+                  <h3 className="lp-h mt-6 text-[2.4rem]">{l.chain}</h3>
+                  <p className="mt-2 text-[0.98rem] leading-relaxed text-dim">{l.saw}</p>
+                  <dl className="mt-6 font-mono text-[0.8rem]">
+                    {l.rows.map(([k, v]) => (
+                      <div key={k} className="flex justify-between border-t border-line py-2.5">
+                        <dt className="text-faint">{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </article>
+              </Reveal>
+            ))}
+          </div>
 
-        {/* built on */}
-        <Section
-          id="stack"
-          label="Built on"
-          title="Proven protocols. Nothing new to trust."
-          sub="Underpass connects them in your browser. It adds no custody and no new contract."
-        >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* built on */}
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {BUILT_ON.map(([name, by, role], i) => (
-              <Reveal key={name} delay={i * 60}>
-                <div className="lp-card flex h-full min-h-48 flex-col justify-between p-5">
-                  <p className="text-[1.05rem] leading-snug tracking-tight">{role}</p>
-                  <div className="mt-8 border-t border-white/[0.07] pt-4">
-                    <p className="text-sm">{name}</p>
-                    <p className="lp-sub text-xs">{by}</p>
-                  </div>
+              <Reveal key={name} delay={i * 50} className="h-full">
+                <div className="flex h-full flex-col rounded-[1.25rem] bg-raised p-5">
+                  <p className="lp-h text-[1.7rem]">{name}</p>
+                  <p className="mt-1 text-[0.8rem] font-medium text-faint">{by}</p>
+                  <p className="mt-4 text-[0.88rem] leading-snug text-dim">{role}</p>
                 </div>
               </Reveal>
             ))}
           </div>
-        </Section>
+        </section>
 
-        {/* privacy model */}
-        <section id="privacy" className="relative scroll-mt-20 overflow-hidden px-5 py-36">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute top-1/3 left-1/2 h-24 w-[140vw] -translate-x-1/2 -rotate-[14deg] bg-[linear-gradient(90deg,transparent,rgb(255_122_46/0.35),rgb(255_220_190/0.25),transparent)] blur-3xl"
-          />
-          <div className="relative mx-auto max-w-5xl">
-            <Reveal className="text-center">
-              <p className="lp-label">Privacy model</p>
-              <h2 className="lp-h mt-5 text-4xl sm:text-5xl">
+        {/* privacy model: the one band in the slab's colours */}
+        <section id="privacy" className="scroll-mt-20 px-3 sm:px-5">
+          <div className="mx-auto max-w-[90rem] overflow-hidden rounded-[1.75rem] bg-[linear-gradient(118deg,#c56ff5_0%,#d873d6_30%,#f3655e_70%,#ff5c16_100%)] px-6 py-16 sm:px-12 sm:py-20">
+            <Reveal>
+              <h2 className="lp-h max-w-4xl text-[clamp(2.4rem,6.4vw,6.2rem)]">
                 One link broken. The rest, disclosed.
               </h2>
-              <p className="lp-sub mx-auto mt-4 max-w-md text-[0.95rem]">
+              <p className="mt-5 max-w-xl text-[1.15rem] leading-snug font-medium">
                 Privacy you can check, not a promise to take on faith.
               </p>
-              <div className="mx-auto mt-12 w-fit">
-                <ArchIcon />
-              </div>
             </Reveal>
-            <div className="mt-14 grid gap-8 sm:grid-cols-3">
+            <div className="mt-12 grid gap-4 md:grid-cols-3">
               <Disclosure
                 title="Hidden"
+                tone="bg-ink text-white"
                 items={[
                   "Which BNB wallet funds which Zcash wallet",
                   "On any explorer: which Zcash wallet paid someone, and who else it paid",
@@ -317,6 +445,7 @@ export default function Landing() {
               />
               <Disclosure
                 title="Public"
+                tone="bg-raised"
                 items={[
                   "Your deposit and its amount on BNB Chain",
                   "The relayer's withdrawal to a one-time address",
@@ -327,6 +456,7 @@ export default function Landing() {
               />
               <Disclosure
                 title="Seen by services"
+                tone="bg-raised"
                 items={[
                   "1Click: the one-time address and your shielded address",
                   "1Click's public status: the Zcash refund address a payer gives",
@@ -338,23 +468,31 @@ export default function Landing() {
         </section>
 
         {/* faq */}
-        <section id="faq" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-28">
-          <div className="grid gap-10 md:grid-cols-[1fr_1.6fr]">
+        <section id="faq" className="mx-auto max-w-[90rem] scroll-mt-24 px-5 py-24 sm:px-8">
+          <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr]">
             <Reveal>
-              <p className="lp-label">FAQ</p>
-              <h2 className="lp-h mt-5 text-4xl">Everything you need to know.</h2>
-              <p className="lp-sub mt-3 text-sm">Still curious? The code is open.</p>
+              <h2 className="lp-h text-[clamp(2.4rem,6vw,5.6rem)]">Questions, answered.</h2>
+              <p className="mt-5 text-[1.05rem]">
+                Still curious?{" "}
+                <a href="https://github.com/linoxbt/underpass" className="lp-link">
+                  The code is open
+                </a>
+                .
+              </p>
             </Reveal>
-            <Reveal delay={120} className="space-y-2.5">
+            <Reveal delay={120} className="space-y-3">
               {FAQ.map(([q, a]) => (
-                <details key={q} className="group lp-card rounded-lg px-4 py-3">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-sm">
+                <details key={q} className="group rounded-[1.25rem] bg-raised px-6 py-5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-[1.1rem] font-medium">
                     {q}
-                    <span className="text-white/50 transition-transform group-open:rotate-45">
+                    <span
+                      aria-hidden
+                      className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-lg text-white transition-transform group-open:rotate-45"
+                    >
                       +
                     </span>
                   </summary>
-                  <p className="lp-sub mt-3 text-sm leading-relaxed">{a}</p>
+                  <p className="mt-4 max-w-2xl text-[0.98rem] leading-relaxed text-dim">{a}</p>
                 </details>
               ))}
             </Reveal>
@@ -362,25 +500,23 @@ export default function Landing() {
         </section>
 
         {/* closing call */}
-        <section className="relative px-5 pt-20 pb-32 text-center">
-          <Reveal>
-            <div className="relative mx-auto grid size-24 place-items-center rounded-[1.6rem] border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] shadow-[0_0_80px_-10px_rgb(255_122_46/0.55)]">
-              <LogoMark size={52} />
-            </div>
-            <h2 className="lp-h mx-auto mt-10 max-w-2xl text-4xl sm:text-5xl">
+        <section className="px-3 pb-24 sm:px-5">
+          <div className="lp-dark mx-auto flex max-w-[90rem] flex-col items-center rounded-[1.75rem] bg-ink px-6 py-20 text-center text-white sm:py-28">
+            <LogoMark size={72} />
+            <h2 className="lp-h mt-10 max-w-5xl text-[clamp(2.4rem,7vw,6.8rem)]">
               <span className="block">Keep it where no one can.</span>
-              <span className="block">Spend it without a trail.</span>
+              <span className="block text-lime">Spend it without a trail.</span>
             </h2>
-            <p className="lp-sub mx-auto mt-4 max-w-sm text-sm">
+            <p className="lp-sub mt-6 text-[1.05rem]">
               {network.network === "mainnet"
                 ? "Live on BNB Chain mainnet."
                 : "Running on BNB Chain testnet."}{" "}
               Open source, no accounts.
             </p>
-            <Link prefetch={false} href="/app/keep" className="lp-pill mt-8">
+            <Link prefetch={false} href="/app/keep" className="lp-pill mt-9">
               Launch app
             </Link>
-          </Reveal>
+          </div>
         </section>
       </main>
       <Footer />
@@ -388,252 +524,252 @@ export default function Landing() {
   );
 }
 
+const MENU = [
+  ["Keep", "/app/keep"],
+  ["Spend", "/app/send"],
+  ["Trace it yourself", "/app/trace"],
+  ["Find who paid", "/replay"],
+  ["How it works", "/#how"],
+  ["Privacy model", "/#privacy"],
+  ["Questions", "/#faq"],
+  ["Docs", "/docs/"],
+] as const;
+
 function Nav() {
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-black/80 to-transparent backdrop-blur-[2px]">
-      <nav className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
+    <header className="sticky top-0 z-50 bg-paper/85 backdrop-blur-xl">
+      <nav className="mx-auto flex h-[5.5rem] max-w-[90rem] items-center justify-between gap-4 px-5 sm:px-8">
         <Link prefetch={false} href="/" aria-label="Underpass home">
-          <Logo />
+          <Logo size={34} />
         </Link>
-        <div className="hidden items-center gap-6 text-[0.82rem] text-white/60 md:flex">
-          <a href="#how" className="hover:text-white">
-            How it works
-          </a>
-          <a href="#privacy" className="hover:text-white">
-            Privacy
-          </a>
-          <Link prefetch={false} href="/replay" className="hover:text-white">
-            Find who paid
-          </Link>
-          <Link prefetch={false} href="/app/trace" className="hover:text-white">
+        <div className="flex items-center gap-2.5">
+          <Link
+            prefetch={false}
+            href="/app/trace"
+            className="hidden rounded-full px-4 py-3 text-[0.95rem] font-medium hover:bg-ink/5 md:inline-block"
+          >
             Trace
           </Link>
-          <a href="#faq" className="hover:text-white">
-            FAQ
-          </a>
-          <a href="/docs/" className="hover:text-white">
-            Docs
-          </a>
+          <Link
+            prefetch={false}
+            href="/app/keep"
+            className="lp-pill px-5 py-3 text-[0.95rem] whitespace-nowrap sm:px-6"
+          >
+            Launch app
+          </Link>
+          <LandingMenu>
+            <ul>
+              {MENU.map(([name, href]) => (
+                <li key={name}>
+                  {href.startsWith("/app") || href === "/replay" ? (
+                    <Link
+                      prefetch={false}
+                      href={href}
+                      className="lp-h block rounded-2xl px-3 py-2 text-[3rem] hover:text-lime"
+                    >
+                      {name}
+                    </Link>
+                  ) : (
+                    <a
+                      href={href}
+                      className="lp-h block rounded-2xl px-3 py-2 text-[3rem] hover:text-lime"
+                    >
+                      {name}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </LandingMenu>
         </div>
-        <Link
-          prefetch={false}
-          href="/app/keep"
-          className="text-[0.82rem] font-medium hover:text-white/70"
-        >
-          Launch app
-        </Link>
-      </nav>
-      {/* Phones: the pages a visitor checks without a wallet, under the bar. */}
-      <nav
-        aria-label="Check it"
-        className="mx-auto -mt-2 flex max-w-5xl gap-5 px-5 pb-3 text-[0.78rem] text-white/70 md:hidden"
-      >
-        <Link prefetch={false} href="/replay" className="hover:text-white">
-          Find who paid
-        </Link>
-        <Link prefetch={false} href="/app/trace" className="hover:text-white">
-          Trace
-        </Link>
-        <a href="/docs/" className="hover:text-white">
-          Docs
-        </a>
       </nav>
     </header>
   );
 }
 
-function Section({
-  id,
-  label,
-  title,
-  sub,
-  align = "center",
-  children,
-}: {
-  id: string;
-  label: string;
-  title: string;
-  sub: string;
-  align?: "center" | "left";
-  children: ReactNode;
-}) {
-  const c = align === "center";
+function Ticker() {
+  const row = (hidden: boolean) =>
+    TICKER.map((x, i) => (
+      <li key={`${String(hidden)}-${String(i)}`} className="shrink-0">
+        <a
+          href={x.u}
+          target="_blank"
+          rel="noreferrer"
+          tabIndex={hidden ? -1 : undefined}
+          className="flex h-[5.25rem] items-center gap-4 rounded-full bg-raised py-3 pr-7 pl-3 transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+        >
+          <span className={`size-[3.25rem] shrink-0 rounded-full ${x.c}`} aria-hidden />
+          <span>
+            <span className="block text-[0.95rem] font-semibold">{x.t}</span>
+            <span className="block text-[0.78rem] text-faint">{x.s}</span>
+          </span>
+          <span className="ml-3 font-mono text-[0.9rem] font-medium">{x.v}</span>
+        </a>
+      </li>
+    ));
   return (
-    <section id={id} className="mx-auto max-w-5xl scroll-mt-20 px-5 py-28">
-      <Reveal className={c ? "text-center" : ""}>
-        <p className="lp-label">{label}</p>
-        <h2 className="lp-h mt-5 text-4xl sm:text-5xl">{title}</h2>
-        <p className={`lp-sub mt-4 max-w-md text-[0.95rem] ${c ? "mx-auto" : ""}`}>{sub}</p>
-      </Reveal>
-      <div className="mt-14">{children}</div>
+    <section aria-label="Every step on chain" className="lp-marquee-wrap overflow-hidden py-4">
+      <div className="lp-marquee flex w-max gap-3">
+        <ul className="flex gap-3">{row(false)}</ul>
+        <ul className="flex gap-3" aria-hidden>
+          {row(true)}
+        </ul>
+      </div>
     </section>
   );
 }
 
-function Feature({
-  icon,
-  label,
+function Tile({
+  tone,
+  title,
   body,
-  delay,
-  children,
+  art,
+  cta,
+  by,
+  delay = 0,
 }: {
-  icon: ReactNode;
-  label: string;
-  body: ReactNode;
-  delay: number;
-  children: ReactNode;
+  tone: string;
+  title: string;
+  body: string;
+  art: ReactNode;
+  cta: ReactNode;
+  by: string;
+  delay?: number;
 }) {
   return (
-    <Reveal delay={delay}>
-      <div className="lp-card flex h-full flex-col overflow-hidden">
-        <div className="relative grid h-48 place-items-center overflow-hidden border-b border-white/[0.06]">
-          {children}
+    <Reveal delay={delay} className="h-full">
+      <article className={`flex h-full flex-col rounded-[1.25rem] p-6 ${tone}`}>
+        <div className="grid h-56 place-items-center">{art}</div>
+        <h3 className="lp-h mt-4 text-[3rem]">{title}</h3>
+        <p className="mt-2 flex-1 text-[0.98rem] leading-snug">{body}</p>
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-3 [&>a]:whitespace-nowrap">
+          {cta}
+          <span className="text-[0.72rem] leading-tight font-medium">On {by}</span>
         </div>
-        <div className="p-5">
-          <p className="lp-mono flex items-center gap-2 text-[0.68rem] tracking-[0.08em] uppercase">
-            {icon}
-            {label}
-          </p>
-          <p className="lp-sub mt-2.5 text-sm leading-relaxed">{body}</p>
-        </div>
-      </div>
+      </article>
     </Reveal>
   );
 }
 
 function Point({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <li className="list-none">
-      <p className="flex items-center gap-2 text-[0.95rem] tracking-tight">
-        <span className="text-white/70">{icon}</span>
-        {title}
-      </p>
-      <p className="lp-sub mt-1.5 pl-6 text-sm leading-relaxed">{children}</p>
+    <li className="list-none rounded-[1.25rem] bg-raised p-5">
+      <span className="grid size-10 place-items-center rounded-xl bg-ink text-lime">{icon}</span>
+      <p className="mt-4 text-[1.05rem] font-semibold">{title}</p>
+      <p className="mt-1.5 text-[0.92rem] leading-relaxed text-dim">{children}</p>
     </li>
   );
 }
 
-function Disclosure({ title, items }: { title: string; items: string[] }) {
+function Disclosure({ title, tone, items }: { title: string; tone: string; items: string[] }) {
   return (
-    <Reveal>
-      <p className="lp-mono text-[0.68rem] tracking-[0.08em] text-white/70 uppercase">{title}</p>
-      <ul className="mt-3 space-y-2">
-        {items.map((i) => (
-          <li key={i} className="lp-sub text-sm leading-relaxed">
-            {i}
-          </li>
-        ))}
-      </ul>
+    <Reveal className="h-full">
+      <div className={`h-full rounded-[1.25rem] p-6 ${tone}`}>
+        <h3 className="lp-h text-[2.2rem]">{title}</h3>
+        <ul className="mt-4 space-y-2.5">
+          {items.map((i) => (
+            <li key={i} className="flex gap-2.5 text-[0.95rem] leading-snug">
+              <span aria-hidden className="mt-[0.45em] size-1.5 shrink-0 rounded-full bg-current" />
+              {i}
+            </li>
+          ))}
+        </ul>
+      </div>
     </Reveal>
   );
 }
 
-/* ---- card illustrations ---- */
+/* ---- tile drawings: flat shapes, each built from the receipt it stands for ---- */
 
-function Chip({ children, tone }: { children: ReactNode; tone: "public" | "shield" }) {
+function EarnArt() {
   return (
-    <span className="lp-mono inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-black/60 px-2.5 py-1 text-[0.7rem]">
-      <span
-        className={`size-1.5 rounded-full ${tone === "public" ? "bg-public-light" : "bg-shield-light"}`}
-      />
-      {children}
-    </span>
-  );
-}
-
-const proofLink = "underline decoration-white/25 underline-offset-2 hover:text-white";
-
-function EarnProof() {
-  return (
-    <div className="flex flex-col items-center gap-3 px-6 text-center">
-      <Chip tone="public">{RECEIPT.wallet}</Chip>
-      <p className="lp-mono text-[0.7rem] leading-relaxed text-white/60">
-        The owner&apos;s own BNB wallet. On {RECEIPT.depositDay},{" "}
-        <a href={RECEIPT.depositUrl} className={proofLink} target="_blank" rel="noreferrer">
-          {RECEIPT.depositBnb} BNB
-        </a>{" "}
-        left it for the pool.
+    <div className="w-full max-w-[15rem] rotate-[-4deg] rounded-[1.4rem] bg-ink p-5 text-white shadow-[0_24px_40px_-24px_rgb(61_6_95/0.9)]">
+      <p className="text-[0.72rem] text-white/60">BNB Chain wallet</p>
+      <p className="mt-1 font-mono text-[0.9rem]">{RECEIPT.wallet}</p>
+      <p className="lp-h mt-6 text-[2.6rem] text-lilac">−{RECEIPT.depositBnb}</p>
+      <p className="text-[0.72rem] text-white/60">
+        BNB to the pool, in public, {RECEIPT.depositDay}
       </p>
     </div>
   );
 }
 
-function KeepProof() {
+/** The crowd: same-size notes in the pool, one of them yours, none of them marked. */
+function KeepArt() {
   return (
-    <div className="w-60">
-      <div className="flex justify-between gap-1.5">
-        {Array.from({ length: Math.min(RECEIPT.between, 10) }, (_, i) => (
-          <span key={i} className="h-1.5 flex-1 rounded-full bg-[#ff7a2e]" />
-        ))}
-      </div>
-      <p className="lp-mono mt-3 flex justify-between text-[0.7rem] text-white/60">
-        <span>{RECEIPT.between} later deposits</span>
-        <span>
-          {RECEIPT.depositDay} → {RECEIPT.payoutDay}
-        </span>
-      </p>
-      <p className="lp-h mt-4 flex items-center justify-center gap-2 text-xl">
-        <a href={RECEIPT.payoutUrl} className={proofLink} target="_blank" rel="noreferrer">
-          +{RECEIPT.payoutZec} ZEC
-        </a>
-        <Chip tone="shield">shielded</Chip>
-      </p>
+    <div className="grid grid-cols-6 gap-2.5" aria-hidden>
+      {Array.from({ length: 24 }, (_, i) => (
+        <span key={i} className="size-7 rounded-full bg-moss/85" />
+      ))}
     </div>
   );
 }
 
-function SpendProof() {
+function SpendArt() {
   return (
-    <div className="w-60">
-      <ul className="lp-mono space-y-1.5 text-[0.72rem]">
-        {RECEIPT.spends.map((x) => (
-          <li key={x.url} className="flex justify-between border-b border-white/[0.07] pb-1.5">
-            <span className="text-white/60">{x.who}</span>
-            <a href={x.url} className={proofLink} target="_blank" rel="noreferrer">
-              {x.amount}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="lp-mono mt-3 text-center text-[0.68rem] text-white/50">
-        {RECEIPT.spendDay}, from one NoirWallet payment, to the owner&apos;s own test accounts
-      </p>
-    </div>
+    <ul className="w-full max-w-[16.5rem] space-y-2" aria-hidden>
+      {RECEIPT.spends.map((x, i) => (
+        <li
+          key={x.url}
+          style={{ marginLeft: `${String(i * 14)}px` }}
+          className="flex items-center justify-between gap-3 rounded-full bg-raised py-2 pr-4 pl-2 text-[0.78rem] shadow-[0_10px_20px_-14px_rgb(10_10_10/0.6)]"
+        >
+          <span className="flex items-center gap-2">
+            <span className="size-6 rounded-full bg-ink" />
+            {x.who}
+          </span>
+          <span className="font-mono">{x.amount}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TraceArt() {
+  return (
+    <svg viewBox="0 0 200 160" className="h-44 w-auto" aria-hidden>
+      <g fill="none" stroke="#0a0a0a" strokeWidth="2" strokeDasharray="6 7">
+        <path d="M10 40 H190 M10 80 H190 M10 120 H190" opacity="0.35" />
+      </g>
+      <circle cx="96" cy="72" r="44" fill="#fff" stroke="#0a0a0a" strokeWidth="10" />
+      <path d="M128 104 L170 146" stroke="#0a0a0a" strokeWidth="16" strokeLinecap="round" />
+      <text x="96" y="80" textAnchor="middle" fontFamily="monospace" fontSize="19" fill="#0a0a0a">
+        0 / {between}
+      </text>
+    </svg>
   );
 }
 
 function KeepCard() {
   return (
-    <div className="relative">
-      <div
-        aria-hidden
-        className="absolute -inset-10 rounded-full bg-[radial-gradient(closest-side,rgb(255_122_46/0.18),transparent)] blur-2xl"
-      />
-      <div className="lp-card relative space-y-2 rounded-2xl p-3">
+    <div className="relative mx-auto max-w-[30rem]">
+      <div aria-hidden className="absolute -inset-4 -z-10 rotate-2 rounded-[2.2rem] bg-lime" />
+      <div className="space-y-2 rounded-[1.75rem] bg-raised p-3 shadow-[0_30px_70px_-40px_rgb(1_51_48/0.7)]">
+        <p className="lp-h px-3 pt-2 pb-1 text-[2.2rem]">Keep</p>
         <Leg label="From" chain="BNB Chain" amount={RECEIPT.depositBnb} unit="BNB" />
         <Leg label="To" chain="Zcash, shielded" amount={RECEIPT.payoutZec} unit="ZEC" />
-        <div className="lp-mono space-y-1.5 px-2 pt-2 text-[0.7rem] text-white/55">
-          <p className="flex justify-between">
-            <span>On mainnet</span>
-            <span>
+        <dl className="space-y-1.5 px-3 pt-2 text-[0.8rem] text-dim">
+          <div className="flex justify-between">
+            <dt>On mainnet</dt>
+            <dd className="font-mono">
               {RECEIPT.depositDay} → {RECEIPT.payoutDay}
-            </span>
-          </p>
-          <p className="flex justify-between">
-            <span>Route</span>
-            <span>Privacy Pools → NEAR Intents</span>
-          </p>
-          <p className="flex justify-between">
-            <span>Relayer fee</span>
-            <span>
+            </dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>Route</dt>
+            <dd>Privacy Pools → NEAR Intents</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>Relayer fee</dt>
+            <dd className="font-mono">
               <RelayerFee />
-            </span>
-          </p>
-        </div>
+            </dd>
+          </div>
+        </dl>
         <Link
           prefetch={false}
           href="/app/keep"
-          className="block rounded-xl bg-white py-3 text-center text-sm font-medium text-black hover:bg-white/85"
+          className="mt-2 block rounded-full bg-ink py-4 text-center text-[1rem] font-medium text-white hover:bg-plum"
         >
           Keep in Zcash
         </Link>
@@ -654,90 +790,16 @@ function Leg({
   unit: string;
 }) {
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-black/50 p-4">
-      <div className="flex justify-between text-xs text-white/50">
+    <div className="rounded-[1.25rem] bg-paper p-4">
+      <div className="flex justify-between text-[0.8rem] text-faint">
         <span>{label}</span>
         <span>{chain}</span>
       </div>
-      <p className="lp-h mt-2 flex items-baseline justify-between text-3xl">
-        {amount}
-        <span className="text-sm text-white/60">{unit}</span>
+      <p className="mt-2 flex items-baseline justify-between">
+        <span className="lp-h text-[2.6rem] tabular-nums">{amount}</span>
+        <span className="text-[0.95rem] font-semibold">{unit}</span>
       </p>
     </div>
-  );
-}
-
-/** Three fanned receipts, one per ledger: the Minta card fan, as what each chain records. */
-function Fan() {
-  const cards = [
-    {
-      chain: "BNB Chain",
-      rows: [
-        ["Deposit", `${RECEIPT.depositBnb} BNB`],
-        ["From", RECEIPT.wallet],
-      ],
-      rot: "lg:left-[19%] lg:-rotate-[7deg] lg:translate-y-6",
-    },
-    {
-      chain: "NEAR Intents",
-      rows: [
-        ["Swap", "BNB → ZEC"],
-        ["From", "one-time address"],
-      ],
-      rot: "lg:left-1/2 lg:z-10 lg:-translate-y-2",
-    },
-    {
-      chain: "Zcash",
-      rows: [
-        ["Note", "shielded"],
-        ["To", "hidden"],
-      ],
-      rot: "lg:left-[81%] lg:rotate-[7deg] lg:translate-y-6",
-    },
-  ];
-  return (
-    // Stacked on phones, side by side on tablets, fanned on wide screens with room to spare.
-    <div className="mx-auto grid max-w-xs gap-4 md:max-w-4xl md:grid-cols-3 lg:relative lg:block lg:h-80">
-      {cards.map((c) => (
-        <div
-          key={c.chain}
-          className={`rounded-2xl border border-white/10 bg-gradient-to-br from-[#1b1410] via-[#0b0908] to-black p-5 shadow-2xl shadow-black lg:absolute lg:top-0 lg:w-[16.5rem] lg:-translate-x-1/2 ${c.rot}`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-sm">{c.chain}</span>
-            <LogoMark size={20} />
-          </div>
-          <div className="lp-mono mt-10 space-y-2 text-[0.72rem]">
-            {c.rows.map(([k, v]) => (
-              <p key={k} className="flex justify-between border-t border-white/[0.07] pt-2">
-                <span className="text-white/50">{k}</span>
-                <span>{v}</span>
-              </p>
-            ))}
-          </div>
-          <div className="mt-6 h-8 rounded bg-[repeating-linear-gradient(90deg,rgb(255_255_255/0.5)_0_1px,transparent_1px_4px)] opacity-30" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ArchIcon() {
-  return (
-    <svg width="120" height="110" viewBox="0 0 120 110" fill="none" aria-hidden>
-      <defs>
-        <linearGradient id="lp-shield" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.9" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0.05" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M14 108 V56 A46 46 0 0 1 106 56 V108"
-        stroke="url(#lp-shield)"
-        strokeWidth="7"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
 
@@ -760,7 +822,7 @@ function Footer() {
         ["Find who paid", "/replay"],
         ["Trace it yourself", "/app/trace"],
         ["Privacy model", "/app/trace#privacy"],
-        ["FAQ", "#faq"],
+        ["Questions", "#faq"],
         ["Docs", "/docs/"],
       ],
     ],
@@ -773,27 +835,34 @@ function Footer() {
     ],
   ] as const;
   return (
-    <footer className="border-t border-white/[0.07]">
-      <div className="mx-auto grid max-w-5xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+    <footer className="border-t border-line">
+      <div className="mx-auto grid max-w-[90rem] gap-10 px-5 py-16 sm:px-8 md:grid-cols-[1.6fr_repeat(3,1fr)]">
         <div>
           <Logo />
-          <p className="lp-sub mt-3 max-w-xs text-sm">
+          <p className="mt-4 max-w-xs text-[0.95rem] text-dim">
             Earn it where everyone looks. Keep it where no one can. Spend it without a trail.
           </p>
         </div>
         {cols.map(([title, links]) => (
           <div key={title}>
-            <p className="text-xs text-white/80">{title}</p>
-            <ul className="mt-3 space-y-2">
+            <p className="text-[0.85rem] font-semibold">{title}</p>
+            <ul className="mt-4 space-y-2.5">
               {links.map(([name, href]) => (
                 <li key={name}>
                   {/* App routes go through the router; anchors, the docs and other sites don't. */}
                   {href.startsWith("/app") || href === "/replay" ? (
-                    <Link prefetch={false} href={href} className="lp-sub text-sm hover:text-white">
+                    <Link
+                      prefetch={false}
+                      href={href}
+                      className="text-[1.05rem] hover:underline hover:underline-offset-4"
+                    >
                       {name}
                     </Link>
                   ) : (
-                    <a href={href} className="lp-sub text-sm hover:text-white">
+                    <a
+                      href={href}
+                      className="text-[1.05rem] hover:underline hover:underline-offset-4"
+                    >
                       {name}
                     </a>
                   )}
@@ -803,23 +872,24 @@ function Footer() {
           </div>
         ))}
       </div>
-      <div className="mx-auto max-w-5xl px-5 pb-10 text-xs text-white/60">
-        Built for the BNB Chain privacy hackathon · MIT · no custody, no accounts, no tracking
+      <div className="mx-auto flex max-w-[90rem] flex-wrap justify-between gap-3 border-t border-line px-5 py-6 text-[0.8rem] text-faint sm:px-8">
+        <span>Built for the BNB Chain privacy hackathon</span>
+        <span>MIT licence. No custody, no accounts, no tracking.</span>
       </div>
     </footer>
   );
 }
 
-/* ---- small line icons ---- */
+/* ---- line icons ---- */
 
-function I({ d }: { d: string }) {
+function I({ d, size = "size-5" }: { d: string; size?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-3.5"
+      className={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -828,12 +898,78 @@ function I({ d }: { d: string }) {
     </svg>
   );
 }
-const IconCrowd = () => (
-  <I d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M21 20a6 6 0 0 0-4-5.6" />
-);
-const IconShield = () => <I d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />;
-const IconKey = () => <I d="M15 7a4 4 0 1 1-3.9 4.9L4 19v-3h3v-3h3l1.1-1.1A4 4 0 0 1 15 7z" />;
-const IconLayers = () => <I d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />;
-const IconReturn = () => <I d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4" />;
-const IconChain = () => <I d="M4 7h16M4 12h16M4 17h16" />;
-const IconSwap = () => <I d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />;
+function IconShield() {
+  return <I d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />;
+}
+function IconKey() {
+  return <I d="M15 7a4 4 0 1 1-3.9 4.9L4 19v-3h3v-3h3l1.1-1.1A4 4 0 0 1 15 7z" />;
+}
+function IconLayers() {
+  return <I d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />;
+}
+function IconReturn() {
+  return <I d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4" />;
+}
+function IconChain() {
+  return <I d="M4 7h16M4 12h16M4 17h16" />;
+}
+function IconSwap() {
+  return <I d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />;
+}
+
+const LEDGERS = [
+  {
+    chain: "BNB Chain",
+    saw: "A deposit into a shared pool, then a relayer's withdrawal to a fresh address.",
+    icon: <IconChain />,
+    rows: [
+      ["Deposit", `${RECEIPT.depositBnb} BNB`],
+      ["From", RECEIPT.wallet],
+    ],
+  },
+  {
+    chain: "NEAR Intents",
+    saw: "A swap from a one-time address. The quote is confidential.",
+    icon: <IconSwap />,
+    rows: [
+      ["Swap", "BNB → ZEC"],
+      ["From", "one-time address"],
+    ],
+  },
+  {
+    chain: "Zcash",
+    saw: "A payout into a shielded address. The recipient isn't public.",
+    icon: <IconShield />,
+    rows: [
+      ["Note", "shielded"],
+      ["To", "hidden"],
+    ],
+  },
+] as const;
+
+const HOW = [
+  [
+    "Deposit",
+    "Your BNB goes into Privacy Pools on BNB Chain.",
+    <I key="d" size="size-6" d="M12 4v13M6 11l6 6 6-6M5 21h14" />,
+  ],
+  [
+    "Blend",
+    `It waits for ${String(WAIT.minLaterDeposits)} more deposits and ${String(WAIT.minAgeSeconds / 3600)} hours, then ${span(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)} more at random.`,
+    <I
+      key="b"
+      size="size-6"
+      d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M21 20a6 6 0 0 0-4-5.6"
+    />,
+  ],
+  [
+    "Relay",
+    "A relayer withdraws it to a one-time address.",
+    <I key="r" size="size-6" d="M4 12h12M12 6l6 6-6 6M20 5v14" />,
+  ],
+  [
+    "Arrive",
+    "NEAR Intents swaps it and pays your shielded address.",
+    <I key="a" size="size-6" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4" />,
+  ],
+] as const;

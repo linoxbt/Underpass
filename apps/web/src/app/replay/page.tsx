@@ -25,25 +25,30 @@ export const metadata: Metadata = {
 export default function ReplayPage() {
   return (
     <div className="lp relative min-h-dvh overflow-x-clip">
-      <div className="lp-grain" aria-hidden />
-      <header className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4">
+      <header className="mx-auto flex h-[5.5rem] max-w-5xl items-center justify-between px-5 sm:px-8">
         <Link prefetch={false} href="/" aria-label="Underpass home">
-          <Logo />
+          <Logo size={34} />
         </Link>
-        <nav aria-label="Main" className="flex items-center gap-5 text-[0.82rem]">
-          <Link prefetch={false} href="/" className="text-white/70 hover:text-white">
+        <nav aria-label="Main" className="flex items-center gap-2.5">
+          <Link
+            prefetch={false}
+            href="/"
+            className="rounded-full px-4 py-3 text-[0.95rem] font-medium hover:bg-ink/5"
+          >
             Home
           </Link>
-          <Link prefetch={false} href="/app/keep" className="font-medium hover:text-white/70">
+          <Link prefetch={false} href="/app/keep" className="lp-pill py-3 text-[0.95rem]">
             Launch app
           </Link>
         </nav>
       </header>
 
-      <main className="mx-auto max-w-4xl px-5 pt-10 pb-28">
+      <main className="mx-auto max-w-5xl px-5 pt-10 pb-28 sm:px-8">
         <p className="lp-label">A real payment, replayed. Nothing is sent.</p>
-        <h1 className="lp-h mt-5 text-4xl sm:text-5xl">Three people got paid. Find who paid.</h1>
-        <p className="lp-sub mt-4 max-w-xl text-[0.95rem] leading-relaxed">
+        <h1 className="lp-h mt-5 text-[clamp(3rem,7vw,6rem)]">
+          Three people got paid. Find who paid.
+        </h1>
+        <p className="mt-6 max-w-2xl text-[1.1rem] leading-relaxed">
           On {date(FILL.time, true)} one approval in NoirWallet paid three people on BNB Chain. Each
           step shows what the payer did, then what anyone can see. The three are the owner&apos;s
           own test accounts; no one else has used Underpass yet.
@@ -56,11 +61,7 @@ export default function ReplayPage() {
           <Link prefetch={false} href="/app/send" className="lp-pill">
             Spend
           </Link>
-          <Link
-            prefetch={false}
-            href="/app/trace"
-            className="px-3 text-[0.82rem] text-white/60 underline-offset-4 hover:text-white hover:underline"
-          >
+          <Link prefetch={false} href="/app/trace" className="lp-pill-line">
             Trace the {date(deposit.time)} deposit instead
           </Link>
         </div>

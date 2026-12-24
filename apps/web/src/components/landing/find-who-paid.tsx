@@ -95,7 +95,7 @@ export function FindWhoPaid() {
 
   return (
     <section id="find" className="mt-20 scroll-mt-20">
-      <h2 className="lp-h text-3xl sm:text-4xl">You&apos;re the analyst.</h2>
+      <h2 className="lp-h text-[clamp(2.6rem,5vw,4.2rem)]">You&apos;re the analyst.</h2>
       <p className="lp-sub mt-3 max-w-xl text-[0.95rem] leading-relaxed">
         Pick a suspect or paste any address. This page reads the three payouts from BNB Chain and
         looks for it in every field. Your guess stays in your browser.
@@ -129,7 +129,7 @@ export function FindWhoPaid() {
           autoComplete="off"
           aria-label="Any BNB Chain address"
           placeholder="0x… any BNB Chain address"
-          className="lp-mono min-w-0 flex-1 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-[0.8rem] placeholder:text-white/60"
+          className="lp-mono min-w-0 flex-1 rounded-full border border-line-strong bg-raised px-5 py-3 text-[0.85rem] placeholder:text-faint focus:border-ink"
         />
         <button type="submit" className="lp-pill" disabled={busy || !ready || !guess.trim()}>
           Check
@@ -138,10 +138,10 @@ export function FindWhoPaid() {
 
       <div aria-live="polite" className="mt-4">
         {busy && <p className="lp-sub text-sm">Reading public records…</p>}
-        {err && <p className="text-sm text-[#ffb48a]">{err}</p>}
+        {err && <p className="text-sm text-bad">{err}</p>}
         {result && !busy && (
           <div className="lp-card px-5 py-4" data-testid="verdict">
-            <p className="text-lg tracking-tight">{result[0]}</p>
+            <p className="lp-h text-[2rem]">{result[0]}</p>
             <p className="lp-sub mt-1 text-sm leading-relaxed">{result[1]}</p>
           </div>
         )}
@@ -149,7 +149,7 @@ export function FindWhoPaid() {
 
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         <div className="lp-card p-5">
-          <p className="text-sm">Try the Zcash side</p>
+          <p className="lp-h text-[1.8rem]">Try the Zcash side</p>
           <p className="lp-sub mt-2 text-sm leading-relaxed">
             An explorer names a Zcash payer through the payment&apos;s transparent inputs.
           </p>
@@ -164,12 +164,12 @@ export function FindWhoPaid() {
             </button>
           ) : (
             <p className="mt-4 text-sm" data-testid="zcash-inputs">
-              <span className="text-lg">{inputs}</span> transparent inputs, so{" "}
+              <span className="lp-h text-[1.6rem]">{inputs}</span> transparent inputs, so{" "}
               <a
                 href={`https://blockchair.com/zcash/transaction/${FILL.txid}`}
                 target="_blank"
                 rel="noreferrer"
-                className="underline decoration-white/25 underline-offset-2 hover:text-white"
+                className="lp-link"
               >
                 the explorer
               </a>{" "}
@@ -178,7 +178,7 @@ export function FindWhoPaid() {
           )}
         </div>
         <div id="analyst" className="lp-card scroll-mt-6 p-5">
-          <h3 className="text-sm font-normal">What a good analyst could still work out</h3>
+          <h3 className="lp-h text-[1.8rem]">What a good analyst could still work out</h3>
           <ul className="lp-sub mt-2 list-disc space-y-1.5 pl-4 text-sm leading-relaxed">
             <li>
               Three payouts in {SPAN_MINUTES} minutes look like one payer. When you pay a list,
@@ -200,7 +200,7 @@ export function FindWhoPaid() {
                 href={`https://blockchair.com/zcash/transaction/${SHIELD.txid}`}
                 target="_blank"
                 rel="noreferrer"
-                className="underline decoration-white/25 underline-offset-2 hover:text-white"
+                className="lp-link"
               >
                 shielded from a transparent address
               </a>{" "}

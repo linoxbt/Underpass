@@ -18,8 +18,10 @@ function Pill({
   onClick,
   expanded,
   controls,
+  mono = false,
 }: {
   tone: "public" | "shield";
+  mono?: boolean;
   label: ReactNode;
   onClick: () => void;
   expanded?: boolean;
@@ -31,12 +33,15 @@ function Pill({
       onClick={onClick}
       aria-expanded={expanded}
       aria-controls={controls}
-      className="inline-flex h-9 items-center gap-2 rounded-full border border-line px-3 font-mono text-xs whitespace-nowrap hover:border-line-strong"
+      className="inline-flex h-11 items-center gap-2 rounded-full bg-raised py-1 pr-3.5 pl-1.5 text-[0.8rem] font-medium whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-line-strong)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
     >
       <span
-        className={`size-1.5 rounded-full ${tone === "public" ? "bg-public-light" : "bg-shield-light"}`}
-      />
-      {label}
+        aria-hidden
+        className={`grid size-8 place-items-center rounded-full font-display text-[0.95rem] font-extrabold text-ink ${tone === "public" ? "bg-lilac" : "bg-lime"}`}
+      >
+        {tone === "public" ? "B" : "Z"}
+      </span>
+      <span className={mono ? "font-mono text-[0.75rem]" : ""}>{label}</span>
     </button>
   );
 }
@@ -55,7 +60,7 @@ export function BscButton() {
   return (
     <ConnectButton.Custom>
       {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
-        if (!mounted) return <span className="h-9 w-20" />;
+        if (!mounted) return <span className="h-11 w-24" />;
         if (!account)
           return (
             <Pill
@@ -72,7 +77,12 @@ export function BscButton() {
         if (chain?.unsupported)
           return <Pill tone="public" label="Wrong network" onClick={openChainModal} />;
         return (
-          <Pill tone="public" label={short(account.address, 4, 4)} onClick={openAccountModal} />
+          <Pill
+            tone="public"
+            mono
+            label={short(account.address, 4, 4)}
+            onClick={openAccountModal}
+          />
         );
       }}
     </ConnectButton.Custom>
@@ -218,6 +228,7 @@ function ZecAccount({
     <span ref={ref} className="relative">
       <Pill
         tone="shield"
+        mono
         label={
           <>
             <span className="sr-only">Zcash wallet </span>
@@ -231,12 +242,12 @@ function ZecAccount({
       {open && (
         <span
           id={panel}
-          className="absolute top-11 right-0 z-50 flex w-64 flex-col gap-1 rounded-xl border border-line bg-raised p-2 shadow-xl"
+          className="absolute top-13 right-0 z-50 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-raised p-2 shadow-[0_20px_50px_-20px_rgb(10_10_10/0.35)]"
         >
           <span className="px-2 pt-1 pb-2 font-mono text-[11px] break-all text-dim">{address}</span>
           <button
             type="button"
-            className="rounded-lg px-2 py-2 text-left text-sm hover:bg-white/5"
+            className="rounded-lg px-2 py-2 text-left text-sm hover:bg-fg/5"
             onClick={() => {
               void navigator.clipboard?.writeText(address).then(() => {
                 setCopied(true);
@@ -248,7 +259,7 @@ function ZecAccount({
           </button>
           <button
             type="button"
-            className="rounded-lg px-2 py-2 text-left text-sm text-dim hover:bg-white/5 hover:text-fg"
+            className="rounded-lg px-2 py-2 text-left text-sm text-dim hover:bg-fg/5 hover:text-fg"
             onClick={() => {
               setOpen(false);
               void onDisconnect();
