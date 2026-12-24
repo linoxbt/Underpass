@@ -24,11 +24,11 @@ const FAQ = [
   ],
   [
     "What exactly is private?",
-    "Which BNB Chain wallet funds which Zcash wallet. Deposits on BNB Chain are public, and so are the relayer's withdrawal and the swap's deposit. The Zcash payout is shielded.",
+    "When you keep BNB in Zcash: which BNB Chain wallet funds which Zcash wallet. Your deposit, the relayer's withdrawal and the swap's deposit are public, and the Zcash payout is shielded. When you spend: which Zcash wallet paid, and who else it paid. The payouts and their amounts are public.",
   ],
   [
     "Why do I have to wait?",
-    "A withdrawal right after your deposit is easy to match. Underpass holds your note until at least 5 more deposits and 24 hours have passed, and shows you the live count.",
+    "A withdrawal soon after a deposit is easy to match to it. Underpass holds your note until at least 5 more deposits big enough to hide it and 24 hours have passed, and shows you the live count. Spending from shielded Zcash has no such wait.",
   ],
   [
     "Who holds my funds?",
@@ -256,7 +256,11 @@ export default function Landing() {
           <div className="mt-14 grid gap-8 sm:grid-cols-3">
             <Disclosure
               title="Hidden"
-              items={["Which BNB wallet funds which Zcash wallet", "Your Zcash address"]}
+              items={[
+                "Which BNB wallet funds which Zcash wallet",
+                "Which Zcash wallet paid someone, and who else it paid",
+                "Your Zcash address",
+              ]}
             />
             <Disclosure
               title="Public"
@@ -264,6 +268,7 @@ export default function Landing() {
                 "Your deposit and its amount on BNB Chain",
                 "The relayer's withdrawal to a one-time address",
                 "1Click's payout into the Zcash shielded pool, and its amount",
+                "When you spend: each payout, who got it, how much and when",
               ]}
             />
             <Disclosure
@@ -340,6 +345,9 @@ function Nav() {
           <a href="#privacy" className="hover:text-white">
             Privacy
           </a>
+          <Link href="/replay" className="hover:text-white">
+            Find who paid
+          </Link>
           <Link href="/app/trace" className="hover:text-white">
             Trace
           </Link>
