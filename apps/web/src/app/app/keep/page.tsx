@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  crowdFor,
   checkExitRecipient,
   ANONYMITY_GATE_DEFAULTS,
   BNB_DECIMALS,
@@ -38,7 +39,8 @@ import { ago, cleanAmountInput, duration, fmtZec, fmtOutIn, inTitle, short } fro
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
-import { atAmount, usePoolNumbers } from "@/lib/pool-stats";
+import { atAmount, sizesOf, usePoolNumbers } from "@/lib/pool-stats";
+import { AmountPresets, RareAmount } from "@/components/app/crowd";
 import { relayerFeeBps } from "@/lib/relayer";
 import { useSession } from "@/lib/session";
 import { groupAttention, listed } from "@/lib/split-view";
@@ -181,6 +183,9 @@ function Bridge() {
   // The rule counts only later deposits at least this large, so the wait and the crowd depend
   // on the amount: a rare size waits longer and hides among fewer.
   const sized = atAmount(usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb, wei);
+  /** BNB deposits by size: how many share an amount exactly, the hardest to tell apart. */
+  const bnbSizes = sizesOf(poolNumbers?.bnb);
+  const same = bnbSizes && wei !== null && !usdtIn ? crowdFor(bnbSizes, wei).same : null;
   const inUnit = usdtIn ? "USDT" : "BNB";
   const min = usdtIn ? USDT_MIN : (network.privacyPools?.nativeMinDepositWei ?? 0n);
   const amountOk = wei !== null && wei >= min;
@@ -731,6 +736,19 @@ function Bridge() {
           }
 
           {dir === "out" ? bnbPanel("From") : zecPanel("From")}
+          {dir === "out" && !usdtIn && bnbSizes && (
+            <div className="px-3 pb-3">
+              <AmountPresets
+                sizes={bnbSizes}
+                wei={wei}
+                onPick={(a) => {
+                  setAmount(a);
+                  setZecText(null);
+                  setErr(null);
+                }}
+              />
+            </div>
+          )}
 
           <div className="relative z-10 -my-3 flex justify-center">
             <button
@@ -942,6 +960,8 @@ function Bridge() {
                         <span className="text-ember-light">
                           {sized.crowd} deposits this size or more · try less
                         </span>
+                      ) : same !== null ? (
+                        `${String(same)} the same size · ${String(sized.crowd)} this size or more`
                       ) : (
                         `${String(sized.crowd)} deposits this size or more`
                       )
@@ -1021,6 +1041,17 @@ function Bridge() {
               {splitParts} withdrawals of random size, 30 min–4 h apart. Each pays its own relayer
               fee and swap.
             </p>
+          )}
+          {dir === "out" && !usdtIn && !fast && !splitOn && amountOk && !distinctive && (
+            <RareAmount
+              sizes={bnbSizes}
+              wei={wei}
+              onPick={(a) => {
+                setAmount(a);
+                setZecText(null);
+                setErr(null);
+              }}
+            />
           )}
           {fast && (dir === "out" || delivery.address) && (
             <p className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light">

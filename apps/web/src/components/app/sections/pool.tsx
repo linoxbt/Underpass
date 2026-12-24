@@ -106,9 +106,9 @@ export function PoolSection() {
             </Card>
             <Card>
               <Stat
-                label="New deposit waits"
+                label="Smallest deposit waits"
                 value={a ? (wait === null ? "quiet pool" : `~${duration(wait)}`) : "…"}
-                sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits + 24 h`}
+                sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits + 24 h. Larger ones wait longer.`}
               />
             </Card>
             <Card>

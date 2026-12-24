@@ -3,7 +3,7 @@ import type { Watch } from "@underpass/core";
 /**
  * What the service worker needs to tell whether a bridge is ready, kept outside the encrypted
  * vault because the worker runs when the vault is locked. It holds transfer ids, their kind
- * and their deposit's time: no amounts, keys or addresses. Both the page and the worker use it.
+ * and their deposit's time and size: no keys or addresses. Both the page and the worker use it.
  */
 const DB = "underpass-notify";
 const STORE = "kv";

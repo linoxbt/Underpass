@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ANONYMITY_GATE_DEFAULTS, estimateGateWait, evaluateGate } from "@underpass/core";
+import {
+  ANONYMITY_GATE_DEFAULTS,
+  estimateGateWait,
+  evaluateGate,
+  type PoolSizes,
+  type SizeCounts,
+} from "@underpass/core";
 import { network } from "./network";
 
 export type AssetStats = {
@@ -42,6 +48,16 @@ export function atAmount(
     wait: estimateGateWait(evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS), rate),
     crowd: s.crowd.filter((v) => v >= amount).length,
   };
+}
+/** The same values counted by size, for the same-size crowd and the amount presets. */
+export function sizesOf(s: AssetStats | null | undefined): PoolSizes | null {
+  if (!s?.recent || !s.crowd) return null;
+  const count = (list: readonly bigint[]): SizeCounts => {
+    const by = new Map<bigint, number>();
+    for (const v of list) by.set(v, (by.get(v) ?? 0) + 1);
+    return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([v, n]) => [v.toString(), n]);
+  };
+  return { month: count(s.recent), open: count(s.crowd) };
 }
 export type PoolNumbers = { bnb: AssetStats; ppUsdt: AssetStats | null };
 

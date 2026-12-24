@@ -1405,7 +1405,9 @@ async function forwardAndTrack(
     }
   }
 
-  const { status, amountOut, payoutTxHash } = await getStatus(deposit);
+  const { status, amountOut, payoutTxHash, confidentiality } = await getStatus(deposit);
+  // What 1Click says it ran, kept for the receipt: its quote signature doesn't cover this.
+  const said = confidentiality ? { swapConfidentiality: confidentiality } : {};
   switch (swapOutcome(status)) {
     case "success": {
       if (t.facts.holdAccount) {
@@ -1417,6 +1419,7 @@ async function forwardAndTrack(
         return save(
           applyEvent(t, "swap_to_hold", now, {
             facts: {
+              ...said,
               holdAmount: held.toString(),
               payoutAt: first,
               ...(parts.length > 1 ? { payoutParts: parts } : {}),
@@ -1426,7 +1429,9 @@ async function forwardAndTrack(
       }
       const zcashTx = payoutTxHash;
       return save(
-        applyEvent(t, "swap_succeeded", Date.now(), { facts: zcashTx ? { zcashTx } : {} }),
+        applyEvent(t, "swap_succeeded", Date.now(), {
+          facts: { ...said, ...(zcashTx ? { zcashTx } : {}) },
+        }),
       );
     }
     case "refunded":
