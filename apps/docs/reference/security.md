@@ -60,6 +60,16 @@ The site is served with:
 - **RPC split.** One-time addresses and pool reads go to the read RPC (publicnode); your wallet's own reads go to BNB's dataseed, then dRPC, and never fall back to the read RPC. Your own pool account is split by method: its event queries, which name only the pool contract and a block range, go to publicnode, the only free BNB RPC that serves them; every read that names your wallet (contract calls from it, its deposit receipts) goes to the wallet's providers. Publicnode still sees your IP address fetching pool events. For a full split, set `NEXT_PUBLIC_BSC_WALLET_RPC_URL` to a wallet-side RPC that serves `eth_getLogs`, and add its host to the CSP.
 - **Device storage.** Ready-notification watches sit unencrypted in this browser so the service worker can read them while the vault is locked. They are filed under a random id kept in the vault, not under your wallet address. The vault's record names (not their contents) are readable on the device.
 
+## Known dependency advisories
+
+`pnpm audit --prod` lists advisories in packages the app pulls in through its wallet adapters. The ones with a fix inside the version their parent asks for are overridden in `pnpm-workspace.yaml`. These remain in the browser bundle's dependency tree:
+
+- **bigint-buffer** (via Solana's web3.js in the Rhea Zcash adapter): no fixed version exists. The overflow needs a too-short buffer passed to `toBigIntLE`; Underpass parses no Solana data.
+- **zod 3.22.4** (same adapter): the fix is zod 4, which the adapter doesn't support. The memory use needs an oversized collection from the attacker; the adapter validates its own wallet's replies.
+- **decode-uri-component 0.2.2** (via WalletConnect's query-string): the fix is ESM-only, which query-string 7 can't load. The slowdown needs a crafted URI string.
+
+The rest reach only `packages/live`, the test harness, which never ships.
+
 ## Reporting a problem
 
 Open an issue on [GitHub](https://github.com/linoxbt/underpass/issues). For anything that could put funds at risk, ask for a private channel in the issue without giving details.

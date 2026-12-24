@@ -11,6 +11,7 @@ overrides:
   '@solana/web3.js@1.68.0': 1.68.2
   es-toolkit@1: ^1.53.1
   underscore@1: ^1.13.8
+  base-x@2: ^3.0.11
 
 importers:
 
@@ -4012,11 +4013,6 @@ packages:
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
-
-  base-x@2.0.6:
-    resolution: {integrity: sha512-UAmjxz9KbK+YIi66xej+pZVo/vxUOh49ubEvZW5egCbxhur05pBb+hwuireQwKO4nDpsNm64/jEei17LEpsr5g==}
-    engines: {node: '>=4.5.0'}
-    deprecated: use 3.0.0 instead, safe-buffer has been merged and release for compatability
 
   base-x@3.0.11:
     resolution: {integrity: sha512-xz7wQ8xDhdyP7tQxwdteLYeFfS68tSMNCZ/Y37WJ4bhGfKPpqEIlmIyueQHqOyoPhE6xNUqjzRr8ra0eF9VRvA==}
@@ -13846,10 +13842,6 @@ snapshots:
 
   balanced-match@4.0.4: {}
 
-  base-x@2.0.6:
-    dependencies:
-      safe-buffer: 5.2.1
-
   base-x@3.0.11:
     dependencies:
       safe-buffer: 5.2.1
@@ -13983,7 +13975,7 @@ snapshots:
 
   bs58@4.0.0:
     dependencies:
-      base-x: 2.0.6
+      base-x: 3.0.11
 
   bs58@4.0.1:
     dependencies:

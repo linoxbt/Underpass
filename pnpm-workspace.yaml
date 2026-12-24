@@ -18,3 +18,5 @@ overrides:
   "@solana/web3.js@1.68.0": 1.68.2
   "es-toolkit@1": ^1.53.1
   "underscore@1": ^1.13.8
+  # base-x 3 keeps base-x 2's API (encode, decode, decodeUnsafe); 3.0.11 fixes lookalike input.
+  "base-x@2": ^3.0.11
