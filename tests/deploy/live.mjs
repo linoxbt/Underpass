@@ -29,7 +29,7 @@ await check("landing shows the one sentence and the headline number", "/", [
   claims.oneSentence,
   `>${headline.value}<`,
 ]);
-await check("bridge page loads", "/app/bridge");
+await check("bridge page loads", "/app/keep");
 await check("trace page loads", "/app/trace");
 await check("docs load", "/docs/");
 

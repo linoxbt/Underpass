@@ -141,7 +141,7 @@ describe("notificationFor", () => {
     expect(n).toMatchObject({
       tag: "underpass-ready",
       urgent: true,
-      url: "/app/bridge?dir=out&t=t1",
+      url: "/app/keep?dir=out&t=t1",
     });
   });
 
@@ -158,14 +158,14 @@ describe("notificationFor", () => {
       evaluateWatch(watch(dep), tick, NOW),
     ]);
     expect(n).toMatchObject({
-      title: "Your bridge is ready to finish",
-      url: "/app/bridge?dir=out&t=t1",
+      title: "Your transfer is ready to finish",
+      url: "/app/keep?dir=out&t=t1",
     });
   });
 
   it("points a ready exit at the exit page", () => {
     const n = notificationFor([evaluateWatch(watch(dep, "exit"), tick, NOW)]);
-    expect(n).toMatchObject({ title: "Ready for a private exit", url: "/app/exit" });
+    expect(n).toMatchObject({ title: "Ready to withdraw", url: "/app/exit" });
   });
 
   it("reports progress of the closest watch while waiting", () => {

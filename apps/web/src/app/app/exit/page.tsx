@@ -43,7 +43,7 @@ function ExitList() {
     return (
       <Card className="max-w-xl">
         <p className="text-dim">No private balances yet.</p>
-        <Link href="/app/bridge?dir=in" className="btn btn-primary mt-5">
+        <Link href="/app/keep?dir=in" className="btn btn-primary mt-5">
           Bridge from Zcash
         </Link>
       </Card>

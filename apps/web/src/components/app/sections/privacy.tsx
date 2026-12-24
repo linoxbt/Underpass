@@ -4,7 +4,7 @@ const HIDDEN = [
   "Which BSC wallet funds which Zcash wallet",
   "Your Zcash balance and history",
   "The swap on NEAR",
-  "Who owns a bridged-in note",
+  "Who owns a note brought back from Zcash",
 ];
 const PUBLIC = [
   "Your pool deposit",

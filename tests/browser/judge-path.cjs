@@ -77,7 +77,7 @@ async function steps(page) {
   await step(
     "also: bridge page shows a live BNB to shielded ZEC rate without a wallet",
     async () => {
-      await page.goto(BASE + "/app/bridge", { waitUntil: "domcontentloaded", timeout: 60000 });
+      await page.goto(BASE + "/app/keep", { waitUntil: "domcontentloaded", timeout: 60000 });
       await page
         .getByText(/shielded/i)
         .first()

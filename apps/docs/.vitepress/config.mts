@@ -109,7 +109,7 @@ export default defineConfig({
       { text: "Guides", link: "/guides/bridge-out", activeMatch: "^/guides/" },
       { text: "Privacy", link: "/privacy/model", activeMatch: "^/privacy/" },
       { text: "Reference", link: "/reference/timings", activeMatch: "^/reference/" },
-      { text: "Launch app", link: `${SITE}/app/bridge`, target: "_self" },
+      { text: "Launch app", link: `${SITE}/app/keep`, target: "_self" },
     ],
     sidebar: {
       "/guides/": guides,

@@ -30,7 +30,8 @@ function makeAdapters() {
         customStoragePrefix: "underpass-zcash",
         metadata: {
           name: "Underpass",
-          description: "Private bridge between BNB Chain and shielded Zcash",
+          description:
+            "Keep BNB earnings as shielded Zcash, unlinked from the wallet that earned them",
           url: window.location.origin,
           icons: [`${window.location.origin}/icon.svg`],
         },

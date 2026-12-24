@@ -58,7 +58,7 @@ async function onPush(e: PushEvent) {
   // The test push a new subscription gets: say that notifications are on, and nothing else.
   if (raw && typeof raw === "object" && (raw as { hello?: unknown }).hello === true) {
     await sw.registration.showNotification("Underpass notifications are on", {
-      body: "This device will hear when a bridge is ready.",
+      body: "This device will hear when a transfer is ready.",
       tag: "underpass-hello",
       silent: true,
       icon: "/icon.svg",
@@ -81,11 +81,11 @@ async function onPush(e: PushEvent) {
     if (watches.length === 0) await lapseWhenIdle(now);
     // A push still has to show a notification; this one is quiet.
     await sw.registration.showNotification(
-      watches.length ? "Bridge waiting for the pool" : "Underpass",
+      watches.length ? "A transfer is waiting for the pool" : "Underpass",
       {
         body: watches.length
           ? "Open Underpass to check its progress."
-          : "No bridges waiting on this device.",
+          : "No transfers waiting on this device.",
         tag: "underpass-waiting",
         silent: true,
         icon: "/icon.svg",
@@ -151,9 +151,8 @@ sw.addEventListener("notificationclick", (e: NotificationEvent) => {
   const data = e.notification.data as { url?: unknown } | null;
   // Only a path on this site: "//host" or "/\\host" would leave it.
   const raw = typeof data?.url === "string" && /^\/(?![/\\])/.test(data.url) ? data.url : "";
-  const target = new URL(raw || "/app/bridge", sw.location.origin);
-  const url =
-    target.origin === sw.location.origin ? target.href : `${sw.location.origin}/app/bridge`;
+  const target = new URL(raw || "/app/keep", sw.location.origin);
+  const url = target.origin === sw.location.origin ? target.href : `${sw.location.origin}/app/keep`;
   e.waitUntil(
     (async () => {
       const open = await sw.clients.matchAll({ type: "window", includeUncontrolled: true });

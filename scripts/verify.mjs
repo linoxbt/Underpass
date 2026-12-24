@@ -164,7 +164,7 @@ const CHECKS = {
     const r = await fetch(
       `${site}/api/1click/v0/status?depositAddress=${rec.oneClick.depositAddress}`,
       {
-        headers: { origin: site, referer: `${site}/app/bridge`, "sec-fetch-site": "same-origin" },
+        headers: { origin: site, referer: `${site}/app/keep`, "sec-fetch-site": "same-origin" },
         signal: AbortSignal.timeout(30000),
       },
     );
@@ -184,7 +184,7 @@ const CHECKS = {
     const r = await fetch(
       `${site}/api/1click/v0/status?depositAddress=${rec.oneClick.depositAddress}`,
       {
-        headers: { origin: site, referer: `${site}/app/bridge`, "sec-fetch-site": "same-origin" },
+        headers: { origin: site, referer: `${site}/app/keep`, "sec-fetch-site": "same-origin" },
         signal: AbortSignal.timeout(30000),
       },
     );

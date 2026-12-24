@@ -277,7 +277,7 @@ export const TRAIL: TrailRun[] = [
         label: "0.02 BNB into Privacy Pools",
         at: "2026-12-23T18:32:40Z",
         about:
-          "Underpass keeps it in Zcash: the browser presses Bridge to Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from the test wallet.",
+          "Underpass keeps it in Zcash: the browser presses Keep in Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from the test wallet.",
         proves:
           "A real mainnet deposit to the official Privacy Pools v2 Entrypoint, made by the live app in a browser.",
         record: "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",

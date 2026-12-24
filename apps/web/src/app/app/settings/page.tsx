@@ -21,7 +21,7 @@ export default function SettingsPage() {
           <Row k="Build" v={network.network} />
           <Row k="BNB Chain" v={`${network.bsc.name} (${String(network.bsc.id)})`} />
           <Row k="Zcash" v={network.zcash.name} />
-          <Row k="Bridge" v={canBridge(network) ? "on" : "off"} />
+          <Row k="Transfers" v={canBridge(network) ? "on" : "off"} />
           {!canBridge(network) && (
             <div className="mt-4">
               <Notice tone="warn">{Object.values(network.unavailable).join(" ")}</Notice>

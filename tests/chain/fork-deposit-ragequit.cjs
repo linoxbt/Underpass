@@ -255,7 +255,7 @@ async function walletRequest(method, params) {
     );
   };
 
-  await page.goto(`${SITE}/app/bridge`, { waitUntil: "networkidle", timeout: 120000 });
+  await page.goto(`${SITE}/app/keep`, { waitUntil: "networkidle", timeout: 120000 });
   log("loaded; button:", await btn().innerText());
   if (/Connect BNB/.test(await btn().innerText())) {
     await btn().click();

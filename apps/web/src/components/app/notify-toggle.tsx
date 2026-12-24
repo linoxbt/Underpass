@@ -91,7 +91,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
   if (!on && !s.vault) {
     return (
       <div className="flex items-center justify-between gap-4">
-        <span className="text-sm">Notify me when a bridge is ready</span>
+        <span className="text-sm">Notify me when a transfer is ready</span>
         <UnlockInline label="Unlock to turn on" />
       </div>
     );
@@ -100,7 +100,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
   return (
     <div className="space-y-1.5">
       <label className="flex items-center justify-between gap-4">
-        <span className="text-sm">Notify me when a bridge is ready</span>
+        <span className="text-sm">Notify me when a transfer is ready</span>
         <button
           type="button"
           role="switch"

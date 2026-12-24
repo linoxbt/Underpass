@@ -584,7 +584,7 @@ export function TransferActions({ t }: { t: Transfer }) {
       <>
         <Notice tone="warn">The quote expired before any ZEC arrived. Nothing was sent.</Notice>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Link className="btn btn-primary" href="/app/bridge?dir=in">
+          <Link className="btn btn-primary" href="/app/keep?dir=in">
             Start again
           </Link>
           <button

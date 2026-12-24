@@ -238,18 +238,18 @@ export function notificationFor(statuses: readonly WatchStatus[]): NotificationT
         tag: "underpass-ready",
         title: "Your bridge may be ready",
         body: "The privacy wait is over. Open Underpass to check the ASP has approved it." + more,
-        url: `/app/bridge?dir=out&t=${encodeURIComponent(first.watch.id)}`,
+        url: `/app/keep?dir=out&t=${encodeURIComponent(first.watch.id)}`,
         urgent: true,
       };
     }
     return {
       tag: "underpass-ready",
-      title: exit ? "Ready for a private exit" : "Your bridge is ready to finish",
+      title: exit ? "Ready to withdraw" : "Your transfer is ready to finish",
       body:
         (exit
           ? "Open Underpass to withdraw your BNB privately."
           : "Open Underpass and unlock to send your ZEC. Keep it open for a few minutes.") + more,
-      url: exit ? "/app/exit" : `/app/bridge?dir=out&t=${encodeURIComponent(first.watch.id)}`,
+      url: exit ? "/app/exit" : `/app/keep?dir=out&t=${encodeURIComponent(first.watch.id)}`,
       urgent: true,
     };
   }
@@ -265,7 +265,7 @@ export function notificationFor(statuses: readonly WatchStatus[]): NotificationT
   if (next.secondsNeeded > 0) parts.push(`${hoursText(next.secondsNeeded)} of the wait left`);
   return {
     tag: "underpass-waiting",
-    title: "Bridge waiting for the pool",
+    title: "A transfer is waiting for the pool",
     body: `${parts.join(", ")}. We'll tell you when it's ready.`,
     url: "/app/activity",
     urgent: false,

@@ -92,8 +92,8 @@ export function evidenceMarkdown(t: Transfer): string {
   const f = t.facts;
   const what =
     t.direction === "out"
-      ? `Bridge out: ${fmtOutIn(f)} → ${f.amountOut ? fmtZec(f.amountOut) : "ZEC"}`
-      : `Bridge in: ${f.amountIn ? fmtZec(f.amountIn) : "ZEC"} → ${f.noteValue ? fmtBnb(f.noteValue) : "BNB"}`;
+      ? `Keep in Zcash: ${fmtOutIn(f)} → ${f.amountOut ? fmtZec(f.amountOut) : "ZEC"}`
+      : `Bring back: ${f.amountIn ? fmtZec(f.amountIn) : "ZEC"} → ${f.noteValue ? fmtBnb(f.noteValue) : "BNB"}`;
   const lines = [
     `**${what}** (${network.network}, ${new Date(t.createdAt).toISOString().slice(0, 10)}, step: ${t.step})`,
     "",

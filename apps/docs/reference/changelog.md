@@ -2,6 +2,7 @@
 
 ## December 23, 2026
 
+- **No more "bridge".** Keep lives at `/app/keep`, and old `/app/bridge` links still open it with their transfer. The title, landing page, notifications and receipts say Keep, Spend, Bring back and Withdraw.
 - **Each transaction checks itself.** A transaction's page lists its amounts, addresses and block, says what anyone can see and what no one can, and reads the transaction live from BNB Chain, Blockchair or NEAR in your own browser.
 - **Every transaction on Trace.** Trace lists all 27 public transactions behind Underpass's results, numbered and grouped by run. Each hash opens its explorer; each number opens a page that says what the transaction is and what it shows.
 - **Plainer names.** The menu is now Keep, Spend, Activity, Check the trail and Settings. Bridge to Zcash is **Keep in Zcash**, Bridge to BNB Chain is **Bring back to BNB Chain**, Bridge and pay is **Spend**, Withdraw is **Withdraw**, a pool note is a **private balance**, the ASP review is the **pool check**, and a pay link is an **invoice**. Links and saved transfers are unchanged.

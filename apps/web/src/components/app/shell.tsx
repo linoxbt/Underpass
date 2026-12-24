@@ -8,7 +8,7 @@ import { NetworkBadge } from "@/components/network-badge";
 import { WalletButtons } from "./wallets";
 
 export const APP_PAGES = [
-  { href: "/app/bridge", label: "Keep" },
+  { href: "/app/keep", label: "Keep" },
   { href: "/app/send", label: "Spend" },
   { href: "/app/activity", label: "Activity" },
   { href: "/app/trace", label: "Check the trail" },
@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="h-px w-full bg-fg transition-transform group-hover:-translate-x-0.5" />
             </span>
           </button>
-          <Link href="/app/bridge" className="flex items-center gap-2.5">
+          <Link href="/app/keep" className="flex items-center gap-2.5">
             <LogoMark size={28} />
             <Wordmark className="hidden sm:inline" />
           </Link>

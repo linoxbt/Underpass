@@ -19,7 +19,7 @@ hero:
       link: /how-it-works
     - theme: alt
       text: Launch app
-      link: https://underpass.linoxbt.tech/app/bridge
+      link: https://underpass.linoxbt.tech/app/keep
 
 features:
   - title: Bridge BNB → shielded ZEC

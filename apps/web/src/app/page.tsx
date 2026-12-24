@@ -88,7 +88,7 @@ export default function Landing() {
             two ends.
           </p>
           <div className="lp-rise mt-8 flex items-center justify-center gap-3 [animation-delay:540ms]">
-            <Link href="/app/bridge" className="lp-pill">
+            <Link href="/app/keep" className="lp-pill">
               Launch app
             </Link>
             <Link href="/app/trace" className="px-3 text-[0.82rem] text-white/60 hover:text-white">
@@ -315,7 +315,7 @@ export default function Landing() {
               : "Running on BNB Chain testnet."}{" "}
             Open source, no accounts.
           </p>
-          <Link href="/app/bridge" className="lp-pill mt-8">
+          <Link href="/app/keep" className="lp-pill mt-8">
             Launch app
           </Link>
         </Reveal>
@@ -350,7 +350,7 @@ function Nav() {
             Docs
           </a>
         </div>
-        <Link href="/app/bridge" className="text-[0.82rem] font-medium hover:text-white/70">
+        <Link href="/app/keep" className="text-[0.82rem] font-medium hover:text-white/70">
           Launch app
         </Link>
       </nav>
@@ -639,7 +639,8 @@ function Footer() {
     [
       "App",
       [
-        ["Bridge", "/app/bridge"],
+        ["Keep", "/app/keep"],
+        ["Spend", "/app/send"],
         ["Activity", "/app/activity"],
         ["Trace", "/app/trace"],
       ],

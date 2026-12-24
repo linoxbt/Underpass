@@ -6,7 +6,7 @@ import { useState } from "react";
 const PATHS = {
   out: {
     label: "To Zcash",
-    href: "/app/bridge?dir=out",
+    href: "/app/keep?dir=out",
     cta: "Keep in Zcash",
     steps: [
       ["Deposit", "Your BNB goes into Privacy Pools on BNB Chain."],
@@ -17,7 +17,7 @@ const PATHS = {
   },
   in: {
     label: "To BNB Chain",
-    href: "/app/bridge?dir=in",
+    href: "/app/keep?dir=in",
     cta: "Bring back to BNB Chain",
     steps: [
       ["Send", "Send ZEC from NoirWallet's shielded balance."],

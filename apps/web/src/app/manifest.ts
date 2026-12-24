@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Underpass",
     short_name: "Underpass",
-    description: "Private bridge between BNB Chain and shielded Zcash.",
-    start_url: "/app/bridge",
+    description: "Keep BNB earnings as shielded Zcash, unlinked from the wallet that earned them.",
+    start_url: "/app/keep",
     scope: "/",
     display: "standalone",
     background_color: "#0a0a0b",

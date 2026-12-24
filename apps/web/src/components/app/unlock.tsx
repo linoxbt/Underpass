@@ -26,7 +26,7 @@ export function RequireUnlock({
   const stored = useLockedTransferCount();
 
   if (needsBridge && !canBridge(network)) {
-    return <Notice tone="warn">Testnet build: bridging runs on mainnet only.</Notice>;
+    return <Notice tone="warn">Testnet build: transfers run on mainnet only.</Notice>;
   }
   if (!isConnected) {
     return (

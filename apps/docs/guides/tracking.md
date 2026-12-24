@@ -11,7 +11,7 @@ After you start a bridge, the bridge card turns into a progress card for that tr
 - Any **action** the transfer needs from you appears below the timeline, such as **Send ZEC** for a Bring back transfer.
 - **Details →** opens the transfer's own page. **New transfer** takes you back to an empty bridge card.
 
-The page address keeps the transfer (`/app/bridge?t=…`), so a refresh stays on it.
+The page address keeps the transfer (`/app/keep?t=…`), so a refresh stays on it.
 
 ## The Activity panel
 
