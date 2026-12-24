@@ -612,24 +612,24 @@
   "gates": {
     "unit": {
       "result": "PASS",
-      "passed": 1670,
-      "total": 1670,
-      "file": "evidence/runs/2026-12-24T08-07-54-959Z-unit-PASS.json",
+      "passed": 1682,
+      "total": 1682,
+      "file": "evidence/runs/2026-12-24T10-32-38-707Z-unit-PASS.json",
       "command": "node tests/unit/run.mjs"
     },
     "browser": {
       "result": "PASS",
       "passed": 14,
       "total": 14,
-      "file": "evidence/runs/2026-12-24T08-26-39-546Z-browser-PASS.json",
+      "file": "evidence/runs/2026-12-24T10-59-45-238Z-browser-PASS.json",
       "command": "node tests/browser/judge-path.cjs",
-      "why": "Desktop and phone, against the live site: the sentence and headline, the Zcash payout link, the BNB deposit link, the status page, the trace page's verdict from live data, and a live 1Click rate. Earlier runs that day failed on the rate: 1Click quoted no pair that morning (it was quoting again by 10:19 UTC), and the test also looked for the amount and its unit in one element, which the page splits. Both failures are kept. On Dec 24 a run failed 8 of 12: the test still looked for a bare headline number the landing page now prints as \"0 of 4\", and the live site still showed the crowd count from before ragequit exits were left out. The test was fixed, the site redeployed, and the next run passed 12 of 12. The failed run is kept. Later on Dec 24 the test added Find who paid and its two checks, and passed 14 of 14. The headline then became \"0 of 3\" (each payout-path address counted once); the live site shows it after its next deploy, and until then this test fails on the landing step."
+      "why": "Desktop and phone, against the live site: the sentence and headline, the Zcash payout link, the BNB deposit link, the status page, the trace page's verdict from live data, and a live 1Click rate. Earlier runs that day failed on the rate: 1Click quoted no pair that morning (it was quoting again by 10:19 UTC), and the test also looked for the amount and its unit in one element, which the page splits. Both failures are kept. On Dec 24 a run failed 8 of 12: the test still looked for a bare headline number the landing page now prints as \"0 of 4\", and the live site still showed the crowd count from before ragequit exits were left out. The test was fixed, the site redeployed, and the next run passed 12 of 12. The failed run is kept. Later on Dec 24 the test added Find who paid and its two checks, and passed 14 of 14. The headline then became \"0 of 3\" (each payout-path address counted once). After the deploy at 10:49 UTC a run passed 13 of 14: on the phone, the first Find who paid tap came before the page's script had loaded and did nothing. The buttons now stay disabled until they work; the site was redeployed and the next run passed 14 of 14. The failed run is kept."
     },
     "deploy": {
       "result": "PASS",
-      "passed": 4,
-      "total": 4,
-      "file": "evidence/runs/2026-12-24T08-27-12-873Z-deploy-PASS.json",
+      "passed": 6,
+      "total": 6,
+      "file": "evidence/runs/2026-12-24T10-59-29-379Z-deploy-PASS.json",
       "command": "node tests/deploy/live.mjs"
     },
     "chain": {
