@@ -19,6 +19,7 @@ const world = {
   nonce: 0,
   quotes: [] as { refundTo: string; amount: string; recipient: string }[],
   deadlineMs: 3_600_000,
+  status: "PENDING_DEPOSIT",
 };
 
 vi.mock("../network", async () => {
@@ -40,7 +41,7 @@ vi.mock("../oneclick", async (orig) => {
   const actual = await orig<typeof import("../oneclick")>();
   return {
     ...actual,
-    getStatus: () => Promise.resolve({ status: "PENDING_DEPOSIT" }),
+    getStatus: () => Promise.resolve({ status: world.status }),
     submitDepositTx: () => Promise.resolve(),
     getQuote: (body: { refundTo: string; amount: string; recipient: string }) => {
       world.quotes.push(body);
@@ -90,6 +91,7 @@ beforeEach(() => {
   world.nonce = 0;
   world.quotes = [];
   world.deadlineMs = 3_600_000;
+  world.status = "PENDING_DEPOSIT";
   store.clear();
 });
 
@@ -222,6 +224,47 @@ describe("the payer's side", () => {
       payer(() => Promise.resolve("zectx")),
     );
     expect(done.zcashTx).toBe("zectx");
+  });
+
+  it("won't quote again while an earlier payment could still arrive", async () => {
+    const l = await link();
+    const p = await quoteLink(
+      l,
+      payer(() => Promise.resolve("")),
+    );
+    // Asked of the wallet 25 minutes ago, with no txid: past the in-flight window, but the
+    // quote is still open and a shielded payment can be slow to show.
+    const asked = { ...p, askedAt: Date.now() - 25 * 60_000 };
+    store.set(`underpass/pay/mainnet/${l.to.toLowerCase()}`, JSON.stringify(asked));
+    await expect(
+      quoteLink(
+        l,
+        payer(() => Promise.resolve("")),
+      ),
+    ).rejects.toThrow(/may still arrive/);
+    world.status = "PROCESSING";
+    await expect(
+      quoteLink(
+        l,
+        payer(() => Promise.resolve("")),
+      ),
+    ).rejects.toThrow(/may still arrive/);
+    // Refunded: paying again is safe.
+    world.status = "REFUNDED";
+    await quoteLink(
+      l,
+      payer(() => Promise.resolve("")),
+    );
+    expect(world.quotes).toHaveLength(2);
+    // Never deposited and long past its deadline: a late deposit is refunded, so it is safe too.
+    const expired = { ...asked, deadline: new Date(Date.now() - 20 * 60_000).toISOString() };
+    store.set(`underpass/pay/mainnet/${l.to.toLowerCase()}`, JSON.stringify(expired));
+    world.status = "PENDING_DEPOSIT";
+    await quoteLink(
+      l,
+      payer(() => Promise.resolve("")),
+    );
+    expect(world.quotes).toHaveLength(3);
   });
 
   it("refuses a quote too close to its deadline", async () => {

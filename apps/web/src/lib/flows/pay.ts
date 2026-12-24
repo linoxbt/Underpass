@@ -1,5 +1,6 @@
 import {
   bridgeInQuote,
+  swapOutcome,
   orchardRefundAddress,
   shieldedRefundAddress,
   type PayLink,
@@ -78,6 +79,24 @@ export function paymentInFlight(p: LinkPayment, now = Date.now()): boolean {
   return Boolean(p.zcashTx) || (p.askedAt !== undefined && now - p.askedAt < IN_FLIGHT_MS);
 }
 
+/** Time past a quote's deadline after which a late deposit to it is refunded, not swapped. */
+const EXPIRY_MARGIN_MS = 10 * 60_000;
+
+/**
+ * Whether an earlier payment from this browser can no longer reach the link: nothing was asked
+ * of a wallet, or 1Click refunded or failed it, or its quote ran out with no deposit seen. A
+ * shielded payment can take a while to show, so 20 minutes of silence alone is not enough.
+ */
+export async function earlierPaymentSettled(p: LinkPayment, now = Date.now()): Promise<boolean> {
+  if (p.askedAt === undefined && !p.zcashTx) return true;
+  const { status } = await getStatus(p.depositAddress);
+  const outcome = swapOutcome(status);
+  if (outcome === "refunded" || outcome === "failed") return true;
+  if (outcome === "success" || status !== "PENDING_DEPOSIT") return false;
+  const end = p.deadline ? Date.parse(p.deadline) : p.quotedAt + 60 * 60_000;
+  return Number.isFinite(end) && now > end + EXPIRY_MARGIN_MS;
+}
+
 /** Whether the quote can still be paid now. */
 export function quoteLive(p: LinkPayment, now = Date.now()): boolean {
   return !p.deadline || Date.parse(p.deadline) - now >= MIN_LIFE_MS;
@@ -109,6 +128,10 @@ export async function quoteLink(
   const before = loadPayment(link.to);
   if (before && paymentInFlight(before))
     throw new Error("You already paid this link from this browser. Don't pay it again.");
+  if (before && !(await earlierPaymentSettled(before)))
+    throw new Error(
+      "Your earlier payment for this link may still arrive. Wait for it to land or be refunded before paying again.",
+    );
   if ((await linkState(link.to, link.wei)) !== "open") {
     throw new Error("This link has already been paid.");
   }

@@ -107,7 +107,6 @@ export default function PayPage() {
   const quote = (allowTransparent = false) =>
     run(async () => {
       if (!link) return;
-      if (payment && !paymentInFlight(payment)) forgetPayment(link.to);
       try {
         const p = await quoteLink(
           link,
