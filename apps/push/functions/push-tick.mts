@@ -6,6 +6,7 @@ import { sendTick } from "../src/send";
 import {
   clearFailures,
   deleteSubscription,
+  isStale,
   fromCursor,
   listSubscriptions,
   loadSendCursor,
@@ -45,6 +46,7 @@ export default async () => {
   ]);
   // Start where the last cut-short run stopped, so the same subscribers aren't always skipped.
   const subs = fromCursor(all, cursor);
+  const at = Date.now();
   const counts = { sent: 0, gone: 0, failed: 0, skipped: 0 };
   let done = subs.length;
   for (let i = 0; i < subs.length; i += PARALLEL) {
@@ -55,6 +57,11 @@ export default async () => {
     }
     await Promise.all(
       subs.slice(i, i + PARALLEL).map(async ({ key, sub }) => {
+        if (isStale(sub, at)) {
+          counts.gone++;
+          await deleteSubscription(key);
+          return;
+        }
         const result = await sendTick(sub, tick, vapid);
         counts[result]++;
         if (result === "gone") await deleteSubscription(key);

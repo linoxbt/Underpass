@@ -25,9 +25,22 @@ export async function vapidKeys(): Promise<Vapid> {
 
 export type StoredSubscription = PushSubscriptionJSON & {
   createdAt: number;
+  /** When the browser last registered it again. The app does so daily while it has a watch. */
+  seenAt?: number;
   /** Sends in a row that failed for a reason other than the browser dropping it. */
   failures?: number;
 };
+
+/**
+ * A subscription its browser hasn't renewed in two weeks has nothing left to watch: the app
+ * registers again every day while a transfer waits. Dropping it keeps the store from filling
+ * with devices that left, which would refuse new ones.
+ */
+export const STALE_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function isStale(sub: StoredSubscription, now: number): boolean {
+  return now - (sub.seenAt ?? sub.createdAt) > STALE_MS;
+}
 
 /** The most subscriptions kept: a tick must reach them all within one scheduled run. */
 export const MAX_SUBSCRIPTIONS = 5_000;
@@ -46,7 +59,11 @@ export async function saveSubscription(
 ): Promise<SaveResult> {
   const s = store();
   const existing = (await s.get(key, { type: "json" })) as StoredSubscription | null;
-  if (existing) return sameKeys(existing, sub) ? "unchanged" : "conflict";
+  if (existing) {
+    if (!sameKeys(existing, sub)) return "conflict";
+    await s.setJSON(key, { ...existing, seenAt: Date.now() });
+    return "unchanged";
+  }
   const { blobs } = await s.list({ prefix: "subs/" });
   if (blobs.length >= MAX_SUBSCRIPTIONS) return "full";
   const value: StoredSubscription = { ...sub, createdAt: Date.now() };
