@@ -1,7 +1,7 @@
 "use client";
 
 import { GROUP_GAP } from "@underpass/core";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import {
   FILL,
   PAID_BY,
@@ -58,6 +58,13 @@ function verdictText(guess: string, v: Verdict): [string, string] {
 export function FindWhoPaid() {
   const [guess, setGuess] = useState("");
   const [busy, setBusy] = useState(false);
+  // False in the prerendered HTML and true once the page's script runs: until then a tap would
+  // do nothing, so the buttons stay disabled instead of looking ready.
+  const ready = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<[string, string] | null>(null);
   const [inputs, setInputs] = useState<number | null>(null);
@@ -98,7 +105,7 @@ export function FindWhoPaid() {
             key={a}
             type="button"
             className="lp-pill"
-            disabled={busy}
+            disabled={busy || !ready}
             aria-pressed={guess === a}
             onClick={() => check(a)}
           >
@@ -122,7 +129,7 @@ export function FindWhoPaid() {
           placeholder="0x… any BNB Chain address"
           className="lp-mono min-w-0 flex-1 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-[0.8rem] placeholder:text-white/35"
         />
-        <button type="submit" className="lp-pill" disabled={busy || !guess.trim()}>
+        <button type="submit" className="lp-pill" disabled={busy || !ready || !guess.trim()}>
           Check
         </button>
       </form>
@@ -148,7 +155,7 @@ export function FindWhoPaid() {
             <button
               type="button"
               className="lp-pill mt-4"
-              disabled={busy}
+              disabled={busy || !ready}
               onClick={() => run(async () => setInputs(await readZcashInputs()))}
             >
               Ask Blockchair
