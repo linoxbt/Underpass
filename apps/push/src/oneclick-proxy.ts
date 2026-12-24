@@ -4,9 +4,10 @@
  * are forwarded, bodies are capped, and only the headers 1Click needs go either way. Nothing
  * is logged or stored: a request's quote, addresses and token pass through and are dropped.
  *
- * Requests that don't come from Underpass's own pages are refused, and a quote can't add app
- * fees on top of Underpass's key. A script can still forge browser headers; the rate limit
- * and the partner terms bound what that gets.
+ * Requests that don't come from Underpass's own pages are refused, a quote can't add app
+ * fees on top of Underpass's key, and every POST must have the shape the app sends. A script
+ * can still forge browser headers and send that shape; the rate limit and the partner terms
+ * bound what that gets, and an intent still needs the holder's own signature to move funds.
  */
 
 import { ONE_CLICK_ASSETS } from "@underpass/core";
@@ -66,6 +67,54 @@ function crossSite(req: Request, url: URL): boolean {
   return site !== "same-origin" && !origin;
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const onlyKeys = (o: Record<string, unknown>, keys: readonly string[]) =>
+  Object.keys(o).every((k) => keys.includes(k));
+const ERC191 = (v: unknown) =>
+  isObject(v) &&
+  onlyKeys(v, ["standard", "payload", "signature"]) &&
+  v.standard === "erc191" &&
+  typeof v.payload === "string" &&
+  typeof v.signature === "string";
+
+/**
+ * Null when a POST body has the shape the app itself sends to that endpoint, else why not.
+ * The intent and sign-in calls are the ones that move held ZEC, so a body with any other
+ * field, standard or intent type isn't from Underpass and isn't forwarded on its key.
+ */
+export function bodyShapeProblem(path: string, body: unknown): string | null {
+  if (!isObject(body)) return "Expected a JSON object";
+  switch (path) {
+    case "/v0/generate-intent":
+      return onlyKeys(body, ["type", "standard", "signerId", "depositAddress"]) &&
+        body.type === "swap_transfer" &&
+        body.standard === "erc191" &&
+        typeof body.signerId === "string" &&
+        typeof body.depositAddress === "string"
+        ? null
+        : "Only an ERC-191 swap_transfer intent for a quote's deposit address";
+    case "/v0/submit-intent":
+      return onlyKeys(body, ["type", "signedData"]) &&
+        body.type === "swap_transfer" &&
+        ERC191(body.signedData)
+        ? null
+        : "Only a signed ERC-191 swap_transfer intent";
+    case "/v0/auth/authenticate":
+      return onlyKeys(body, ["signedData"]) && ERC191(body.signedData)
+        ? null
+        : "Only an ERC-191 sign-in";
+    case "/v0/deposit/submit":
+      return onlyKeys(body, ["txHash", "depositAddress", "nearSenderAccount", "memo"]) &&
+        typeof body.txHash === "string" &&
+        typeof body.depositAddress === "string"
+        ? null
+        : "Only a deposit transaction and its deposit address";
+    default:
+      return null;
+  }
+}
+
 export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Response> {
   const url = new URL(req.url);
   if (crossSite(req, url)) return deny(403, "Only Underpass's own pages can use this");
@@ -97,6 +146,8 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
     } catch {
       return deny(400, "Expected JSON");
     }
+    const shapeProblem = bodyShapeProblem(path, parsed);
+    if (shapeProblem) return deny(400, shapeProblem);
     if (path === "/v0/quote") {
       const q = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
       // Underpass charges no app fee; a quote asking for one isn't from the app.

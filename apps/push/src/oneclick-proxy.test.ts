@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ONE_CLICK_ASSETS } from "@underpass/core";
-import { proxyOneClick } from "./oneclick-proxy";
+import { bodyShapeProblem, proxyOneClick } from "./oneclick-proxy";
 
 /** A quote body as the app sends one: BNB on BNB Chain to ZEC. */
 const QUOTE = {
@@ -151,5 +151,54 @@ describe("proxyOneClick", () => {
     );
     expect(passthrough.status).toBe(401);
     expect(await passthrough.json()).toEqual({ message: "bad key" });
+  });
+
+  it("forwards intent and sign-in bodies only in the shape the app sends", async () => {
+    const signed = { standard: "erc191", payload: "p", signature: "0xs" };
+    const good: [string, unknown][] = [
+      [
+        "/v0/generate-intent",
+        { type: "swap_transfer", standard: "erc191", signerId: "0xabc", depositAddress: "0xd" },
+      ],
+      ["/v0/submit-intent", { type: "swap_transfer", signedData: signed }],
+      ["/v0/auth/authenticate", { signedData: signed }],
+      ["/v0/deposit/submit", { txHash: "0x1", depositAddress: "0xd" }],
+    ];
+    for (const [path, body] of good) {
+      expect(bodyShapeProblem(path, body)).toBeNull();
+      const f = upstream();
+      const r = await proxyOneClick(
+        req(`${base}${path}`, { method: "POST", body: JSON.stringify(body) }),
+        { key: "k", fetch: f },
+      );
+      expect(r.status).toBe(200);
+    }
+    const bad: [string, unknown][] = [
+      // Another intent type, another signing standard, or a field the app never sends.
+      [
+        "/v0/generate-intent",
+        { type: "withdraw", standard: "erc191", signerId: "a", depositAddress: "d" },
+      ],
+      [
+        "/v0/generate-intent",
+        { type: "swap_transfer", standard: "nep413", signerId: "a", depositAddress: "d" },
+      ],
+      ["/v0/submit-intent", { type: "swap_transfer", signedData: { ...signed, extra: 1 } }],
+      [
+        "/v0/auth/authenticate",
+        { signedData: { standard: "nep413", payload: "p", signature: "s" } },
+      ],
+      ["/v0/deposit/submit", { txHash: "0x1" }],
+      ["/v0/submit-intent", []],
+    ];
+    for (const [path, body] of bad) {
+      const f = upstream();
+      const r = await proxyOneClick(
+        req(`${base}${path}`, { method: "POST", body: JSON.stringify(body) }),
+        { key: "k", fetch: f },
+      );
+      expect(r.status).toBe(400);
+      expect(f).not.toHaveBeenCalled();
+    }
   });
 });
