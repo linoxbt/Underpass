@@ -8,9 +8,8 @@
  * fees on top of Underpass's key, and every POST must have the shape the app sends. A script
  * can still forge browser headers and send that shape; the per-IP rate limit, a site-wide
  * daily budget per endpoint (see budget.ts) and the partner terms bound what that gets, and
- * an intent still needs the holder's own signature to move funds. Dry quotes, which only
- * price a swap, go to 1Click without the key, so the key is used only for live quotes and
- * the calls that follow them.
+ * an intent still needs the holder's own signature to move funds. Every quote carries the
+ * key, dry ones included: 1Click won't quote a confidential swap without it.
  */
 
 import { DEFAULT_CONFIDENTIALITY, DEFAULT_SLIPPAGE_BPS, ONE_CLICK_ASSETS } from "@underpass/core";
@@ -190,7 +189,6 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
   const headers = new Headers({ accept: "application/json" });
   const auth = req.headers.get("authorization");
   if (auth && /^Bearer [\w.~+/=-]{1,4096}$/.test(auth)) headers.set("authorization", auth);
-  let useKey = true;
 
   let body: string | undefined;
   if (req.method === "POST") {
@@ -216,9 +214,8 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
     }
     const shapeProblem = bodyShapeProblem(path, parsed);
     if (shapeProblem) return deny(400, shapeProblem);
-    // A dry quote only prices a swap and makes no deposit address: 1Click serves it without a
-    // key, so the partner key isn't spent on estimates (checked Dec 24: signed, HTTP 201).
-    if (path === "/v0/quote" && (parsed as { dry?: unknown }).dry === true) useKey = false;
+    // Dry quotes carry the key too: 1Click refuses a confidential quote without one ("User
+    // authentication is required for confidential intent quotes", 401, BNB → ZEC on Dec 24).
     if (path === "/v0/status") {
       // Asked by POST, forwarded as the GET 1Click serves.
       const q = parsed as Record<string, unknown>;
@@ -231,7 +228,7 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
       headers.set("content-type", "application/json");
     }
   }
-  if (useKey && deps.key) headers.set("x-api-key", deps.key);
+  if (deps.key) headers.set("x-api-key", deps.key);
   if (deps.spend && !(await deps.spend(route.budget))) {
     return deny(429, "Underpass's daily allowance for this call is used up; try again tomorrow", {
       "retry-after": String(secondsToUtcMidnight()),

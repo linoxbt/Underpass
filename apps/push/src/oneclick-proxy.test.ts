@@ -251,7 +251,7 @@ describe("proxyOneClick", () => {
     expect(extra.status).toBe(400);
   });
 
-  it("sends dry quotes without the partner key, live ones with it", async () => {
+  it("sends dry and live quotes with the partner key: confidential quotes need it", async () => {
     const f = upstream();
     const deps = { key: "server-key", fetch: f };
     await proxyOneClick(
@@ -262,7 +262,7 @@ describe("proxyOneClick", () => {
       req(`${base}/v0/quote`, { method: "POST", body: JSON.stringify(LIVE) }),
       deps,
     );
-    expect(new Headers(call(f, 0)[1].headers).get("x-api-key")).toBeNull();
+    expect(new Headers(call(f, 0)[1].headers).get("x-api-key")).toBe("server-key");
     expect(new Headers(call(f, 1)[1].headers).get("x-api-key")).toBe("server-key");
   });
 
