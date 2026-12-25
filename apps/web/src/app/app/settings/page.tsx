@@ -2,8 +2,8 @@
 
 import { canBridge } from "@underpass/core";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
-import { NotifyToggle } from "@/components/app/notify-toggle";
-import { UnlockInline } from "@/components/app/unlock";
+import { NotifyToggle, useNotifyState } from "@/components/app/notify-toggle";
+import { LockScreen } from "@/components/app/unlock";
 import { VaultBackup } from "@/components/app/vault-backup";
 import { network } from "@/lib/network";
 import { notifyNetwork } from "@/lib/notify";
@@ -12,6 +12,7 @@ import { useSession } from "@/lib/session";
 
 export default function SettingsPage() {
   const s = useSession();
+  const notify = useNotifyState();
   const pools = network.privacyPools;
   return (
     <>
@@ -57,32 +58,29 @@ export default function SettingsPage() {
             }
           />
         </Card>
-        {notifyNetwork && (
+        {/* Notifications can be turned off without the vault, never on. */}
+        {notifyNetwork && (s.vault || notify.on) && (
           <Card className="lg:col-span-2">
             <p className="eyebrow mb-3">Notifications</p>
             <NotifyToggle variant="setting" />
           </Card>
         )}
-        <Card className="lg:col-span-2">
-          <p className="eyebrow mb-2">Vault</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm">
-              <span className="font-mono">{s.vault ? "Unlocked" : "Locked"}</span>
-            </span>
-            {s.vault ? (
+        {s.vault ? (
+          <Card className="lg:col-span-2">
+            <p className="eyebrow mb-2">Vault</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-sm">Unlocked</span>
               <button type="button" className="btn btn-ghost" onClick={s.lock}>
                 Lock
               </button>
-            ) : (
-              <UnlockInline />
-            )}
-          </div>
-          {s.vault && (
+            </div>
             <div className="mt-6 border-t border-line pt-6">
               <VaultBackup />
             </div>
-          )}
-        </Card>
+          </Card>
+        ) : (
+          <LockScreen title="Vault" />
+        )}
       </div>
     </>
   );

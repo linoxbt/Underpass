@@ -23,14 +23,12 @@ import { useSession } from "@/lib/session";
 
 export default function ExitPage() {
   return (
-    <>
+    <RequireUnlock title="Withdraw">
       <PageHead title="Withdraw" />
-      <RequireUnlock>
-        <Suspense>
-          <ExitList />
-        </Suspense>
-      </RequireUnlock>
-    </>
+      <Suspense>
+        <ExitList />
+      </Suspense>
+    </RequireUnlock>
   );
 }
 

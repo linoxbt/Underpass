@@ -20,7 +20,7 @@ function badge(t: Transfer): { label: string; shielded: boolean } {
 
 export default function ActivityPage() {
   return (
-    <>
+    <RequireUnlock needsBridge={false} title="Activity">
       <PageHead
         title="Activity"
         aside={
@@ -29,10 +29,8 @@ export default function ActivityPage() {
           </Link>
         }
       />
-      <RequireUnlock needsBridge={false}>
-        <ActivityList />
-      </RequireUnlock>
-    </>
+      <ActivityList />
+    </RequireUnlock>
   );
 }
 

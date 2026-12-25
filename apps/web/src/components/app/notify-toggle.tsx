@@ -11,7 +11,6 @@ import {
   notifySupported,
 } from "@/lib/notify";
 import { useSession } from "@/lib/session";
-import { UnlockInline } from "./unlock";
 
 export function useNotifyState() {
   const [on, setOn] = useState(false);
@@ -77,16 +76,6 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
           </button>
         )}
         {err && <p className="text-xs text-bad">{err}</p>}
-      </div>
-    );
-  }
-
-  // Turning notifications on needs the vault (the watches come from its transfers).
-  if (!on && !s.vault) {
-    return (
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-sm">Transfers</span>
-        <UnlockInline label="Unlock" />
       </div>
     );
   }

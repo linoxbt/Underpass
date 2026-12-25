@@ -1,19 +1,77 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import { canBridge } from "@underpass/core";
+import { LogoMark } from "@/components/logo";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
 import { BscButton } from "./wallets";
 import { plainError } from "@/lib/errors";
-import { Card, Notice, PageHead } from "./ui";
+import { Notice, PageHead } from "./ui";
 
 /**
- * Pages that touch funds render their body only once the vault is open. Unlocking is one
- * signature for the vault key and one for the pool account; neither sends a transaction.
+ * What a private page shows until its owner is there: the mark, the page's name and one button,
+ * which is Connect and then Unlock in the same place. Unlocking is one signature for the vault
+ * key and one for the pool account; neither sends a transaction.
  */
+export function LockScreen({ title, page = false }: { title: string; page?: boolean }) {
+  const { isConnected, status } = useAccount();
+  const { openConnectModal } = useConnectModal();
+  const s = useSession();
+  const stored = useLockedTransferCount();
+  // The title of a whole page, or of one part of it.
+  const Title = page ? "h1" : "h2";
+  return (
+    <section
+      data-testid="lock-screen"
+      className={`card relative grid place-items-center overflow-hidden px-6 py-16 text-center ${page ? "min-h-[min(560px,calc(100dvh-11rem))]" : "min-h-80 lg:col-span-2"}`}
+    >
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[radial-gradient(var(--color-line-strong)_1px,transparent_1.5px)] [mask-image:radial-gradient(closest-side,transparent_25%,#000)] bg-[size:14px_14px] opacity-70"
+      />
+      <div className="relative flex w-full max-w-xs flex-col items-center">
+        <span className="grid size-20 place-items-center rounded-3xl border border-line bg-raised text-fg shadow-card">
+          <LogoMark size={40} />
+        </span>
+        <Title className="h-section mt-7 text-3xl">{title}</Title>
+        {isConnected && !!stored && (
+          <p className="num mt-2 text-xs text-dim">{transfersOnDevice(stored)}</p>
+        )}
+        {isConnected ? (
+          <button
+            type="button"
+            className="btn btn-primary mt-7 h-12 w-full text-[15px]"
+            disabled={s.unlocking}
+            onClick={() => void s.unlock()}
+          >
+            {s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary mt-7 h-12 w-full text-[15px]"
+            disabled={!openConnectModal}
+            onClick={openConnectModal}
+          >
+            {/* A reload finds the wallet again by itself in a moment. */}
+            {status === "reconnecting" ? "One moment…" : "Connect"}
+          </button>
+        )}
+        {isConnected && s.error && (
+          <p role="alert" className="mt-4 text-sm text-bad">
+            {plainError(new Error(s.error)).text}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Pages that touch funds render only once the vault is open; until then, the lock screen. */
 export function RequireUnlock({
   children,
   needsBridge = true,
@@ -21,59 +79,20 @@ export function RequireUnlock({
 }: {
   children: ReactNode;
   needsBridge?: boolean;
-  /** For a page whose own title waits for the vault: shown above the prompt instead. */
-  title?: string;
+  /** The page's name, on the lock screen. The page draws its own heading once it is open. */
+  title: string;
 }) {
   const { isConnected } = useAccount();
   const s = useSession();
-  const stored = useLockedTransferCount();
-  // The prompt is the page's main content: a heading under the page's title, or the title.
-  const head = title ? <PageHead title={title} /> : null;
-
   if (needsBridge && !canBridge(network)) {
     return (
       <>
-        {head}
+        <PageHead title={title} />
         <Notice tone="warn">Mainnet only</Notice>
       </>
     );
   }
-  if (!isConnected) {
-    return (
-      <>
-        {head}
-        <Card className="max-w-xl">
-          <h2 className="text-lg font-semibold tracking-tight">Wallet</h2>
-          <div className="mt-5">
-            <BscButton />
-          </div>
-        </Card>
-      </>
-    );
-  }
-  if (!s.vault) {
-    return (
-      <>
-        {head}
-        <Card className="max-w-xl">
-          <h2 className="text-lg font-semibold tracking-tight">
-            {stored ? `${transfersOnDevice(stored)}` : "Unlock"}
-          </h2>
-          <button
-            type="button"
-            className="btn btn-primary mt-6"
-            disabled={s.unlocking}
-            onClick={() => void s.unlock()}
-          >
-            {s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock"}
-          </button>
-          {s.error && (
-            <p className="mt-4 text-sm text-bad">{plainError(new Error(s.error)).text}</p>
-          )}
-        </Card>
-      </>
-    );
-  }
+  if (!isConnected || !s.vault) return <LockScreen title={title} page />;
   return <>{children}</>;
 }
 
