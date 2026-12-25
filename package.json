@@ -1,7 +1,7 @@
 {
   "name": "underpass",
   "private": true,
-  "description": "Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.",
+  "description": "Get paid in BNB and hold it as shielded Zcash with no link on chain to that wallet.",
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",
   "engines": {

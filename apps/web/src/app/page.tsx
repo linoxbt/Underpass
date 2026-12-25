@@ -303,12 +303,11 @@ function Hero() {
             Find who paid <Arrow />
           </Link>
           <h1 className="h-display text-[42px] sm:text-[60px] lg:text-[68px] xl:text-[76px]">
-            Keep it where <br className="hidden sm:block" />
-            no one can.
+            Pay your team from private money.
           </h1>
           <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-dim sm:mt-6 sm:text-[17px]">
-            Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
-            When you need to pay someone, spend it from there.
+            Get paid in BNB and hold it as shielded Zcash with no link on chain to that wallet. When
+            you need to pay someone, spend it from there.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-2">
             <Link prefetch={false} href="/app/keep" className="btn btn-primary">
