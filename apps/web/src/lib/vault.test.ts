@@ -325,7 +325,9 @@ describe("backup and restore", () => {
     const bad: VaultBackup = {
       ...backup,
       records: backup.records.map((r, i) =>
-        i === 1 ? { ...r, name: `0x${r.name.slice(2, -2)}00` } : r,
+        i === 1
+          ? { ...r, name: `${r.name.slice(0, -2)}${r.name.endsWith("00") ? "01" : "00"}` }
+          : r,
       ),
     };
     globalThis.indexedDB = new IDBFactory();
@@ -434,7 +436,10 @@ describe("backup and restore", () => {
     const bad: VaultBackup = {
       ...backup,
       records: backup.records.map((r, i) =>
-        i === t2 ? { ...r, data: `0x${r.data.slice(2, -2)}00` as Hex } : r,
+        // Always another byte: one record in 256 already ends in 00.
+        i === t2
+          ? { ...r, data: `${r.data.slice(0, -2)}${r.data.endsWith("00") ? "01" : "00"}` as Hex }
+          : r,
       ),
     };
     await expect(fresh.restoreBackup(bad)).rejects.toThrow(/transfer\/t2/);
