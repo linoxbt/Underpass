@@ -653,7 +653,7 @@
       "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
     },
     "usdt_pay_in": {
-      "text": "USDT on BNB Chain, instead of BNB, is kept in shielded Zcash",
+      "text": "A payment in USDT on BNB Chain, instead of BNB, is kept in shielded Zcash",
       "value": null,
       "unit": "not shown",
       "file": "apps/web/src/lib/flows/out.ts",

@@ -61,7 +61,7 @@ No install, no key, no wallet.
 
 <!-- prettier-ignore-start -->
 <!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
-- **Not shown yet:** uSDT on BNB Chain, instead of BNB, is kept in shielded Zcash: it is built and unit-tested; no funded run has paid in with USDT.
+- **Not shown yet:** a payment in USDT on BNB Chain, instead of BNB, is kept in shielded Zcash: it is built and unit-tested; no funded run has paid in with USDT.
 - **Not shown yet:** one deposit is kept in parts, each withdrawn at its own time to shielded Zcash: a deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn.
 <!-- unverified:end -->
 <!-- prettier-ignore-end -->
