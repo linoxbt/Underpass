@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
   title: { default: "Underpass", template: "%s · Underpass" },
   description:
-    "Earn it where everyone looks. Keep it where no one can. Spend it without a trail. Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.",
+    "Earn it where everyone looks. Keep it where no one can. Spend it without a trail. Get paid in BNB and hold it as shielded Zcash, with no link on chain to that wallet.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

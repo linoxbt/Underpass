@@ -2,7 +2,7 @@
 
 **Earn it where everyone looks. Keep it where no one can. Spend it without a trail.**
 
-Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
+Get paid in BNB and hold it as shielded Zcash, with no link on chain to that wallet.
 
 For a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance. The Dec 18 run below is the owner of Underpass moving their own BNB earnings into shielded ZEC.
 
