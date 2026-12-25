@@ -184,7 +184,7 @@ describe("fundBridgeIn", () => {
 
   it("keeps the payment mark when the session drops during the request", async () => {
     const t = await started();
-    // WalletConnect raises this after the wallet answered if the session changed mid-call.
+    // An adapter can raise this after the wallet answered if the session changed mid-call.
     const dropped = Object.assign(new Error("Wallet not connected"), {
       code: "WALLET_NOT_CONNECTED",
     });

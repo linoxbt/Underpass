@@ -3,8 +3,6 @@
 import { NoirZcashWalletAdapter } from "@rhea-finance/zcash-wallet-adapter/noir-wallet";
 import { WalletStore } from "@rhea-finance/zcash-wallet-adapter/core";
 import { useWallet, WalletProvider } from "@rhea-finance/zcash-wallet-adapter/react";
-import { WalletSelectorModal } from "@rhea-finance/zcash-wallet-adapter/ui";
-import { WalletConnectZcashWalletAdapter } from "@rhea-finance/zcash-wallet-adapter/walletconnect";
 import {
   createContext,
   useCallback,
@@ -14,65 +12,32 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { env } from "./env";
 import { network } from "./network";
 
 export { useWallet as useZcashWallet } from "@rhea-finance/zcash-wallet-adapter/react";
 
 export const NOIR_WALLET = "noir-zcash-wallet";
 
-/**
- * NoirWallet through its browser extension and, on mainnet with a Reown project id, through
- * WalletConnect (a QR code for the phone app). The adapter's WalletConnect transport only
- * serves Zcash mainnet.
- */
+/** NoirWallet, through its browser extension. */
 function makeAdapters() {
   if (typeof window === "undefined") return [];
   const noir = new NoirZcashWalletAdapter({ network: network.zcash.name });
-  // The adapter points at an icon on rhea.finance, which this site's CSP doesn't load (and which
-  // would tell that host who opened the chooser): use NoirWallet's own icon, served from here.
+  // The adapter points at an icon on rhea.finance, which this site's CSP doesn't load: use
+  // NoirWallet's own icon, served from here.
   Object.defineProperty(noir, "icon", { value: "/wallets/noirwallet.png" });
-  const adapters = [noir];
-  const projectId = env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
-  if (projectId && network.network === "mainnet") {
-    const qr = new WalletConnectZcashWalletAdapter({
-      projectId,
-      customStoragePrefix: "underpass-zcash",
-      metadata: {
-        name: "Underpass",
-        description:
-          "Keep BNB earnings as shielded Zcash, unlinked from the wallet that earned them",
-        url: window.location.origin,
-        icons: [`${window.location.origin}/icon.svg`],
-      },
-    });
-    Object.defineProperty(qr, "displayName", {
-      value: "NoirWallet app or another Zcash wallet (QR code)",
-    });
-    return [...adapters, qr];
-  }
-  return adapters;
+  return [noir];
 }
 
-const ChooserCtx = createContext<(() => void) | null>(null);
-const ChooserOpenCtx = createContext(false);
+type Hold = <T>(connect: () => Promise<T>) => Promise<T>;
+const HoldCtx = createContext<Hold>((connect) => connect());
 
-/** Whether the Zcash wallet chooser is open, so the app behind it can be made inert. */
-export function useZcashChooserOpen(): boolean {
-  return useContext(ChooserOpenCtx);
-}
-
-/**
- * Connects a Zcash wallet: the NoirWallet extension directly when it is the only transport,
- * otherwise a chooser that also offers a WalletConnect QR code for the phone app.
- */
+/** Connects NoirWallet. */
 export function useConnectZcash(): () => Promise<void> {
-  const openChooser = useContext(ChooserCtx);
+  const hold = useContext(HoldCtx);
   const z = useWallet();
   return useCallback(async () => {
-    if (openChooser) openChooser();
-    else await z.connect(NOIR_WALLET);
-  }, [openChooser, z]);
+    await hold(() => z.connect(NOIR_WALLET));
+  }, [hold, z]);
 }
 
 /** Where the last connected Zcash wallet is remembered, as the adapter names it. */
@@ -113,9 +78,8 @@ export function forgetZcashWallet() {
 }
 
 /**
- * Reconnects the last wallet on load without a prompt: the extension answers if this site is
- * still authorised, and WalletConnect restores its saved session. A quiet reconnect that
- * fails (the extension slow to inject, or locked) is retried for a minute and whenever the
+ * Reconnects NoirWallet on load without a prompt: the extension answers if this site is still
+ * authorised. A quiet reconnect that fails (the extension slow to inject, or locked) is retried for a minute and whenever the
  * tab comes back into focus. Disconnecting forgets it.
  */
 export function ZcashProvider({ children }: { children: ReactNode }) {
@@ -127,41 +91,22 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
     if (old && !storage?.getItem(ZCASH_WALLET_KEY)) storage?.setItem(ZCASH_WALLET_KEY, old);
     return new WalletStore({ storage, storageKey: ZCASH_WALLET_KEY });
   });
-  const [open, setOpen] = useState(false);
-  // While the user is choosing, no quiet reconnect runs: NoirWallet's window closing brings this
-  // tab back into focus, and a reconnect at that moment would fail beside the real connection.
-  const choosing = useRef(false);
-  useEffect(() => {
-    choosing.current = open;
-  }, [open]);
-  // Focus goes back to whatever opened the chooser (a Connect button) when it closes.
-  const opener = useRef<HTMLElement | null>(null);
-  const choose = useCallback(() => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setOpen(true);
+  // While the user is connecting, no quiet reconnect runs: NoirWallet's window closing brings
+  // this tab back into focus, and a reconnect at that moment would fail beside the real one.
+  const connecting = useRef(false);
+  const hold = useCallback<Hold>(async (connect) => {
+    connecting.current = true;
+    try {
+      return await connect();
+    } finally {
+      connecting.current = false;
+    }
   }, []);
-  const close = useCallback(() => {
-    setOpen(false);
-    const back = opener.current;
-    opener.current = null;
-    // After the app behind the chooser stops being inert, or the focus call is ignored.
-    if (back) window.setTimeout(() => back.isConnected && back.focus(), 0);
-  }, []);
-  // The chooser closes once a wallet connects while it is open, whichever call connected it.
-  useEffect(() => {
-    if (!open) return;
-    let was = store.currentAdapter?.isConnected ?? false;
-    return store.subscribe(() => {
-      const is = store.currentAdapter?.isConnected ?? false;
-      if (is && !was) close();
-      was = is;
-    });
-  }, [open, store, close]);
   useEffect(() => {
     let tries = 0;
     let busy = false;
     const retry = () => {
-      if (busy || choosing.current || store.currentAdapter?.isConnected) return;
+      if (busy || connecting.current || store.currentAdapter?.isConnected) return;
       if (!window.localStorage.getItem(ZCASH_WALLET_KEY)) return;
       busy = true;
       void store.autoConnect().finally(() => {
@@ -183,20 +128,7 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
   }, [store]);
   return (
     <WalletProvider adapters={adapters} store={store} autoConnect>
-      <ChooserCtx.Provider value={adapters.length > 1 ? choose : null}>
-        <ChooserOpenCtx.Provider value={open}>{children}</ChooserOpenCtx.Provider>
-        {adapters.length > 1 && (
-          <WalletSelectorModal
-            open={open}
-            onClose={close}
-            theme="dark"
-            labels={{
-              installed: "Ready",
-              dialogDescription: "Connect the wallet that holds your shielded ZEC.",
-            }}
-          />
-        )}
-      </ChooserCtx.Provider>
+      <HoldCtx.Provider value={hold}>{children}</HoldCtx.Provider>
     </WalletProvider>
   );
 }
@@ -207,7 +139,7 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
  */
 export function useShieldedBalance(): string | null {
   const z = useWallet();
-  // Both NoirWallet transports read the balance; the base adapter type doesn't declare it.
+  // NoirWallet reads the balance; the base adapter type doesn't declare it.
   const adapter = z.currentAdapter as
     (object & { getBalance?: () => Promise<{ shielded: string }> }) | null;
   const [balance, setBalance] = useState<{ for: unknown; zec: string } | null>(null);

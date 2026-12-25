@@ -19,11 +19,11 @@ import {
   shieldedPayoutAddress,
   type Transfer,
 } from "@underpass/core";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { erc20Abi } from "viem";
+import { useConnectBnb } from "@/components/app/connect";
 import { useAccount, useBalance, useGasPrice, useReadContract, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
@@ -107,7 +107,7 @@ function Bridge() {
   const zecBalance = useShieldedBalance();
   const { address, isConnected, chainId } = useAccount();
   const { switchChain, isPending: switching } = useSwitchChain();
-  const { openConnectModal } = useConnectModal();
+  const connectBnb = useConnectBnb();
   const balance = useBalance({ address, chainId: network.bsc.id, query: { enabled: isConnected } });
   const gasPrice = useGasPrice({ chainId: network.bsc.id, query: { enabled: isConnected } });
   const sendTx = useSendTx();
@@ -374,7 +374,7 @@ function Bridge() {
           run: () => void connectZcash().catch((e: unknown) => setErr(firstLine(e))),
         };
   else if (dir === "in" && !pocketOn && delivery.bad) action = { label: "Check the address" };
-  else if (!isConnected) action = { label: "Connect BNB wallet", run: openConnectModal };
+  else if (!isConnected) action = { label: "Connect BNB wallet", run: connectBnb };
   else if (chainId !== network.bsc.id)
     action = {
       label: switching ? "Switching…" : "Switch to BNB Chain",
@@ -1231,7 +1231,7 @@ function ActivityPanel({
   const s = useSession();
   const { isConnected } = useAccount();
   const stored = useLockedTransferCount();
-  const { openConnectModal } = useConnectModal();
+  const connectBnb = useConnectBnb();
   // Those waiting for the user first, then the moving ones, then the latest finished.
   const shown = listed(s.transfers);
   const att = (t: Transfer) => groupAttention(t, s.transfers);
@@ -1261,7 +1261,7 @@ function ActivityPanel({
           ) : (
             <button
               type="button"
-              onClick={() => (isConnected ? void s.unlock() : openConnectModal?.())}
+              onClick={() => (isConnected ? void s.unlock() : connectBnb())}
               disabled={s.unlocking}
               className="text-left text-accent-ink underline-offset-4 hover:underline disabled:opacity-60"
             >

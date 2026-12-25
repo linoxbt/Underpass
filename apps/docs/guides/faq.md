@@ -54,7 +54,7 @@ Common amounts blend in. A distinctive amount like 0.0731 BNB can be matched to 
 
 ### Which BNB wallets work?
 
-Any regular wallet (EOA): MetaMask, Rabby, Trust Wallet, Coinbase Wallet, or WalletConnect. Smart-contract wallets don't. See [Wallets](/guides/wallets).
+Any regular wallet (EOA) with a browser extension or its own browser: MetaMask, Rabby, Trust Wallet, Coinbase Wallet and others. Smart-contract wallets don't. See [Wallets](/guides/wallets).
 
 ### Can I receive ZEC in a wallet other than NoirWallet?
 

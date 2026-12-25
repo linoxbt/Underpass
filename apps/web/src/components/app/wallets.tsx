@@ -1,8 +1,8 @@
 "use client";
 
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
 import { plainError } from "@/lib/errors";
 import { short } from "@/lib/format";
 import { network } from "@/lib/network";
@@ -12,6 +12,7 @@ import {
   useZcashWallet,
   useZcashWrongNetwork,
 } from "@/lib/zcash";
+import { useConnectBnb } from "./connect";
 
 function Pill({
   tone,
@@ -50,7 +51,7 @@ function Pill({
   );
 }
 
-/** BNB Chain through RainbowKit, Zcash through NoirWallet. Both live in the header. */
+/** BNB Chain through Dynamic, Zcash through NoirWallet. Both live in the header. */
 export function WalletButtons() {
   return (
     <div className="flex items-center gap-1.5">
@@ -61,24 +62,35 @@ export function WalletButtons() {
 }
 
 export function BscButton() {
+  const { address, chainId, status } = useAccount();
+  const { disconnect } = useDisconnect();
+  const { switchChain } = useSwitchChain();
+  const connect = useConnectBnb();
+  // A static page can't know the wallet: hold its place until the browser has looked.
+  const mounted = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
+  if (!mounted || (status === "reconnecting" && !address))
+    return <span className="h-10 w-10 sm:w-28" />;
+  if (!address) return <Pill tone="public" compact label="BNB wallet" onClick={connect} />;
+  if (chainId !== network.bsc.id)
+    return (
+      <Pill
+        tone="public"
+        label="Wrong network"
+        onClick={() => switchChain({ chainId: network.bsc.id })}
+      />
+    );
   return (
-    <ConnectButton.Custom>
-      {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
-        if (!mounted) return <span className="h-10 w-10 sm:w-28" />;
-        if (!account)
-          return <Pill tone="public" compact label="BNB wallet" onClick={openConnectModal} />;
-        if (chain?.unsupported)
-          return <Pill tone="public" label="Wrong network" onClick={openChainModal} />;
-        return (
-          <Pill
-            tone="public"
-            mono
-            label={short(account.address, 4, 4)}
-            onClick={openAccountModal}
-          />
-        );
-      }}
-    </ConnectButton.Custom>
+    <Account
+      tone="public"
+      name="BNB wallet"
+      address={address}
+      label={short(address, 4, 4)}
+      onDisconnect={() => disconnect()}
+    />
   );
 }
 
@@ -89,10 +101,14 @@ function ZecButton() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (z.isConnected) {
+    const zec = z.shieldedAddress ?? z.address ?? "";
     return (
       <span className="relative">
-        <ZecAccount
-          address={z.shieldedAddress ?? z.address ?? ""}
+        <Account
+          tone="shield"
+          name="Zcash wallet"
+          address={zec}
+          label={short(zec, 5, 4)}
           onDisconnect={() => {
             forgetZcashWallet();
             return z.disconnect();
@@ -178,14 +194,20 @@ function ZecError({ text, onClose }: { text: string; onClose: () => void }) {
 }
 
 /**
- * Connected NoirWallet: the pill discloses a small panel (copy, disconnect) instead of
+ * A connected wallet: the pill discloses a small panel (copy, disconnect) instead of
  * disconnecting on click. A disclosure, not a menu: Tab moves through it like any page.
  */
-function ZecAccount({
+function Account({
+  tone,
+  name,
   address,
+  label,
   onDisconnect,
 }: {
+  tone: "public" | "shield";
+  name: string;
   address: string;
+  label: string;
   onDisconnect: () => Promise<void> | void;
 }) {
   const [open, setOpen] = useState(false);
@@ -212,12 +234,12 @@ function ZecAccount({
   return (
     <span ref={ref} className="relative">
       <Pill
-        tone="shield"
+        tone={tone}
         mono
         label={
           <>
-            <span className="sr-only">Zcash wallet </span>
-            {short(address, 5, 4)}
+            <span className="sr-only">{name} </span>
+            {label}
           </>
         }
         onClick={() => setOpen((o) => !o)}

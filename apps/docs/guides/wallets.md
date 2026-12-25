@@ -4,7 +4,7 @@
 
 ## BNB Chain wallet
 
-Connect any wallet that RainbowKit supports: MetaMask, Rabby, Trust Wallet, Coinbase Wallet, or WalletConnect on your phone. Underpass asks you to switch to BNB Chain (chain 56) if you're on another network.
+Choose **BNB wallet** and pick a wallet: MetaMask, Rabby, Trust Wallet, or any other extension in your browser. [Dynamic](https://www.dynamic.xyz) finds and connects it. On a phone, the list opens this page in your wallet's own browser. Underpass asks you to switch to BNB Chain (chain 56) if you're on another network, and adds it if your wallet doesn't have it.
 
 ### Two signatures to unlock
 
@@ -27,16 +27,13 @@ The first time you deposit, Privacy Pools needs your account registered in its k
 
 ## Zcash wallet: NoirWallet
 
-Underpass connects to NoirWallet in two ways:
-
-- **Browser extension.** Choose **Connect NoirWallet** in the header or on the Keep page.
-- **Phone app over WalletConnect.** On mainnet, the connect dialog also offers a QR code you scan with the NoirWallet app.
+Underpass connects to NoirWallet's browser extension. Choose **Connect NoirWallet** in the header or on the Keep page. To pay from a phone or another Zcash wallet, scan the payment's QR code instead.
 
 Once connected, the header shows your shielded address. The Keep card shows your shielded balance and uses your address as the default recipient.
 
 ### It stays connected
 
-When you refresh the page, Underpass reconnects the wallet you used last without asking again. The extension answers if this site is still approved in it; WalletConnect restores its saved session. If you choose **Disconnect**, Underpass forgets the wallet until you connect again.
+When you refresh the page, Underpass reconnects the wallet you used last without asking again. The extension answers if this site is still approved in it. If you choose **Disconnect**, Underpass forgets the wallet until you connect again.
 
 ::: info If the extension was locked
 If NoirWallet was locked when the page loaded, the silent reconnect fails and Underpass forgets the wallet. Unlock NoirWallet and connect once more.

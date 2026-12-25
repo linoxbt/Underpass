@@ -40,10 +40,10 @@ describe("parsePublicEnv", () => {
   it("keeps valid values", () => {
     const env = parsePublicEnv({
       NEXT_PUBLIC_BSC_RPC_URL: "https://bsc.example/rpc",
-      NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: "abc123",
+      NEXT_PUBLIC_DYNAMIC_ENVIRONMENT_ID: "abc123",
     });
     expect(env.NEXT_PUBLIC_BSC_RPC_URL).toBe("https://bsc.example/rpc");
-    expect(env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID).toBe("abc123");
+    expect(env.NEXT_PUBLIC_DYNAMIC_ENVIRONMENT_ID).toBe("abc123");
   });
 
   it("rejects a non-http RPC url and names the field", () => {

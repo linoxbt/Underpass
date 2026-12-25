@@ -40,8 +40,8 @@ export const publicEnvSchema = z.object({
    * provider doesn't see the wallet and its one-time addresses from the same IP.
    */
   NEXT_PUBLIC_BSC_WALLET_RPC_URL: optionalHttpsUrl,
-  /** Reown (WalletConnect) project id, needed for WalletConnect in RainbowKit and NoirWallet. */
-  NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: optionalText,
+  /** Dynamic environment id, for connecting a BNB Chain wallet. Blank: Underpass's own. */
+  NEXT_PUBLIC_DYNAMIC_ENVIRONMENT_ID: optionalText,
   /**
    * Offer the private-shard hold on bridge out . Off by default: spending from a
    * Confidential Intents account has passed 1Click's API checks but has not paid out with real

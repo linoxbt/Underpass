@@ -31,7 +31,6 @@ describe.each(NETWORKS)("%s", (network) => {
   it("explains every missing service", () => {
     expect(config.privacyPools === null).toBe(config.unavailable.privacyPools !== undefined);
     expect(config.oneClickUrl === null).toBe(config.unavailable.oneClick !== undefined);
-    expect(config.noirWalletConnect).toBe(config.unavailable.noirWalletConnect === undefined);
   });
 
   const pools = config.privacyPools;

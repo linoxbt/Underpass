@@ -49,7 +49,7 @@ export type ZcashNetwork = {
 };
 
 /** A part of Underpass that may not exist on every network. */
-export type Service = "privacyPools" | "oneClick" | "noirWalletConnect";
+export type Service = "privacyPools" | "oneClick";
 
 export type NetworkConfig = {
   network: Network;
@@ -59,8 +59,6 @@ export type NetworkConfig = {
   privacyPools: PrivacyPoolsDeployment | null;
   /** NEAR Intents 1Click API base url, or `null` where it does not run. */
   oneClickUrl: string | null;
-  /** Whether NoirWallet's WalletConnect adapter serves this network. */
-  noirWalletConnect: boolean;
   /** Why each missing service is missing, for the UI to show instead of a dead button. */
   unavailable: Partial<Record<Service, string>>;
 };
@@ -99,7 +97,6 @@ const MAINNET: NetworkConfig = {
     relayerChainKey: "bsc",
   },
   oneClickUrl: "https://1click.chaindefuser.com",
-  noirWalletConnect: true,
   unavailable: {},
 };
 
@@ -115,12 +112,10 @@ const TESTNET: NetworkConfig = {
   zcash: { name: "testnet", transparentPrefix: "tm", decimals: 8 },
   privacyPools: null,
   oneClickUrl: null,
-  noirWalletConnect: false,
   unavailable: {
     privacyPools:
       "Privacy Pools v2 has no BNB testnet deployment. Its only testnet, Ethereum Sepolia, has no ASP root or relayer.",
     oneClick: "NEAR Intents 1Click lists no testnet chains, so swaps run on mainnet only.",
-    noirWalletConnect: "NoirWallet's WalletConnect adapter is mainnet-only.",
   },
 };
 

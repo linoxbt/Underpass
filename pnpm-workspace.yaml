@@ -2,11 +2,12 @@ packages:
   - apps/*
   - packages/*
 
-# Native speed-ups for WalletConnect and keccak. Pure-JS fallbacks work, so their
-# install scripts stay off.
+# Native speed-ups for WebSockets and keccak, and protobufjs's version check. Everything works
+# without them, so their install scripts stay off.
 ignoredBuiltDependencies:
   - bufferutil
   - keccak
+  - protobufjs
   - utf-8-validate
 
 # Security fixes inside the major version each dependency already asks for. What is left has no
@@ -14,6 +15,7 @@ ignoredBuiltDependencies:
 overrides:
   "elliptic@<6.6.1": 6.6.1
   "ws@7": ^7.5.14
+  "axios@1": ^1.22.0
   "ws@8": ^8.23.0
   "@solana/web3.js@1.68.0": 1.68.2
   "es-toolkit@1": ^1.53.1

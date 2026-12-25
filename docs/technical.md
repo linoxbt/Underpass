@@ -81,7 +81,7 @@ Residual risks:
 - **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
 - **1Click calls go through `/api/1click`.** The function adds the partner key (`ONE_CLICK_API_KEY`, set in Netlify with the Functions scope) so the key never reaches browsers. It forwards only the endpoints the app uses and logs nothing, but it sees what 1Click sees.
 - **Every 1Click quote is checked before funds move.** It must carry 1Click's ed25519 signature (key pinned in the SDK) and echo the exact request: assets, amount, recipient, refund address, slippage and confidentiality. A quote that fails either check is refused and nothing is sent. This proves the quote came from 1Click for this transfer; it can't prove 1Click itself will honour it. 1Click's signature covers the amounts and addresses but not the `confidentiality` field, so that field is checked only as an echo, first in the quote and again in 1Click's status once the swap runs. Both are 1Click's word: no on-chain proof shows a swap ran confidentially.
-- **WalletConnect's servers are reached only when it is used.** Its client starts when WalletConnect is opened in the connect dialog, or on load if it was the last wallet used (`apps/web/src/lib/lazy-walletconnect.ts`). From then on WalletConnect (Reown) sees the visitor's IP address and that they use Underpass. A browser extension wallet avoids it.
+- **Dynamic is reached only when the wallet list is opened.** It loads then, or on load to reconnect the last wallet, which asks Dynamic's server nothing (`apps/web/src/lib/dynamic.ts`, `dynamic-client.ts`). Its server sees the visitor's IP address and that they use Underpass. Its usage logs are off, and wallets connect without its sign-in and with `connect()` on the wallet itself, so no request carries the wallet's address. Its email wallets are off: they sign the same message differently each time, and the vault key is made from a signature.
 - **Notification watches on the device.** With notifications on, the browser keeps each waiting deposit's time and rounded size outside the vault, so the service worker can read them while the vault is locked. Someone with the device could match them to the public deposits and find the depositing wallet. A watch is removed once its transfer leaves the waiting step.
 - **Unlock for the tab.** The two unlock signatures are kept in the tab's sessionStorage so a reload doesn't ask again. Closing the tab, Lock or switching wallets clears them. Code running on the page could already read the unlocked keys in memory.
 - **Browser storage.** One-time keys live only in this browser's vault, encrypted with a key derived from the BSC wallet's signature. Clearing site data loses them, and with them any funds they hold, unless you downloaded an encrypted backup from Settings; the backup opens only with the same wallet. Smart-contract and MPC wallets that sign the same message differently each time can't reopen the vault, and the app says so instead of showing an empty history.
@@ -127,8 +127,8 @@ The Privacy Pools v2 SDK features used: account keys derived from a wallet signa
 
 Underpass talks to NoirWallet through `@rhea-finance/zcash-wallet-adapter` (pinned at 0.2.14).
 
-1. **Provider.** `apps/web/src/lib/zcash.tsx` creates a `NoirZcashWalletAdapter` for the build's Zcash network and wraps the app in the adapter's `WalletProvider` (`apps/web/src/app/providers.tsx`). On mainnet with `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` set, it also registers `WalletConnectZcashWalletAdapter`, so the NoirWallet phone app can connect by QR code. Adapters are created only in the browser, since the extension injects `window.noirwallet`.
-2. **Connect.** With one transport, `connect("noir-zcash-wallet")` asks the extension for its accounts. With two, the adapter's `WalletSelectorModal` lets you pick the extension or the QR code. The header shows the shielded address with a menu to copy it or disconnect (`apps/web/src/components/app/wallets.tsx`), and the Keep card shows the wallet's shielded balance from `getBalance()`.
+1. **Provider.** `apps/web/src/lib/zcash.tsx` creates a `NoirZcashWalletAdapter` for the build's Zcash network and wraps the app in the adapter's `WalletProvider` (`apps/web/src/app/providers.tsx`). Adapters are created only in the browser, since the extension injects `window.noirwallet`.
+2. **Connect.** `connect("noir-zcash-wallet")` asks the extension for its accounts. The header shows the shielded address with a menu to copy it or disconnect (`apps/web/src/components/app/wallets.tsx`), and the Keep card shows the wallet's shielded balance from `getBalance()`.
 3. **Keep in Zcash.** The connected wallet's `shieldedAddress` is the default recipient. Before quoting, `shieldedPayoutAddress` (`packages/core/src/zcash.ts`) drops any transparent receiver, so the payout can only land shielded.
 4. **Bring back.** `signAndSendTransaction({ to, amount, fundingSource: "shielded" })` pays the 1Click quote from the shielded balance (`apps/web/src/lib/flows/in.ts`). The request is saved first, so a reload while the wallet is open can't lead to paying twice.
 
@@ -144,7 +144,7 @@ The landing page takes its direction from the Minta template on the Framer marke
 
 | Path            | What it holds                                                                                                                                            |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`      | Next.js app, exported as static files. wagmi, viem and RainbowKit for BNB Chain; the Privacy Pools v2 SDK, the 1Click SDK and the NoirWallet adapter.    |
+| `apps/web`      | Next.js app, exported as static files. wagmi, viem and Dynamic for BNB Chain; the Privacy Pools v2 SDK, the 1Click SDK and the NoirWallet adapter.       |
 | `packages/core` | Network config, env schema, the transfer state machine, the anonymity wait and 1Click quote bodies. No UI.                                               |
 | `apps/push`     | Netlify Functions for ready notifications: the VAPID public key, subscribe and unsubscribe, and a scheduled pool tick every 15 minutes.                  |
 | `evidence`      | `claims.json`, the frozen receipt set, chain records, the baseline and every run, failures included. `pnpm verify` checks them.                          |
@@ -181,13 +181,12 @@ Two BNB Chain RPCs keep your wallet and its one-time addresses apart. `NEXT_PUBL
 
 Each build serves one network, chosen by `NEXT_PUBLIC_NETWORK`. It defaults to `testnet`, so a build that forgets the setting can't move real funds. Set `mainnet` for production.
 
-| Part                          | Mainnet                  | Testnet                  |
-| ----------------------------- | ------------------------ | ------------------------ |
-| BNB Chain                     | Chain 56                 | Chain 97                 |
-| Privacy Pools v2              | 0xbow's BNB deployment   | None confirmed yet       |
-| NEAR Intents 1Click           | Yes                      | None confirmed           |
-| Zcash                         | Mainnet (`t1` addresses) | Testnet (`tm` addresses) |
-| NoirWallet over WalletConnect | Yes                      | No (mainnet-only)        |
+| Part                | Mainnet                  | Testnet                  |
+| ------------------- | ------------------------ | ------------------------ |
+| BNB Chain           | Chain 56                 | Chain 97                 |
+| Privacy Pools v2    | 0xbow's BNB deployment   | None confirmed yet       |
+| NEAR Intents 1Click | Yes                      | None confirmed           |
+| Zcash               | Mainnet (`t1` addresses) | Testnet (`tm` addresses) |
 
 **Testnet can't run transfers.** Privacy Pools has no BNB testnet deployment and 1Click serves no testnet chains, so a testnet build only exercises wallet connection, the vault and NoirWallet on Zcash testnet; the main button says "Mainnet only". Every transfe test in this repo either runs against simulated services or on mainnet with real, small amounts. Testnet entries stay empty until a live check confirms them. The app then disables the step and says why, rather than calling a guessed address. Everything network-specific lives in `packages/core/src/network.ts`.
 

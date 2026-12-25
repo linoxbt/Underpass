@@ -1,13 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import { canBridge } from "@underpass/core";
 import { LogoMark } from "@/components/logo";
 import { network } from "@/lib/network";
 import { unlockLabel, useSession } from "@/lib/session";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
+import { useConnectBnb } from "./connect";
 import { BscButton } from "./wallets";
 import { plainError } from "@/lib/errors";
 import { Notice, PageHead } from "./ui";
@@ -19,7 +19,7 @@ import { Notice, PageHead } from "./ui";
  */
 export function LockScreen({ title, page = false }: { title: string; page?: boolean }) {
   const { isConnected, status } = useAccount();
-  const { openConnectModal } = useConnectModal();
+  const connectBnb = useConnectBnb();
   const s = useSession();
   const stored = useLockedTransferCount();
   // The title of a whole page, or of one part of it.
@@ -52,8 +52,7 @@ export function LockScreen({ title, page = false }: { title: string; page?: bool
           <button
             type="button"
             className="btn btn-primary mt-7 h-12 w-full text-[15px]"
-            disabled={!openConnectModal}
-            onClick={openConnectModal}
+            onClick={connectBnb}
           >
             {/* A reload finds the wallet again by itself in a moment. */}
             {status === "reconnecting" ? "One moment…" : "Connect"}

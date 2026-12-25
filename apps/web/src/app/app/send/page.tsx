@@ -13,9 +13,9 @@ import {
   ZEC_DECIMALS,
   type GroupToken,
 } from "@underpass/core";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useConnectBnb } from "@/components/app/connect";
 import { useAccount, useSwitchChain } from "wagmi";
 import {
   CardTitle,
@@ -113,7 +113,7 @@ export default function SendPage() {
   const connectZcash = useConnectZcash();
   const shielded = useShieldedBalance();
   const { isConnected, chainId } = useAccount();
-  const { openConnectModal } = useConnectModal();
+  const connectBnb = useConnectBnb();
   const { switchChain, isPending: switching } = useSwitchChain();
   const [token, setToken] = useState<GroupToken>("USDT");
   const [lines, setLines] = useState<Line[]>([{ to: "", amount: "" }]);
@@ -212,10 +212,7 @@ export default function SendPage() {
             label: "Connect NoirWallet",
             run: () => void connectZcash().catch((e: unknown) => setErr(e)),
           };
-  else if (!isConnected)
-    action = openConnectModal
-      ? { label: "Connect BNB wallet", run: openConnectModal }
-      : { label: "Connect BNB wallet" };
+  else if (!isConnected) action = { label: "Connect BNB wallet", run: connectBnb };
   else if (chainId !== network.bsc.id)
     action = {
       label: switching ? "Switching…" : "Switch to BNB Chain",

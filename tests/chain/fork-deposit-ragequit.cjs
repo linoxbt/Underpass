@@ -231,10 +231,7 @@ async function walletRequest(method, params) {
   const page = await context.newPage();
   page.on("console", (m) => {
     const t = m.text();
-    if (
-      m.type() === "error" &&
-      !/walletconnect|web3modal|ERR_TUNNEL|Failed to load resource/i.test(t)
-    )
+    if (m.type() === "error" && !/dynamicauth|ERR_TUNNEL|Failed to load resource/i.test(t))
       log("console:", t.slice(0, 300));
   });
   page.on("pageerror", (e) => log("pageerror:", e.message.slice(0, 300)));
