@@ -54,7 +54,7 @@ export function GroupPayees({
                 p.payoutTx ? (
                   <ExtLink href={bscTx(p.payoutTx)}>paid</ExtLink>
                 ) : (
-                  <span className="text-shield-light">paid</span>
+                  <span className="text-ok">paid</span>
                 )
               ) : p.status === "skipped" ? (
                 <span className="text-faint">{p.cancelled ? "skipped" : "paid"}</span>

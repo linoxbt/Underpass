@@ -22,7 +22,6 @@ import {
 import { bscTx, fmtBnb, fmtZec } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
-import { Roll } from "@/components/landing/roll";
 
 /**
  * Pay someone's Underpass pay link in ZEC. The link names a one-time BNB Chain address and an
@@ -144,7 +143,7 @@ export default function PayPage() {
         <PageHead title="Pay link" />
         <div className="flex flex-wrap items-center gap-4">
           <Link prefetch={false} href="/app/send" className="btn btn-primary">
-            <Roll>Spend</Roll>
+            Spend
           </Link>
           <Link
             prefetch={false}
@@ -169,7 +168,7 @@ export default function PayPage() {
   return (
     <>
       <PageHead title="Pay link" />
-      <p className="mb-6 font-mono text-2xl">{fmtBnb(link.wei, 4)}</p>
+      <p className="num mb-6 text-3xl font-medium tracking-tight">{fmtBnb(link.wei, 4)}</p>
 
       {(err ?? pollErr) !== null && (
         <div className="mb-4">
@@ -182,7 +181,7 @@ export default function PayPage() {
           {state === "paid" ? "Paid" : "Closed. Don't pay."}
         </Notice>
       ) : sent ? (
-        <Card>
+        <Card className="max-w-xl">
           <Row k="Sent" v={fmtZec(payment.amountIn, 8)} />
           <Row
             k="1Click"
@@ -212,7 +211,7 @@ export default function PayPage() {
           </p>
         </Card>
       ) : !payment || !quoteLive(payment) ? (
-        <Card>
+        <Card className="max-w-xl">
           {z.isConnected ? (
             <p className="text-sm text-dim">
               NoirWallet{shielded !== null ? ` · ${shielded} ZEC` : ""}
@@ -225,10 +224,10 @@ export default function PayPage() {
                 disabled={busy}
                 onClick={() => run(connect)}
               >
-                <Roll>Connect NoirWallet</Roll>
+                Connect NoirWallet
               </button>
-              <label className="mt-4 grid gap-1 text-sm">
-                <span className="text-faint">Refund address</span>
+              <label className="mt-5 grid gap-1.5 text-sm">
+                <span className="font-medium">Refund address</span>
                 <input
                   spellCheck={false}
                   autoComplete="off"
@@ -237,7 +236,7 @@ export default function PayPage() {
                   placeholder="u1…"
                   aria-invalid={refundBad}
                   aria-describedby={refundBad ? "pay-refund-bad" : undefined}
-                  className={`rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm ${refundBad ? "text-bad" : ""}`}
+                  className={`field ${refundBad ? "text-bad" : ""}`}
                 />
                 {refundBad && (
                   <span id="pay-refund-bad" className="text-xs text-bad">
@@ -252,11 +251,11 @@ export default function PayPage() {
               <Notice tone="warn">Refund to t-address? Public.</Notice>
               <button
                 type="button"
-                className="btn mt-3 w-full"
+                className="btn btn-primary mt-3 w-full"
                 disabled={busy}
                 onClick={() => quote(true)}
               >
-                <Roll>Accept</Roll>
+                Accept
               </button>
             </div>
           ) : (
@@ -266,12 +265,12 @@ export default function PayPage() {
               disabled={busy || (!z.isConnected && (!refundTo || refundBad))}
               onClick={() => quote()}
             >
-              <Roll>{busy ? "One moment…" : "Next"}</Roll>
+              {busy ? "One moment…" : "Next"}
             </button>
           )}
         </Card>
       ) : (
-        <Card>
+        <Card className="max-w-xl">
           <Row k="Pay" v={fmtZec(payment.amountIn, 8)} />
           <Row k="Receives" v={fmtBnb(payment.wei, 5)} />
           {payment.deadline && (
@@ -301,7 +300,7 @@ export default function PayPage() {
                   })
                 }
               >
-                <Roll>{busy ? "Confirm…" : "Pay"}</Roll>
+                {busy ? "Confirm…" : "Pay"}
               </button>
               <button
                 type="button"
@@ -316,13 +315,13 @@ export default function PayPage() {
               <ZecPay address={payment.depositAddress} zats={BigInt(payment.amountIn)} />
               <button
                 type="button"
-                className="btn mt-4 w-full"
+                className="btn btn-primary mt-4 w-full"
                 onClick={() => {
                   setPayment(markPaidElsewhere(payment));
                   void refresh();
                 }}
               >
-                <Roll>Sent</Roll>
+                Sent
               </button>
             </>
           )}

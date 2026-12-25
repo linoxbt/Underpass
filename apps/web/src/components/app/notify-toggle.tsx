@@ -101,7 +101,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
           aria-checked={on}
           disabled={busy}
           onClick={() => void toggle()}
-          className={`relative h-6 w-11 shrink-0 rounded-full border border-line transition-colors disabled:opacity-50 ${on ? "bg-fg/80" : "bg-fg/[0.06]"}`}
+          className={`relative h-6 w-11 shrink-0 rounded-full border border-line transition-colors disabled:opacity-50 ${on ? "bg-ink" : "bg-soft"}`}
         >
           <span
             className={`absolute top-0.5 size-[18px] rounded-full transition-all ${on ? "left-[22px] bg-base" : "left-0.5 bg-dim"}`}

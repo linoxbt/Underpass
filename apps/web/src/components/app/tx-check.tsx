@@ -145,7 +145,7 @@ export function TxCheck({ tx }: { tx: TrailTx }) {
 
   const recorded = Number(tx.facts.find(([k]) => k === "Block")?.[1]);
   return (
-    <div className="rounded-2xl border border-line p-4">
+    <div className="card h-full p-5 sm:p-6">
       <h2 className="eyebrow">Live</h2>
       {check.state === "loading" && <p className="mt-3 text-sm text-faint">One moment…</p>}
       {check.state === "fail" && (

@@ -7,7 +7,6 @@ import { ChainTag, explorerName, explorerUrl, num, txHref } from "@/components/a
 import { TxCheck } from "@/components/app/tx-check";
 import { Notice, PageHead } from "@/components/app/ui";
 import { TRAIL, TRAIL_TXS } from "@/lib/trail";
-import { Roll } from "@/components/landing/roll";
 
 const REPO = "https://github.com/linoxbt/Underpass/blob/main/";
 
@@ -40,17 +39,13 @@ function TrailTxView() {
   const prev = TRAIL_TXS.find((x) => x.n === t.n - 1);
   const next = TRAIL_TXS.find((x) => x.n === t.n + 1);
   return (
-    <article className="max-w-2xl">
-      <Link
-        prefetch={false}
-        href="/app/trace#transactions"
-        className="font-mono text-xs text-faint hover:text-dim"
-      >
+    <article>
+      <Link prefetch={false} href="/app/trace#transactions" className="link-accent text-sm">
         ← All
       </Link>
 
-      <p className="mt-8 font-mono text-5xl tracking-tight text-faint">{num(t.n)}</p>
-      <h1 className="mt-2 font-display text-2xl tracking-tight">{t.label}</h1>
+      <p className="num mt-8 text-sm text-faint">{num(t.n)}</p>
+      <h1 className="h-display mt-2 text-4xl">{t.label}</h1>
       <p className="mt-3 flex flex-wrap items-center gap-4">
         <ChainTag chain={t.chain} />
         {t.at && (
@@ -60,49 +55,51 @@ function TrailTxView() {
         )}
       </p>
 
-      {t.facts.length > 0 && (
-        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-t border-line pt-4 text-sm">
-          {t.facts.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-faint">{k}</dt>
-              <dd className="font-mono text-xs leading-5 break-all text-fg">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-
-      <div className="mt-6">
-        <div className="rounded-2xl border border-ember/40 p-4">
-          <h2 className="eyebrow">Hidden</h2>
-          <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-dim">
-            {t.hidden.map((x) => (
-              <li key={x}>{x}</li>
+      <div className="mt-8 grid gap-5 lg:grid-cols-2">
+        {t.facts.length > 0 && (
+          <dl className="card grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 p-5 text-sm sm:p-6">
+            {t.facts.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-faint">{k}</dt>
+                <dd className="font-mono text-xs leading-5 break-all text-fg">{v}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
+        )}
+
+        <div>
+          <div className="h-full rounded-2xl border border-accent-line bg-accent-wash p-5 sm:p-6">
+            <h2 className="eyebrow">Hidden</h2>
+            <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-dim">
+              {t.hidden.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
         </div>
-      </div>
 
-      <div className="mt-6">
-        <TxCheck tx={t} />
-      </div>
+        <div>
+          <TxCheck tx={t} />
+        </div>
 
-      <div className="mt-6 rounded-2xl border border-line p-4">
-        <p className="font-mono text-xs break-all text-dim">{t.hash}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <a href={explorerUrl(t)} target="_blank" rel="noreferrer" className="btn btn-primary">
-            <Roll>{`${explorerName(t.chain)} ↗`}</Roll>
-          </a>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() =>
-              void navigator.clipboard?.writeText(t.hash).then(() => {
-                setCopied(true);
-              })
-            }
-          >
-            <Roll>{copied ? "Copied" : "Copy"}</Roll>
-          </button>
+        <div className="card p-5 sm:p-6">
+          <p className="font-mono text-xs break-all text-dim">{t.hash}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a href={explorerUrl(t)} target="_blank" rel="noreferrer" className="btn btn-primary">
+              {`${explorerName(t.chain)} ↗`}
+            </a>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() =>
+                void navigator.clipboard?.writeText(t.hash).then(() => {
+                  setCopied(true);
+                })
+              }
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
         </div>
       </div>
 

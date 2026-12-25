@@ -29,7 +29,7 @@ export function SplitParts({ t }: { t: Transfer }) {
             <Link
               prefetch={false}
               href={`/app/transfer?id=${p.id}`}
-              className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-fg/[0.03]"
+              className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-soft"
             >
               <span className="min-w-0 text-sm">
                 <span className="block">

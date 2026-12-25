@@ -26,7 +26,6 @@ import { cleanAmountInput, duration, fmtBnb, fmtUsdt, fmtZec, bscTx, short } fro
 import { network } from "@/lib/network";
 import { loadOneTimeKey } from "@/lib/transfers";
 import type { Vault } from "@/lib/vault";
-import { Roll } from "@/components/landing/roll";
 
 type Kind = PocketSpend["kind"];
 const KINDS: readonly [Kind, string][] = [
@@ -50,7 +49,7 @@ function spendStatus(p: GroupPayee) {
     return p.payoutTx && p.token !== "ZEC" ? (
       <ExtLink href={bscTx(p.payoutTx)}>paid</ExtLink>
     ) : (
-      <span className="text-shield-light">paid</span>
+      <span className="text-ok">paid</span>
     );
   }
   if (p.status === "skipped") {
@@ -208,7 +207,7 @@ export function PocketPanel({
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Pocket</p>
-          <p className="font-display text-2xl">
+          <p className="num mt-1 text-3xl font-medium tracking-tight">
             {t.step !== "pocket"
               ? "—"
               : held === undefined
@@ -235,7 +234,7 @@ export function PocketPanel({
                 {live && costNow?.index === i && canCancelPayment(p) && (
                   <button
                     type="button"
-                    className="text-ember-light underline-offset-4 hover:underline"
+                    className="text-accent-ink underline-offset-4 hover:underline"
                     disabled={busy}
                     title="New price"
                     onClick={() => accept(i, costNow.amountIn)}
@@ -260,9 +259,9 @@ export function PocketPanel({
       )}
 
       {open && (
-        <div className="mt-5 rounded-xl border border-line p-4">
+        <div className="mt-5 rounded-xl border border-line bg-soft p-4">
           <div
-            className="mb-3 flex flex-wrap gap-1.5"
+            className="mb-3 flex flex-wrap gap-2"
             role="radiogroup"
             aria-label="Spend"
             onKeyDown={onRadioKeys}
@@ -278,7 +277,7 @@ export function PocketPanel({
                   setKind(k);
                   setAmount("");
                 }}
-                className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${kind === k ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
+                className="chip"
               >
                 {label}
               </button>
@@ -292,7 +291,7 @@ export function PocketPanel({
               value={to}
               onChange={(e) => setTo(e.target.value.trim())}
               placeholder={kind === "zcash" ? "u1…" : "0x…"}
-              className="mb-2 w-full rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
+              className="field mb-2"
             />
           )}
           {kind === "zcash" && t.facts.groupRestTo && !to && (
@@ -312,15 +311,10 @@ export function PocketPanel({
               value={amount}
               onChange={(e) => setAmount(cleanAmountInput(e.target.value))}
               placeholder={kind === "pool" ? "0.02" : kind === "zcash" ? "0.005" : "0.30"}
-              className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3 py-2 text-right font-mono text-sm"
+              className="field flex-1 text-right"
             />
             {kind === "person" ? (
-              <div
-                className="flex gap-1"
-                role="radiogroup"
-                aria-label="Paid in"
-                onKeyDown={onRadioKeys}
-              >
+              <div className="seg" role="radiogroup" aria-label="Paid in" onKeyDown={onRadioKeys}>
                 {(["BNB", "USDT"] as const).map((x) => (
                   <button
                     key={x}
@@ -329,7 +323,6 @@ export function PocketPanel({
                     aria-checked={token === x}
                     tabIndex={token === x ? 0 : -1}
                     onClick={() => setToken(x)}
-                    className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${token === x ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                   >
                     {x}
                   </button>
@@ -353,7 +346,7 @@ export function PocketPanel({
               disabled={busy || busySpend || problem !== null}
               onClick={spend}
             >
-              <Roll>{busySpend ? "One moment…" : (problem ?? "Pay")}</Roll>
+              {busySpend ? "One moment…" : (problem ?? "Pay")}
             </button>
             <button
               type="button"
@@ -362,7 +355,7 @@ export function PocketPanel({
               onClick={empty}
               title="Empty"
             >
-              <Roll>Empty</Roll>
+              Empty
             </button>
           </div>
         </div>
@@ -374,7 +367,7 @@ export function PocketPanel({
           disabled={busy || !t.facts.groupRestTo}
           onClick={empty}
         >
-          <Roll>Empty</Roll>
+          Empty
         </button>
       )}
       {t.facts.pocketClosing && t.step === "pocket" && (

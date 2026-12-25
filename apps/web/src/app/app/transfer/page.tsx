@@ -46,7 +46,7 @@ function TransferView() {
         title={out ? `${fmtOutIn(t.facts)} → ZEC` : inTitle(t.facts)}
         aside={<StepBadge t={t} />}
       />
-      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <div className="grid gap-5 lg:items-start lg:grid-cols-[0.9fr_1.1fr]">
         <Card>
           <Timeline t={t} detail={s.live[t.id]?.detail} />
           <Actions t={t} />
@@ -55,14 +55,14 @@ function TransferView() {
               <Link
                 prefetch={false}
                 href="/app/settings"
-                className="text-sm text-ember-light underline-offset-4 hover:underline"
+                className="text-sm text-accent-ink underline-offset-4 hover:underline"
               >
                 Back up
               </Link>
             </div>
           )}
         </Card>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
           <Receipt t={t} />
           <Evidence t={t} />
           <Facts t={t} />
@@ -77,14 +77,9 @@ const linksTo = (x: string) => x.split(/[:,(]/)[0]?.trim() ?? x;
 
 /** What an outside observer sees for this transfer, and what each event pairs with. */
 function Receipt({ t }: { t: Transfer }) {
-  const out = t.direction === "out";
   const r = privacyReceipt(t);
   return (
-    <Card className="relative overflow-hidden">
-      <div
-        aria-hidden
-        className={`absolute inset-0 -z-10 ${out ? "glow-shield" : "glow-public"} opacity-50`}
-      />
+    <Card>
       <div className="flex items-baseline justify-between">
         <p className="eyebrow">Privacy</p>
         <p className="eyebrow text-faint">Links to</p>
@@ -96,7 +91,7 @@ function Receipt({ t }: { t: Transfer }) {
             k={row.event}
             v={
               row.weak ? (
-                <span className="text-ember-light">{linksTo(row.pairsWith)}</span>
+                <span className="text-accent-ink">{linksTo(row.pairsWith)}</span>
               ) : (
                 linksTo(row.pairsWith)
               )
@@ -131,7 +126,7 @@ function Evidence({ t }: { t: Transfer }) {
           <span className="text-faint group-open:hidden">Show</span>
           <span className="hidden text-faint group-open:inline">Hide</span>
         </summary>
-        <p className="mt-2 text-xs text-ember-light">Private. Don&apos;t share.</p>
+        <p className="mt-2 text-xs text-accent-ink">Private. Don&apos;t share.</p>
         <div className="mt-2">
           {rows.map((r) => (
             <Row
@@ -151,7 +146,7 @@ function Evidence({ t }: { t: Transfer }) {
             <div className="mt-2 flex gap-4">
               <button
                 type="button"
-                className="text-ember-light underline-offset-4 hover:underline"
+                className="text-accent-ink underline-offset-4 hover:underline"
                 onClick={copy}
               >
                 Copy

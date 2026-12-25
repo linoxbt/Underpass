@@ -8,7 +8,7 @@ const wait = withBase("/privacy/anonymity-wait");
     <span class="up-banner-dot" aria-hidden="true" />
     <span class="up-banner-long">
       Underpass runs on BNB Chain mainnet and is new. Start with small amounts, and read
-      <a :href="wait">how long a bridge takes</a> before you begin.
+      <a :href="wait">how long it takes</a> before you begin.
     </span>
     <span class="up-banner-short">
       New on mainnet. Start small. <a :href="wait">How long it takes</a>

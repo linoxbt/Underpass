@@ -53,7 +53,6 @@ import { useSession } from "@/lib/session";
 import { useSendTx } from "@/lib/use-send-tx";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 import { useProvingSeconds } from "@/lib/use-proving";
-import { Roll } from "@/components/landing/roll";
 
 /** The buttons a transfer needs from its user at its current step, if any. */
 /** Steps whose work includes a zero-knowledge proof. */
@@ -191,7 +190,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   };
   /** Give up the rest of the anonymity gate: go once the ASP approves. */
   const fastOut = t.facts.fastMode ? (
-    <p className="text-sm text-ember-light">Fast</p>
+    <p className="text-sm text-accent-ink">Fast</p>
   ) : !canGoFast(t) ? null : confirmFast ? (
     <div className="space-y-3">
       <Notice tone="warn">Less private</Notice>
@@ -202,7 +201,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => run(() => goFast(vault, t as OutTransfer))}
         >
-          <Roll>Go fast</Roll>
+          Go fast
         </button>
         <button
           type="button"
@@ -210,14 +209,14 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => setConfirmFast(false)}
         >
-          <Roll>Cancel</Roll>
+          Cancel
         </button>
       </div>
     </div>
   ) : (
     <button
       type="button"
-      className="text-sm text-ember-light underline-offset-4 hover:underline"
+      className="text-sm text-accent-ink underline-offset-4 hover:underline"
       onClick={() => setConfirmFast(true)}
     >
       Go fast
@@ -243,7 +242,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 role="radio"
                 aria-checked={stopMode === mode}
                 className={`rounded-lg border px-3 py-2 text-sm ${
-                  stopMode === mode ? "border-ember-light text-fg" : "border-line text-dim"
+                  stopMode === mode ? "border-accent-ink text-fg" : "border-line text-dim"
                 }`}
                 onClick={() => setStopMode(mode)}
               >
@@ -272,7 +271,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               {stopGate === undefined ? (
                 <p className="text-sm text-dim">One moment…</p>
               ) : !gateOpen ? (
-                <label className="flex items-start gap-2 text-sm text-ember-light">
+                <label className="flex items-start gap-2 text-sm text-accent-ink">
                   <input
                     type="checkbox"
                     className="mt-1"
@@ -288,10 +287,10 @@ export function TransferActions({ t }: { t: Transfer }) {
           )}
           <div className="flex gap-3">
             <button type="button" className="btn btn-ghost" disabled={stopBlocked} onClick={doStop}>
-              <Roll>{`Withdraw ${token}`}</Roll>
+              {`Withdraw ${token}`}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              <Roll>Cancel</Roll>
+              Cancel
             </button>
           </div>
         </div>
@@ -346,10 +345,10 @@ export function TransferActions({ t }: { t: Transfer }) {
                 )
               }
             >
-              <Roll>Withdraw the rest</Roll>
+              Withdraw the rest
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              <Roll>Continue</Roll>
+              Continue
             </button>
           </div>
         </div>
@@ -378,10 +377,10 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={ragequitBlocked}
               onClick={doRagequit}
             >
-              <Roll>Take it back</Roll>
+              Take it back
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              <Roll>Cancel</Roll>
+              Cancel
             </button>
           </div>
         </>
@@ -412,7 +411,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             void loadOneTimeKey(vault, t.id).then((k) => setRevealed(k?.privateKey ?? "No key"))
           }
         >
-          <Roll>Show key</Roll>
+          Show key
         </button>
       )}
     </details>
@@ -461,7 +460,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             })
           }
         >
-          <Roll>{pending ? "Check" : `Recover ${token}`}</Roll>
+          {pending ? "Check" : `Recover ${token}`}
         </button>
         {/* A way out that doesn't depend on Underpass: import the key into any wallet. */}
         {keyReveal(<>{short(t.facts.oneTimeBscAddress ?? "")} · keep secret</>)}
@@ -486,7 +485,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               .finally(() => setBusy(false));
           }}
         >
-          <Roll>Resume</Roll>
+          Resume
         </button>
       </>
     );
@@ -511,7 +510,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               })
             }
           >
-            <Roll>Retry</Roll>
+            Retry
           </button>
         )}
         {t.resumeStep === "pocket" || t.resumeStep === "paying_group"
@@ -549,7 +548,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               })
             }
           >
-            <Roll>Check</Roll>
+            Check
           </button>
           <button
             type="button"
@@ -567,7 +566,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 .finally(() => setBusy(false));
             }}
           >
-            <Roll>Discard</Roll>
+            Discard
           </button>
         </div>
       </>
@@ -582,7 +581,7 @@ export function TransferActions({ t }: { t: Transfer }) {
         </Notice>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link className="btn btn-primary" href="/app/keep?dir=in">
-            <Roll>Restart</Roll>
+            Restart
           </Link>
           <button
             type="button"
@@ -600,7 +599,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 .finally(() => setBusy(false));
             }}
           >
-            <Roll>Discard</Roll>
+            Discard
           </button>
         </div>
       </>
@@ -633,7 +632,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => runLocked(() => cancelPayLink({ vault }, t.id))}
         >
-          <Roll>Cancel link</Roll>
+          Cancel link
         </button>
       </>
     );
@@ -648,7 +647,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             : ""}
         </p>
         {t.facts.incompleteDeposit ? (
-          <p className="mt-4 text-sm text-ember-light">
+          <p className="mt-4 text-sm text-accent-ink">
             Underpaid. It is refunded. Don&apos;t pay again.
           </p>
         ) : fundingInFlight(t as InTransfer) && !busy ? (
@@ -673,7 +672,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 )
               }
             >
-              <Roll>{busy ? "Confirm…" : "Pay"}</Roll>
+              {busy ? "Confirm…" : "Pay"}
             </button>
             {shielded !== null && (
               <p className="mt-2 text-center font-mono text-xs text-faint">
@@ -700,7 +699,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => markFundingSent({ vault }, t as InTransfer))}
             >
-              <Roll>Sent</Roll>
+              Sent
             </button>
             {z.isConnected ? (
               <button
@@ -743,7 +742,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             disabled={busy}
             onClick={() => run(() => acceptLowQuote(vault, t as OutTransfer))}
           >
-            <Roll>{"Accept"}</Roll>
+            Accept
           </button>
           {canStopQuote(t) && (
             <button
@@ -752,7 +751,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => stopQuoteOut(vault, t as OutTransfer))}
             >
-              <Roll>Stop</Roll>
+              Stop
             </button>
           )}
           {canStopForward(t) && (
@@ -762,7 +761,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => stopForwardOut(vault, t as OutTransfer))}
             >
-              <Roll>Stop</Roll>
+              Stop
             </button>
           )}
         </div>
@@ -790,7 +789,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={ragequitBlocked}
           onClick={doRagequit}
         >
-          <Roll>Ragequit</Roll>
+          Ragequit
         </button>
       </>
     );
@@ -818,7 +817,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => setNewTo("")}
             >
-              <Roll>Change address</Roll>
+              Change address
             </button>
             <button
               type="button"
@@ -826,7 +825,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => setDelivery({ vault }, t as InTransfer, null))}
             >
-              <Roll>Cancel</Roll>
+              Cancel
             </button>
           </div>
         ) : (
@@ -855,10 +854,10 @@ export function TransferActions({ t }: { t: Transfer }) {
             </label>
             <div className="flex gap-3">
               <button type="submit" className="btn btn-primary" disabled={busy || !newTo.trim()}>
-                <Roll>Save</Roll>
+                Save
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setNewTo(null)}>
-                <Roll>{"Cancel"}</Roll>
+                Cancel
               </button>
             </div>
           </form>
@@ -870,7 +869,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     body = (
       <>
         <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
-          <Roll>Withdraw</Roll>
+          Withdraw
         </Link>
         {takeBack}
       </>
@@ -889,7 +888,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
             >
-              <Roll>Continue</Roll>
+              Continue
             </button>
           </>
         )}
@@ -933,14 +932,14 @@ export function TransferActions({ t }: { t: Transfer }) {
                           )
                         }
                       >
-                        <Roll>Take back the rest</Roll>
+                        Take back the rest
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost"
                         onClick={() => setConfirmBack(false)}
                       >
-                        <Roll>Cancel</Roll>
+                        Cancel
                       </button>
                     </div>
                   </>
@@ -969,7 +968,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
         >
-          <Roll>Continue</Roll>
+          Continue
         </button>
         {stopOut}
       </>
@@ -1016,8 +1015,8 @@ export function TransferActions({ t }: { t: Transfer }) {
   // A proof takes from seconds to a minute or two on a phone; show that it is working.
   const provingNote =
     provingSecs !== null && (busy || PROVING_STEPS.has(t.step)) ? (
-      <p role="status" className="mb-4 flex items-center gap-2 text-sm text-ember-light">
-        <span aria-hidden className="size-2 animate-pulse rounded-full bg-ember-light" />
+      <p role="status" className="mb-4 flex items-center gap-2 text-sm text-accent-ink">
+        <span aria-hidden className="size-2 animate-pulse-dot rounded-full bg-accent-ink" />
         Proving… {provingSecs}s
       </p>
     ) : null;
@@ -1034,7 +1033,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             runLocked(() => acceptHigherPrice({ vault }, t.id, costNow.index, costNow.amountIn))
           }
         >
-          <Roll>Accept</Roll>
+          Accept
         </button>
       </div>
     ) : null;
@@ -1081,7 +1080,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy || !extraCheck?.ok}
               onClick={() => run(() => sweepExtra(vault, t, extraTo))}
             >
-              <Roll>{"Recover"}</Roll>
+              Recover
             </button>
           </>
         )}

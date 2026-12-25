@@ -1,155 +1,117 @@
 @import "tailwindcss";
 /*
- * Three faces. Archivo at its narrowest, heaviest cut sets every headline and number; Inter
- * sets the reading text; JetBrains Mono sets hashes and addresses, which have to be checked
- * character by character.
+ * Two faces, one family: Geist for reading and headlines, Geist Mono for every number, hash and
+ * address, which have to be checked character by character.
  */
-@import "@fontsource-variable/archivo/wdth.css";
-@import "@fontsource-variable/inter/opsz.css";
-@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/geist-mono/index.css";
 
 /*
- * Underpass design tokens, after MetaMask's 2025 site: grey paper, ink, and flat saturated
- * colour that always means something.
- *   lilac / plum   the public BNB Chain side
- *   lime / moss    the shielded Zcash side
- *   orange         the one action to take next
- * Token names are kept from the dark theme so every page moves at once: `-light` is the
- * readable text shade of a colour and `-deep` its pale tint for a filled background.
+ * Underpass design tokens: an off-white canvas, white surfaces, hairline borders, black primary
+ * actions, and one orange accent. Green is kept for "arrived" and "safe", red for "failed".
  */
 @theme {
-  --color-void: #0a0a0a;
-  --color-base: #f3f3f1;
+  --color-base: #fafafa;
   --color-raised: #ffffff;
-  --color-line: rgb(10 10 10 / 0.1);
-  --color-line-strong: rgb(10 10 10 / 0.22);
-  --color-fg: #0a0a0a;
-  --color-dim: #3f434c;
-  --color-faint: #62666f; /* 5.3:1 on base */
+  --color-soft: #f4f4f5;
+  --color-soft-hover: #efeff1;
+  --color-line: #e8e8eb;
+  --color-line-strong: #d6d6db;
+  --color-fg: #0a0a0b;
+  --color-dim: #6b6e76;
+  --color-faint: #6c7078; /* at least 4.5:1 on canvas, soft and white */
 
-  --color-ember: #ff5c16;
-  --color-ember-light: #b93a06; /* 5.6:1 on base */
-  --color-ember-deep: #ffe6d9;
-  --color-shield: #2b6e1a;
-  --color-shield-light: #2b6a12; /* 6.0:1 on base */
-  --color-shield-deep: #ecfccb;
-  --color-public: #a64dff;
-  --color-public-light: #7424c4; /* 7.1:1 on base */
-  --color-public-deep: #f4e6ff;
+  --color-accent: #f7931a;
+  --color-accent-ink: #a8540a;
+  --color-accent-wash: #fff4e6;
+  --color-accent-line: #fbd9ae;
 
-  --color-ok: #2b6a12;
-  --color-warn: #b93a06;
-  --color-bad: #c8261b;
+  --color-ok: #15803d;
+  --color-ok-wash: #ecfdf3;
+  --color-warn: #b45309;
+  --color-warn-wash: #fffbeb;
+  --color-bad: #dc2626;
+  --color-bad-wash: #fef2f2;
 
-  /* The brand colours, for surfaces and drawings. Never small text on paper. */
-  --color-ink: #0a0a0a;
-  /* Text on an ink fill: white on near-black in light, dark plum on lilac in dark. */
+  /* A filled primary action and the text on it. They turn over in the dark theme. */
+  --color-ink: #0a0a0b;
+  --color-ink-hover: #333336;
   --color-on-ink: #ffffff;
-  --color-paper: #f3f3f1;
-  --color-lilac: #e9c1ff;
-  --color-purple: #c56ff5;
-  --color-plum: #3d065f;
-  --color-lime: #baf24a;
-  --color-moss: #013330;
-  --color-orange: #ff5c16;
-  --color-peach: #ffc0a5;
-  --color-sky: #89b0ff;
+  /* The code card and the hero's highlighted labels: near-black in both themes. */
+  --color-night: #0b0b0d;
 
-  --font-display: "Archivo Variable", "Arial Narrow", ui-sans-serif, sans-serif;
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Geist Variable", Geist, system-ui, sans-serif;
+  --font-display: "Geist Variable", Geist, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
 
-  /*
-   * MetaMask's motion curves. glide: a fast start that takes its time to settle, used for every
-   * arrival. spring: a small overshoot, for buttons. drop: slow, fast, slow, for the header.
-   */
-  --ease-glide: cubic-bezier(0.19, 1, 0.22, 1);
-  --ease-spring: cubic-bezier(0.4, 1.35, 0.5, 0.97);
-  --ease-drop: cubic-bezier(0.58, 0.02, 0.03, 0.98);
-  --animate-reveal: reveal 1s var(--ease-glide) both;
-  --animate-page: page 1s var(--ease-glide) both;
-  --animate-marquee: marquee 60s linear infinite;
+  --shadow-card: 0 1px 2px rgb(10 10 11 / 0.04), 0 1px 1px rgb(10 10 11 / 0.02);
+  --shadow-float: 0 12px 32px -12px rgb(10 10 11 / 0.18), 0 2px 6px rgb(10 10 11 / 0.05);
 
-  @keyframes reveal {
+  --animate-rise: rise 0.5s ease-out both;
+  --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+
+  @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(14px);
+      transform: translateY(6px);
     }
     to {
       opacity: 1;
       transform: none;
     }
   }
-  @keyframes page {
-    from {
-      opacity: 0;
-      transform: translateY(24px);
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
     }
   }
-  @keyframes marquee {
-    to {
-      transform: translate3d(-50%, 0, 0);
-    }
-  }
-}
-
-/* Lenis, the landing's smooth scroll: it scrolls the page itself, so native smoothing steps aside. */
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-html.lenis.lenis-smooth {
-  scroll-behavior: auto;
-}
-.lenis:not(.lenis-autoToggle).lenis-stopped {
-  overflow: clip;
-}
-.lenis.lenis-smooth iframe {
-  pointer-events: none;
 }
 
 html {
   color-scheme: light;
-  scroll-behavior: smooth;
-  /* Lets a closed FAQ answer grow to its own height rather than jump. */
-  interpolate-size: allow-keywords;
+  background: var(--color-base);
+  scroll-padding-top: 6rem;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /*
  * The app's dark theme, chosen with the switch in its header and kept per device. It recolours
- * only the app (.app-root); the landing page keeps its own colours. Night plum, lilac for the
- * one ink colour, the same orange, lime and purple turned up to read on it.
+ * only the app (.app-root); the landing page stays light. Same system turned over: near-black
+ * canvas, white primary actions, the same orange.
  */
 :root[data-theme="dark"] .app-root {
-  --color-base: #130a19;
-  --color-raised: #1e1226;
-  --color-line: rgb(233 193 255 / 0.13);
-  --color-line-strong: rgb(233 193 255 / 0.28);
-  --color-fg: #f7f0fb;
-  --color-dim: #cdc1d6;
-  --color-faint: #a597ae; /* 6.9:1 on base */
-  --color-ember-light: #ff9466;
-  --color-ember-deep: #3b1709;
-  --color-shield: #9fdc5c;
-  --color-shield-light: #b0e874;
-  --color-shield-deep: #17300c;
-  --color-public-light: #d8a6ff;
-  --color-public-deep: #2d1342;
-  --color-ok: #b0e874;
-  --color-warn: #ff9466;
-  --color-bad: #ff7a6e;
-  --color-ink: #e9c1ff;
-  --color-on-ink: #1a0b24;
-  --color-plum: #f3dcff;
+  --color-base: #0b0b0d;
+  --color-raised: #141417;
+  --color-soft: #1c1c20;
+  --color-soft-hover: #232328;
+  --color-line: #27272c;
+  --color-line-strong: #3a3a41;
+  --color-fg: #f5f5f6;
+  --color-dim: #b0b3bb;
+  --color-faint: #989ca5; /* 6.6:1 on raised */
+  --color-accent-ink: #ffb45c;
+  --color-accent-wash: #2a1c0b;
+  --color-accent-line: #5a3b12;
+  --color-ok: #4ade80;
+  --color-ok-wash: #0f2417;
+  --color-warn: #fbbf24;
+  --color-warn-wash: #2a200a;
+  --color-bad: #f87171;
+  --color-bad-wash: #2b1213;
+  --color-ink: #f5f5f6;
+  --color-ink-hover: #d6d6db;
+  --color-on-ink: #0a0a0b;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-float: 0 16px 36px -12px rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 :root[data-theme="dark"]:has(.app-root) {
-  background: #130a19;
+  background: #0b0b0d;
   color-scheme: dark;
-}
-:root[data-theme="dark"] .app-root ::selection {
-  background: var(--color-purple);
-  color: #fff;
 }
 
 body {
@@ -158,244 +120,251 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-feature-settings:
-    "cv11" 1,
-    "ss03" 1;
+}
+:root[data-theme="dark"] body:has(.app-root) {
+  background: #0b0b0d;
 }
 
 ::selection {
-  background: var(--color-lilac);
-  color: var(--color-ink);
-}
-
-/* Archivo narrowed to its condensed cut wherever the display face is used. */
-:where(.font-display) {
-  font-stretch: 66%;
-  font-weight: 760;
-  letter-spacing: -0.005em;
-  line-height: 0.95;
+  background: var(--color-accent-line);
+  color: #0a0a0b;
 }
 
 @layer components {
-  /* A white sheet on the grey paper. */
-  .glass {
-    background: var(--color-raised);
-    border: 1px solid var(--color-line);
+  /* Numbers, hashes and addresses. */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
-  /* A small label in the reading face: sentence case, never shouting. */
+  /* A field or figure's name. */
   .eyebrow {
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     font-weight: 500;
+    color: var(--color-dim);
+  }
+  .tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
     color: var(--color-faint);
   }
+  .h-display {
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+  .h-section {
+    font-size: 1.875rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+  @media (min-width: 640px) {
+    .h-section {
+      font-size: 2.25rem;
+    }
+  }
+
+  /* The large amount in a form. */
+  .amount {
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background: var(--color-soft);
+    padding: 1rem;
+    transition: border-color 0.15s;
+  }
+  .amount:focus-within {
+    border-color: var(--color-line-strong);
+  }
+  .amount input {
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 2.25rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 2.5rem;
+    outline: none;
+  }
+  .amount input::placeholder {
+    color: var(--color-faint);
+  }
+
+  /* A white sheet with a hairline edge: every card. */
+  .card {
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: var(--color-raised);
+    box-shadow: var(--shadow-card);
+  }
+
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     border-radius: 999px;
-    padding: 0.75rem 1.4rem;
-    font-family: var(--font-sans);
+    padding: 0.625rem 1.25rem;
     font-weight: 500;
-    font-size: 0.95rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
     transition:
-      background-color 0.35s var(--ease-glide),
-      border-color 0.35s var(--ease-glide),
-      color 0.35s var(--ease-glide),
-      opacity 0.35s var(--ease-glide),
-      transform 0.5s var(--ease-spring);
-  }
-  .btn:not(:disabled):active {
-    transform: scale(0.97);
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s,
+      opacity 0.15s;
   }
   .btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
   }
-  /* The ink pill: every primary action. */
+  /* The black pill: every primary action. */
   .btn-primary {
     background: var(--color-ink);
     color: var(--color-on-ink);
   }
   .btn-primary:not(:disabled):hover {
-    background: var(--color-plum);
+    background: var(--color-ink-hover);
   }
   .btn-ghost {
-    border: 1.5px solid var(--color-ink);
+    border: 1px solid var(--color-line-strong);
     background: var(--color-raised);
-    color: var(--color-ink);
+    color: var(--color-fg);
   }
   .btn-ghost:not(:disabled):hover {
+    border-color: var(--color-fg);
+  }
+  /* A choice that is on or off. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: var(--color-raised);
+    padding: 0.4rem 0.95rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s;
+  }
+  .chip:not(:disabled):hover {
+    border-color: var(--color-fg);
+  }
+  .chip:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .chip:is([aria-pressed="true"], [aria-checked="true"]) {
+    border-color: var(--color-ink);
     background: var(--color-ink);
-    color: #fff;
+    color: var(--color-on-ink);
+  }
+  /* A choice of one, as a track with a raised thumb. */
+  .seg {
+    display: inline-flex;
+    flex-shrink: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-soft);
+    padding: 0.1875rem;
+    font-size: 0.8125rem;
+  }
+  .seg > :is(a, button) {
+    border-radius: 999px;
+    padding: 0.25rem 0.8rem;
+    color: var(--color-dim);
+    white-space: nowrap;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .seg > :is(a, button):not(:disabled):hover {
+    color: var(--color-fg);
+  }
+  .seg > :disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .seg > :is([aria-pressed="true"], [aria-checked="true"], [aria-current="page"]) {
+    background: var(--color-raised);
+    color: var(--color-fg);
+    font-weight: 500;
+    box-shadow: var(--shadow-card);
   }
   .field {
     width: 100%;
-    border-radius: 0.9rem;
+    min-width: 0;
     border: 1px solid var(--color-line-strong);
+    border-radius: 0.5rem;
     background: var(--color-raised);
-    padding: 0.8rem 1rem;
+    padding: 0.625rem 0.75rem;
     font-family: var(--font-mono);
-    font-size: 0.95rem;
+    font-size: 0.875rem;
     color: var(--color-fg);
     outline: none;
     transition:
-      border-color 0.3s var(--ease-glide),
-      box-shadow 0.3s var(--ease-glide);
+      border-color 0.15s,
+      box-shadow 0.15s;
   }
   .field::placeholder {
     color: var(--color-faint);
   }
-  .field:focus {
-    border-color: var(--color-ink);
-    box-shadow: 0 0 0 3px var(--color-lilac);
+  .field:focus,
+  .field:focus-within {
+    border-color: var(--color-fg);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-fg) 6%, transparent);
   }
-  /* Washes kept for the pages that place them: now flat, pale tints of the side colours. */
-  .glow-shield {
-    background: radial-gradient(55% 55% at 0% 0%, rgb(186 242 74 / 0.35), transparent 75%);
+  .link {
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-strong);
+    text-underline-offset: 4px;
   }
-  .glow-public {
-    background: radial-gradient(55% 55% at 100% 0%, rgb(233 193 255 / 0.55), transparent 75%);
+  .link:hover {
+    text-decoration-color: var(--color-accent);
+  }
+  .link-accent {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 500;
+    color: var(--color-accent-ink);
+  }
+  .link-accent:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 }
 
-/*
- * The slab: Underpass's one shape. A block of colour from public lilac to the orange of the
- * next step, with two corners cut away like the mouth of an underpass. It sits behind the
- * hero receipt and the Keep card, and nowhere else.
- */
-.slab {
-  background: linear-gradient(118deg, #c56ff5 0%, #d873d6 34%, #f3655e 68%, #ff5c16 100%);
-  clip-path: polygon(0 0, 78% 0, 100% 22%, 100% 100%, 22% 100%, 0 78%);
-}
-/* One corner cut, for cards that belong to a sequence of three. */
-.cut {
-  clip-path: polygon(0 0, calc(100% - 2.6rem) 0, 100% 2.6rem, 100% 100%, 0 100%);
+/* Headings and figures set in the display cut wherever the utility is used. */
+:where(.font-display) {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
-/*
- * Sections arrive once as they scroll into view, the way metamask.io's do: blocks lift 40px,
- * headings rise out of their lines, rows of cards climb from far below one after another, and
- * outer cards slide in toward the middle. --d is a block's own delay.
- */
-.reveal {
-  opacity: 0;
-  transform: translateY(40px);
-  transition:
-    opacity 1.2s var(--ease-glide) var(--d, 0ms),
-    transform 1.2s var(--ease-glide) var(--d, 0ms);
+/* A visible focus ring on every interactive element. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
 }
-.reveal[data-v="card"] {
-  transform: translateY(min(34vh, 26rem));
-  transition:
-    opacity 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) var(--d, 0ms),
-    transform 1.2s var(--ease-glide) var(--d, 0ms);
+.field:focus-visible,
+input.outline-none:focus-visible,
+textarea.outline-none:focus-visible {
+  outline: none;
 }
-.reveal[data-v="left"] {
-  transform: translateX(-12rem);
-}
-.reveal[data-v="right"] {
-  transform: translateX(12rem);
-}
-.reveal[data-v="head"] {
-  opacity: 1;
-  transform: none;
-}
-.reveal[data-v="head"] > :not(h2) {
-  opacity: 0;
-  transform: translateY(40px);
-  transition:
-    opacity 1.2s var(--ease-glide) calc(var(--d, 0ms) + 100ms),
-    transform 1.2s var(--ease-glide) calc(var(--d, 0ms) + 100ms);
-}
-.reveal.is-in,
-.reveal.is-in[data-v="head"] > :not(h2) {
-  opacity: 1;
-  transform: none;
-}
-/* A heading line hides under its own edge, then rises into place. */
-.mm-line {
-  display: block;
-  overflow: clip;
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
-}
-.mm-line > span {
-  display: block;
-  transform: translateY(108%);
-  transition: transform 1.2s var(--ease-glide) calc(var(--d, 0ms) + var(--i, 0) * 90ms);
-}
-.is-in .mm-line > span {
-  transform: none;
-}
-/* A page title rises out of its line as the page opens, without waiting for a scroll. */
-.mm-line-in > span {
-  transform: none;
-  animation: mm-rise 1.2s var(--ease-glide) 120ms backwards;
-}
-/*
- * As an app page opens, the blocks under its title lift in one after another. A block that
- * arrives on scroll by itself (.reveal), or runs its own entrance (.mm-own), is left alone.
- */
-.mm-page > :not(header, .reveal, .mm-own) {
-  animation: mm-lift 1.2s var(--ease-glide) backwards;
-  animation-delay: calc(180ms + var(--n, 0) * 90ms);
-}
-.mm-page > :nth-child(2) {
-  --n: 1;
-}
-.mm-page > :nth-child(3) {
-  --n: 2;
-}
-.mm-page > :nth-child(4) {
-  --n: 3;
-}
-.mm-page > :nth-child(n + 5) {
-  --n: 4;
-}
-@keyframes mm-lift {
-  from {
-    opacity: 0;
-    transform: translateY(40px);
-  }
-}
-@keyframes mm-rise {
-  from {
-    transform: translateY(108%);
-  }
-}
-/* An icon tile turns and grows into place once its card is in. */
-.mm-pop {
-  transform: rotate(-14deg) scale(0.59);
-  transition: transform 0.8s var(--ease-glide) calc(350ms + var(--i, 0) * 100ms);
-}
-.is-in .mm-pop {
-  transform: none;
-}
-
-/* Without JavaScript nothing scrolls into view, so every section shows at once. */
-@media (scripting: none) {
-  .reveal,
-  .reveal[data-v="head"] > :not(h2),
-  .mm-line > span,
-  .mm-pop {
-    opacity: 1;
-    transform: none;
-  }
+/* On a dark surface the ring turns orange. */
+.on-night :where(a, button, summary):focus-visible {
+  outline-color: var(--color-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .reveal,
-  .reveal[data-v="head"] > :not(h2),
-  .mm-line > span,
-  .mm-pop {
-    opacity: 1;
-    transform: none;
-  }
   *,
   *::before,
   *::after {
@@ -403,324 +372,4 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-}
-
-/*
- * Landing, replay and 404 pages. Display headlines in condensed Archivo at poster sizes,
- * reading text in Inter, ink pills for actions.
- */
-.lp {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
-  font-optical-sizing: auto;
-}
-.lp-mono {
-  font-family: var(--font-mono);
-}
-.lp-h {
-  font-family: var(--font-display);
-  font-stretch: 66%;
-  font-weight: 800;
-  letter-spacing: -0.012em;
-  line-height: 0.9;
-  text-wrap: balance;
-}
-.lp-label {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--color-dim);
-}
-.lp-sub {
-  color: var(--color-dim);
-}
-.lp-dark .lp-sub {
-  color: rgb(255 255 255 / 0.7);
-}
-.lp-card {
-  border-radius: 1.25rem;
-  background: var(--color-raised);
-}
-.lp-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 999px;
-  background: var(--color-ink);
-  padding: 0.85rem 1.6rem;
-  font-size: 1rem;
-  font-weight: 500;
-  color: #fff;
-  transition:
-    background-color 0.35s var(--ease-glide),
-    color 0.35s var(--ease-glide),
-    transform 0.5s var(--ease-spring);
-}
-.lp-pill:active,
-.lp-pill-line:active {
-  transform: scale(0.97);
-}
-.lp-pill:hover {
-  background: var(--color-plum);
-}
-.lp-pill-line {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 999px;
-  border: 1.5px solid var(--color-ink);
-  padding: calc(0.85rem - 1.5px) 1.5rem;
-  font-size: 1rem;
-  font-weight: 500;
-  transition:
-    background-color 0.35s var(--ease-glide),
-    color 0.35s var(--ease-glide),
-    transform 0.5s var(--ease-spring);
-}
-.lp-pill-line:hover {
-  background: var(--color-ink);
-  color: #fff;
-}
-/* On the ink band the pills turn over. */
-.lp-dark .lp-pill {
-  background: #fff;
-  color: var(--color-ink);
-}
-.lp-dark .lp-pill:hover {
-  background: var(--color-lime);
-}
-.lp-dark .lp-pill-line {
-  border-color: #fff;
-  color: #fff;
-}
-.lp-dark .lp-pill-line:hover {
-  background: #fff;
-  color: var(--color-ink);
-}
-.lp-link {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  text-decoration-color: rgb(10 10 10 / 0.35);
-  transition: text-decoration-color 0.3s var(--ease-glide);
-}
-.lp-link:hover {
-  text-decoration-color: currentColor;
-}
-.lp-dark .lp-link {
-  text-decoration-color: rgb(255 255 255 / 0.4);
-}
-
-/* A button label rolls up on hover and a copy rolls in from below, with a little spring. */
-.mm-roll {
-  position: relative;
-  display: inline-block;
-  overflow: clip;
-  vertical-align: top;
-  line-height: 1.25;
-}
-.mm-roll > span {
-  display: block;
-  transition: transform 0.5s var(--ease-spring);
-}
-.mm-roll::after {
-  content: attr(data-t);
-  content: attr(data-t) / "";
-  position: absolute;
-  inset: 0;
-  white-space: nowrap;
-  transform: translateY(110%);
-  transition: transform 0.5s var(--ease-spring);
-}
-:not(:disabled):hover > .mm-roll > span,
-:focus-visible > .mm-roll > span {
-  transform: translateY(-110%);
-}
-:not(:disabled):hover > .mm-roll::after,
-:focus-visible > .mm-roll::after {
-  transform: none;
-}
-
-/* The receipt marquee pauses under a pointer, and for anyone who prefers no motion. */
-.lp-marquee {
-  animation: var(--animate-marquee);
-}
-/* The ticker fades out at both edges instead of being cut off. */
-.lp-marquee-wrap {
-  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
-}
-.lp-marquee-wrap:hover .lp-marquee,
-.lp-marquee-wrap:focus-within .lp-marquee {
-  animation-play-state: paused;
-}
-
-/* The hero receipt leans with the pointer, as a card in the hand would. */
-.lp-tilt {
-  transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  will-change: transform;
-}
-
-/*
- * The landing's one entrance: the three sentences rise out of their lines one after another,
- * then the job line, the buttons and the receipt follow, its steps one by one. Pure CSS, so it
- * runs without JavaScript, and the reduced-motion rule above skips straight to the end.
- */
-.lp-line {
-  display: block;
-  overflow: clip;
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
-}
-/* As on metamask.io, the headline is there at once in grey and inks in, line by line. */
-.lp-line > span {
-  display: block;
-  animation: lp-ink 1.6s var(--ease-glide) backwards;
-  animation-delay: calc(var(--i, 0) * 160ms + 150ms);
-}
-/* The header drops in from above while the headline inks. */
-.lp-drop {
-  animation: lp-drop 1.235s var(--ease-drop) backwards;
-}
-.lp-in {
-  animation: lp-fade 1.1s var(--ease-glide) backwards;
-  animation-delay: calc(var(--i, 0) * 110ms + 60ms);
-}
-.lp-card-in {
-  animation: lp-card 1.4s var(--ease-glide) backwards;
-  animation-delay: 280ms;
-}
-.lp-slab-in {
-  animation: lp-slab 1.4s var(--ease-glide) backwards;
-  animation-delay: 160ms;
-}
-@keyframes lp-ink {
-  from {
-    color: #8f8f8f;
-  }
-}
-@keyframes lp-drop {
-  from {
-    transform: translateY(-100%);
-  }
-}
-@keyframes lp-fade {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-}
-@keyframes lp-card {
-  from {
-    opacity: 0;
-    transform: translateY(48px) scale(0.96);
-  }
-}
-@keyframes lp-slab {
-  from {
-    opacity: 0;
-    transform: translateX(-36px);
-  }
-}
-
-/* The FAQ answers open and close at their own height. */
-.lp-faq::details-content {
-  block-size: 0;
-  overflow: clip;
-  transition:
-    block-size 0.5s var(--ease-glide),
-    content-visibility 0.5s allow-discrete;
-}
-.lp-faq[open]::details-content {
-  block-size: auto;
-}
-.lp-faq .lp-faq-mark {
-  transition:
-    transform 0.5s var(--ease-glide),
-    background-color 0.35s var(--ease-glide);
-}
-
-/* The landing menu slides in from the right over a softening backdrop, its links in turn. */
-.lp-sheet {
-  translate: 110% 0;
-  transition:
-    translate 0.7s var(--ease-glide),
-    overlay 0.7s allow-discrete,
-    display 0.7s allow-discrete;
-}
-.lp-sheet[open] {
-  translate: 0 0;
-}
-@starting-style {
-  .lp-sheet[open] {
-    translate: 110% 0;
-  }
-}
-.lp-sheet::backdrop {
-  background: rgb(10 10 10 / 0.4);
-  backdrop-filter: blur(6px);
-  opacity: 0;
-  transition:
-    opacity 0.5s var(--ease-glide),
-    overlay 0.7s allow-discrete,
-    display 0.7s allow-discrete;
-}
-.lp-sheet[open]::backdrop {
-  opacity: 1;
-}
-@starting-style {
-  .lp-sheet[open]::backdrop {
-    opacity: 0;
-  }
-}
-.lp-sheet[open] li {
-  animation: lp-fade 0.8s var(--ease-glide) backwards;
-}
-.lp-sheet[open] li:nth-child(1) {
-  animation-delay: 120ms;
-}
-.lp-sheet[open] li:nth-child(2) {
-  animation-delay: 160ms;
-}
-.lp-sheet[open] li:nth-child(3) {
-  animation-delay: 200ms;
-}
-.lp-sheet[open] li:nth-child(4) {
-  animation-delay: 240ms;
-}
-.lp-sheet[open] li:nth-child(5) {
-  animation-delay: 280ms;
-}
-.lp-sheet[open] li:nth-child(6) {
-  animation-delay: 320ms;
-}
-.lp-sheet[open] li:nth-child(7) {
-  animation-delay: 360ms;
-}
-.lp-sheet[open] li:nth-child(n + 8) {
-  animation-delay: 400ms;
-}
-
-/*
- * A visible focus ring on every interactive element, on paper and on the ink band: an ink
- * outline with a white edge between it and the element.
- */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px #fff;
-}
-/* A field inside a bordered card: the card's own border marks the focus. */
-input.outline-none:focus-visible,
-textarea.outline-none:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-.focus-within\:border-line-strong:focus-within {
-  border-color: var(--color-ink);
-}
-.lp-dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline-color: var(--color-lime);
-  box-shadow: none;
 }

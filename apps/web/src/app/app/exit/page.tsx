@@ -20,7 +20,6 @@ import { loadTransfer } from "@/lib/transfers";
 import { withTransferLock } from "@/lib/locks";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
-import { Roll } from "@/components/landing/roll";
 
 export default function ExitPage() {
   return (
@@ -46,7 +45,7 @@ function ExitList() {
       <Card>
         <p className="text-dim">None</p>
         <Link prefetch={false} href="/app/keep?dir=in" className="btn btn-primary mt-5">
-          <Roll>Bring back</Roll>
+          Bring back
         </Link>
       </Card>
     );
@@ -56,7 +55,7 @@ function ExitList() {
     ? [...notes.filter((t) => t.id === focus), ...notes.filter((t) => t.id !== focus)]
     : notes;
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-5 lg:grid-cols-2">
       {sorted.map((t) => (
         <ExitCard key={t.id} t={t} />
       ))}
@@ -104,7 +103,7 @@ function ExitCard({ t }: { t: InTransfer }) {
   if (hasExited(t)) {
     return (
       <Card>
-        <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
+        <p className="num text-2xl font-medium tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <Notice tone="ok">
           Withdrawn{t.facts.exitToken === "USDT" ? " as USDT" : ""} to{" "}
           {short(t.facts.exitRecipient)}.
@@ -116,7 +115,7 @@ function ExitCard({ t }: { t: InTransfer }) {
   if (exitInFlight(t)) {
     return (
       <Card>
-        <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
+        <p className="num text-2xl font-medium tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <p className="mt-3 text-sm text-dim" role="status">
           Withdrawing to <span className="font-mono text-fg">{short(t.facts.exitRecipient)}</span> …
         </p>
@@ -127,13 +126,13 @@ function ExitCard({ t }: { t: InTransfer }) {
   if (t.facts.deliverTo) {
     return (
       <Card>
-        <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
+        <p className="num text-2xl font-medium tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <p className="mt-3 text-sm text-dim">
           Delivers{t.facts.deliverToken === "USDT" ? " as USDT" : ""} to{" "}
           <span className="font-mono text-fg">{short(t.facts.deliverTo)}</span>
         </p>
         <Link prefetch={false} href={`/app/transfer?id=${t.id}`} className="btn btn-ghost mt-4">
-          <Roll>Edit</Roll>
+          Edit
         </Link>
       </Card>
     );
@@ -159,7 +158,7 @@ function ExitCard({ t }: { t: InTransfer }) {
   return (
     <Card>
       <div className="flex items-baseline justify-between">
-        <p className="font-display text-2xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
+        <p className="num text-2xl font-medium tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <Link
           prefetch={false}
           href={`/app/transfer?id=${t.id}`}
@@ -169,7 +168,7 @@ function ExitCard({ t }: { t: InTransfer }) {
           →
         </Link>
       </div>
-      <div className="mt-4 rounded-xl border border-line px-4">
+      <div className="mt-4 rounded-xl border border-line bg-soft px-4">
         <Row
           k="Crowd"
           v={
@@ -215,14 +214,13 @@ function ExitCard({ t }: { t: InTransfer }) {
           Address
         </label>
         {network.privacyPools?.usdt && (
-          <div role="group" aria-label="Receive as" className="flex gap-1">
+          <div role="group" aria-label="Receive as" className="seg">
             {(["BNB", "USDT"] as const).map((tk) => (
               <button
                 key={tk}
                 type="button"
                 aria-pressed={(tk === "USDT") === asUsdt}
                 onClick={() => setAsUsdt(tk === "USDT")}
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
               >
                 {tk}
               </button>
@@ -232,7 +230,7 @@ function ExitCard({ t }: { t: InTransfer }) {
       </div>
       <input
         id={`to-${t.id}`}
-        className="field mt-2 text-sm"
+        className="field mt-2"
         placeholder="0x…"
         value={to}
         onChange={(e) => setTo(e.target.value.trim())}
@@ -251,7 +249,7 @@ function ExitCard({ t }: { t: InTransfer }) {
         </label>
       )}
       {!open && force && (
-        <p role="alert" className="mt-3 text-sm text-ember-light">
+        <p role="alert" className="mt-3 text-sm text-accent-ink">
           {gate ? `Crowd ${String(gate.laterDeposits)}. Easy to link.` : "Crowd unknown."}
         </p>
       )}
@@ -261,7 +259,7 @@ function ExitCard({ t }: { t: InTransfer }) {
         disabled={disabled}
         onClick={() => exit(to as Address, { force, token: asUsdt ? "USDT" : "BNB" })}
       >
-        <Roll>{label}</Roll>
+        {label}
       </button>
       {/* A disabled button can't be focused, so say what it waits for out loud. */}
       <p className="sr-only" aria-live="polite">

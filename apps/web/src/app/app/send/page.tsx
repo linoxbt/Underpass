@@ -17,14 +17,13 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
-import { Card, ErrorNotice, Notice, PageHead, onRadioKeys } from "@/components/app/ui";
+import { CardTitle, Card, ErrorNotice, Notice, PageHead, onRadioKeys } from "@/components/app/ui";
 import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
-import { cleanAmountInput, fmtZec } from "@/lib/format";
+import { cleanAmountInput, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
 import { network } from "@/lib/network";
 import { useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
-import { Roll } from "@/components/landing/roll";
 
 /** A row: an address and amount typed in, or an invoice read from a pasted pay link. */
 type Line = { to: string; amount: string; invoice?: true; bad?: string };
@@ -226,251 +225,254 @@ export default function SendPage() {
   return (
     <>
       <PageHead title="Spend" />
-      <div
-        className="mb-6 flex max-w-xl items-baseline justify-between gap-4 rounded-2xl border border-line px-4 py-3"
-        data-testid="kept"
-      >
-        <span className="text-sm text-faint">Kept</span>
-        {z.isConnected ? (
-          <span className="font-mono text-fg" aria-live="polite">
-            {shieldedZat !== null ? (
-              fmtZec(shieldedZat, 5)
-            ) : balanceLate ? (
-              <span className="text-sm text-faint">—</span>
-            ) : (
-              "…"
-            )}
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="text-sm text-dim underline-offset-2 hover:text-fg hover:underline"
-            onClick={() => void connectZcash().catch((e: unknown) => setErr(e))}
+      <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr] lg:items-start">
+        <Card>
+          <CardTitle
+            aside={
+              <div className="seg" role="radiogroup" aria-label="Pay in" onKeyDown={onRadioKeys}>
+                {(["USDT", "BNB"] as const).map((x) => (
+                  <button
+                    key={x}
+                    type="button"
+                    role="radio"
+                    aria-checked={token === x}
+                    tabIndex={token === x ? 0 : -1}
+                    disabled={x === "USDT" && hasInvoice}
+                    onClick={() => setToken(x)}
+                  >
+                    {x}
+                  </button>
+                ))}
+              </div>
+            }
           >
-            Connect ZEC wallet
-          </button>
-        )}
-      </div>
+            Pay
+          </CardTitle>
 
-      <Card>
-        <div
-          className="mb-4 flex gap-1.5"
-          role="radiogroup"
-          aria-label="Pay in"
-          onKeyDown={onRadioKeys}
-        >
-          {(["USDT", "BNB"] as const).map((x) => (
-            <button
-              key={x}
-              type="button"
-              role="radio"
-              aria-checked={token === x}
-              tabIndex={token === x ? 0 : -1}
-              disabled={x === "USDT" && hasInvoice}
-              onClick={() => setToken(x)}
-              className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${token === x ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
-
-        <ul className="grid gap-2">
-          {lines.map((l, i) => (
-            <li key={i} className="flex min-w-0 gap-2">
-              <input
-                aria-label={`Address ${String(i + 1)}`}
-                spellCheck={false}
-                autoComplete="off"
-                value={l.to}
-                readOnly={l.invoice}
-                onChange={(e) => {
-                  const next = readLine(e.target.value);
-                  setLines((ls) => ls.map((x, j) => (j === i ? next : x)));
-                  if (next.invoice) setToken("BNB");
-                }}
-                onPaste={(e) => {
-                  // Several lines are a list: it fills this row and the ones after it.
-                  const text = e.clipboardData.getData("text");
-                  if (l.invoice || !/\S\s*\n\s*\S/.test(text)) return;
-                  e.preventDefault();
-                  const rows = readList(text);
-                  setLines((ls) => [...ls.slice(0, i), ...rows, ...ls.slice(i + 1)]);
-                  if (rows.some((r) => r.invoice)) setToken("BNB");
-                }}
-                placeholder="Address"
-                className={`min-w-0 flex-1 rounded-lg border bg-transparent px-3 py-2 font-mono text-sm ${l.invoice ? "border-shield-light/40 text-shield-light" : "border-line"}`}
-              />
-              <input
-                aria-label={`Amount ${String(i + 1)}`}
-                inputMode="decimal"
-                autoComplete="off"
-                value={l.amount}
-                readOnly={l.invoice}
-                onChange={(e) =>
-                  setLines((ls) =>
-                    ls.map((x, j) => {
-                      if (j !== i) return x;
-                      // Typing an amount settles one the pasted list couldn't read.
-                      const { to, invoice } = x;
-                      return {
-                        to,
-                        amount: cleanAmountInput(e.target.value),
-                        ...(invoice ? { invoice } : {}),
-                        ...(x.bad && readLine(to).bad ? { bad: x.bad } : {}),
-                      };
-                    }),
-                  )
-                }
-                placeholder={token === "USDT" ? "0.30" : "0.001"}
-                className="w-[5.5rem] min-w-0 shrink-0 rounded-lg border border-line bg-transparent px-2 py-2 text-right font-mono text-sm"
-              />
-              {(lines.length > 1 || l.invoice) && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${String(i + 1)}`}
-                  onClick={() =>
+          <ul className="grid gap-2">
+            {lines.map((l, i) => (
+              <li key={i} className="flex min-w-0 gap-2">
+                <input
+                  aria-label={`Address ${String(i + 1)}`}
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={l.to}
+                  readOnly={l.invoice}
+                  onChange={(e) => {
+                    const next = readLine(e.target.value);
+                    setLines((ls) => ls.map((x, j) => (j === i ? next : x)));
+                    if (next.invoice) setToken("BNB");
+                  }}
+                  onPaste={(e) => {
+                    // Several lines are a list: it fills this row and the ones after it.
+                    const text = e.clipboardData.getData("text");
+                    if (l.invoice || !/\S\s*\n\s*\S/.test(text)) return;
+                    e.preventDefault();
+                    const rows = readList(text);
+                    setLines((ls) => [...ls.slice(0, i), ...rows, ...ls.slice(i + 1)]);
+                    if (rows.some((r) => r.invoice)) setToken("BNB");
+                  }}
+                  placeholder="Address"
+                  className={`field flex-1 ${l.invoice ? "text-ok" : ""}`}
+                />
+                <input
+                  aria-label={`Amount ${String(i + 1)}`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={l.amount}
+                  readOnly={l.invoice}
+                  onChange={(e) =>
                     setLines((ls) =>
-                      ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ to: "", amount: "" }],
+                      ls.map((x, j) => {
+                        if (j !== i) return x;
+                        // Typing an amount settles one the pasted list couldn't read.
+                        const { to, invoice } = x;
+                        return {
+                          to,
+                          amount: cleanAmountInput(e.target.value),
+                          ...(invoice ? { invoice } : {}),
+                          ...(x.bad && readLine(to).bad ? { bad: x.bad } : {}),
+                        };
+                      }),
                     )
                   }
-                  className="px-2 text-faint hover:text-dim"
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {lines.length < MAX_GROUP_PAYEES && (
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-xs text-faint">
-            <button
-              type="button"
-              onClick={() => setLines((ls) => [...ls, { to: "", amount: "" }])}
-              className="text-sm underline-offset-4 hover:text-dim hover:underline"
-            >
-              + Address
-            </button>
-          </p>
-        )}
-
-        <div className="mt-5">
-          <div
-            className="flex gap-1.5"
-            role="radiogroup"
-            aria-label="Timing"
-            onKeyDown={onRadioKeys}
-          >
-            {(
-              [
-                [true, "Spread"],
-                [false, "Now"],
-              ] as const
-            ).map(([v, name]) => (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={spread === v}
-                tabIndex={spread === v ? 0 : -1}
-                onClick={() => setSpread(v)}
-                className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${spread === v ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-              >
-                {name}
-              </button>
+                  placeholder={token === "USDT" ? "0.30" : "0.001"}
+                  className="field w-24! shrink-0 text-right"
+                />
+                {(lines.length > 1 || l.invoice) && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${String(i + 1)}`}
+                    onClick={() =>
+                      setLines((ls) =>
+                        ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ to: "", amount: "" }],
+                      )
+                    }
+                    className="px-2 text-faint hover:text-dim"
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
             ))}
-          </div>
-          {spread && n > 0 && (
-            <p className="mt-2 text-xs text-dim" data-testid="timing-note">
-              {`${spell(groupSpreadRange(n).minMs)} – ${spell(groupSpreadRange(n).maxMs)}`}
+          </ul>
+          {lines.length < MAX_GROUP_PAYEES && (
+            <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-xs text-faint">
+              <button
+                type="button"
+                onClick={() => setLines((ls) => [...ls, { to: "", amount: "" }])}
+                className="text-sm underline-offset-4 hover:text-dim hover:underline"
+              >
+                + Address
+              </button>
             </p>
           )}
-        </div>
 
-        {pasteRefund && (
-          <label className="mt-5 grid gap-1 text-sm">
-            <span className="text-faint">Refund address</span>
-            <input
-              ref={refundInput}
-              spellCheck={false}
-              autoComplete="off"
-              value={refundTo}
-              onChange={(e) => setRefundTo(e.target.value.trim())}
-              placeholder="u1…"
-              className={`rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm ${refund.bad ? "text-bad" : ""}`}
-            />
-          </label>
-        )}
-
-        <div className="mt-5 grid gap-1 border-t border-line pt-4 text-sm">
-          <div className="flex justify-between">
-            <span className="text-dim">Pay</span>
-            <span className="font-mono">
-              {zat ? `≈ ${formatAmount(zat, ZEC_DECIMALS, 6)} ZEC` : "—"}
-            </span>
+          <div className="mt-5">
+            <div
+              className="flex gap-2"
+              role="radiogroup"
+              aria-label="Timing"
+              onKeyDown={onRadioKeys}
+            >
+              {(
+                [
+                  [true, "Spread"],
+                  [false, "Now"],
+                ] as const
+              ).map(([v, name]) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="radio"
+                  aria-checked={spread === v}
+                  tabIndex={spread === v ? 0 : -1}
+                  onClick={() => setSpread(v)}
+                  className="chip"
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
           </div>
-          {z.isConnected && shielded !== null && (
-            <div className="flex justify-between text-xs text-faint">
-              <span>Balance</span>
-              <span className="font-mono">{shielded} ZEC</span>
+
+          {pasteRefund && (
+            <label className="mt-5 grid gap-1.5 text-sm">
+              <span className="font-medium">Refund address</span>
+              <input
+                ref={refundInput}
+                spellCheck={false}
+                autoComplete="off"
+                value={refundTo}
+                onChange={(e) => setRefundTo(e.target.value.trim())}
+                placeholder="u1…"
+                className={`field ${refund.bad ? "text-bad" : ""}`}
+              />
+            </label>
+          )}
+
+          {askTransparent ? (
+            <div className="mt-5">
+              <Notice tone="warn">Refund to t-address? Public.</Notice>
+              <button
+                type="button"
+                className="btn btn-primary mt-3 w-full"
+                disabled={busy}
+                onClick={() => start(true)}
+              >
+                Accept
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost mt-2 w-full"
+                disabled={busy}
+                onClick={() => {
+                  setAskedFor(null);
+                  setOwnRefund(true);
+                  // The field renders on this click; focus it once it is there.
+                  setTimeout(() => refundInput.current?.focus(), 0);
+                }}
+              >
+                Other address
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary mt-6 w-full py-3"
+              disabled={!action.run || busy}
+              onClick={action.run}
+            >
+              {action.label}
+            </button>
+          )}
+          {/* A disabled button can't be focused, so say what it is waiting for out loud. */}
+          <p className="sr-only" aria-live="polite">
+            {askTransparent
+              ? "Refund to t-address? Public."
+              : !action.run || busy
+                ? action.label
+                : ""}
+          </p>
+          {costErr && !askTransparent && (
+            <div className="mt-4">
+              <ErrorNotice error={new Error(costErr)} onRetry={() => setRetries((r) => r + 1)} />
             </div>
           )}
-        </div>
+          {err !== null && (
+            <div className="mt-4">
+              <ErrorNotice error={err} />
+            </div>
+          )}
+        </Card>
 
-        {askTransparent ? (
-          <div className="mt-5">
-            <Notice tone="warn">Refund to t-address? Public.</Notice>
-            <button
-              type="button"
-              className="btn mt-3 w-full"
-              disabled={busy}
-              onClick={() => start(true)}
-            >
-              <Roll>Accept</Roll>
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost mt-2 w-full"
-              disabled={busy}
-              onClick={() => {
-                setAskedFor(null);
-                setOwnRefund(true);
-                // The field renders on this click; focus it once it is there.
-                setTimeout(() => refundInput.current?.focus(), 0);
-              }}
-            >
-              <Roll>Other address</Roll>
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-primary mt-5 w-full"
-            disabled={!action.run || busy}
-            onClick={action.run}
-          >
-            <Roll>{action.label}</Roll>
-          </button>
-        )}
-        {/* A disabled button can't be focused, so say what it is waiting for out loud. */}
-        <p className="sr-only" aria-live="polite">
-          {askTransparent
-            ? "Refund to t-address? Public."
-            : !action.run || busy
-              ? action.label
-              : ""}
-        </p>
-        {costErr && !askTransparent && (
-          <div className="mt-4">
-            <ErrorNotice error={new Error(costErr)} onRetry={() => setRetries((r) => r + 1)} />
-          </div>
-        )}
-        {err !== null && (
-          <div className="mt-4">
-            <ErrorNotice error={err} />
-          </div>
-        )}
-      </Card>
+        {/* What it costs, beside the form: the ZEC to approve and the ZEC there is. */}
+        <Card className="lg:sticky lg:top-24">
+          <p className="eyebrow">Cost</p>
+          <p className="num mt-1 truncate text-4xl font-medium tracking-tight">
+            {zat ? `≈ ${formatAmount(zat, ZEC_DECIMALS, 6)}` : "—"}
+            <span className="ml-1 text-sm font-normal text-faint">ZEC</span>
+          </p>
+          <dl className="mt-6 divide-y divide-line border-t border-line text-sm">
+            <div className="flex min-h-12 items-center justify-between gap-4" data-testid="kept">
+              <dt className="text-dim">Kept</dt>
+              <dd className="num" aria-live="polite">
+                {!z.isConnected ? (
+                  <button
+                    type="button"
+                    className="link-accent font-sans"
+                    onClick={() => void connectZcash().catch((e: unknown) => setErr(e))}
+                  >
+                    Connect
+                  </button>
+                ) : shieldedZat !== null ? (
+                  fmtZec(shieldedZat, 5)
+                ) : balanceLate ? (
+                  "—"
+                ) : (
+                  "…"
+                )}
+              </dd>
+            </div>
+            {parsed.group?.map((p, i) => (
+              <div key={i} className="flex min-h-12 items-center justify-between gap-4">
+                <dt className="num text-dim">{short(p.to)}</dt>
+                <dd className="num">
+                  {token === "USDT" ? fmtUsdt(p.amount) : fmtBnb(p.amount, 5)}
+                </dd>
+              </div>
+            ))}
+            {spread && n > 0 && (
+              <div className="flex min-h-12 items-center justify-between gap-4">
+                <dt className="text-dim">Over</dt>
+                <dd className="num" data-testid="timing-note">
+                  {`${spell(groupSpreadRange(n).minMs)} – ${spell(groupSpreadRange(n).maxMs)}`}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </Card>
+      </div>
     </>
   );
 }

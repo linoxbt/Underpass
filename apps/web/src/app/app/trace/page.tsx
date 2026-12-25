@@ -14,7 +14,6 @@ import { bscAddress, bscTx, duration, fmtBnb, fmtZec, short } from "@/lib/format
 import { network } from "@/lib/network";
 import { publiclyExitedDeposits } from "@underpass/core";
 import { bscRpcUrl } from "@/lib/rpc";
-import { Roll } from "@/components/landing/roll";
 
 // Receipts weeks old count as archive reads on some providers; BNB Chain's own endpoint serves
 // them. Mainnet tries it first, then the app's usual RPC.
@@ -309,27 +308,27 @@ export default function TracePage() {
     <>
       <PageHead title="Trace" />
 
-      <Card className="mb-6">
+      <Card className="mb-5">
         <form
-          className="grid gap-4"
+          className="grid gap-4 lg:grid-cols-[1fr_1.4fr_auto] lg:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             void go(wallet, zcashTx);
           }}
         >
           <label className="grid gap-1.5 text-sm">
-            <span className="text-dim">Wallet</span>
+            <span className="font-medium">Wallet</span>
             <input
-              className="rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
+              className="field"
               value={wallet}
               onChange={(e) => setWallet(e.target.value)}
               spellCheck={false}
             />
           </label>
           <label className="grid gap-1.5 text-sm">
-            <span className="text-dim">Payout</span>
+            <span className="font-medium">Payout</span>
             <input
-              className="rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
+              className="field"
               value={zcashTx}
               onChange={(e) => setZcashTx(e.target.value)}
               spellCheck={false}
@@ -338,9 +337,9 @@ export default function TracePage() {
           <button
             type="submit"
             disabled={busy || !wallet.trim() || !zcashTx.trim()}
-            className="btn btn-primary justify-self-start"
+            className="btn btn-primary py-3"
           >
-            <Roll>{busy ? "One moment…" : "Trace"}</Roll>
+            {busy ? "One moment…" : "Trace"}
           </button>
         </form>
       </Card>
@@ -353,7 +352,7 @@ export default function TracePage() {
         ) : (
           busy && (
             // Holds the result's place while public data loads, so the page below doesn't jump.
-            <Card className="mb-6 min-h-[36rem] animate-pulse">{null}</Card>
+            <Card className="min-h-[36rem] animate-pulse">{null}</Card>
           )
         )}
       </div>
@@ -375,17 +374,17 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
   const named = t.zecNamedRecipients.length > 0;
   const gap = ts(t.zec.time) - ts(t.deposit.blockTimestamp);
   return (
-    <div className="grid gap-6 lg:grid-cols-2" data-testid="trace-result">
+    <div className="grid gap-5 lg:grid-cols-2" data-testid="trace-result">
       <div className="lg:col-span-2">
         <Notice tone={linked || named ? "warn" : "ok"}>
-          <p className="font-medium" data-testid="trace-verdict">
+          <p className="text-lg font-semibold tracking-tight" data-testid="trace-verdict">
             {linked ? "Linked" : named ? "Recipient is public" : "Not linked"}
           </p>
         </Notice>
       </div>
 
       <Card>
-        <p className="eyebrow">Deposit</p>
+        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Deposit</h2>
         <Row k="Wallet" v={<ExtLink href={bscAddress(wallet)}>{short(wallet)}</ExtLink>} />
         <Row
           k="Amount"
@@ -396,7 +395,7 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
       </Card>
 
       <Card>
-        <p className="eyebrow">Withdrawals</p>
+        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Withdrawals</h2>
         <Row k="After the deposit" v={String(t.later.length)} />
         <Row k="Candidates" v={String(t.laterLargeEnough)} />
         <Row k="Name this wallet" v={String(t.laterNamingWallet.length)} />
@@ -404,7 +403,7 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
       </Card>
 
       <Card>
-        <p className="eyebrow">Payout</p>
+        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Payout</h2>
         <Row
           k="Transaction"
           v={
@@ -433,7 +432,7 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
 
       {t.nearest && (
         <Card>
-          <p className="eyebrow">Timing</p>
+          <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Timing</h2>
           <Row k="Last hour" v={String(t.nearest.inHour)} />
           <Row
             k="Closest"
@@ -449,7 +448,7 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
       )}
 
       <Card className={t.nearest ? "lg:col-span-2" : ""}>
-        <p className="eyebrow">Linkable</p>
+        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Linkable</h2>
         <Row k="Withdrawal and swap" v="same address" />
         <Row k="Swap and payout" v="1Click status" />
         <Row k="Deposit and withdrawal" v={`1 of ${String(t.laterLargeEnough)}`} />

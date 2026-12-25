@@ -6,7 +6,6 @@ import { useSession } from "@/lib/session";
 import { loadTransfers, pauseTransfer } from "@/lib/transfers";
 import { isWrappedBackup, unwrapBackup, wrapBackup } from "@/lib/vault";
 import { Notice } from "./ui";
-import { Roll } from "@/components/landing/roll";
 
 type Msg = { tone: "ok" | "bad"; text: string };
 
@@ -106,7 +105,7 @@ export function VaultBackup() {
           disabled={busy}
           onClick={() => void download()}
         >
-          <Roll>Back up</Roll>
+          Back up
         </button>
         <button
           type="button"
@@ -114,7 +113,7 @@ export function VaultBackup() {
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          <Roll>Restore</Roll>
+          Restore
         </button>
         <input
           ref={input}

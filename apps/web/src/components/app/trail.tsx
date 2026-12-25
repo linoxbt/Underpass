@@ -15,8 +15,8 @@ const EXPLORER_NAME: Record<Chain, string> = {
 };
 
 const DOT: Record<Chain, string> = {
-  bnb: "bg-[#F0B90B]",
-  zec: "bg-shield-light",
+  bnb: "bg-fg",
+  zec: "bg-[#F4B728]",
   near: "bg-[#00EC97]",
 };
 
@@ -50,27 +50,27 @@ export function ChainTag({ chain }: { chain: Chain }) {
 /** Every public transaction, numbered; the number opens its page, the hash its explorer. */
 export function TrailList() {
   return (
-    <section id="transactions" className="mt-10 scroll-mt-24">
+    <section id="transactions" className="mt-16 scroll-mt-24">
       {/* The README's older links point here. */}
       <span id="live-runs" />
-      <div className="flex items-baseline justify-between gap-3 border-b border-line pb-3">
-        <h2 className="font-display text-xl tracking-tight">Transactions</h2>
+      <div className="flex items-baseline justify-between gap-3 border-b border-line pb-5">
+        <h2 className="h-section">Transactions</h2>
         <span className="font-mono text-xs text-faint">{TRAIL_TXS.length}</span>
       </div>
-      <ol data-testid="transactions">
+      <ol data-testid="transactions" className="gap-x-5 lg:columns-2">
         {TRAIL.map((run) => (
-          <li key={run.title}>
-            <p className="pt-6 pb-2 text-[0.8rem] font-semibold text-faint">{run.title}</p>
-            <ol className="divide-y divide-line/60 border-y border-line/60">
+          <li key={run.title} className="break-inside-avoid">
+            <p className="pt-8 pb-3 text-sm font-medium">{run.title}</p>
+            <ol className="card divide-y divide-line overflow-hidden">
               {run.txs.map((t) => (
                 <li
                   key={t.n}
-                  className="group grid grid-cols-[2.25rem_1fr_auto] items-center gap-x-3 py-2.5"
+                  className="group grid grid-cols-[2.25rem_1fr_auto] items-center gap-x-3 px-4 py-3 transition hover:bg-soft sm:px-5"
                 >
                   <Link
                     prefetch={false}
                     href={txHref(t.n)}
-                    className="font-mono text-sm text-faint group-hover:text-ember-light"
+                    className="font-mono text-sm text-faint group-hover:text-accent-ink"
                     aria-label={`Transaction ${num(t.n)}: ${t.label}`}
                   >
                     {num(t.n)}

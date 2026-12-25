@@ -1,6 +1,7 @@
 "use client";
 
 import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { plainError } from "@/lib/errors";
 import { short } from "@/lib/format";
@@ -23,7 +24,7 @@ function Pill({
 }: {
   tone: "public" | "shield";
   mono?: boolean;
-  /** Not connected yet: on a phone only the letter shows, so the header fits. */
+  /** Not connected yet: on a phone only the mark shows, so the header fits. */
   compact?: boolean;
   label: ReactNode;
   onClick: () => void;
@@ -36,18 +37,11 @@ function Pill({
       onClick={onClick}
       aria-expanded={expanded}
       aria-controls={controls}
-      className={`inline-flex h-11 items-center gap-2 rounded-full bg-raised py-1 pl-1.5 text-[0.8rem] font-medium whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-line-strong)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)] ${compact ? "pr-1.5 sm:pr-3.5" : "pr-3.5"}`}
+      className={`inline-flex h-10 items-center gap-2 rounded-full border border-line-strong bg-raised pl-1.5 text-[13px] font-medium whitespace-nowrap transition hover:border-fg ${compact ? "pr-1.5 sm:pr-3.5" : "pr-3.5"}`}
     >
-      <span
-        aria-hidden
-        className={`grid size-8 place-items-center rounded-full font-display text-[0.95rem] font-extrabold text-void ${tone === "public" ? "bg-lilac" : "bg-lime"}`}
-      >
-        {tone === "public" ? "B" : "Z"}
-      </span>
-      {/* On a phone a compact pill is just its letter; the label stays for screen readers. */}
-      <span
-        className={`${mono ? "font-mono text-[0.75rem]" : ""} ${compact ? "sr-only sm:not-sr-only" : ""}`}
-      >
+      {tone === "public" ? <BnbIcon size={26} /> : <ZecIcon size={26} />}
+      {/* On a phone a compact pill is just its mark; the label stays for screen readers. */}
+      <span className={`${mono ? "num text-xs" : ""} ${compact ? "sr-only sm:not-sr-only" : ""}`}>
         {label}
       </span>
     </button>
@@ -57,7 +51,7 @@ function Pill({
 /** BNB Chain through RainbowKit, Zcash through NoirWallet. Both live in the header. */
 export function WalletButtons() {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <BscButton />
       <ZecButton />
     </div>
@@ -68,7 +62,7 @@ export function BscButton() {
   return (
     <ConnectButton.Custom>
       {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
-        if (!mounted) return <span className="h-11 w-24" />;
+        if (!mounted) return <span className="h-10 w-10 sm:w-28" />;
         if (!account)
           return <Pill tone="public" compact label="BNB wallet" onClick={openConnectModal} />;
         if (chain?.unsupported)
@@ -105,7 +99,7 @@ function ZecButton() {
         {wrongNetwork && (
           <span
             role="alert"
-            className="absolute top-11 right-0 w-56 rounded-lg border border-bad/40 bg-raised p-3 text-xs text-bad shadow-xl"
+            className="absolute top-11 right-0 w-56 rounded-lg border border-bad/40 bg-raised p-3 text-xs text-bad shadow-float"
           >
             NoirWallet is on {wrongNetwork}. Switch it to {network.network}.
           </span>
@@ -149,7 +143,7 @@ function ZecError({ text, onClose }: { text: string; onClose: () => void }) {
   return (
     <span
       role="alert"
-      className="absolute top-11 right-0 z-50 flex w-64 items-start gap-2 rounded-lg border border-line bg-raised p-3 text-xs text-dim shadow-xl"
+      className="absolute top-11 right-0 z-50 flex w-64 items-start gap-2 rounded-lg border border-line bg-raised p-3 text-xs text-dim shadow-float"
     >
       <span>
         {sentence}
@@ -158,7 +152,7 @@ function ZecError({ text, onClose }: { text: string; onClose: () => void }) {
             {" "}
             Get NoirWallet:{" "}
             <a
-              className="text-shield-light underline"
+              className="text-ok underline"
               href="https://zknoir.com"
               target="_blank"
               rel="noreferrer"
@@ -231,12 +225,12 @@ function ZecAccount({
       {open && (
         <span
           id={panel}
-          className="absolute top-13 right-0 z-50 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-raised p-2 shadow-[0_20px_50px_-20px_rgb(10_10_10/0.35)]"
+          className="absolute top-13 right-0 z-50 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-raised p-2 shadow-float"
         >
           <span className="px-2 pt-1 pb-2 font-mono text-[11px] break-all text-dim">{address}</span>
           <button
             type="button"
-            className="rounded-lg px-2 py-2 text-left text-sm hover:bg-fg/5"
+            className="rounded-lg px-2 py-2 text-left text-sm hover:bg-soft"
             onClick={() => {
               void navigator.clipboard?.writeText(address).then(() => {
                 setCopied(true);
@@ -248,7 +242,7 @@ function ZecAccount({
           </button>
           <button
             type="button"
-            className="rounded-lg px-2 py-2 text-left text-sm text-dim hover:bg-fg/5 hover:text-fg"
+            className="rounded-lg px-2 py-2 text-left text-sm text-dim hover:bg-soft hover:text-fg"
             onClick={() => {
               setOpen(false);
               void onDisconnect();

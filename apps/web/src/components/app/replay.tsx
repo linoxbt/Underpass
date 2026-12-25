@@ -8,7 +8,6 @@ import { loadPoolActivity, type PoolDeposit } from "@/lib/asp";
 import { bscTx, fmtBnb } from "@/lib/format";
 import { network } from "@/lib/network";
 import { TRAIL, type TrailTx } from "@/lib/trail";
-import { Roll } from "@/components/landing/roll";
 
 /** The run the replay plays: the owner's own Keep in Zcash transfer, Dec 18–22. */
 const RUN = TRAIL.find((r) => r.title.startsWith("Dec 18–22"));
@@ -135,38 +134,36 @@ export function Replay() {
               setPlaying((p) => !p || done);
             }}
           >
-            <Roll>
-              {others === null ? "One moment…" : running ? "Pause" : done ? "Replay" : "Play"}
-            </Roll>
+            {others === null ? "One moment…" : running ? "Pause" : done ? "Replay" : "Play"}
           </button>
           <button
             type="button"
-            className="btn"
+            className="btn btn-ghost"
             disabled={others === null || done}
             onClick={() => {
               setPlaying(false);
               setShown(events.length);
             }}
           >
-            <Roll>Skip</Roll>
+            Skip
           </button>
           <span className="ml-auto font-mono text-sm text-dim" data-testid="replay-clock">
             {shown ? `${clock(now)} · +${since(now - start)}` : clock(start)}
           </span>
         </div>
 
-        <div className="relative mt-6 mb-2 h-2 rounded-full bg-line/60" aria-hidden>
+        <div className="relative mt-6 mb-2 h-1.5 rounded-full bg-line/60" aria-hidden>
           <div
-            className="absolute inset-y-0 left-0 rounded-full bg-ember/70 transition-[width] duration-700"
+            className="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-700"
             style={{ width: shown ? pos(now) : "0%" }}
           />
           {events.map((e, i) => (
             <span
               key={`${e.kind}-${String(e.at)}-${String(i)}`}
-              className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-bg ${
+              className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-raised ${
                 i < shown
                   ? e.kind === "own"
-                    ? "bg-ember-light"
+                    ? "bg-accent"
                     : e.kind === "other"
                       ? "bg-fg"
                       : "bg-dim"
@@ -176,13 +173,13 @@ export function Replay() {
             />
           ))}
         </div>
-        <p className="mb-4 text-[0.8rem] font-semibold text-faint">Crowd {othersSoFar}</p>
+        <p className="num mt-4 mb-4 text-xs text-dim">Crowd {othersSoFar}</p>
 
         <ol className="grid gap-2" data-testid="replay-events" aria-live="polite">
           {visible.map((e, i) => (
             <li
               key={`${e.kind}-${String(e.at)}-${String(i)}`}
-              className="grid grid-cols-[6.5rem_1fr] gap-3 border-t border-line/50 pt-2 text-sm"
+              className="grid grid-cols-[6.5rem_1fr] gap-3 border-t border-line pt-2 text-sm"
             >
               <span className="font-mono text-faint">+{since(e.at - start)}</span>
               {e.kind === "own" ? (
@@ -190,7 +187,7 @@ export function Replay() {
                   <Link
                     prefetch={false}
                     href={txHref(e.tx.n)}
-                    className="text-fg hover:text-ember-light"
+                    className="text-fg hover:text-accent-ink"
                   >
                     {e.tx.label}
                   </Link>

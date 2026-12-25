@@ -9,7 +9,6 @@ import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-tran
 import { BscButton } from "./wallets";
 import { plainError } from "@/lib/errors";
 import { Card, Notice, PageHead } from "./ui";
-import { Roll } from "@/components/landing/roll";
 
 /**
  * Pages that touch funds render their body only once the vault is open. Unlocking is one
@@ -44,7 +43,7 @@ export function RequireUnlock({
       <>
         {head}
         <Card className="max-w-xl">
-          <h2 className="font-display text-xl tracking-tight">Wallet</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Wallet</h2>
           <div className="mt-5">
             <BscButton />
           </div>
@@ -57,7 +56,7 @@ export function RequireUnlock({
       <>
         {head}
         <Card className="max-w-xl">
-          <h2 className="font-display text-xl tracking-tight">
+          <h2 className="text-lg font-semibold tracking-tight">
             {stored ? `${transfersOnDevice(stored)}` : "Unlock"}
           </h2>
           <button
@@ -66,7 +65,7 @@ export function RequireUnlock({
             disabled={s.unlocking}
             onClick={() => void s.unlock()}
           >
-            <Roll>{s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock"}</Roll>
+            {s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock"}
           </button>
           {s.error && (
             <p className="mt-4 text-sm text-bad">{plainError(new Error(s.error)).text}</p>
@@ -91,7 +90,7 @@ export function UnlockInline({ label = "Unlock" }: { label?: string }) {
         disabled={s.unlocking}
         onClick={() => void s.unlock()}
       >
-        <Roll>{s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : label}</Roll>
+        {s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : label}
       </button>
       {s.error && <p className="text-xs text-bad">{plainError(new Error(s.error)).text}</p>}
     </div>

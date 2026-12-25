@@ -1,75 +1,68 @@
 /*
- * Underpass palette, as in the app: ink on light grey, black pill buttons, lilac and lime accents.
+ * The site's design system: ink on off-white, hairline borders, black pill buttons, one orange.
  */
 :root {
-  --up-base: #f3f3f1;
+  --up-base: #fafafa;
+  --up-soft: #f4f4f5;
   --up-raised: #ffffff;
-  --up-ink: #0a0a0a;
-  --up-line: rgb(10 10 10 / 0.1);
-  --up-line-strong: rgb(10 10 10 / 0.22);
-  --up-fg: #0a0a0a;
-  --up-dim: #3f434c;
-  --up-faint: #62666f;
-  --up-ember: #ff5c16;
-  --up-ember-light: #b93a06;
-  --up-shield-light: #2b6a12;
-  --up-public-light: #7424c4;
-  --up-lilac: #e9c1ff;
-  --up-lime: #baf24a;
-  --up-plum: #3d065f;
-  --up-bad: #c8261b;
+  --up-ink: #0a0a0b;
+  --up-line: #e8e8eb;
+  --up-line-strong: #d6d6db;
+  --up-fg: #0a0a0b;
+  --up-dim: #4c4f57;
+  --up-faint: #6c7078;
+  --up-accent: #f7931a;
+  --up-accent-ink: #a8540a;
+  --up-accent-wash: #fff4e6;
+  --up-ok: #15803d;
+  --up-ok-wash: #ecfdf3;
+  --up-bad: #dc2626;
 
-  --vp-font-family-base: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --vp-font-family-mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
+  --vp-font-family-base: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --vp-font-family-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
 
   --vp-c-bg: var(--up-base);
-  --vp-c-bg-alt: #ebebe8;
+  --vp-c-bg-alt: var(--up-soft);
   --vp-c-bg-elv: var(--up-raised);
   --vp-c-bg-soft: var(--up-raised);
   --vp-c-divider: var(--up-line);
   --vp-c-border: var(--up-line-strong);
-  --vp-c-gutter: #e4e4e0;
+  --vp-c-gutter: var(--up-line);
   --vp-c-text-1: var(--up-fg);
   --vp-c-text-2: var(--up-dim);
   --vp-c-text-3: var(--up-faint);
 
-  --vp-c-brand-1: var(--up-public-light);
-  --vp-c-brand-2: #5d1c9f;
-  --vp-c-brand-3: var(--up-plum);
-  --vp-c-brand-soft: rgb(166 77 255 / 0.12);
+  --vp-c-brand-1: var(--up-accent-ink);
+  --vp-c-brand-2: #c2660d;
+  --vp-c-brand-3: var(--up-ink);
+  --vp-c-brand-soft: var(--up-accent-wash);
 
-  --vp-c-tip-1: var(--up-shield-light);
-  --vp-c-tip-soft: rgb(186 242 74 / 0.28);
-  --vp-c-warning-1: var(--up-ember-light);
-  --vp-c-warning-soft: rgb(255 92 22 / 0.1);
+  --vp-c-tip-1: var(--up-ok);
+  --vp-c-tip-soft: var(--up-ok-wash);
+  --vp-c-warning-1: var(--up-accent-ink);
+  --vp-c-warning-soft: var(--up-accent-wash);
   --vp-c-danger-1: var(--up-bad);
-  --vp-c-danger-soft: rgb(200 38 27 / 0.08);
-  --vp-c-note-1: var(--up-public-light);
-  --vp-c-note-soft: rgb(233 193 255 / 0.35);
+  --vp-c-danger-soft: #fef2f2;
+  --vp-c-note-1: var(--up-dim);
+  --vp-c-note-soft: var(--up-soft);
 
   --vp-button-brand-bg: var(--up-ink);
-  --vp-button-brand-hover-bg: var(--up-plum);
-  --vp-button-brand-active-bg: var(--up-plum);
+  --vp-button-brand-hover-bg: #333336;
+  --vp-button-brand-active-bg: #333336;
   --vp-button-brand-text: #fff;
   --vp-button-brand-hover-text: #fff;
   --vp-button-alt-bg: var(--up-raised);
-  --vp-button-alt-border: var(--up-ink);
+  --vp-button-alt-border: var(--up-line-strong);
   --vp-button-alt-text: var(--up-ink);
 
   --vp-home-hero-name-color: var(--up-ink);
-  --vp-home-hero-image-background-image: linear-gradient(
-    118deg,
-    #c56ff5 0%,
-    #d873d6 34%,
-    #f3655e 68%,
-    #ff5c16 100%
-  );
+  --vp-home-hero-image-background-image: none;
   --vp-home-hero-image-filter: blur(56px);
 
-  --vp-code-block-bg: #161618;
+  --vp-code-block-bg: #0b0b0d;
   --vp-local-search-bg: var(--up-raised);
   --vp-local-search-result-bg: var(--up-base);
-  --vp-local-search-highlight-bg: var(--up-plum);
+  --vp-local-search-highlight-bg: var(--up-accent);
   --vp-layout-top-height: 38px;
 }
 
@@ -81,14 +74,13 @@ h4,
 .VPHero .name,
 .VPHero .text,
 .VPFeature .title {
-  font-family: "Archivo Variable", ui-sans-serif, sans-serif;
-  font-stretch: 66%;
-  font-weight: 780;
-  letter-spacing: -0.005em;
+  font-family: "Geist Variable", ui-sans-serif, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
 .VPNavBarTitle .title {
-  font-size: 24px;
+  font-size: 19px;
 }
 
 .VPNavBarTitle .title::after {
@@ -97,12 +89,11 @@ h4,
   padding: 3px 10px;
   border-radius: 999px;
   font-family: var(--vp-font-family-base);
-  font-stretch: 100%;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0;
-  color: var(--up-plum);
-  background: var(--up-lilac);
+  color: var(--up-dim);
+  background: var(--up-soft);
 }
 
 /* Announcement bar, like a hosted docs banner. */
@@ -125,7 +116,7 @@ h4,
 }
 
 .up-banner a {
-  color: var(--up-lime);
+  color: var(--up-accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -135,7 +126,7 @@ h4,
   height: 6px;
   flex: none;
   border-radius: 999px;
-  background: var(--up-lime);
+  background: var(--up-accent);
 }
 
 .VPNav {
@@ -160,17 +151,17 @@ h4,
 
 /* Content */
 .vp-doc h1 {
-  font-size: 3.4rem;
-  line-height: 0.95;
+  font-size: 2.6rem;
+  line-height: 1.08;
 }
 
 .vp-doc h2 {
-  font-size: 2.2rem;
+  font-size: 1.6rem;
   border-top-color: var(--up-line);
 }
 
 .vp-doc h3 {
-  font-size: 1.6rem;
+  font-size: 1.2rem;
 }
 
 .vp-doc p.lead {
@@ -223,7 +214,7 @@ h4,
   display: block;
   padding: 18px 18px 16px;
   border: 1px solid var(--up-line);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--up-raised);
   color: var(--up-fg);
   text-decoration: none;
@@ -242,28 +233,27 @@ h4,
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  color: #013330;
-  background: var(--up-lime);
+  color: var(--up-ok);
+  background: var(--up-ok-wash);
   margin-bottom: 10px;
 }
 
 .card .card-kicker.ember {
-  color: #0a0a0a;
-  background: #ffc0a5;
+  color: var(--up-accent-ink);
+  background: var(--up-accent-wash);
 }
 
 .card .card-kicker.violet {
-  color: var(--up-plum);
-  background: var(--up-lilac);
+  color: var(--up-dim);
+  background: var(--up-soft);
 }
 
 .card strong {
   display: block;
-  font-family: "Archivo Variable", sans-serif;
-  font-stretch: 66%;
-  font-size: 1.6rem;
-  font-weight: 780;
-  line-height: 1;
+  font-family: "Geist Variable", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
   margin-bottom: 6px;
 }
 
@@ -298,10 +288,9 @@ h4,
   display: grid;
   place-items: center;
   border-radius: 999px;
-  font-family: "Archivo Variable", sans-serif;
-  font-stretch: 66%;
+  font-family: "Geist Variable", sans-serif;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   color: #fff;
   background: var(--up-ink);
 }
@@ -309,17 +298,17 @@ h4,
 /* Home */
 .VPHome .VPHero .name,
 .VPHome .VPHero .text {
-  line-height: 0.95;
+  line-height: 1.05;
 }
 
 .VPHome .VPFeature {
-  border-radius: 20px;
-  border: 0;
+  border-radius: 16px;
+  border: 1px solid var(--up-line);
   background: var(--up-raised);
 }
 
 .VPHome .VPFeature .title {
-  font-size: 1.7rem;
+  font-size: 1.15rem;
 }
 
 /* Black pill buttons, as in the app. */
@@ -339,23 +328,23 @@ h4,
   font-size: 12px;
   font-weight: 600;
   color: var(--up-ink);
-  background: rgb(10 10 10 / 0.07);
+  background: var(--up-soft);
   vertical-align: 1px;
 }
 
 .pill.public {
-  color: var(--up-plum);
-  background: var(--up-lilac);
+  color: var(--up-dim);
+  background: var(--up-soft);
 }
 
 .pill.shielded {
-  color: #013330;
-  background: var(--up-lime);
+  color: var(--up-ok);
+  background: var(--up-ok-wash);
 }
 
 .pill.ember {
-  color: var(--up-ink);
-  background: #ffc0a5;
+  color: var(--up-accent-ink);
+  background: var(--up-accent-wash);
 }
 
 /* Hero headline: break each phrase evenly, never leave one word alone on a line. */

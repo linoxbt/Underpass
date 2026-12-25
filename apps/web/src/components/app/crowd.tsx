@@ -20,7 +20,7 @@ export function AmountPresets({
   onPick: (amount: string) => void;
 }) {
   return (
-    <div role="group" aria-label="Common amounts" className="mt-3 grid grid-cols-4 gap-1.5">
+    <div role="group" aria-label="Common amounts" className="mt-3 grid grid-cols-4 gap-2">
       {BNB_PRESETS.map((v) => {
         return (
           <button
@@ -28,7 +28,7 @@ export function AmountPresets({
             type="button"
             aria-pressed={wei === v}
             onClick={() => onPick(label(v))}
-            className={`truncate rounded-full border px-2.5 py-1.5 text-center font-mono text-[0.75rem] whitespace-nowrap transition-colors ${wei === v ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
+            className="chip num px-2 text-xs"
           >
             {label(v)}
             <span className="sr-only"> BNB</span>
@@ -57,7 +57,7 @@ export function RareAmount({
   return (
     <p
       data-testid="rare-amount"
-      className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light"
+      className="mt-3 rounded-xl border border-accent-line bg-accent-wash px-3 py-2 text-xs leading-relaxed text-accent-ink"
     >
       Crowd {same}
       {best !== null && better > same && (

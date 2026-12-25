@@ -4,7 +4,7 @@ import { useState } from "react";
 
 export type DayCount = { day: string; count: number };
 
-const BAR = "#a64dff"; // the public side's purple: 3.6:1 against the white card
+const BAR = "#f7931a";
 
 /** Deposits per day. One series, so no legend; hover any day for its count. */
 export function DepositChart({ data }: { data: DayCount[] }) {
@@ -30,7 +30,7 @@ export function DepositChart({ data }: { data: DayCount[] }) {
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="rgb(10 10 10 / 0.08)" />
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="stroke-line" />
             <text
               x={pad.l - 8}
               y={y(t) + 4}
@@ -69,7 +69,7 @@ export function DepositChart({ data }: { data: DayCount[] }) {
           x2={W - pad.r}
           y1={H - pad.b}
           y2={H - pad.b}
-          stroke="rgb(10 10 10 / 0.25)"
+          className="stroke-line-strong"
         />
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
           <text
@@ -85,7 +85,7 @@ export function DepositChart({ data }: { data: DayCount[] }) {
       </svg>
       {h && hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 rounded-lg border border-line bg-raised px-3 py-2 text-xs shadow-xl"
+          className="pointer-events-none absolute top-0 rounded-lg border border-line bg-raised px-3 py-2 text-xs shadow-float"
           style={{
             left: `${String(((pad.l + hover * slot + slot / 2) / W) * 100)}%`,
             transform: "translateX(-50%)",

@@ -3,112 +3,131 @@
 import { ZEC_DECIMALS, formatAmount, parseAmount, type Transfer } from "@underpass/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { fmtBnb, fmtUsdt } from "@/lib/format";
+import { Stat, StatStrip } from "@/components/app/ui";
+import { duration, fmtBnb, fmtUsdt } from "@/lib/format";
+import { usePoolNumbers } from "@/lib/pool-stats";
 import { useSession } from "@/lib/session";
 import { groupAttention, listed } from "@/lib/split-view";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
-import { Roll } from "@/components/landing/roll";
+
+/** Keep, Bring back and Spend: the three things you do with the money, one tap apart. */
+export function KeepNav({ dir }: { dir: "out" | "in" }) {
+  return (
+    <nav aria-label="Actions" className="seg text-sm">
+      <Link
+        prefetch={false}
+        replace
+        href="/app/keep?dir=out"
+        aria-current={dir === "out" ? "page" : undefined}
+      >
+        Keep
+      </Link>
+      <Link
+        prefetch={false}
+        replace
+        href="/app/keep?dir=in"
+        aria-current={dir === "in" ? "page" : undefined}
+      >
+        Bring back
+      </Link>
+      <Link prefetch={false} href="/app/send">
+        Spend
+      </Link>
+    </nav>
+  );
+}
 
 /**
  * The top of Keep: what you hold in shielded Zcash, what is still on its way there, and the
- * three things you do with it. Underpass is a place you keep money, so it opens on the money.
+ * crowd it hides in. Underpass is a place you keep money, so it opens on the money.
  */
-export function KeptBalance({ dir }: { dir: "out" | "in" }) {
+export function KeptBalance() {
   const z = useZcashWallet();
   const connect = useConnectZcash();
   const shielded = useShieldedBalance();
   const s = useSession();
+  const pool = usePoolNumbers();
 
   // Keep transfers still moving on this device, by what was paid in.
   let bnb = 0n;
   let usdt = 0n;
+  let moving = 0;
   for (const t of listed(s.transfers)) {
     if (t.direction !== "out" || groupAttention(t, s.transfers) === "done") continue;
     const v = BigInt(t.facts.amountIn ?? "0");
     if (t.facts.payToken === "USDT") usdt += v;
     else bnb += v;
+    moving++;
   }
-  const onTheWay = [bnb > 0n && fmtBnb(bnb, 4), usdt > 0n && fmtUsdt(usdt)].filter(Boolean);
-
   const zat = shielded === null ? null : parseAmount(shielded, ZEC_DECIMALS);
-  const [whole, frac] = (zat === null ? "0.0000" : formatAmount(zat, ZEC_DECIMALS, 4)).split(".");
 
   return (
-    <section
-      aria-label="Kept"
-      className="lp-card-in relative mb-5 overflow-hidden rounded-[1.75rem] bg-ink px-6 pt-5 pb-4 text-on-ink"
-    >
-      <div className="flex items-center justify-between text-[0.8rem] opacity-70">
-        <span className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-lime" aria-hidden />
-          Kept
-        </span>
-        {onTheWay.length > 0 && <span>+{onTheWay.join(" · ")}</span>}
-      </div>
-      <div className="mt-2 min-h-[3.75rem]" aria-live="polite">
-        {z.isConnected ? (
-          <p className="font-display text-[3.4rem] leading-none font-extrabold tracking-tight">
-            {whole}
-            <span className="opacity-50">.{frac}</span>
-            <span className="ml-2 font-mono text-base font-normal opacity-70">ZEC</span>
-          </p>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void connect().catch(() => undefined)}
-            className="mt-2 text-left font-display text-2xl font-extrabold tracking-tight underline-offset-4 hover:underline"
-          >
-            Connect ZEC wallet
-          </button>
-        )}
-      </div>
-      <nav aria-label="Actions" className="mt-4 grid grid-cols-3 gap-1.5">
-        <Action href="/app/keep?dir=out" active={dir === "out"}>
-          Keep
-        </Action>
-        <Action href="/app/keep?dir=in" active={dir === "in"}>
-          Bring back
-        </Action>
-        <Action href="/app/send">Spend</Action>
-      </nav>
-    </section>
+    <div className="mb-5">
+      <StatStrip label="Kept">
+        <Stat
+          label="Kept"
+          value={
+            <span aria-live="polite">
+              {z.isConnected ? (
+                <>
+                  {zat === null ? "…" : formatAmount(zat, ZEC_DECIMALS, 4)}
+                  <span className="ml-1 text-xs font-normal text-faint">ZEC</span>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void connect().catch(() => undefined)}
+                  className="font-sans text-[16px] font-medium text-accent-ink underline-offset-4 hover:underline"
+                >
+                  Connect
+                </button>
+              )}
+            </span>
+          }
+          sub="Zcash"
+        />
+        <Stat
+          label="On the way"
+          value={
+            bnb > 0n || usdt === 0n ? (
+              <>
+                {bnb > 0n ? fmtBnb(bnb, 4).replace(" BNB", "") : "0"}
+                <span className="ml-1 text-xs font-normal text-faint">BNB</span>
+              </>
+            ) : (
+              fmtUsdt(usdt)
+            )
+          }
+          sub={
+            bnb > 0n && usdt > 0n
+              ? `+ ${fmtUsdt(usdt)}`
+              : `${String(moving)} ${moving === 1 ? "transfer" : "transfers"}`
+          }
+        />
+        <Stat label="Pool" value={pool ? pool.bnb.total : "…"} sub="deposits" />
+        <Stat
+          label="Wait"
+          value={pool?.bnb.gateWait ? `~${duration(pool.bnb.gateWait)}` : pool ? "—" : "…"}
+          sub="now"
+        />
+      </StatStrip>
+    </div>
   );
 }
 
-function Action({ href, active, children }: { href: string; active?: boolean; children: string }) {
-  return (
-    <Link
-      prefetch={false}
-      href={href}
-      replace={href.startsWith("/app/keep")}
-      aria-current={active ? "page" : undefined}
-      className={`group rounded-full py-2.5 text-center text-[0.85rem] font-medium transition-[background-color,color,transform] duration-500 ease-[var(--ease-spring)] active:scale-95 ${active ? "bg-on-ink text-ink" : "bg-on-ink/10 hover:bg-on-ink/20"}`}
-    >
-      <Roll>{children}</Roll>
-    </Link>
-  );
-}
-
-/**
- * The way the money goes, stop by stop, in place of a swap arrow. Each stop says where the
- * money is and what that stop does for you.
- */
+/** The way the money goes, stop by stop: where it is, and what that stop does for you. */
 export function PrivacyPath({ stops }: { stops: readonly { at: string; note: ReactNode }[] }) {
   return (
-    <ol className="relative mx-1 my-3 grid grid-cols-3 gap-2 px-2" aria-label="Path">
-      {/* The line the stops sit on, from public purple to shielded lime. */}
-      <span
-        aria-hidden
-        className="absolute top-[0.4rem] right-[16%] left-[16%] h-[2px] rounded bg-gradient-to-r from-public via-ember to-shield"
-      />
+    <ol className="relative grid grid-cols-3" aria-label="Path">
+      <span aria-hidden className="absolute top-[5px] right-[16.6%] left-[16.6%] h-px bg-accent" />
       {stops.map((s, i) => (
-        <li key={s.at} className="relative grid justify-items-center gap-1.5 text-center">
+        <li key={s.at} className="relative grid justify-items-center gap-1 text-center">
           <span
             aria-hidden
-            className={`size-[0.85rem] rounded-full border-[3px] border-raised ${i === 0 ? "bg-public" : i === stops.length - 1 ? "bg-shield" : "bg-ember"}`}
+            className={`mb-1 size-[11px] rounded-full border-2 ${i === stops.length - 1 ? "border-ok bg-ok" : "border-accent bg-accent"}`}
           />
-          <span className="text-[0.8rem] font-medium">{s.at}</span>
-          <span className="text-[0.72rem] leading-snug text-faint">{s.note}</span>
+          <span className="text-sm font-medium">{s.at}</span>
+          <span className="num text-xs text-dim">{s.note}</span>
         </li>
       ))}
     </ol>
@@ -178,7 +197,7 @@ export function MoneyStages({ t }: { t: Transfer }) {
   const at = found < 0 ? 0 : found;
   const failed = t.step === "failed" || t.step === "rejected";
   return (
-    <div className="px-3 pb-4">
+    <div className="mb-5">
       <ol
         className="grid gap-1.5"
         style={{ gridTemplateColumns: `repeat(${String(stages.length)}, 1fr)` }}
@@ -189,10 +208,10 @@ export function MoneyStages({ t }: { t: Transfer }) {
           return (
             <li key={x.label} aria-current={current ? "step" : undefined} className="grid gap-2">
               <span
-                className={`h-1.5 rounded-full ${reached ? "bg-shield" : current ? (failed ? "bg-bad" : "animate-pulse bg-ember") : "bg-fg/10"}`}
+                className={`h-1 rounded-full ${reached ? "bg-ok" : current ? (failed ? "bg-bad" : "animate-pulse-dot bg-accent") : "bg-line"}`}
               />
               <span
-                className={`text-[0.8rem] ${current ? "font-medium text-fg" : reached ? "text-dim" : "text-faint"}`}
+                className={`text-xs ${current ? "font-medium text-fg" : reached ? "text-dim" : "text-faint"}`}
               >
                 {x.label}
               </span>

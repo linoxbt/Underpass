@@ -54,8 +54,8 @@ import {
   useZcashWallet,
   useZcashWrongNetwork,
 } from "@/lib/zcash";
-import { Roll } from "@/components/landing/roll";
-import { KeptBalance, MoneyStages, PrivacyPath } from "@/components/app/kept";
+import { KeepNav, KeptBalance, MoneyStages, PrivacyPath } from "@/components/app/kept";
+import { Card, CardTitle, PageHead } from "@/components/app/ui";
 
 type Dir = "out" | "in";
 
@@ -548,11 +548,9 @@ function Bridge() {
 
   const bnbPanel = (side: "From" | "To") => (
     <Panel
-      side={side}
       title={side === "From" ? "Amount" : "Receive"}
-      icon={<BnbIcon />}
+      icon={<BnbIcon size={18} />}
       chain="BNB Chain"
-
       aside={
         side === "From" && (usdtIn ? usdtBal.data !== undefined : balance.data) ? (
           <button
@@ -582,10 +580,9 @@ function Bridge() {
           setZecText(null);
           setErr(null);
         }}
-        className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none placeholder:text-faint"
       />
       {side === "From" && usdtOffered ? (
-        <div role="group" aria-label="Pay with" className="flex shrink-0 gap-1">
+        <div role="group" aria-label="Pay with" className="seg">
           {(["BNB", "USDT"] as const).map((tk) => (
             <button
               key={tk}
@@ -600,7 +597,6 @@ function Bridge() {
                 );
                 setErr(null);
               }}
-              className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.7rem] tracking-wider transition-colors ${(tk === "USDT") === payUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
             >
               {tk}
             </button>
@@ -611,15 +607,13 @@ function Bridge() {
       )}
     </Panel>
   );
-  const zecPanel = (side: "From" | "To") => (
+  const zecPanel = (
     <Panel
-      side={side}
-      title={side === "From" ? "Amount" : "Receive"}
-      icon={<ZecIcon />}
+      title="Amount"
+      icon={<ZecIcon size={18} />}
       chain="Zcash"
-
       aside={
-        side === "From" && zecBalance !== null ? (
+        zecBalance !== null ? (
           <button
             type="button"
             className="hover:text-fg"
@@ -636,32 +630,23 @@ function Bridge() {
         ) : undefined
       }
     >
-      {side === "From" ? (
-        <input
-          aria-label="ZEC amount"
-          inputMode="decimal"
-          placeholder="0.0"
-          value={
-            zecText ?? (quote && !pocketOn ? formatAmount(BigInt(quote.zec), ZEC_DECIMALS, 5) : "")
-          }
-          onChange={(e) => typeZec(e.target.value)}
-          // Once typed, show what the bridge will really take: the quote for the BNB amount.
-          // A Pocket keeps exactly the ZEC typed, so it stays as typed.
-          onBlur={() => quote && !pocketOn && setZecText(null)}
-          className="w-full min-w-0 bg-transparent font-display text-4xl tracking-tight outline-none placeholder:text-faint"
-        />
-      ) : (
-        <span
-          className={`w-full truncate font-display text-4xl tracking-tight ${quote ? "" : "text-faint"}`}
-        >
-          {quote ? fmtZec(quote.zec, 5).replace(" ZEC", "") : "0.0"}
-        </span>
-      )}
+      <input
+        aria-label="ZEC amount"
+        inputMode="decimal"
+        placeholder="0.0"
+        value={
+          zecText ?? (quote && !pocketOn ? formatAmount(BigInt(quote.zec), ZEC_DECIMALS, 5) : "")
+        }
+        onChange={(e) => typeZec(e.target.value)}
+        // Once typed, show what the bridge will really take: the quote for the BNB amount.
+        // A Pocket keeps exactly the ZEC typed, so it stays as typed.
+        onBlur={() => quote && !pocketOn && setZecText(null)}
+      />
       <Unit>ZEC</Unit>
     </Panel>
   );
 
-  const heading = dir === "out" ? "Keep" : byLink ? "Pay link" : pocketOn ? "Pocket" : "Bring back";
+  const title = dir === "out" ? "Keep" : "Bring back";
   const amountReady =
     dir === "in" && pocketOn ? !!pocketZat && pocketZat >= POCKET_MIN_ZAT : amountOk;
   const summary =
@@ -675,513 +660,509 @@ function Bridge() {
   const side = <ActivityPanel current={watching?.id} onPick={(t) => watch(t.id, t.direction)} />;
   if (watching) {
     return (
-      <Layout side={side}>
+      <Layout dir={dir} title={title} side={side}>
         <Progress t={watching} detail={s.live[watching.id]?.detail} onNew={flipTo(dir)} />
       </Layout>
     );
   }
 
-  return (
-    <Layout side={side}>
-      <div className="relative">
-        {/* The slab sits behind the card's top right, pinned from the top as the card grows. */}
-        <div
-          aria-hidden
-          className="slab lp-slab-in pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-16 lg:-right-8"
+  const outcome = (
+    <Card>
+      <p className="eyebrow">Receive</p>
+      <p className="num mt-1 truncate text-4xl font-medium tracking-tight">
+        {dir === "in" && pocketOn ? (
+          pocketZat ? (
+            formatAmount(pocketZat, ZEC_DECIMALS, 5)
+          ) : (
+            "—"
+          )
+        ) : dir === "in" ? (
+          amount || "0"
+        ) : quote ? (
+          <span data-testid="lands-as" className={quoteFresh ? "" : "text-faint"}>
+            {`≈ ${fmtZec(quote.zec, 5).replace(" ZEC", "")}`}
+          </span>
+        ) : (
+          "…"
+        )}
+        <span className="ml-1.5 text-sm font-normal text-faint">
+          {dir === "in" && !pocketOn ? "BNB" : "ZEC"}
+        </span>
+      </p>
+      <div className="mt-6 border-t border-line pt-6">
+        <PrivacyPath
+          stops={
+            dir === "out"
+              ? [
+                  { at: "Pool", note: "today" },
+                  {
+                    at: "Crowd",
+                    note: fast ? (
+                      "—"
+                    ) : sized ? (
+                      <span className={sized.crowd < 10 ? "text-accent-ink" : ""}>
+                        {same ?? sized.crowd}
+                      </span>
+                    ) : (
+                      "—"
+                    ),
+                  },
+                  {
+                    at: "Zcash",
+                    note: fast
+                      ? "soon"
+                      : (() => {
+                          const w =
+                            sized?.wait ??
+                            (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
+                          return w ? `~${duration(w)}` : "—";
+                        })(),
+                  },
+                ]
+              : [
+                  { at: "NoirWallet", note: "now" },
+                  {
+                    at: hold && !pocketOn && !byLink ? "Hold" : "Swap",
+                    note:
+                      hold && !pocketOn && !byLink
+                        ? `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h`
+                        : quote?.seconds
+                          ? `~${duration(quote.seconds)}`
+                          : "—",
+                  },
+                  pocketOn
+                    ? { at: "Pocket", note: "NEAR" }
+                    : delivery.address
+                      ? { at: asUsdt ? "USDT" : "BNB", note: "address" }
+                      : { at: "Pool", note: "balance" },
+                ]
+          }
         />
-        <KeptBalance dir={dir} />
-        {/* As metamask.io's hero card does, the form rises in once as the page opens. */}
-        <div className="glass lp-card-in rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
-          <h1 className="px-3 pt-3 pb-4 font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-tight">
-            <span className="mm-line mm-line-in">
-              <span key={`${dir}-${stage}`}>{heading}</span>
-            </span>
-          </h1>
-          {stage === "amount" ? (
-            <>
-              {dir === "in" && (
-                <div
-                  className="flex flex-wrap gap-1.5 px-3 pb-3"
-                  role="group"
-                  aria-label="Who pays"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setByLink(false);
-                      setPocket(false);
-                    }}
-                    aria-pressed={!byLink && !pocketOn}
-                    className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${!byLink && !pocketOn ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                  >
-                    NoirWallet
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setByLink(true);
-                      setPocket(false);
-                    }}
-                    aria-pressed={byLink}
-                    className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${byLink ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                  >
-                    Pay link
-                  </button>
-                  {groupPayAvailable && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPocket(true);
-                        setByLink(false);
-                      }}
-                      aria-pressed={pocketOn}
-                      className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${pocketOn ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                    >
-                      Pocket
-                    </button>
-                  )}
-                </div>
-              )}
-              {dir === "out" ? (
-                bnbPanel("From")
-              ) : pocketOn ? (
-                zecPanel("From")
-              ) : (
-                <div className="grid gap-2">
-                  {zecPanel("From")}
-                  {bnbPanel("To")}
-                </div>
-              )}
-              {/* Shown before the pool numbers load, so the card doesn't move when they arrive. */}
-              {dir === "out" && !usdtIn && network.privacyPools && (
-                <div className="px-3 pb-3">
-                  <AmountPresets
-                    wei={wei}
-                    onPick={(a) => {
-                      setAmount(a);
-                      setZecText(null);
-                      setErr(null);
-                    }}
-                  />
-                </div>
-              )}
+      </div>
+    </Card>
+  );
 
-              {dir === "out" && !usdtIn && !fast && !splitOn && amountOk && !distinctive && (
-                <RareAmount
-                  sizes={bnbSizes}
-                  wei={wei}
-                  onPick={(a) => {
-                    setAmount(a);
-                    setZecText(null);
-                    setErr(null);
+  return (
+    <Layout
+      dir={dir}
+      title={title}
+      side={
+        <>
+          {outcome}
+          {isConnected && side}
+        </>
+      }
+    >
+      <Card>
+        <CardTitle
+          aside={
+            <span className="num text-xs text-faint">{stage === "amount" ? "1 / 2" : "2 / 2"}</span>
+          }
+        >
+          {stage === "amount" ? "Amount" : "Check"}
+        </CardTitle>
+        {stage === "amount" ? (
+          <>
+            {dir === "in" && (
+              <div className="seg mb-4" role="group" aria-label="Who pays">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setByLink(false);
+                    setPocket(false);
                   }}
+                  aria-pressed={!byLink && !pocketOn}
+                >
+                  NoirWallet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setByLink(true);
+                    setPocket(false);
+                  }}
+                  aria-pressed={byLink}
+                >
+                  Pay link
+                </button>
+                {groupPayAvailable && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPocket(true);
+                      setByLink(false);
+                    }}
+                    aria-pressed={pocketOn}
+                  >
+                    Pocket
+                  </button>
+                )}
+              </div>
+            )}
+            {dir === "out" ? (
+              bnbPanel("From")
+            ) : pocketOn ? (
+              zecPanel
+            ) : (
+              <div className="grid gap-2">
+                {zecPanel}
+                {bnbPanel("To")}
+              </div>
+            )}
+            {/* Shown before the pool numbers load, so the card doesn't move when they arrive. */}
+            {dir === "out" && !usdtIn && network.privacyPools && (
+              <AmountPresets
+                wei={wei}
+                onPick={(a) => {
+                  setAmount(a);
+                  setZecText(null);
+                  setErr(null);
+                }}
+              />
+            )}
+
+            {dir === "out" && !usdtIn && !fast && !splitOn && amountOk && !distinctive && (
+              <RareAmount
+                sizes={bnbSizes}
+                wei={wei}
+                onPick={(a) => {
+                  setAmount(a);
+                  setZecText(null);
+                  setErr(null);
+                }}
+              />
+            )}
+            <button
+              type="button"
+              className="btn btn-primary mt-6 w-full py-3"
+              disabled={!amountReady}
+              onClick={() => setStage("check")}
+            >
+              Next
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="flex items-baseline justify-between gap-3 rounded-xl border border-line bg-soft p-4">
+              <span className="num text-3xl font-medium tracking-tight">{summary}</span>
+              <button
+                type="button"
+                onClick={() => setStage("amount")}
+                className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
+              >
+                Edit
+              </button>
+            </div>
+            {dir === "out" && (
+              <div className="mt-5 grid gap-1.5">
+                <label htmlFor="keep-recipient" className="text-sm font-medium">
+                  {splitOn ? "Addresses" : "Address"}
+                </label>
+                <input
+                  id="keep-recipient"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={to}
+                  onChange={(e) => setRecipient(e.target.value.trim())}
+                  placeholder="u1…"
+                  className={`field ${payout.bad ? "text-bad" : ""}`}
                 />
-              )}
-              {dir === "out" && (
-                <dl className="px-3 pt-2 pb-1 text-sm">
+                {splitOn &&
+                  moreTo.map((a, i) => (
+                    <span key={i} className="flex items-center gap-2">
+                      <input
+                        spellCheck={false}
+                        autoComplete="off"
+                        aria-label={`Address ${String(i + 2)}`}
+                        value={a}
+                        onChange={(e) =>
+                          setMoreTo((m) => m.map((x, j) => (j === i ? e.target.value.trim() : x)))
+                        }
+                        placeholder="u1…"
+                        className="field flex-1"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove address ${String(i + 2)}`}
+                        className="text-faint hover:text-fg"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setMoreTo((m) => m.filter((_, j) => j !== i));
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                {splitOn && moreTo.length + 1 < Math.min(MAX_SPLIT_RECIPIENTS, splitParts) && (
+                  <button
+                    type="button"
+                    className="justify-self-start text-xs text-dim hover:text-fg"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setMoreTo((m) => [...m, ""]);
+                    }}
+                  >
+                    + Address
+                  </button>
+                )}
+              </div>
+            )}
+
+            {dir === "in" && (
+              <div className="mt-5 space-y-4">
+                {!pocketOn && (
+                  <div className="flex items-end gap-2">
+                    <label className="grid min-w-0 flex-1 gap-1.5">
+                      <span className="text-sm font-medium">Address (optional)</span>
+                      <input
+                        spellCheck={false}
+                        autoComplete="off"
+                        value={deliverTo}
+                        onChange={(e) => setDeliverTo(e.target.value.trim())}
+                        placeholder="0x…"
+                        className={`field ${delivery.bad ? "text-bad" : ""}`}
+                      />
+                    </label>
+                    {network.privacyPools?.usdt && (
+                      <div role="group" aria-label="Deliver as" className="seg mb-1">
+                        {(["BNB", "USDT"] as const).map((tk) => (
+                          <button
+                            key={tk}
+                            type="button"
+                            aria-pressed={(tk === "USDT") === asUsdt}
+                            onClick={() => setAsUsdt(tk === "USDT")}
+                          >
+                            {tk}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!z.isConnected && !byLink && (
+                  <label className="grid gap-1.5">
+                    <span className="text-sm font-medium">Refund address</span>
+                    <input
+                      spellCheck={false}
+                      autoComplete="off"
+                      value={refundTo}
+                      onChange={(e) => setRefundTo(e.target.value.trim())}
+                      placeholder="u1…"
+                      className={`field ${refund.bad ? "text-bad" : ""}`}
+                    />
+                  </label>
+                )}
+                {delivery.reason && (
+                  <p className={`text-xs ${delivery.bad ? "text-bad" : "text-accent-ink"}`}>
+                    {delivery.reason}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {((dir === "out" && !usdtIn) || (holdAvailable && !byLink && !pocketOn)) && (
+              <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Choices">
+                {dir === "out" && !usdtIn && (
+                  <button
+                    type="button"
+                    onClick={() => setSplit((x) => !x)}
+                    aria-pressed={split}
+                    className="chip"
+                  >
+                    Split
+                  </button>
+                )}
+                {holdAvailable && !byLink && !pocketOn && (
+                  <button
+                    type="button"
+                    onClick={() => setHold((h) => !h)}
+                    aria-pressed={hold}
+                    className="chip"
+                  >
+                    Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–{HOLD_DEFAULTS.maxHoldMs / 3_600_000}{" "}
+                    h
+                  </button>
+                )}
+              </div>
+            )}
+            <dl className="mt-5 divide-y divide-line border-y border-line text-sm">
+              {dir === "out" ? (
+                <>
+                  <Line k="Receive" v={quote ? `≈ ${fmtZec(quote.zec, 5)}` : "—"} />
                   <Line
-                    k="Receive"
+                    k="Fee"
                     v={
-                      quote ? (
-                        <span data-testid="lands-as" className={quoteFresh ? "" : "text-faint"}>
-                          {" "}
-                          ≈ {fmtZec(quote.zec, 5)}{" "}
-                        </span>
+                      usdtIn
+                        ? `~${(Number(USDT_ROUND_TRIP_BPS) / 100).toFixed(1)}%`
+                        : feeBps === null
+                          ? "—"
+                          : `${(feeBps / 100).toFixed(2)}%`
+                    }
+                  />
+                  {usdtIn && <Line k="Pool" v="ppUSDT" />}
+                  <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                  {splitOn && (
+                    <Line
+                      k="Parts"
+                      v={
+                        splitMost < 2 ? (
+                          <span className="text-accent-ink">Too small</span>
+                        ) : (
+                          <span role="group" aria-label="Parts" className="seg">
+                            {Array.from({ length: MAX_SPLIT_PARTS - 1 }, (_, i) => i + 2).map(
+                              (n) => (
+                                <button
+                                  key={n}
+                                  type="button"
+                                  disabled={n > splitMost}
+                                  aria-pressed={n === splitParts}
+                                  onClick={() => setParts(n)}
+                                >
+                                  {n}
+                                </button>
+                              ),
+                            )}
+                          </span>
+                        )
+                      }
+                    />
+                  )}
+                  <Line
+                    k="Wait"
+                    v={
+                      fast ? (
+                        <span className="text-accent-ink">Pool check</span>
+                      ) : (
+                        `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
+                      )
+                    }
+                  />
+                </>
+              ) : pocketOn ? (
+                <>
+                  <Line
+                    k="Pay"
+                    v={
+                      pocketZat ? (
+                        z.isConnected && zecHave !== null && pocketZat > zecHave ? (
+                          <span className="text-accent-ink">{fmtZec(pocketZat, 5)}</span>
+                        ) : (
+                          fmtZec(pocketZat, 5)
+                        )
                       ) : (
                         "—"
                       )
                     }
                   />
-                </dl>
-              )}
-              <button
-                type="button"
-                className="btn btn-primary mt-3 w-full rounded-2xl py-4 text-[1rem]"
-                disabled={!amountReady}
-                onClick={() => setStage("check")}
-              >
-                <Roll>Next</Roll>
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="flex items-baseline justify-between gap-3 rounded-2xl border border-line bg-base/70 px-4 py-3.5">
-                <span className="font-display text-3xl font-extrabold tracking-tight">
-                  {summary}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setStage("amount")}
-                  className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
-                >
-                  Edit{" "}
-                </button>
-              </div>
-              {dir === "out" && <div className="mt-2">{zecPanel("To")}</div>}
-              <PrivacyPath
-                stops={
-                  dir === "out"
-                    ? [
-                        { at: "Pool", note: "today" },
-                        {
-                          at: "Crowd",
-                          note: fast ? (
-                            "—"
-                          ) : sized ? (
-                            <span className={sized.crowd < 10 ? "text-ember-light" : ""}>
-                              {same ?? sized.crowd}
-                            </span>
-                          ) : (
-                            "—"
-                          ),
-                        },
-                        {
-                          at: "Zcash",
-                          note: fast
-                            ? "soon"
-                            : (() => {
-                                const w =
-                                  sized?.wait ??
-                                  (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
-                                return w ? `~${duration(w)}` : "—";
-                              })(),
-                        },
-                      ]
-                    : [
-                        { at: "NoirWallet", note: "now" },
-                        {
-                          at: hold && !pocketOn && !byLink ? "Hold" : "Swap",
-                          note:
-                            hold && !pocketOn && !byLink
-                              ? `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h`
-                              : quote?.seconds
-                                ? `~${duration(quote.seconds)}`
-                                : "—",
-                        },
-                        pocketOn
-                          ? { at: "Pocket", note: "NEAR" }
-                          : delivery.address
-                            ? { at: asUsdt ? "USDT" : "BNB", note: "address" }
-                            : { at: "Pool", note: "balance" },
-                      ]
-                }
-              />
-
-              {dir === "out" && (
-                <div className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                  <label htmlFor="keep-recipient" className="text-[0.7rem] text-faint">
-                    {splitOn ? "Addresses" : "Address"}
-                  </label>
-                  <input
-                    id="keep-recipient"
-                    spellCheck={false}
-                    autoComplete="off"
-                    value={to}
-                    onChange={(e) => setRecipient(e.target.value.trim())}
-                    placeholder="u1…"
-                    className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${payout.bad ? "text-bad" : ""}`}
+                </>
+              ) : (
+                <>
+                  <Line
+                    k="Pay"
+                    v={
+                      wei !== null && !amountOk && zecForWei(min) !== null ? (
+                        <span className="text-accent-ink">
+                          ≥ {formatAmount(zecForWei(min) ?? 0n, ZEC_DECIMALS, 4)} ZEC
+                        </span>
+                      ) : zecShort ? (
+                        <span className="text-accent-ink">
+                          {quote ? fmtZec(quote.zec, 5) : "—"}
+                        </span>
+                      ) : quote ? (
+                        fmtZec(quote.zec, 5)
+                      ) : (
+                        "—"
+                      )
+                    }
                   />
-                  {splitOn &&
-                    moreTo.map((a, i) => (
-                      <span key={i} className="flex items-center gap-2 border-t border-line pt-2">
-                        <input
-                          spellCheck={false}
-                          autoComplete="off"
-                          aria-label={`Address ${String(i + 2)}`}
-                          value={a}
-                          onChange={(e) =>
-                            setMoreTo((m) => m.map((x, j) => (j === i ? e.target.value.trim() : x)))
-                          }
-                          placeholder="u1…"
-                          className="min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint"
-                        />
-                        <button
-                          type="button"
-                          aria-label={`Remove address ${String(i + 2)}`}
-                          className="text-faint hover:text-fg"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setMoreTo((m) => m.filter((_, j) => j !== i));
-                          }}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  {splitOn && moreTo.length + 1 < Math.min(MAX_SPLIT_RECIPIENTS, splitParts) && (
-                    <button
-                      type="button"
-                      className="justify-self-start text-xs text-dim hover:text-fg"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setMoreTo((m) => [...m, ""]);
-                      }}
-                    >
-                      + Address
-                    </button>
+                  {!delivery.address && asUsdt && (
+                    <Line k="Address" v={<span className="text-accent-ink">needed</span>} />
                   )}
-                </div>
+                  {delivery.address && (
+                    <>
+                      <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                      <Line k="Ready" v={readyIn(fast, sized?.wait ?? poolNumbers?.bnb.gateWait)} />
+                    </>
+                  )}
+                </>
               )}
+            </dl>
+            <button
+              type="button"
+              className="btn btn-primary mt-6 w-full py-3"
+              disabled={!action.run || busy}
+              onClick={action.run}
+            >
+              {action.label}
+            </button>
+            {/* A disabled button can't be focused, so say what it waits for, or what is running. */}
+            <p className="sr-only" aria-live="polite">
+              {!action.run || busy ? action.label : ""}
+            </p>
 
-              {dir === "in" && (
-                <div className="mt-2 space-y-2">
-                  {!pocketOn && (
-                    <div className="flex items-end gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                      <label className="grid min-w-0 flex-1 gap-1">
-                        <span className="text-[0.7rem] text-faint">Address (optional)</span>
-                        <input
-                          spellCheck={false}
-                          autoComplete="off"
-                          value={deliverTo}
-                          onChange={(e) => setDeliverTo(e.target.value.trim())}
-                          placeholder="0x…"
-                          className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
-                        />
-                      </label>
-                      {network.privacyPools?.usdt && (
-                        <div role="group" aria-label="Deliver as" className="flex shrink-0 gap-1">
-                          {(["BNB", "USDT"] as const).map((tk) => (
-                            <button
-                              key={tk}
-                              type="button"
-                              aria-pressed={(tk === "USDT") === asUsdt}
-                              onClick={() => setAsUsdt(tk === "USDT")}
-                              className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] tracking-wider transition-colors ${(tk === "USDT") === asUsdt ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
-                            >
-                              {tk}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {!z.isConnected && !byLink && (
-                    <label className="grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                      <span className="text-[0.7rem] text-faint">Refund address</span>
-                      <input
-                        spellCheck={false}
-                        autoComplete="off"
-                        value={refundTo}
-                        onChange={(e) => setRefundTo(e.target.value.trim())}
-                        placeholder="u1…"
-                        className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${refund.bad ? "text-bad" : ""}`}
-                      />
-                    </label>
-                  )}
-                  {delivery.reason && (
-                    <p className={`px-3 text-xs ${delivery.bad ? "text-bad" : "text-ember-light"}`}>
-                      {delivery.reason}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {((dir === "out" && !usdtIn) || (holdAvailable && !byLink && !pocketOn)) && (
-                <div className="flex flex-wrap gap-1.5 px-3 pt-4" role="group" aria-label="Choices">
-                  {dir === "out" && !usdtIn && (
-                    <button
-                      type="button"
-                      onClick={() => setSplit((x) => !x)}
-                      aria-pressed={split}
-                      className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${split ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                    >
-                      Split
-                    </button>
-                  )}
-                  {holdAvailable && !byLink && !pocketOn && (
-                    <button
-                      type="button"
-                      onClick={() => setHold((h) => !h)}
-                      aria-pressed={hold}
-                      className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${hold ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
-                    >
-                      Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–
-                      {HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
-                    </button>
-                  )}
-                </div>
-              )}
-              <dl className="space-y-2 px-3 pt-4 pb-1 text-sm">
-                {dir === "out" ? (
-                  <>
-                    <Line
-                      k="Fee"
-                      v={
-                        usdtIn
-                          ? `~${(Number(USDT_ROUND_TRIP_BPS) / 100).toFixed(1)}%`
-                          : feeBps === null
-                            ? "—"
-                            : `${(feeBps / 100).toFixed(2)}%`
-                      }
-                    />
-                    {usdtIn && <Line k="Pool" v="ppUSDT" />}
-                    <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
-                    {splitOn && (
-                      <Line
-                        k="Parts"
-                        v={
-                          splitMost < 2 ? (
-                            <span className="text-ember-light">Too small</span>
-                          ) : (
-                            <span role="group" aria-label="Parts" className="flex gap-1">
-                              {Array.from({ length: MAX_SPLIT_PARTS - 1 }, (_, i) => i + 2).map(
-                                (n) => (
-                                  <button
-                                    key={n}
-                                    type="button"
-                                    disabled={n > splitMost}
-                                    aria-pressed={n === splitParts}
-                                    onClick={() => setParts(n)}
-                                    className={`rounded-full border px-2 py-0.5 font-mono text-[0.7rem] transition-colors disabled:opacity-30 ${n === splitParts ? "border-line-strong text-fg" : "border-transparent text-faint hover:text-dim"}`}
-                                  >
-                                    {n}
-                                  </button>
-                                ),
-                              )}
-                            </span>
-                          )
-                        }
-                      />
-                    )}
-                    <Line
-                      k="Wait"
-                      v={
-                        fast ? (
-                          <span className="text-ember-light">Pool check</span>
-                        ) : (
-                          `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
-                        )
-                      }
-                    />
-                  </>
-                ) : pocketOn ? (
-                  <>
-                    <Line
-                      k="Pay"
-                      v={
-                        pocketZat ? (
-                          z.isConnected && zecHave !== null && pocketZat > zecHave ? (
-                            <span className="text-ember-light">{fmtZec(pocketZat, 5)}</span>
-                          ) : (
-                            fmtZec(pocketZat, 5)
-                          )
-                        ) : (
-                          "—"
-                        )
-                      }
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Line
-                      k="Pay"
-                      v={
-                        wei !== null && !amountOk && zecForWei(min) !== null ? (
-                          <span className="text-ember-light">
-                            ≥ {formatAmount(zecForWei(min) ?? 0n, ZEC_DECIMALS, 4)} ZEC
-                          </span>
-                        ) : zecShort ? (
-                          <span className="text-ember-light">
-                            {quote ? fmtZec(quote.zec, 5) : "—"}
-                          </span>
-                        ) : quote ? (
-                          fmtZec(quote.zec, 5)
-                        ) : (
-                          "—"
-                        )
-                      }
-                    />
-                    {!delivery.address && asUsdt && (
-                      <Line k="Address" v={<span className="text-ember-light">needed</span>} />
-                    )}
-                    {delivery.address && (
-                      <>
-                        <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
-                        <Line
-                          k="Ready"
-                          v={readyIn(fast, sized?.wait ?? poolNumbers?.bnb.gateWait)}
-                        />
-                      </>
-                    )}
-                  </>
-                )}
-              </dl>
-              <button
-                type="button"
-                className="btn btn-primary mt-3 w-full rounded-2xl py-4 text-[1rem]"
-                disabled={!action.run || busy}
-                onClick={action.run}
+            {refundAsk && (
+              <div
+                ref={refundDialog}
+                role="alertdialog"
+                aria-labelledby="refund-ask-title"
+                aria-describedby="refund-ask-text"
+                tabIndex={-1}
+                className="mt-3 rounded-xl border border-accent-line bg-accent-wash p-4 text-sm"
               >
-                <Roll>{action.label}</Roll>
-              </button>
-              {/* A disabled button can't be focused, so say what it waits for, or what is running. */}
-              <p className="sr-only" aria-live="polite">
-                {!action.run || busy ? action.label : ""}
-              </p>
-
-              {refundAsk && (
-                <div
-                  ref={refundDialog}
-                  role="alertdialog"
-                  aria-labelledby="refund-ask-title"
-                  aria-describedby="refund-ask-text"
-                  tabIndex={-1}
-                  className="mt-3 rounded-2xl border border-line p-4 text-sm"
-                >
-                  <p id="refund-ask-title" className="font-medium">
-                    Refund to t-address?
-                  </p>
-                  <p id="refund-ask-text" className="mt-1 text-dim">
-                    Public.{" "}
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      className="btn btn-ghost flex-1"
-                      disabled={busy}
-                      onClick={() => setRefundAsk(null)}
-                    >
-                      <Roll>Cancel</Roll>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary flex-1"
-                      disabled={busy || !s.vault || wei === null}
-                      onClick={() => {
-                        setRefundAsk(null);
-                        go(async () => {
-                          if (!s.vault || wei === null) throw new Error("Not ready");
-                          const t = await startBridgeIn(
-                            { vault: s.vault },
-                            {
-                              depositWei: wei,
-                              zcash: z,
-                              hold,
-                              allowTransparentRefund: true,
-                              ...(delivery.address
-                                ? {
-                                    deliverTo: delivery.address,
-                                    fast,
-                                    ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
-                                  }
-                                : {}),
-                            },
-                          );
-                          s.upsert(t);
-                          return t;
-                        });
-                      }}
-                    >
-                      <Roll>Accept</Roll>
-                    </button>
-                  </div>
+                <p id="refund-ask-title" className="font-medium">
+                  Refund to t-address?
+                </p>
+                <p id="refund-ask-text" className="mt-1 text-dim">
+                  Public.
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-ghost flex-1"
+                    disabled={busy}
+                    onClick={() => setRefundAsk(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary flex-1"
+                    disabled={busy || !s.vault || wei === null}
+                    onClick={() => {
+                      setRefundAsk(null);
+                      go(async () => {
+                        if (!s.vault || wei === null) throw new Error("Not ready");
+                        const t = await startBridgeIn(
+                          { vault: s.vault },
+                          {
+                            depositWei: wei,
+                            zcash: z,
+                            hold,
+                            allowTransparentRefund: true,
+                            ...(delivery.address
+                              ? {
+                                  deliverTo: delivery.address,
+                                  fast,
+                                  ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
+                                }
+                              : {}),
+                          },
+                        );
+                        s.upsert(t);
+                        return t;
+                      });
+                    }}
+                  >
+                    Accept
+                  </button>
                 </div>
-              )}
-            </>
-          )}
-          {(err ?? s.error ?? quoteErr) && <InlineError raw={err ?? s.error ?? quoteErr ?? ""} />}
-        </div>
-      </div>
+              </div>
+            )}
+          </>
+        )}
+        {(err ?? s.error ?? quoteErr) && <InlineError raw={err ?? s.error ?? quoteErr ?? ""} />}
+      </Card>
     </Layout>
   );
 }
@@ -1200,21 +1181,27 @@ function parseSplitTo(moreTo: readonly string[]): { addresses: string[] | null; 
   return { addresses: out, bad: false };
 }
 
-/** The bridge card stays centred; activity sits in the free space beside it (below on phones). */
-function Layout({ children, side }: { children: ReactNode; side: ReactNode }) {
-  const { isConnected } = useAccount();
-  // With no wallet there is no activity to show, so the card takes the middle of the page.
-  if (!isConnected)
-    return (
-      <div className="mm-own mx-auto max-w-[40rem] pt-2 sm:pt-6 xl:max-w-[44rem]">{children}</div>
-    );
+/** The page's title and balance, then the form with its outcome and the activity beside it. */
+function Layout({
+  dir,
+  title,
+  children,
+  side,
+}: {
+  dir: Dir;
+  title: string;
+  children: ReactNode;
+  side: ReactNode;
+}) {
   return (
-    <div className="mm-own mx-auto grid max-w-[36rem] gap-8 pt-2 sm:pt-6 lg:max-w-none lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] xl:gap-16">
-      <div>{children}</div>
-      <aside className="lp-in lg:sticky lg:top-24" style={{ ["--i" as string]: 5 }}>
-        {side}
-      </aside>
-    </div>
+    <>
+      <PageHead title={title} aside={<KeepNav dir={dir} />} />
+      <KeptBalance />
+      <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr] lg:items-start">
+        <div className="min-w-0">{children}</div>
+        <aside className="grid min-w-0 gap-5 lg:sticky lg:top-24">{side}</aside>
+      </div>
+    </>
   );
 }
 
@@ -1239,17 +1226,20 @@ function ActivityPanel({
     ...shown.filter((t) => att(t) === "done").slice(0, 4),
   ];
   return (
-    <section className="glass rounded-[1.5rem] p-2.5">
-      <div className="flex items-center justify-between px-3 pt-2 pb-3">
-        <h2 className="font-display tracking-tight">Activity</h2>
-        {s.transfers.length > 0 && (
-          <Link prefetch={false} href="/app/activity" className="text-xs text-dim hover:text-fg">
-            All
-          </Link>
-        )}
-      </div>
+    <Card>
+      <CardTitle
+        aside={
+          s.transfers.length > 0 && (
+            <Link prefetch={false} href="/app/activity" className="link-accent text-sm">
+              All
+            </Link>
+          )
+        }
+      >
+        Activity
+      </CardTitle>
       {list.length === 0 ? (
-        <p className="px-3 pb-3 text-sm text-faint">
+        <p className="text-sm text-faint">
           {s.vault ? (
             "None"
           ) : (
@@ -1257,7 +1247,7 @@ function ActivityPanel({
               type="button"
               onClick={() => (isConnected ? void s.unlock() : openConnectModal?.())}
               disabled={s.unlocking}
-              className="text-left text-ember-light underline-offset-4 hover:underline disabled:opacity-60"
+              className="text-left text-accent-ink underline-offset-4 hover:underline disabled:opacity-60"
             >
               {s.unlocking
                 ? "Sign…"
@@ -1270,14 +1260,14 @@ function ActivityPanel({
           )}
         </p>
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="-mx-3 space-y-1">
           {list.map((t) => (
             <li key={t.id}>
               <button
                 type="button"
                 onClick={() => onPick(t)}
                 aria-current={t.id === current ? "true" : undefined}
-                className={`w-full space-y-2.5 rounded-2xl border px-3.5 py-3 text-left transition-colors ${t.id === current ? "border-line-strong bg-fg/[0.05]" : "border-transparent hover:bg-fg/[0.03]"}`}
+                className={`w-full space-y-2.5 rounded-xl px-3 py-3 text-left transition-colors ${t.id === current ? "bg-soft" : "hover:bg-soft"}`}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm">
@@ -1298,7 +1288,7 @@ function ActivityPanel({
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -1308,13 +1298,13 @@ function ProofLinks({ t }: { t: Transfer }) {
   if (rows.length === 0) return null;
   return (
     // Closed by default, so the deposit and the payout aren't side by side on screen.
-    <details className="group mt-2 rounded-2xl border border-line px-4 py-3">
+    <details className="group mt-5 border-t border-line pt-4">
       <summary className="eyebrow flex cursor-pointer list-none items-center justify-between">
         Proof
         <span className="text-faint group-open:hidden">Show</span>
         <span className="hidden text-faint group-open:inline">Hide</span>
       </summary>
-      <p className="mt-1.5 text-xs text-ember-light">Private</p>
+      <p className="mt-1.5 text-xs text-accent-ink">Private</p>
       <ul className="mt-1.5 space-y-1 text-sm">
         {rows.map((r) => (
           <li key={r.step} className="flex justify-between gap-4">
@@ -1353,38 +1343,29 @@ function Progress({
   const out = t.direction === "out";
   return (
     <>
-      <div className="relative">
-        <div
-          aria-hidden
-          className="slab lp-slab-in pointer-events-none absolute -top-8 -right-6 -z-10 hidden h-[26rem] w-[78%] sm:block md:-right-16 lg:-right-8"
-        />
-        <div className="glass lp-card-in rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
-          <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-3">
-            <h1 className="font-display text-3xl font-extrabold">
-              {out ? `${fmtOutIn(t.facts)} → ZEC` : inTitle(t.facts)}
-            </h1>
-            <StepBadge t={t} />
-          </div>
-          <MoneyStages t={t} />
-          <div className="rounded-2xl border border-line bg-fg/[0.02] p-5">
-            <Timeline t={t} detail={detail} />
-            <TransferActions t={t} />
-          </div>
-          <ProofLinks t={t} />
-          <div className="flex items-center justify-between px-3 pt-4 pb-2 text-sm">
-            <Link
-              prefetch={false}
-              href={`/app/transfer?id=${t.id}`}
-              className="text-dim hover:text-fg"
-            >
-              Details
-            </Link>
-            <button type="button" onClick={onNew} className="text-dim hover:text-fg">
-              New
-            </button>
-          </div>
+      <Card>
+        <CardTitle aside={<StepBadge t={t} />}>
+          {out ? `${fmtOutIn(t.facts)} → ZEC` : inTitle(t.facts)}
+        </CardTitle>
+        <MoneyStages t={t} />
+        <div className="border-t border-line pt-5">
+          <Timeline t={t} detail={detail} />
+          <TransferActions t={t} />
         </div>
-      </div>
+        <ProofLinks t={t} />
+        <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-sm">
+          <Link
+            prefetch={false}
+            href={`/app/transfer?id=${t.id}`}
+            className="text-dim hover:text-fg"
+          >
+            Details
+          </Link>
+          <button type="button" onClick={onNew} className="text-dim hover:text-fg">
+            New
+          </button>
+        </div>
+      </Card>
       {!isTerminal(t) && (
         <div className="mt-5 space-y-3 text-center">
           <p className="text-xs text-faint">Keep this tab open</p>
@@ -1395,52 +1376,37 @@ function Progress({
   );
 }
 
+/** One amount: its name, its chain, the balance to pick from, and the figure. */
 function Panel({
-  side,
   title,
   icon,
   chain,
-  tag,
-  tagTone,
   aside,
   children,
 }: {
-  side: "From" | "To";
-  /** What the box holds, said plainly; the money moves along the path, not across a swap. */
-  title?: string;
+  title: string;
   icon: ReactNode;
   chain: string;
-  tag?: string | undefined;
-  tagTone?: "shield" | "public";
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-base/70 px-4 pt-3.5 pb-4 focus-within:border-line-strong">
-      <div className="flex items-center justify-between text-xs text-faint">
-        <span>{title ?? side}</span>
-        {aside && <span className="font-mono">{aside}</span>}
-      </div>
-      <div className="mt-2.5 flex items-center gap-3">
-        <span className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-raised py-1 pr-3 pl-1">
+    <div className="amount">
+      <div className="flex items-center justify-between gap-3 text-xs text-dim">
+        <span className="flex items-center gap-1.5">
           {icon}
-          <span className="text-sm">{chain}</span>
+          <span className="sr-only">{title}, </span>
+          {chain}
         </span>
-        {tag && (
-          <span
-            className={`text-[0.75rem] font-medium ${tagTone === "public" ? "text-faint" : "text-shield-light"}`}
-          >
-            {tag}
-          </span>
-        )}
+        {aside && <span className="num">{aside}</span>}
       </div>
-      <div className="mt-3 flex items-baseline gap-3">{children}</div>
+      <div className="mt-2 flex items-center gap-3">{children}</div>
     </div>
   );
 }
 
 function Unit({ children }: { children: ReactNode }) {
-  return <span className="shrink-0 font-mono text-sm text-dim">{children}</span>;
+  return <span className="shrink-0 text-sm text-dim">{children}</span>;
 }
 
 /**
@@ -1463,13 +1429,6 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolea
       tabIndex={fast === on ? 0 : -1}
       title={title}
       onClick={() => onChange(on)}
-      className={`rounded-full px-2.5 py-0.5 transition-colors ${
-        fast === on
-          ? on
-            ? "bg-ember/20 text-ember-light"
-            : "bg-shield/20 text-shield-light"
-          : "text-faint hover:text-dim"
-      }`}
     >
       {label}
     </button>
@@ -1478,7 +1437,7 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolea
     <span
       role="radiogroup"
       aria-label="Privacy"
-      className="inline-flex rounded-full border border-line p-0.5 text-xs"
+      className="seg"
       onKeyDown={(e) => {
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
         e.preventDefault();
@@ -1495,9 +1454,9 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolea
 
 function Line({ k, v }: { k: string; v: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-faint">{k}</dt>
-      <dd className="font-mono text-dim">{v}</dd>
+    <div className="flex min-h-11 items-center justify-between gap-4 py-2">
+      <dt className="text-dim">{k}</dt>
+      <dd className="num text-right">{v}</dd>
     </div>
   );
 }
@@ -1506,7 +1465,7 @@ function Line({ k, v }: { k: string; v: ReactNode }) {
 function InlineError({ raw }: { raw: string }) {
   const { text, detail } = plainError(new Error(raw));
   return (
-    <div role="alert" className="px-3 pt-3 pb-1 text-center text-sm text-ember-light">
+    <div role="alert" className="mt-4 text-center text-sm text-accent-ink">
       <p>{text}</p>
       {detail && (
         <details className="mt-1 text-left">

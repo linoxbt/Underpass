@@ -21,7 +21,7 @@ function setTheme(t: Theme) {
 }
 
 /** Light or dark for the app, remembered on this device. */
-export function ThemeSwitch({ className = "" }: { className?: string }) {
+export function ThemeSwitch({ className = "grid" }: { className?: string }) {
   const theme = useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -38,11 +38,11 @@ export function ThemeSwitch({ className = "" }: { className?: string }) {
       aria-pressed={dark}
       title={dark ? "Switch to light" : "Switch to dark"}
       onClick={() => setTheme(dark ? "light" : "dark")}
-      className={`group grid size-11 shrink-0 place-items-center rounded-full border border-line bg-raised text-fg transition-[border-color,transform] duration-500 ease-[var(--ease-spring)] hover:border-line-strong active:scale-95 ${className}`}
+      className={`size-10 shrink-0 place-items-center rounded-full text-dim transition hover:bg-soft hover:text-fg ${className}`}
     >
       <svg
         viewBox="0 0 24 24"
-        className="size-[1.15rem] transition-transform duration-700 ease-[var(--ease-spring)] group-hover:rotate-[-14deg]"
+        className="size-[1.1rem]"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.9"

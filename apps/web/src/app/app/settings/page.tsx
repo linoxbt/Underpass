@@ -9,7 +9,6 @@ import { network } from "@/lib/network";
 import { notifyNetwork } from "@/lib/notify";
 import { bscRpcUrl, poolAccountRpcUrl, walletRpcUrl } from "@/lib/rpc";
 import { useSession } from "@/lib/session";
-import { Roll } from "@/components/landing/roll";
 
 export default function SettingsPage() {
   const s = useSession();
@@ -17,7 +16,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHead title="Settings" />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <p className="eyebrow mb-2">Network</p>
           <Row k="Build" v={network.network} />
@@ -72,7 +71,7 @@ export default function SettingsPage() {
             </span>
             {s.vault ? (
               <button type="button" className="btn btn-ghost" onClick={s.lock}>
-                <Roll>Lock</Roll>
+                Lock
               </button>
             ) : (
               <UnlockInline />

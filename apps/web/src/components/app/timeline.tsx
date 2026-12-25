@@ -2,6 +2,7 @@
 
 import { ANONYMITY_GATE_DEFAULTS, attention, STEP_LABELS, type Transfer } from "@underpass/core";
 import { useEffect, useState } from "react";
+import { Badge } from "@/components/app/ui";
 import { useSession } from "@/lib/session";
 import { groupAttention } from "@/lib/split-view";
 
@@ -141,28 +142,28 @@ export function Timeline({ t, detail }: { t: Transfer; detail?: string | undefin
           >
             {i < path.length - 1 && (
               <span
-                className={`absolute top-6 left-[11px] h-[calc(100%-1rem)] w-px ${done ? "bg-shield-light/70" : "bg-line"}`}
+                className={`absolute top-6 left-[11px] h-[calc(100%-1rem)] w-px ${done ? "bg-ok" : "bg-line"}`}
               />
             )}
             <span
-              className={`relative mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-[0.6rem] ${
+              className={`relative mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border num text-[0.6rem] ${
                 done || finalDone
-                  ? "border-shield-light bg-shield-light/15 text-shield-light"
+                  ? "border-ok bg-ok-wash text-ok"
                   : current
                     ? t.step === "failed"
                       ? "border-bad text-bad"
-                      : "border-ember-light text-ember-light"
+                      : "border-accent text-accent-ink"
                     : "border-line text-faint"
               }`}
             >
               {done || finalDone ? "✓" : String(i + 1)}
               {current && !finalDone && t.step !== "failed" && (
-                <span className="absolute inset-0 animate-ping rounded-full border border-ember-light/50" />
+                <span className="absolute inset-0 animate-ping rounded-full border border-accent/50" />
               )}
             </span>
             <div className="min-w-0">
               <p
-                className={`font-display tracking-tight ${current ? "text-fg" : done ? "text-dim" : "text-faint"}`}
+                className={`text-sm font-medium ${current ? "text-fg" : done ? "text-dim" : "text-faint"}`}
               >
                 {STEP_LABELS[s as keyof typeof STEP_LABELS]}
               </p>
@@ -204,14 +205,7 @@ export function StepBadge({ t }: { t: Transfer }) {
   const s = useSession();
   const a = groupAttention(t, s.transfers);
   const bad = t.step === "failed" || t.step === "rejected";
-  const tone =
-    a === "done"
-      ? "text-shield-light border-shield/60"
-      : bad
-        ? "text-bad border-bad/50"
-        : a === "action"
-          ? "text-fg border-fg/40"
-          : "text-ember-light border-ember/50";
+  const tone = a === "done" ? "ok" : bad ? "bad" : a === "action" ? "warn" : ("accent" as const);
   const label =
     t.step === "in_pool" && t.facts.deliverTo
       ? "Delivering"
@@ -220,16 +214,7 @@ export function StepBadge({ t }: { t: Transfer }) {
         : a === "action"
           ? (ACTION_LABELS[t.step] ?? STEP_LABELS[t.step])
           : STEP_LABELS[t.step];
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[0.75rem] font-medium ${tone}`}
-    >
-      {a === "action" && !bad && (
-        <span aria-hidden className="size-1.5 rounded-full bg-ember-light" />
-      )}
-      {label}
-    </span>
-  );
+  return <Badge tone={tone}>{label}</Badge>;
 }
 
 /** The transfer's route as a row of segments, filled up to the current step. */
@@ -250,12 +235,12 @@ export function StageBar({ t }: { t: Transfer }) {
           key={step}
           className={`h-1 flex-1 rounded-full ${
             done || i < idx
-              ? "bg-shield-light/80"
+              ? "bg-ok"
               : i === idx
                 ? failed
-                  ? "bg-bad/80"
-                  : "animate-pulse bg-ember-light"
-                : "bg-fg/10"
+                  ? "bg-bad"
+                  : "animate-pulse-dot bg-accent"
+                : "bg-line"
           }`}
         />
       ))}

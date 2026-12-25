@@ -1,7 +1,6 @@
 "use client";
 
 import type { KeyboardEvent, ReactNode } from "react";
-import { useReveal } from "@/components/landing/motion";
 import { plainError } from "@/lib/errors";
 
 /** A section of a page that holds several, with an anchor for links. */
@@ -14,51 +13,48 @@ export function SectionHead({
   title: ReactNode;
   aside?: ReactNode;
 }) {
-  const [ref, shown] = useReveal<HTMLElement>();
   return (
     <header
-      ref={ref}
       id={id}
-      data-v="head"
-      className={`reveal mt-14 mb-6 flex scroll-mt-24 items-end justify-between gap-4 ${shown === false ? "" : "is-in"}`}
+      className="mt-16 mb-6 flex scroll-mt-24 flex-wrap items-end justify-between gap-4 border-b border-line pb-5"
     >
-      <h2 className="font-display text-4xl sm:text-5xl">
-        <span className="mm-line">
-          <span>{title}</span>
-        </span>
-      </h2>
+      <h2 className="h-section">{title}</h2>
       {aside && <div>{aside}</div>}
     </header>
   );
 }
 
-/** App pages carry a title and nothing else; the landing page does the explaining. */
+/** An app page's title, and its controls beside it. */
 export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
   return (
-    <header className="mb-10 flex items-end justify-between gap-4">
-      {/* As each page opens its title rises out of its line, and the rest follows. */}
-      <h1 className="font-display text-5xl font-extrabold sm:text-7xl">
-        <span className="mm-line mm-line-in">
-          <span>{title}</span>
-        </span>
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <h1 className="h-display text-4xl sm:text-[44px]">
+        <span>{title}</span>
       </h1>
-      {aside && (
-        <div className="lp-in" style={{ ["--i" as string]: 2 }}>
-          {aside}
-        </div>
-      )}
+      {aside}
     </header>
   );
 }
 
-/** A panel that lifts in as it scrolls into view; panels shown together arrive in turn. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  const [ref, shown] = useReveal<HTMLElement>();
+  return <section className={`card p-5 sm:p-6 ${className ?? ""}`}>{children}</section>;
+}
+
+export function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="mb-5 flex items-center justify-between gap-4">
+      <h2 className="text-[15px] font-semibold tracking-tight">{children}</h2>
+      {aside}
+    </div>
+  );
+}
+
+/** Figures side by side in one card, divided by hairlines; two by two on a phone. */
+export function StatStrip({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section
-      ref={ref}
-      className={`reveal glass rounded-[1.25rem] p-6 sm:p-7 ${shown === false ? "" : "is-in"} ${className ?? ""}`}
-      style={{ ["--d" as string]: `${String(shown === false ? 0 : shown + 120)}ms` }}
+      aria-label={label}
+      className="card grid grid-cols-2 lg:grid-cols-4 [&>div]:border-line [&>div]:p-5 max-lg:[&>div:nth-child(-n+2)]:border-b max-lg:[&>div:nth-child(even)]:border-l sm:[&>div]:p-6 lg:[&>div+div]:border-l"
     >
       {children}
     </section>
@@ -67,10 +63,10 @@ export function Card({ children, className }: { children: ReactNode; className?:
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <p className="eyebrow">{label}</p>
-      <p className="mt-2 font-display text-4xl">{value}</p>
-      {sub && <p className="mt-1 text-sm text-dim">{sub}</p>}
+      <p className="num mt-1 text-2xl font-medium tracking-tight">{value}</p>
+      {sub && <p className="mt-1 text-xs text-faint">{sub}</p>}
     </div>
   );
 }
@@ -79,8 +75,29 @@ export function Row({ k, v, mono = true }: { k: ReactNode; v: ReactNode; mono?: 
   return (
     <div className="flex items-baseline justify-between gap-6 border-b border-line py-3 last:border-0">
       <span className="text-sm text-dim">{k}</span>
-      <span className={`text-right text-sm ${mono ? "font-mono" : ""}`}>{v}</span>
+      <span className={`min-w-0 text-right text-sm break-words ${mono ? "num" : ""}`}>{v}</span>
     </div>
+  );
+}
+
+export type Tone = "ok" | "warn" | "bad" | "accent" | "muted";
+const BADGE: Record<Tone, [string, string]> = {
+  ok: ["bg-ok-wash text-ok", "bg-ok"],
+  warn: ["bg-warn-wash text-warn", "bg-warn"],
+  bad: ["bg-bad-wash text-bad", "bg-bad"],
+  accent: ["bg-accent-wash text-accent-ink", "bg-accent"],
+  muted: ["bg-soft text-dim", "bg-faint"],
+};
+
+export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  const [box, dot] = BADGE[tone];
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${box}`}
+    >
+      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />
+      {children}
+    </span>
   );
 }
 
@@ -91,14 +108,12 @@ export function Notice({
   tone?: "neutral" | "warn" | "bad" | "ok";
   children: ReactNode;
 }) {
-  const c =
-    tone === "warn"
-      ? "border-ember/40 bg-ember-deep/60 text-ember-light"
-      : tone === "bad"
-        ? "border-bad/40 bg-bad/10 text-bad"
-        : tone === "ok"
-          ? "border-shield/50 bg-shield-deep/70 text-shield-light"
-          : "border-line bg-fg/[0.03] text-dim";
+  const c = {
+    warn: "border-accent-line bg-accent-wash text-accent-ink",
+    bad: "border-bad/20 bg-bad-wash text-bad",
+    ok: "border-ok/20 bg-ok-wash text-ok",
+    neutral: "border-line bg-soft text-dim",
+  }[tone];
   return (
     <div className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${c}`}>{children}</div>
   );
@@ -139,12 +154,7 @@ export function ErrorNotice({
 
 export function ExtLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="underline decoration-line-strong underline-offset-4 hover:decoration-fg"
-    >
+    <a href={href} target="_blank" rel="noreferrer" className="link">
       {children}
     </a>
   );

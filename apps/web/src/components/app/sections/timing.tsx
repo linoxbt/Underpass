@@ -65,15 +65,15 @@ export function TimingSection() {
           }}
         />
       ) : (
-        <div className="grid gap-6 md:grid-cols-3" data-testid="timing">
+        <div className="grid gap-5 md:grid-cols-3" data-testid="timing">
           {[...WINDOWS.map((w) => w.label), RULE].map((label) => {
             const row = rows?.find((x) => x.label === label) ?? null;
             const r = { label };
             const rule = r.label === RULE;
             return (
-              <Card key={r.label} className={rule ? "border-ember/50" : ""}>
-                <p className="text-[0.8rem] font-semibold text-faint">{r.label}</p>
-                <p className="mt-3 font-display text-4xl tracking-[-0.02em]">
+              <Card key={r.label} className={rule ? "border-accent-line" : ""}>
+                <p className="text-sm font-medium">{r.label}</p>
+                <p className="num mt-3 text-4xl font-medium tracking-tight">
                   {row ? pct(row.alone, row.considered) : "…"}
                 </p>
                 <p className="mt-1 text-sm text-dim">linked</p>

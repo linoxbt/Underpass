@@ -60,7 +60,7 @@ export function StatusSection() {
       )}
       {health && health.lastRun === null && <Notice>No checks yet</Notice>}
       {health && health.lastRun !== null && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <Notice tone={up ? "ok" : "warn"}>
             {up ? "All checks passing" : "Checks failing"} · {utcTime(health.lastRun)}
           </Notice>
@@ -72,9 +72,7 @@ export function StatusSection() {
                 mono={false}
                 k={
                   <span>
-                    <span className={c.ok ? "text-shield-light" : "text-bad"}>
-                      {c.ok ? "●" : "○"}
-                    </span>{" "}
+                    <span className={c.ok ? "text-ok" : "text-bad"}>{c.ok ? "●" : "○"}</span>{" "}
                     {c.label}
                   </span>
                 }
@@ -96,15 +94,14 @@ export function StatusSection() {
                     <span
                       key={r.at}
                       title={utcTime(r.at)}
-                      className={`h-5 w-2 rounded-sm ${ok ? "bg-shield-light" : "bg-bad"}`}
+                      className={`h-5 w-2 rounded-sm ${ok ? "bg-ok" : "bg-bad"}`}
                     />
                   );
                 })}
               </div>
               <p className="mt-3 text-xs text-faint">
                 <a className="underline" href="/api/near/health">
-                  {" "}
-                  Raw{" "}
+                  Raw
                 </a>
               </p>
             </Card>

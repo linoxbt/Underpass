@@ -8,7 +8,7 @@ const clock = (iso: string) => `${iso.slice(11, 19)} UTC`;
 
 function Tx({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="lp-link">
+    <a href={href} target="_blank" rel="noreferrer" className="link">
       {children}
     </a>
   );
@@ -59,10 +59,10 @@ export function Replay() {
 
   return (
     <section className="mt-12" aria-label="The payment, replayed">
-      <button type="button" className="lp-pill" onClick={() => setAt(0)}>
+      <button type="button" className="btn btn-primary" onClick={() => setAt(0)}>
         {at === null ? "Play" : "Restart"}
       </button>
-      <div className="mt-8 hidden grid-cols-[8.5rem_1fr_1fr] gap-5 px-5 text-[0.8rem] font-semibold text-faint md:grid">
+      <div className="mt-8 hidden grid-cols-[8.5rem_1fr_1fr] gap-5 px-5 text-xs font-medium text-dim md:grid">
         <span>When</span>
         <span>Payer</span>
         <span>Public</span>
@@ -71,13 +71,11 @@ export function Replay() {
         {STEPS.map((s, i) => (
           <li
             key={s.at}
-            className={`lp-card grid gap-x-5 gap-y-2 px-5 py-4 shadow-[inset_0_0_0_1.5px_transparent] transition-[opacity,box-shadow] duration-500 md:grid-cols-[8.5rem_1fr_1fr] ${
-              at !== null && i > at ? "opacity-20" : ""
-            } ${at === i ? "shadow-[inset_0_0_0_1.5px_var(--color-ink)]" : ""}`}
+            className={`card grid gap-x-5 gap-y-1 px-5 py-4 transition-[opacity,border-color] duration-500 md:grid-cols-[8.5rem_1fr_1fr] ${at !== null && i > at ? "opacity-20" : ""} ${at === i ? "border-accent" : ""}`}
           >
-            <span className="lp-mono text-[0.75rem] leading-6 text-faint">{s.at}</span>
-            <span className="text-[0.95rem] leading-6 font-medium">{s.did}</span>
-            <span className="lp-sub text-[0.95rem] leading-6">{s.seen}</span>
+            <span className="num text-xs leading-6 text-faint">{s.at}</span>
+            <span className="text-sm leading-6 font-medium">{s.did}</span>
+            <span className="text-sm leading-6 text-dim">{s.seen}</span>
           </li>
         ))}
       </ol>

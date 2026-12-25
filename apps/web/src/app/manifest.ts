@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/app/keep",
     scope: "/",
     display: "standalone",
-    background_color: "#f3f3f1",
-    theme_color: "#f3f3f1",
+    background_color: "#fafafa",
+    theme_color: "#fafafa",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

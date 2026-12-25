@@ -1,7 +1,6 @@
-// One text face and one mono. (The app uses Inter; it is not a docs dependency yet.)
-import "@fontsource-variable/archivo/wdth.css";
-import "@fontsource-variable/inter/opsz.css";
-import "@fontsource-variable/jetbrains-mono";
+// The same faces as the site: Geist, and Geist Mono for code and numbers.
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import { inBrowser, useRoute, type Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { h, nextTick, onMounted, watch } from "vue";

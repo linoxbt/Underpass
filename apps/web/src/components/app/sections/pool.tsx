@@ -8,7 +8,7 @@ import {
 } from "@underpass/core";
 import { useEffect, useState } from "react";
 import { DepositChart, type DayCount } from "@/components/app/deposit-chart";
-import { Card, ErrorNotice, Notice, SectionHead, Stat } from "@/components/app/ui";
+import { Card, ErrorNotice, Notice, SectionHead, Stat, StatStrip } from "@/components/app/ui";
 import { loadPoolActivity, type PoolActivity } from "@/lib/asp";
 import { duration, fmtBnb, fmtPpUsdt, utcTime } from "@/lib/format";
 import { network } from "@/lib/network";
@@ -91,44 +91,36 @@ export function PoolSection() {
           }}
         />
       ) : (
-        <div className="grid gap-6">
-          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-            <Card>
-              <Stat
-                label="Deposits"
-                value={a ? same.length : "…"}
-                sub={a ? (token === "BNB" ? fmtBnb(total, 2) : fmtPpUsdt(total, 0)) : undefined}
-              />
-            </Card>
-            <Card>
-              <Stat
-                label={`Last ${String(WINDOW_DAYS)} days`}
-                value={a ? days.reduce((s, d) => s + d.count, 0) : "…"}
-                sub={a ? `${rate.toFixed(2)} a day` : undefined}
-              />
-            </Card>
-            <Card>
-              <Stat
-                label="Wait"
-                value={a ? (wait === null ? "—" : `~${duration(wait)}`) : "…"}
-                sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`}
-              />
-            </Card>
-            <Card>
-              <Stat
-                label="Snapshot"
-                value={a ? `#${a.snapshotBlock.toString()}` : "…"}
-                sub={a ? utcTime(a.generatedAt) : undefined}
-              />
-            </Card>
-          </div>
+        <div className="grid gap-5">
+          <StatStrip label="Pool">
+            <Stat
+              label="Deposits"
+              value={a ? same.length : "…"}
+              sub={a ? (token === "BNB" ? fmtBnb(total, 2) : fmtPpUsdt(total, 0)) : undefined}
+            />
+            <Stat
+              label={`Last ${String(WINDOW_DAYS)} days`}
+              value={a ? days.reduce((s, d) => s + d.count, 0) : "…"}
+              sub={a ? `${rate.toFixed(2)} a day` : undefined}
+            />
+            <Stat
+              label="Wait"
+              value={a ? (wait === null ? "—" : `~${duration(wait)}`) : "…"}
+              sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`}
+            />
+            <Stat
+              label="Snapshot"
+              value={a ? `#${a.snapshotBlock.toString()}` : "…"}
+              sub={a ? utcTime(a.generatedAt) : undefined}
+            />
+          </StatStrip>
           {token === "BNB" && (
             <Card>
               <p className="eyebrow mb-4">By amount</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="by-amount">
                   <thead>
-                    <tr className="text-left text-[0.8rem] font-semibold text-faint">
+                    <tr className="text-left text-xs text-dim">
                       <th className="py-2 font-normal">Amount</th>
                       <th className="py-2 font-normal">Crowd</th>
                       <th className="py-2 font-normal">{WINDOW_DAYS} days</th>
@@ -144,10 +136,10 @@ export function PoolSection() {
                       const w = estimateGateWait(fresh, recent / WINDOW_DAYS);
                       return (
                         <tr key={wei.toString()} className="border-t border-line">
-                          <td className="py-2 font-mono">{fmtBnb(wei, 2)}</td>
-                          <td className="py-2 font-mono">{a ? kept.length : "…"}</td>
-                          <td className="py-2 font-mono">{a ? recent : "…"}</td>
-                          <td className="py-2 font-mono">
+                          <td className="num py-2.5">{fmtBnb(wei, 2)}</td>
+                          <td className="num py-2.5">{a ? kept.length : "…"}</td>
+                          <td className="num py-2.5">{a ? recent : "…"}</td>
+                          <td className="num py-2.5">
                             {a ? (w === null ? "—" : `~${duration(w)}`) : "…"}
                           </td>
                         </tr>
@@ -163,7 +155,7 @@ export function PoolSection() {
             {a ? (
               <DepositChart data={days} />
             ) : (
-              <div className="h-48 animate-pulse rounded-xl bg-fg/[0.03]" />
+              <div className="h-48 animate-pulse rounded-xl bg-soft" />
             )}
           </Card>
         </div>

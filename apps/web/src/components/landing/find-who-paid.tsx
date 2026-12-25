@@ -76,14 +76,14 @@ export function FindWhoPaid() {
 
   return (
     <section id="find" className="mt-20 scroll-mt-20">
-      <h2 className="lp-h text-[clamp(2.6rem,5vw,4.2rem)]">Suspects</h2>
+      <h2 className="h-section">Suspects</h2>
 
       <div className="mt-6 flex flex-wrap gap-2">
         {SUSPECTS.map(([label, a]) => (
           <button
             key={a}
             type="button"
-            className="lp-pill"
+            className="chip"
             disabled={busy || !ready}
             aria-pressed={guess === a}
             onClick={() => check(a)}
@@ -106,31 +106,35 @@ export function FindWhoPaid() {
           autoComplete="off"
           aria-label="Address"
           placeholder="Address"
-          className="lp-mono min-w-0 flex-1 rounded-full border border-line-strong bg-raised px-5 py-3 text-[0.85rem] placeholder:text-faint focus:border-ink"
+          className="field flex-1"
         />
-        <button type="submit" className="lp-pill" disabled={busy || !ready || !guess.trim()}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={busy || !ready || !guess.trim()}
+        >
           Check
         </button>
       </form>
 
       <div aria-live="polite" className="mt-4">
-        {busy && <p className="lp-sub text-sm">One moment…</p>}
+        {busy && <p className="text-sm text-dim">One moment…</p>}
         {err && <p className="text-sm text-bad">{err}</p>}
         {result && !busy && (
-          <div className="lp-card px-5 py-4" data-testid="verdict">
-            <p className="lp-h text-[2rem]">{result[0]}</p>
-            <p className="lp-sub mt-1 text-sm leading-relaxed">{result[1]}</p>
+          <div className="card px-5 py-4" data-testid="verdict">
+            <p className="num text-3xl font-medium tracking-tight">{result[0]}</p>
+            <p className="mt-1 text-sm text-dim">{result[1]}</p>
           </div>
         )}
       </div>
 
       <div className="mt-10 grid gap-4 md:grid-cols-2">
-        <div className="lp-card p-5">
-          <p className="lp-h text-[1.8rem]">Zcash</p>
+        <div className="card p-5 sm:p-6">
+          <h3 className="text-[15px] font-semibold tracking-tight">Zcash</h3>
           {inputs === null ? (
             <button
               type="button"
-              className="lp-pill mt-4"
+              className="btn btn-primary mt-4"
               disabled={busy || !ready}
               onClick={() => run(async () => setInputs(await readZcashInputs()))}
             >
@@ -138,20 +142,20 @@ export function FindWhoPaid() {
             </button>
           ) : (
             <p className="mt-4 text-sm" data-testid="zcash-inputs">
-              <span className="lp-h text-[1.6rem]">{inputs}</span> transparent inputs{" "}
+              <span className="num text-2xl font-medium">{inputs}</span> transparent inputs{" "}
               <a
                 href={`https://blockchair.com/zcash/transaction/${FILL.txid}`}
                 target="_blank"
                 rel="noreferrer"
-                className="lp-link"
+                className="link"
               >
-                Blockchair ↗{" "}
+                Blockchair ↗
               </a>
             </p>
           )}
         </div>
-        <div id="analyst" className="lp-card scroll-mt-6 p-5">
-          <h3 className="lp-h text-[1.8rem]">Linkable</h3>
+        <div id="analyst" className="card scroll-mt-6 p-5 sm:p-6">
+          <h3 className="text-[15px] font-semibold tracking-tight">Linkable</h3>
           <dl className="mt-3 text-sm">
             {(
               [
@@ -162,8 +166,8 @@ export function FindWhoPaid() {
               ] as const
             ).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 border-t border-line py-2">
-                <dt className="text-faint">{k}</dt>
-                <dd className="font-mono">{v}</dd>
+                <dt className="text-dim">{k}</dt>
+                <dd className="num">{v}</dd>
               </div>
             ))}
           </dl>
