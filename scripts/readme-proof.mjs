@@ -73,6 +73,9 @@ const LINK_DEPOSIT = "0xa3e10ba74b5870c5cbd3b1b10e7bf85077a873c0ddacd7a393370e38
 const INVOICES_ZEC = "5d8210c9ef76e59a36c2457fc7f5dce9ecbab519b6c6905d8e555e3d3893244f";
 const INVOICE_1 = "0xe635a88aa1f64897469d2dd7592a39f278c50b52bb6da6488cc99519808f9bdc";
 const INVOICE_2 = "0x53fcf783bf9c2cf59f3042c6939dfb4bc3278e26dc9a3ffcf5f5161c2089bdbb";
+// Dec 25: a Pocket held for over two hours, then spent into the pool.
+const PP_ZEC = "500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa";
+const PP_DEPOSIT = "0x88bc96f8cb23248fb3dfa0f7092e264a21fdbcacac738038209451158a924ddb";
 const PAYOUTS = [
   "0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae",
   "0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07",
@@ -130,6 +133,34 @@ const ROWS = [
     "The second link's BNB, deposited into Privacy Pools v2 by its receiver's browser",
     (c) => bnb(c.value),
     (c) => `${link("BscScan", bsc(INVOICE_2))} · ${rec(c.file)}`,
+  ],
+  [
+    "pocket_pool_paid",
+    "Dec 25",
+    "A Pocket on NEAR's private shard, filled with one NoirWallet approval: ZEC sent to 1Click",
+    (c) => zats(c.value),
+    (c) => `${link("Zcash transaction", zec(PP_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "pocket_pool_transparent_inputs",
+    "Dec 25",
+    "Transparent inputs of that payment",
+    (c) => `${n(c.value)}: paid from the shielded pool`,
+    (c) => `${link("Zcash transaction", zec(PP_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "pocket_pool_deposited",
+    "Dec 25",
+    "That Pocket's BNB, deposited into Privacy Pools v2 from a one-time address",
+    (c) => bnb(c.value),
+    (c) => `${link("BscScan", bsc(PP_DEPOSIT))} · ${rec(c.file)}`,
+  ],
+  [
+    "pocket_pool_minutes",
+    "Dec 25",
+    "Time from that ZEC payment to the pool deposit",
+    (c) => c.unit.match(/\((.+)\)/)[1],
+    (c) => rec(c.file),
   ],
   [
     "group_paid",

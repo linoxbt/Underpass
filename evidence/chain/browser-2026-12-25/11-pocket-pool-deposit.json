@@ -1,0 +1,22 @@
+{
+  "what": "The browser deposits the Pocket's 0.02 BNB into Privacy Pools v2 from the one-time address, on its own.",
+  "proves": "ZEC held in a Pocket became a new note in the pool, 2 h 7 min after the ZEC payment and 37 seconds after the BNB arrived.",
+  "chainId": 56,
+  "hash": "0x88bc96f8cb23248fb3dfa0f7092e264a21fdbcacac738038209451158a924ddb",
+  "explorer": "https://bscscan.com/tx/0x88bc96f8cb23248fb3dfa0f7092e264a21fdbcacac738038209451158a924ddb",
+  "block": 141488844,
+  "time": "2026-12-25T22:30:55Z",
+  "status": "success",
+  "from": "0x784aab2c2909c089d048cfeb99c6e209d6d1f8b6",
+  "fromRole": "one-time address made in the browser for this spend",
+  "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+  "toRole": "Privacy Pools v2 Entrypoint",
+  "valueWei": "20000000000000000",
+  "value": "0.02 BNB",
+  "zcashTx": "500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa",
+  "heldFrom": "2026-12-25T20:23:25Z",
+  "heldMinutes": 127,
+  "note": "The address first sent two transactions that register its pool keys. The 0.000225 BNB above the deposit covers their gas. That this deposit came from the Pocket rests on the run record: the chain shows NEAR Intents paying a new address, not which account it paid from.",
+  "next": "The withdrawal is recorded in its own run when it happens.",
+  "run": "evidence/runs/2026-12-25T22-31Z-pocket-pool-PASS.json"
+}

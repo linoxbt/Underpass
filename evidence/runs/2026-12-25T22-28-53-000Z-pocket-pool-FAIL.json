@@ -1,0 +1,9 @@
+{
+  "run": "A Pocket's spend into the pool, in Chromium on the live site with the NoirWallet extension",
+  "at": "2026-12-25T22:28:53.000Z",
+  "commit": "54828df1aa3e6e8f75d901c321be0ea52cbc526c",
+  "base": "https://underpass.linoxbt.tech",
+  "result": "FAIL",
+  "error": "The Pocket's balance didn't load, so the button stayed at Unavailable for two and a half minutes.",
+  "cause": "Not found. The run kept no log of its requests. The same page loaded the balance 13 minutes earlier and again a minute later, when the payment went through. Nothing was signed and no ZEC was sent."
+}

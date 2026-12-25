@@ -1,0 +1,19 @@
+{
+  "what": "The Pocket's spend into the pool: NEAR Intents pays 0.020225 BNB to a one-time address the browser made.",
+  "proves": "The BNB arrived 2 h 6 min after the ZEC payment. The sender is NEAR Intents' relayer; nothing in the transaction names the Pocket or the Zcash side.",
+  "chainId": 56,
+  "hash": "0xc1d7658cba33ed245a416665085f08a4963330c6076ce9099d86b7fe15a6648a",
+  "explorer": "https://bscscan.com/tx/0xc1d7658cba33ed245a416665085f08a4963330c6076ce9099d86b7fe15a6648a",
+  "block": 141488762,
+  "time": "2026-12-25T22:30:18Z",
+  "status": "success",
+  "from": "0xae6118f695e078da03d7c59ad84a6a810d37b707",
+  "fromRole": "NEAR Intents relayer",
+  "to": "0x073c8a225c8cf9d3f9157f5c1a1dbe02407f5720",
+  "toRole": "NEAR Intents' contract on BNB Chain",
+  "paidTo": "0x784aab2c2909c089d048cfeb99c6e209d6d1f8b6",
+  "paidToRole": "one-time address made in the browser for this spend",
+  "paidWei": "20225000000000000",
+  "paidSource": "the address's balance after its three transactions, plus the deposit and the gas of all three",
+  "run": "evidence/runs/2026-12-25T22-31Z-pocket-pool-PASS.json"
+}

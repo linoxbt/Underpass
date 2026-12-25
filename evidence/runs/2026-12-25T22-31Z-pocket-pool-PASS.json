@@ -1,0 +1,45 @@
+{
+  "label": "POCKET_POOL",
+  "date": "2026-12-25",
+  "status": "PASS",
+  "what": "A Pocket filled from NoirWallet held 0.014 ZEC on NEAR's private shard for over two hours. Then 0.02 BNB of it was spent into the pool from the Pocket's page, and the browser deposited it on its own.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C and a NoirWallet restored from its own seed",
+  "earlier": "An attempt at 22:26 UTC stopped before any payment: evidence/runs/2026-12-25T22-28-53-000Z-pocket-pool-FAIL.json.",
+  "steps": [
+    {
+      "at": "2026-12-25T20:23:25Z",
+      "step": "Fill the Pocket: 0.014 ZEC from NoirWallet's shielded balance, one approval",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/9-pocket-fill.json"
+    },
+    {
+      "at": "2026-12-25T20:24:42Z",
+      "step": "1Click reports the ZEC in the Pocket's account on the private shard",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-25T22:29:45Z",
+      "step": "Pay 0.02 BNB into the pool, pressed on the Pocket's page; it quotes 0.011733 ZEC",
+      "result": "PASS"
+    },
+    {
+      "at": "2026-12-25T22:30:18Z",
+      "step": "0.020225 BNB arrives at the one-time address",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/10-pocket-pool-bnb.json"
+    },
+    {
+      "at": "2026-12-25T22:30:55Z",
+      "step": "0.02 BNB deposited into Privacy Pools v2, with nothing pressed",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/11-pocket-pool-deposit.json"
+    },
+    {
+      "at": "2026-12-25T22:31:00Z",
+      "step": "The Pocket's page shows the spend as paid and 0.002373 ZEC left",
+      "result": "PASS"
+    }
+  ],
+  "heldMinutes": 127
+}

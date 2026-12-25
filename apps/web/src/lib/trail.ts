@@ -29,10 +29,74 @@ export type TrailRun = { title: string; txs: TrailTx[] };
 
 export const TRAIL: TrailRun[] = [
   {
+    title: "Dec 25 · Pocket",
+    txs: [
+      {
+        n: 40,
+        chain: "zec",
+        hash: "500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa",
+        label: "Fill",
+        at: "2026-12-25T20:23:25Z",
+        about: "NoirWallet puts 0.014 ZEC in a Pocket on NEAR's private shard, with one approval.",
+        proves:
+          "Blockchair shows 0.014 ZEC paid to 1Click's one-time deposit address with 0 transparent inputs.",
+        record: "evidence/chain/browser-2026-12-25/9-pocket-fill.json",
+        facts: [
+          ["Paid to", "1Click's one-time deposit address t1MScH…C7gKb"],
+          ["Amount", "0.014 ZEC"],
+          ["Transparent inputs", "0"],
+          ["Fee", "0.00003600 ZEC"],
+          ["Block", "3715080"],
+          ["1Click status", "SUCCESS"],
+        ],
+        sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
+        hidden: ["Who paid", "That it is held"],
+      },
+      {
+        n: 41,
+        chain: "bnb",
+        hash: "0xc1d7658cba33ed245a416665085f08a4963330c6076ce9099d86b7fe15a6648a",
+        label: "Payout",
+        at: "2026-12-25T22:30:18Z",
+        about: "NEAR Intents pays 0.020225 BNB from the Pocket to a one-time address.",
+        proves:
+          "BscScan shows the BNB leaving NEAR Intents' contract for 0x784a…f8b6, 2 h 6 min after the ZEC payment.",
+        record: "evidence/chain/browser-2026-12-25/10-pocket-pool-bnb.json",
+        facts: [
+          ["From", "NEAR Intents' contract 0x073c…5720"],
+          ["To", "0x784a…f8b6 (one-time address)"],
+          ["Amount", "0.020225 BNB"],
+          ["Block", "141488762"],
+        ],
+        sees: ["NEAR Intents paying a new address, and the amount."],
+        hidden: ["The Pocket"],
+      },
+      {
+        n: 42,
+        chain: "bnb",
+        hash: "0x88bc96f8cb23248fb3dfa0f7092e264a21fdbcacac738038209451158a924ddb",
+        label: "Deposit",
+        at: "2026-12-25T22:30:55Z",
+        about: "The browser deposits 0.02 BNB into Privacy Pools v2, with nothing pressed.",
+        proves:
+          "BscScan shows a 0.02 BNB deposit to the Privacy Pools v2 Entrypoint from 0x784a…f8b6, 37 seconds after it was paid.",
+        record: "evidence/chain/browser-2026-12-25/11-pocket-pool-deposit.json",
+        facts: [
+          ["From", "0x784a…f8b6 (one-time address)"],
+          ["To", "Privacy Pools v2 Entrypoint"],
+          ["Amount", "0.02 BNB"],
+          ["Block", "141488844"],
+        ],
+        sees: ["A one-time address depositing 0.02 BNB into the pool right after it was paid."],
+        hidden: ["The Pocket", "Which withdrawal spends it"],
+      },
+    ],
+  },
+  {
     title: "Dec 25 · Pay link",
     txs: [
       {
-        n: 29,
+        n: 37,
         chain: "zec",
         hash: "35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635",
         label: "Payment",
@@ -54,7 +118,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid"],
       },
       {
-        n: 30,
+        n: 38,
         chain: "bnb",
         hash: "0x657e7906ed6b37f1db1a7c9c1bfe2a3b402cdfc7d749091bb5c5407a6dc0fc44",
         label: "Payout",
@@ -73,7 +137,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid"],
       },
       {
-        n: 31,
+        n: 39,
         chain: "bnb",
         hash: "0xa3e10ba74b5870c5cbd3b1b10e7bf85077a873c0ddacd7a393370e38ea6f8d01",
         label: "Deposit",

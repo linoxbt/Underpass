@@ -1,0 +1,31 @@
+{
+  "what": "A Pocket filled with one NoirWallet approval: 0.014 ZEC from the shielded pool to 1Click, held on NEAR's private shard.",
+  "proves": "The payment has no transparent input, so an explorer shows what it paid and not who paid.",
+  "chainId": "zcash:mainnet",
+  "txid": "500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa",
+  "explorer": "https://blockchair.com/zcash/transaction/500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa",
+  "block": 3715080,
+  "time": "2026-12-25T20:23:25Z",
+  "transparentInputs": 0,
+  "shieldedValueDeltaZats": -1403600,
+  "feeZats": 3600,
+  "oneClick": {
+    "depositAddress": "t1MScHLWGSzsx6fG2RSuibuX5T4ambC7gKb",
+    "zcashTx": "500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa",
+    "status": "SUCCESS",
+    "depositedAmount": "1400000",
+    "depositedAmountFormatted": "0.014 ZEC",
+    "confidentiality": "advanced",
+    "recipientType": "CONFIDENTIAL_INTENTS",
+    "updatedAt": "2026-12-25T20:24:42Z",
+    "readAt": "2026-12-25T22:20Z",
+    "nearTxs": [
+      "91R1LkH5w7ZmaAdkHa2N5ERUsVV32g56fct3uHumRFLw",
+      "6v1BqJm5E18rABgeZ9wLnkLbkM6sPg184XtwC4ZHqmaU"
+    ]
+  },
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
+  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C and a NoirWallet restored from its own seed",
+  "next": "evidence/chain/browser-2026-12-25/10-pocket-pool-bnb.json",
+  "run": "evidence/runs/2026-12-25T22-31Z-pocket-pool-PASS.json"
+}

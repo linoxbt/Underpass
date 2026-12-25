@@ -596,16 +596,83 @@
         "type": "bep20-transfers"
       }
     },
-    "pocket_held_spent": {
-      "text": "A Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends into the Privacy Pool",
+    "pocket_pool_paid": {
+      "text": "ZEC paid into a Pocket on NEAR's private shard by one NoirWallet approval, in a browser on the live site, later spent into the pool",
+      "value": "1400000",
+      "unit": "zatoshis (0.014 ZEC)",
+      "file": "evidence/chain/browser-2026-12-25/9-pocket-fill.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-paid"
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "pocket_pool_transparent_inputs": {
+      "text": "Transparent inputs of the ZEC payment that filled that Pocket",
+      "value": 0,
+      "unit": "inputs",
+      "file": "evidence/chain/browser-2026-12-25/9-pocket-fill.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx",
+        "field": "input_count"
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "pocket_pool_deposited": {
+      "text": "The Pocket's BNB, deposited into Privacy Pools v2 from a one-time address by the live app in the same browser profile",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/browser-2026-12-25/11-pocket-pool-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "pocket_pool_minutes": {
+      "text": "Minutes from the ZEC payment that filled that Pocket to the BNB deposit into the pool",
+      "value": 127,
+      "unit": "minutes (2 h 7 min)",
+      "file": "evidence/chain/browser-2026-12-25/11-pocket-pool-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "gap-minutes",
+        "zcashTx": "500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa",
+        "bscBlock": 141488844
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "usdt_pay_in": {
+      "text": "USDT on BNB Chain, instead of BNB, is kept in shielded Zcash",
       "value": null,
       "unit": "not shown",
-      "file": "apps/web/src/lib/flows/group.ts",
+      "file": "apps/web/src/lib/flows/out.ts",
       "command": "pnpm verify",
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "status": "UNVERIFIED",
-      "why": "a Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC)",
-      "tracks": ["NEAR Intents", "Zcash × NoirWallet", "Privacy Pools"]
+      "why": "it is built and unit-tested; no funded run has paid in with USDT",
+      "tracks": ["Privacy Pools", "NEAR Intents"]
+    },
+    "split_keep": {
+      "text": "One deposit is kept in parts, each withdrawn at its own time to shielded Zcash",
+      "value": null,
+      "unit": "not shown",
+      "file": "apps/web/src/lib/flows/out.ts",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "UNVERIFIED",
+      "why": "a deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn",
+      "tracks": ["Privacy Pools", "NEAR Intents"]
     },
     "browser_pocket_transparent_inputs": {
       "text": "Transparent inputs, which an explorer would show as the payer, of the Pocket's ZEC payment from NoirWallet",
