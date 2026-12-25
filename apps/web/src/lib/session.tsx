@@ -49,7 +49,12 @@ import {
 /** The SDK-bound half of the session, loaded on first use (see session-sdk). */
 const sdk = () => import("./session-sdk");
 
-type Live = { detail?: string; nextAt?: number };
+type Live = {
+  /** Held until the pool account is opened again: `unlock()` asks for that signature. */
+  sign?: true;
+  detail?: string;
+  nextAt?: number;
+};
 
 /** The shortest gap between two runs of one transfer's step. */
 const MIN_STEP_GAP_MS = 3_000;
@@ -79,7 +84,7 @@ type SessionValue = {
   refresh(): Promise<void>;
 };
 
-const POOL_LOCKED_DETAIL = "Sign once to open your pool account and continue.";
+const POOL_LOCKED_DETAIL = "Sign to continue";
 
 const Ctx = createContext<SessionValue | null>(null);
 
@@ -469,7 +474,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
     if (held.length === 0) return live;
     const out = { ...live };
-    for (const t of held) out[t.id] = { detail: POOL_LOCKED_DETAIL };
+    for (const t of held) out[t.id] = { detail: POOL_LOCKED_DETAIL, sign: true };
     return out;
   }, [poolLocked, live, transfers, paused]);
   const value = useMemo<SessionValue>(

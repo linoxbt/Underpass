@@ -2,7 +2,7 @@
 
 import type { Transfer } from "@underpass/core";
 import Link from "next/link";
-import { RequireUnlock } from "@/components/app/unlock";
+import { RequireUnlock, UnlockInline } from "@/components/app/unlock";
 import { Card, PageHead } from "@/components/app/ui";
 import { StepBadge } from "@/components/app/timeline";
 import { groupAttention, listed } from "@/lib/split-view";
@@ -54,48 +54,55 @@ function ActivityList() {
     (a, b) => rank[groupAttention(a, s.transfers)] - rank[groupAttention(b, s.transfers)],
   );
   return (
-    <section className="card overflow-hidden">
-      <ul className="divide-y divide-line">
-        {list.map((t) => {
-          const b = badge(t);
-          return (
-            <li key={t.id}>
-              <Link
-                prefetch={false}
-                href={`/app/transfer?id=${t.id}`}
-                className="grid grid-cols-[auto_1fr_auto] items-center gap-4 px-6 py-5 transition hover:bg-soft"
-              >
-                <span
-                  className={`grid size-10 place-items-center rounded-xl border num text-[0.6rem] ${b.shielded ? "border-accent-line bg-accent-wash text-accent-ink" : "border-line bg-soft text-dim"}`}
+    <>
+      {list.some((t) => s.live[t.id]?.sign) && (
+        <div className="mb-5">
+          <UnlockInline label="Sign" primary />
+        </div>
+      )}
+      <section className="card overflow-hidden">
+        <ul className="divide-y divide-line">
+          {list.map((t) => {
+            const b = badge(t);
+            return (
+              <li key={t.id}>
+                <Link
+                  prefetch={false}
+                  href={`/app/transfer?id=${t.id}`}
+                  className="grid grid-cols-[auto_1fr_auto] items-center gap-4 px-6 py-5 transition hover:bg-soft"
                 >
-                  {b.label}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {t.facts.splitIndex
-                      ? `Part ${String(t.facts.splitIndex)}/${String(t.facts.splitCount ?? t.facts.splitIndex)}`
-                      : t.direction === "out"
-                        ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → ZEC`
-                        : t.facts.pocket || t.facts.group || t.facts.payLink || t.facts.deliverTo
-                          ? inTitle(t.facts)
-                          : "ZEC → BNB"}
+                  <span
+                    className={`grid size-10 place-items-center rounded-xl border num text-[0.6rem] ${b.shielded ? "border-accent-line bg-accent-wash text-accent-ink" : "border-line bg-soft text-dim"}`}
+                  >
+                    {b.label}
                   </span>
-                  <span className="num mt-0.5 block truncate text-xs text-dim">
-                    {t.direction === "out"
-                      ? fmtOutIn(t.facts)
-                      : t.facts.pocket || t.facts.group
-                        ? fmtZec(t.facts.amountIn)
-                        : fmtBnb(t.facts.noteValue)}{" "}
-                    · {ago(t.createdAt)}
-                    {s.live[t.id]?.detail ? ` · ${s.live[t.id]?.detail ?? ""}` : ""}
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      {t.facts.splitIndex
+                        ? `Part ${String(t.facts.splitIndex)}/${String(t.facts.splitCount ?? t.facts.splitIndex)}`
+                        : t.direction === "out"
+                          ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → ZEC`
+                          : t.facts.pocket || t.facts.group || t.facts.payLink || t.facts.deliverTo
+                            ? inTitle(t.facts)
+                            : "ZEC → BNB"}
+                    </span>
+                    <span className="num mt-0.5 block truncate text-xs text-dim">
+                      {t.direction === "out"
+                        ? fmtOutIn(t.facts)
+                        : t.facts.pocket || t.facts.group
+                          ? fmtZec(t.facts.amountIn)
+                          : fmtBnb(t.facts.noteValue)}{" "}
+                      · {ago(t.createdAt)}
+                      {s.live[t.id]?.detail ? ` · ${s.live[t.id]?.detail ?? ""}` : ""}
+                    </span>
                   </span>
-                </span>
-                <StepBadge t={t} />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+                  <StepBadge t={t} />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
   );
 }

@@ -4,7 +4,7 @@ import { isTerminal, type Transfer, privacyReceipt } from "@underpass/core";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { RequireUnlock } from "@/components/app/unlock";
+import { RequireUnlock, UnlockInline } from "@/components/app/unlock";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
 import { TransferActions as Actions } from "@/components/app/transfer-actions";
@@ -49,6 +49,11 @@ function TransferView() {
       <div className="grid gap-5 lg:items-start lg:grid-cols-[0.9fr_1.1fr]">
         <Card>
           <Timeline t={t} detail={s.live[t.id]?.detail} />
+          {s.live[t.id]?.sign && (
+            <div className="mt-6">
+              <UnlockInline label="Sign" primary />
+            </div>
+          )}
           <Actions t={t} />
           {!isTerminal(t) && (
             <div className="mt-6">

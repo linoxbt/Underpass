@@ -78,7 +78,13 @@ export function RequireUnlock({
 }
 
 /** A compact Unlock (or Connect) control for settings that need the vault. */
-export function UnlockInline({ label = "Unlock" }: { label?: string }) {
+export function UnlockInline({
+  label = "Unlock",
+  primary = false,
+}: {
+  label?: string;
+  primary?: boolean;
+}) {
   const { isConnected } = useAccount();
   const s = useSession();
   if (!isConnected) return <BscButton />;
@@ -86,7 +92,7 @@ export function UnlockInline({ label = "Unlock" }: { label?: string }) {
     <div className="grid gap-2">
       <button
         type="button"
-        className="btn btn-ghost w-fit"
+        className={`btn w-fit ${primary ? "btn-primary" : "btn-ghost"}`}
         disabled={s.unlocking}
         onClick={() => void s.unlock()}
       >
