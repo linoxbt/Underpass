@@ -125,7 +125,7 @@ The Privacy Pools v2 SDK features used: account keys derived from a wallet signa
 
 ## NoirWallet integration
 
-Underpass talks to NoirWallet through `@rhea-finance/zcash-wallet-adapter` (pinned at 0.2.12).
+Underpass talks to NoirWallet through `@rhea-finance/zcash-wallet-adapter` (pinned at 0.2.14).
 
 1. **Provider.** `apps/web/src/lib/zcash.tsx` creates a `NoirZcashWalletAdapter` for the build's Zcash network and wraps the app in the adapter's `WalletProvider` (`apps/web/src/app/providers.tsx`). On mainnet with `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` set, it also registers `WalletConnectZcashWalletAdapter`, so the NoirWallet phone app can connect by QR code. Adapters are created only in the browser, since the extension injects `window.noirwallet`.
 2. **Connect.** With one transport, `connect("noir-zcash-wallet")` asks the extension for its accounts. With two, the adapter's `WalletSelectorModal` lets you pick the extension or the QR code. The header shows the shielded address with a menu to copy it or disconnect (`apps/web/src/components/app/wallets.tsx`), and the Keep card shows the wallet's shielded balance from `getBalance()`.

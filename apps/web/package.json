@@ -19,7 +19,7 @@
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@rainbow-me/rainbowkit": "2.2.11",
-    "@rhea-finance/zcash-wallet-adapter": "0.2.12",
+    "@rhea-finance/zcash-wallet-adapter": "0.2.14",
     "@tanstack/react-query": "5.108.8",
     "@underpass/core": "workspace:*",
     "next": "16.5.3",

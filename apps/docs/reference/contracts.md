@@ -36,7 +36,7 @@ Native BNB deposits use the asset address `0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeee
 | ---------------- | ---------------------------------------------------------------------- |
 | Network          | Zcash mainnet                                                          |
 | Payout receivers | Sapling and Orchard only. Transparent receivers are removed (ZIP 316). |
-| Wallet           | NoirWallet, through `@rhea-finance/zcash-wallet-adapter` 0.2.12        |
+| Wallet           | NoirWallet, through `@rhea-finance/zcash-wallet-adapter` 0.2.14        |
 
 ## Testnet
 

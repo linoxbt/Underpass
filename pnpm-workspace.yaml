@@ -9,8 +9,8 @@ ignoredBuiltDependencies:
   - keccak
   - utf-8-validate
 
-# Security fixes inside the major version each dependency already asks for. The rest of the
-# advisories need a new major version, or reach only packages/live, which never ships.
+# Security fixes inside the major version each dependency already asks for. What is left has no
+# fixed release (bigint-buffer) or needs a major version its parent can't load.
 overrides:
   "elliptic@<6.6.1": 6.6.1
   "ws@7": ^7.5.14

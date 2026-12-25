@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@0xbow/privacy-pools-v2-sdk": "1.1.0",
-    "@defuse-protocol/intents-sdk": "0.99.0",
     "@defuse-protocol/one-click-sdk-typescript": "0.1.26",
     "@noble/hashes": "2.5.0",
     "@scure/base": "2.5.1",
