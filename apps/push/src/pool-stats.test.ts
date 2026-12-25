@@ -46,6 +46,23 @@ describe("poolStats by size", () => {
   });
 });
 
+describe("poolStats by day", () => {
+  it("counts each of the last 30 UTC days, today last", () => {
+    const now = 100 * DAY + 3600;
+    const deposits = [
+      { asset: BNB, timestamp: now - 60 },
+      { asset: BNB, timestamp: 100 * DAY - 1 },
+      { asset: BNB, timestamp: 71 * DAY },
+      { asset: BNB, timestamp: 71 * DAY - 1 },
+      { asset: PPUSDT, timestamp: now },
+    ];
+    const { days } = poolStats(deposits, BNB, now);
+    expect(days).toHaveLength(30);
+    expect([days[0], days[28], days[29]]).toEqual([1, 1, 1]);
+    expect(days.reduce((a, b) => a + b, 0)).toBe(3);
+  });
+});
+
 describe("allPoolStats", () => {
   it("keeps BNB at the top level and adds ppUSDT", () => {
     const now = 100 * DAY;

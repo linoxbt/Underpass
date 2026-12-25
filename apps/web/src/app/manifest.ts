@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Underpass",
     short_name: "Underpass",
     description: "Keep BNB earnings as shielded Zcash, unlinked from the wallet that earned them.",
-    start_url: "/app/keep",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     background_color: "#fafafa",

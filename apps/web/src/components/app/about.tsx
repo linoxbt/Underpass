@@ -25,6 +25,13 @@ export const ABOUT = {
   kept: "Kept is your shielded ZEC. On the way is money still moving. Pool counts everyone's BNB deposits, and Wait is how long a new one takes to blend in.",
   amount: "How much to move, and which wallet it leaves from.",
   check: "The amount, the fee and the address, before your wallet asks you to approve.",
+  dashboard:
+    "Everything of yours in one place: what is in your wallet, on its way, in the pool and kept, with the transfers that need you first.",
+  wallet: "The BNB and USDT in the wallet you connected. Anyone can see these.",
+  way: "Money still moving: paid in, and not yet in the pool or in your Zcash wallet.",
+  inPool: "BNB you brought back. It waits in the shared pool until you withdraw it.",
+  shielded: "The shielded ZEC in the Zcash wallet you connect.",
+  pool: "The shared pool your deposits hide in. Wait is how long a new deposit takes to blend in, and the bars are everyone's BNB deposits by day.",
   recent: "Your latest transfers. Pick one to see its steps.",
   pay: "One line per person: their BNB address and the amount. One ZEC payment covers everyone.",
   cost: "The ZEC this takes at the live rate, with every fee included.",

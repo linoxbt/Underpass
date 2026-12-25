@@ -38,7 +38,7 @@ await check(
   "Keep page serves the app's menu, without the pages that need a wallet",
   "/app/keep",
   ["/app/send", "/app/trace", "/app/settings"].map((h) => `href="${h}"`),
-  ["/app/activity", "/app/exit"].map((h) => `href="${h}"`),
+  ["/app/dashboard", "/app/activity", "/app/exit"].map((h) => `href="${h}"`),
 );
 await check("trace page serves its two tools", "/app/trace", ["<span>Trace</span>", "Replay"]);
 await check("docs load", "/docs/", ["<title>Underpass Docs</title>"]);

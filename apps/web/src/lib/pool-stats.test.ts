@@ -25,6 +25,24 @@ describe("parsePoolNumbers", () => {
   });
 });
 
+describe("deposits by day", () => {
+  const base = { total: 3, month: 3, rate: 0.1, gateWait: 1, at: 1_766_620_800 };
+
+  it("dates the counts back from the time the numbers were made", () => {
+    expect(parsePoolNumbers({ ...base, days: [1, 0, 2] })?.bnb.days).toEqual([
+      { day: "2025-12-23", count: 1 },
+      { day: "2025-12-24", count: 0 },
+      { day: "2025-12-25", count: 2 },
+    ]);
+  });
+
+  it("leaves the chart out when the counts are missing or malformed", () => {
+    expect(parsePoolNumbers(base)?.bnb).not.toHaveProperty("days");
+    expect(parsePoolNumbers({ ...base, days: [1, -1] })?.bnb).not.toHaveProperty("days");
+    expect(parsePoolNumbers({ ...base, days: ["1"] })?.bnb).not.toHaveProperty("days");
+  });
+});
+
 describe("atAmount", () => {
   it("waits for and hides among deposits at least as large as the amount", () => {
     const n = parsePoolNumbers({

@@ -11,6 +11,7 @@ import { usePoolNumbersState } from "@/lib/pool-stats";
 
 /** `own` pages show one person's transfers: they join the menu once a wallet is connected. */
 export const APP_PAGES = [
+  { href: "/app/dashboard", label: "Dashboard", icon: "▦", own: true },
   { href: "/app/keep", label: "Keep", icon: "◐", own: false },
   { href: "/app/send", label: "Spend", icon: "⇉", own: false },
   { href: "/app/activity", label: "Activity", icon: "≡", own: true },
@@ -215,7 +216,7 @@ export function Header({
                   key={href}
                   href={href}
                   aria-current={on ? "page" : undefined}
-                  className={`rounded-full px-3 py-1.5 text-sm transition ${on ? "bg-soft font-medium text-fg" : "text-fg/70 hover:text-fg"}`}
+                  className={`rounded-full px-2 py-1.5 text-sm transition xl:px-3 ${on ? "bg-soft font-medium text-fg" : "text-fg/70 hover:text-fg"}`}
                 >
                   {label}
                 </SiteLink>
@@ -241,7 +242,7 @@ export function Header({
               >
                 Spend
               </Link>
-              <Link prefetch={false} href="/app/keep" className="btn btn-primary px-4 py-2">
+              <Link prefetch={false} href="/app" className="btn btn-primary px-4 py-2">
                 Open app
               </Link>
             </>

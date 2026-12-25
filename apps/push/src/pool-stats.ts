@@ -19,6 +19,8 @@ export type PoolStats = {
    */
   recent: string[];
   crowd: string[];
+  /** How many deposits each of the last 30 UTC days had, oldest first, ending on `at`'s day. */
+  days: number[];
   at: number;
 };
 
@@ -33,6 +35,12 @@ export function poolStats(
   const rate = depositRatePerDay(deposits, asset, now);
   const kept = same.filter((d) => d.exited !== true && d.value !== undefined);
   const wei = (list: typeof kept) => list.map((d) => String(d.value)).sort();
+  const today = Math.floor(now / 86_400);
+  const days = Array.from({ length: 30 }, () => 0);
+  for (const d of same) {
+    const i = 29 - (today - Math.floor(d.timestamp / 86_400));
+    if (i >= 0 && i < 30) days[i] = (days[i] ?? 0) + 1;
+  }
   return {
     total: same.length,
     month: same.filter((d) => d.timestamp > now - 30 * 86_400).length,
@@ -40,6 +48,7 @@ export function poolStats(
     gateWait: estimateGateWait(evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS), rate),
     recent: wei(kept.filter((d) => d.timestamp > now - 30 * 86_400)),
     crowd: wei(kept),
+    days,
     at: now,
   };
 }

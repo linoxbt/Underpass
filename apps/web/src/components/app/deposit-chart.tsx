@@ -6,11 +6,14 @@ export type DayCount = { day: string; count: number };
 
 const BAR = "#f7931a";
 
-/** Deposits per day. One series, so no legend; hover any day for its count. */
-export function DepositChart({ data }: { data: DayCount[] }) {
+/**
+ * Deposits per day. One series, so no legend; hover any day for its count. `compact` is drawn
+ * for a narrow card, so its labels keep their size, and leaves the table to the Pool page.
+ */
+export function DepositChart({ data, compact = false }: { data: DayCount[]; compact?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 720;
-  const H = 200;
+  const W = compact ? 380 : 720;
+  const H = compact ? 170 : 200;
   const pad = { l: 28, r: 8, t: 12, b: 24 };
   const max = Math.max(1, ...data.map((d) => d.count));
   const ticks =
@@ -74,9 +77,9 @@ export function DepositChart({ data }: { data: DayCount[] }) {
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
           <text
             key={i}
-            x={pad.l + i * slot + slot / 2}
+            x={i === data.length - 1 ? W - pad.r : pad.l + i * slot + slot / 2}
             y={H - 6}
-            textAnchor="middle"
+            textAnchor={i === data.length - 1 ? "end" : "middle"}
             className="fill-faint font-mono text-[10px]"
           >
             {data[i]?.day.slice(5)}
@@ -97,25 +100,27 @@ export function DepositChart({ data }: { data: DayCount[] }) {
           </span>
         </div>
       )}
-      <details className="mt-3 text-sm text-dim">
-        <summary className="cursor-pointer">Table</summary>
-        <table className="mt-2 w-full font-mono text-xs">
-          <thead>
-            <tr className="text-left text-faint">
-              <th className="py-1">Day</th>
-              <th className="py-1 text-right">Deposits</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((d) => (
-              <tr key={d.day} className="border-t border-line">
-                <td className="py-1">{d.day}</td>
-                <td className="py-1 text-right">{d.count}</td>
+      {!compact && (
+        <details className="mt-3 text-sm text-dim">
+          <summary className="cursor-pointer">Table</summary>
+          <table className="mt-2 w-full font-mono text-xs">
+            <thead>
+              <tr className="text-left text-faint">
+                <th className="py-1">Day</th>
+                <th className="py-1 text-right">Deposits</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+            </thead>
+            <tbody>
+              {data.map((d) => (
+                <tr key={d.day} className="border-t border-line">
+                  <td className="py-1">{d.day}</td>
+                  <td className="py-1 text-right">{d.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </div>
   );
 }

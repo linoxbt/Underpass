@@ -28,7 +28,7 @@ After Limits: For the judges (one row per published criterion, with its exact na
 - The landing page has one or two plain sentences per section and card, no more. Every number in them is read from evidence.
 - No sentence claims more than Limits allows: say what the chain does not show, not that nothing can be known.
 - Numbers, explorer links and warnings about losing money or privacy stay, in as few words as possible.
-- Activity, Withdraw and the vault appear in menus and Settings only once a wallet is connected.
+- Dashboard, Activity, Withdraw and the vault appear in menus and Settings only once a wallet is connected.
 
 ## Commits
 

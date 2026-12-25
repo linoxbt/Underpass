@@ -5,9 +5,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Stat, StatStrip } from "@/components/app/ui";
 import { duration, fmtBnb, fmtUsdt } from "@/lib/format";
+import { holdings } from "@/lib/holdings";
 import { usePoolNumbers } from "@/lib/pool-stats";
 import { useSession } from "@/lib/session";
-import { groupAttention, listed } from "@/lib/split-view";
+import { groupAttention } from "@/lib/split-view";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 
 /** Keep, Bring back and Spend: the three things you do with the money, one tap apart. */
@@ -37,56 +38,47 @@ export function KeepNav({ dir }: { dir: "out" | "in" }) {
   );
 }
 
+/** The connected Zcash wallet's shielded balance, or the button that connects one. */
+export function KeptValue() {
+  const z = useZcashWallet();
+  const connect = useConnectZcash();
+  const shielded = useShieldedBalance();
+  const zat = shielded === null ? null : parseAmount(shielded, ZEC_DECIMALS);
+  return (
+    <span aria-live="polite">
+      {z.isConnected ? (
+        <>
+          {zat === null ? "…" : formatAmount(zat, ZEC_DECIMALS, 4)}
+          <span className="ml-1 text-xs font-normal text-faint">ZEC</span>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void connect().catch(() => undefined)}
+          className="font-sans text-[16px] font-medium text-accent-ink underline-offset-4 hover:underline"
+        >
+          Connect
+        </button>
+      )}
+    </span>
+  );
+}
+
 /**
  * The top of Keep: what you hold in shielded Zcash, what is still on its way there, and the
  * crowd it hides in. Underpass is a place you keep money, so it opens on the money.
  */
 export function KeptBalance() {
-  const z = useZcashWallet();
-  const connect = useConnectZcash();
-  const shielded = useShieldedBalance();
   const s = useSession();
   const pool = usePoolNumbers();
 
   // Keep transfers still moving on this device, by what was paid in.
-  let bnb = 0n;
-  let usdt = 0n;
-  let moving = 0;
-  for (const t of listed(s.transfers)) {
-    if (t.direction !== "out" || groupAttention(t, s.transfers) === "done") continue;
-    const v = BigInt(t.facts.amountIn ?? "0");
-    if (t.facts.payToken === "USDT") usdt += v;
-    else bnb += v;
-    moving++;
-  }
-  const zat = shielded === null ? null : parseAmount(shielded, ZEC_DECIMALS);
+  const { bnb, usdt, count: moving } = holdings(s.transfers).toZcash;
 
   return (
     <div className="mb-5">
       <StatStrip label="Kept">
-        <Stat
-          label="Kept"
-          about="kept"
-          value={
-            <span aria-live="polite">
-              {z.isConnected ? (
-                <>
-                  {zat === null ? "…" : formatAmount(zat, ZEC_DECIMALS, 4)}
-                  <span className="ml-1 text-xs font-normal text-faint">ZEC</span>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void connect().catch(() => undefined)}
-                  className="font-sans text-[16px] font-medium text-accent-ink underline-offset-4 hover:underline"
-                >
-                  Connect
-                </button>
-              )}
-            </span>
-          }
-          sub="Zcash"
-        />
+        <Stat label="Kept" about="kept" value={<KeptValue />} sub="Zcash" />
         <Stat
           label="On the way"
           value={

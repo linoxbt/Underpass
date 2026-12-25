@@ -116,7 +116,11 @@ export function Stat({
 }) {
   return (
     <div className="min-w-0">
-      {about ? <Eyebrow about={about}>{label}</Eyebrow> : <p className="eyebrow">{label}</p>}
+      {about ? (
+        <Eyebrow about={about}>{label}</Eyebrow>
+      ) : (
+        <p className="eyebrow flex min-h-6 items-center">{label}</p>
+      )}
       <p className="num mt-1 text-2xl font-medium tracking-tight">{value}</p>
       {sub && <p className="mt-1 text-xs text-faint">{sub}</p>}
     </div>

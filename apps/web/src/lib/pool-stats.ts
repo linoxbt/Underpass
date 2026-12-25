@@ -18,6 +18,8 @@ export type AssetStats = {
   /** Values of the deposits the rule counts, in wei: the last 30 days, and all time. */
   recent?: bigint[];
   crowd?: bigint[];
+  /** Deposits on each of the last 30 UTC days, oldest first. */
+  days?: { day: string; count: number }[];
 };
 
 const weiList = (v: unknown): bigint[] | undefined => {
@@ -31,6 +33,17 @@ const weiList = (v: unknown): bigint[] | undefined => {
     return undefined;
   }
 };
+
+/** Counts per day from the endpoint, dated back from the time it was made. */
+function dayList(v: unknown, at: unknown): AssetStats["days"] {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 90) return undefined;
+  if (typeof at !== "number" || !Number.isFinite(at)) return undefined;
+  if (!v.every((n) => Number.isInteger(n) && n >= 0)) return undefined;
+  return (v as number[]).map((count, i) => ({
+    day: new Date((at - (v.length - 1 - i) * 86_400) * 1000).toISOString().slice(0, 10),
+    count,
+  }));
+}
 
 /**
  * The wait and the crowd at one amount. The rule counts only later deposits holding at least as
@@ -86,12 +99,14 @@ export function parsePoolNumbers(v: unknown): PoolNumbers | null {
   const pick = (s: AssetStats): AssetStats => {
     const recent = weiList((s as { recent?: unknown }).recent);
     const crowd = weiList((s as { crowd?: unknown }).crowd);
+    const days = dayList((s as { days?: unknown }).days, (s as { at?: unknown }).at);
     return {
       total: s.total,
       month: s.month,
       rate: s.rate,
       gateWait: s.gateWait ?? null,
       ...(recent && crowd ? { recent, crowd } : {}),
+      ...(days ? { days } : {}),
     };
   };
   const fee = (v as { relayerFeeBps?: unknown }).relayerFeeBps;

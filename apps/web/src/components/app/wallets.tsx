@@ -41,7 +41,7 @@ function Pill({
     >
       {tone === "public" ? <BnbIcon size={26} /> : <ZecIcon size={26} />}
       {/* On a phone a compact pill is just its mark; the label stays for screen readers. */}
-      <span className={`${mono ? "num text-xs" : ""} ${compact ? "sr-only sm:not-sr-only" : ""}`}>
+      <span className={`${mono ? "num text-xs" : ""} ${compact ? "sr-only sm:not-sr-only sm:whitespace-nowrap" : ""}`}>
         {label}
       </span>
     </button>
