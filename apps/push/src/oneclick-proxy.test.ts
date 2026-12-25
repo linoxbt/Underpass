@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import * as core from "@underpass/core";
 import {
   bridgeInHoldQuote,
   bridgeInQuote,
@@ -7,6 +8,7 @@ import {
   groupPayoutQuote,
   holdPayoutQuote,
   holdReleaseQuote,
+  privateDepositQuote,
 } from "@underpass/core";
 import { bodyShapeProblem, proxyOneClick, quoteShapeProblem } from "./oneclick-proxy";
 
@@ -386,6 +388,7 @@ describe("quoteShapeProblem", () => {
         account: NEAR,
         zcashRefundTo: ZEC,
       }),
+      privateDepositQuote({ ...common, dry: false, amountZec: 10n ** 7n, account: NEAR }),
       holdReleaseQuote({
         ...common,
         dry: false,
@@ -412,6 +415,23 @@ describe("quoteShapeProblem", () => {
     for (const b of bodies) expect(quoteShapeProblem(b)).toBeNull();
   });
 
+  it("is tested against every quote builder core exports", () => {
+    const builders = Object.entries(core)
+      .filter(([k, v]) => typeof v === "function" && /Quote$/.test(k) && !/^(check|parse)/.test(k))
+      .map(([k]) => k)
+      .sort();
+    // A new builder goes in the list above too, or the relay may refuse the app's own quote.
+    expect(builders).toEqual([
+      "bridgeInHoldQuote",
+      "bridgeInQuote",
+      "bridgeOutQuote",
+      "groupPayoutQuote",
+      "holdPayoutQuote",
+      "holdReleaseQuote",
+      "privateDepositQuote",
+    ]);
+  });
+
   it("refuses fields, types and settings the app never sends", () => {
     const bad: Record<string, unknown>[] = [
       { ...LIVE, referral: "someone" },
@@ -434,6 +454,13 @@ describe("quoteShapeProblem", () => {
         refundType: "CONFIDENTIAL_INTENTS",
         recipientType: "CONFIDENTIAL_INTENTS",
       },
+      // A refund into a private account is only for the account being paid.
+      {
+        ...privateDepositQuote({ now: NOW, dry: false, amountZec: 10n ** 7n, account: NEAR }),
+        refundTo: "b".repeat(64),
+      },
+      { ...LIVE, refundType: "CONFIDENTIAL_INTENTS" },
+      { ...LIVE, refundType: "CONFIDENTIAL_INTENTS", refundTo: LIVE.recipient },
       { ...LIVE, confidentiality: "public" },
       { ...LIVE, dry: "yes" },
       { ...LIVE, amount: "0" },

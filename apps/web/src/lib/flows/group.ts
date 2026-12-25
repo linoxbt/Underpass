@@ -13,6 +13,7 @@ import {
   groupFundAmount,
   groupPayoutQuote,
   holdPayoutQuote,
+  privateDepositQuote,
   newTransferId,
   nextGroupPayee,
   orchardRefundAddress,
@@ -240,7 +241,9 @@ async function fundPrivateAccount(
     // A refund goes into the new account, not to the payer's shielded address: 1Click's
     // status for this payment then names nothing the payer uses again. Underpass
     // sends a refund on to the shielded address from there.
-    q = await getQuote(intoAccountRefund(total, account));
+    q = await getQuote(
+      privateDepositQuote({ dry: false, now: Date.now(), amountZec: total, account }),
+    );
   } else {
     // Transparent only, with the payer's consent: the refund goes back to that address, as
     // nothing shielded could take what is left.
@@ -273,24 +276,6 @@ async function fundPrivateAccount(
   });
   await saveTransfer(ctx.vault, t);
   return t;
-}
-
-/**
- * The ZEC payment into a private-shard account, with any refund paid into that same account
- * (where the one-time key can spend it) instead of to a Zcash address.
- */
-export function intoAccountRefund(amountZec: bigint, account: string): QuoteBody {
-  return {
-    ...bridgeInHoldQuote({
-      dry: false,
-      now: Date.now(),
-      amountZec,
-      account,
-      zcashRefundTo: account,
-    }),
-    refundTo: account,
-    refundType: "CONFIDENTIAL_INTENTS",
-  };
 }
 
 /**

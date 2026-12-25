@@ -2,6 +2,8 @@
 
 ## December 25, 2026
 
+- **Spend, Pocket and Hold take payments again.** From December 24 the relay refused the quote they open with, so none of the three could start a payment; no money was at risk. A funded test found it. The live-site check now asks for that quote on every deploy.
+- **The Zcash wallet box closes once NoirWallet connects,** instead of sometimes staying open with an error.
 - **A swap's status says less.** Underpass's relay passes on only a swap's state, amount, payout transaction and confidentiality. It no longer repeats the recipient or refund address 1Click sends with them.
 - **`pnpm verify` needs nothing from 1Click.** 1Click stopped showing confidential swaps to callers without a partner key. Every check now reads BNB Chain, Zcash, NEAR, the ASP or a file in the repository, and results that rest on 1Click's word say so.
 - **One wait on Keep.** The page shows the wait for the amount you type, and nowhere a second one.

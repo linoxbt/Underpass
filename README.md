@@ -133,7 +133,7 @@ Start here, one line per track:
 | Dec 23 | Recipient of its swap, recorded from 1Click's status | a private account, not a Zcash address | [record](evidence/chain/test-keep/2-forward.json) |
 | Dec 23–24 | Minutes from its BNB leaving for the swap to its ZEC payout, held on NEAR's private shard in between | 629 | [record](evidence/chain/test-keep/3-zcash.json) |
 | Dec 24 | ZEC its payout moved into Zcash's shielded pool | 0.01200738 ZEC | [Zcash transaction](https://blockchair.com/zcash/transaction/85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409) · [record](evidence/chain/test-keep/3-zcash.json) · [run](evidence/runs/2026-12-24T08-17Z-test-keep-delivered-PASS.json) |
-| Dec 25 | Unit tests passing (simulated: fakes stand in for the chains and 1Click) | 1,812 in 73 files | [run](evidence/runs/2026-12-25T18-36-20-448Z-unit-PASS.json) |
+| Dec 25 | Unit tests passing (simulated: fakes stand in for the chains and 1Click) | 1,813 in 73 files | [run](evidence/runs/2026-12-25T19-50-44-957Z-unit-PASS.json) |
 | Dec 22 | Failed live runs on the first day (Dec 22), kept in the append-only runs folder | 3 | [runs](evidence/runs/) |
 
 <!-- results:end -->

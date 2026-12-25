@@ -115,6 +115,17 @@ export function bridgeInHoldQuote(
 }
 
 /**
+ * The ZEC payment into a private-shard account, with any refund paid into that same account
+ * (where the one-time key can spend it) instead of to a Zcash address.
+ */
+export function privateDepositQuote(p: Common & { amountZec: bigint; account: string }): QuoteBody {
+  return {
+    ...bridgeInHoldQuote({ ...p, zcashRefundTo: p.account }),
+    refundType: "CONFIDENTIAL_INTENTS",
+  };
+}
+
+/**
  * Bridge in with the hold (leg B): the held ZEC, all of it, swaps to BNB on the one-time
  * address hours later. Funded by a signed intent; a refund lands back in the account.
  */

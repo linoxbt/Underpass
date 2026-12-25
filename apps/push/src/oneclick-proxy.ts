@@ -94,8 +94,8 @@ const ADDRESSISH = /^[\w.:-]{1,512}$/;
 /**
  * Null when a quote body is one the app's builders could have made, else why not. The pairs
  * are the builders': an on-chain deposit refunds on its own chain and pays out on a chain or
- * into a private account; a deposit from a private account refunds into it and pays out on
- * a chain. Slippage is the app's default or tighter (the yield unwrap asks 0.1%).
+ * into a private account, or refunds into the very private account it pays; a deposit from a
+ * private account refunds into it and pays out on a chain. Slippage is the app's default or tighter (the yield unwrap asks 0.1%).
  */
 export function quoteShapeProblem(q: Record<string, unknown>): string | null {
   if (!onlyKeys(q, QUOTE_KEYS) || QUOTE_KEYS.some((k) => !(k in q))) {
@@ -113,7 +113,12 @@ export function quoteShapeProblem(q: Record<string, unknown>): string | null {
     return "Slippage outside what Underpass asks";
   const onChain = q.depositType === "ORIGIN_CHAIN" && q.refundType === "ORIGIN_CHAIN";
   const held = q.depositType === "CONFIDENTIAL_INTENTS" && q.refundType === "CONFIDENTIAL_INTENTS";
-  if (!onChain && !held) return "Deposit and refund types Underpass doesn't use";
+  const intoAccount =
+    q.depositType === "ORIGIN_CHAIN" &&
+    q.refundType === "CONFIDENTIAL_INTENTS" &&
+    q.recipientType === "CONFIDENTIAL_INTENTS" &&
+    q.refundTo === q.recipient;
+  if (!onChain && !held && !intoAccount) return "Deposit and refund types Underpass doesn't use";
   const recipientOk = held
     ? q.recipientType === "DESTINATION_CHAIN"
     : q.recipientType === "DESTINATION_CHAIN" || q.recipientType === "CONFIDENTIAL_INTENTS";

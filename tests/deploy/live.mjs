@@ -3,6 +3,7 @@
 // headline number from evidence/claims.json. Writes the result to evidence/runs/, pass or fail.
 //   node tests/deploy/live.mjs [base-url]
 import { execSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,6 +74,47 @@ try {
 } catch (e) {
   results.push({
     name: "app pages carry a CSP with a closed connect-src",
+    ok: false,
+    error: e.message,
+  });
+}
+
+// The payment Spend, a Pocket and Hold open with: ZEC into a one-time private account that a
+// refund also goes to. Price-only, so nothing is opened. The relay once refused this form.
+try {
+  const url = BASE + "/api/1click/v0/quote";
+  const account = `0x${randomBytes(20).toString("hex")}`;
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: BASE },
+    body: JSON.stringify({
+      dry: true,
+      swapType: "EXACT_INPUT",
+      slippageTolerance: 100,
+      originAsset: "nep141:zec.omft.near",
+      depositType: "ORIGIN_CHAIN",
+      destinationAsset: "nep141:zec.omft.near",
+      amount: "2500000",
+      refundTo: account,
+      refundType: "CONFIDENTIAL_INTENTS",
+      recipient: account,
+      recipientType: "CONFIDENTIAL_INTENTS",
+      deadline: new Date(Date.now() + 1_800_000).toISOString(),
+      confidentiality: "advanced",
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const j = await r.json().catch(() => ({}));
+  results.push({
+    name: "the relay quotes a payment into a private account",
+    url,
+    status: r.status,
+    ok: r.ok && !!j.quote?.amountOut,
+    ...(j.message ? { error: j.message } : {}),
+  });
+} catch (e) {
+  results.push({
+    name: "the relay quotes a payment into a private account",
     ok: false,
     error: e.message,
   });

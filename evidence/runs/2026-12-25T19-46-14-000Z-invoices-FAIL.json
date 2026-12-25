@@ -1,0 +1,9 @@
+{
+  "run": "Two pay links paid from one shielded ZEC payment, in Chromium on the live site with the NoirWallet extension",
+  "at": "2026-12-25T19:46:14.000Z",
+  "commit": "0158b12e2f41e3ba558f384b6d30b9412b17c40d",
+  "base": "https://underpass.linoxbt.tech",
+  "result": "FAIL",
+  "error": "1Click rejected the refund address.",
+  "cause": "Underpass's own relay refused the quote: it did not allow a refund into the private account being paid. No quote was opened and no ZEC was sent."
+}

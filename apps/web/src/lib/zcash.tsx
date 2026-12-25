@@ -128,6 +128,12 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
     return new WalletStore({ storage, storageKey: ZCASH_WALLET_KEY });
   });
   const [open, setOpen] = useState(false);
+  // While the user is choosing, no quiet reconnect runs: NoirWallet's window closing brings this
+  // tab back into focus, and a reconnect at that moment would fail beside the real connection.
+  const choosing = useRef(false);
+  useEffect(() => {
+    choosing.current = open;
+  }, [open]);
   // Focus goes back to whatever opened the chooser (a Connect button) when it closes.
   const opener = useRef<HTMLElement | null>(null);
   const choose = useCallback(() => {
@@ -141,11 +147,21 @@ export function ZcashProvider({ children }: { children: ReactNode }) {
     // After the app behind the chooser stops being inert, or the focus call is ignored.
     if (back) window.setTimeout(() => back.isConnected && back.focus(), 0);
   }, []);
+  // The chooser closes once a wallet connects while it is open, whichever call connected it.
+  useEffect(() => {
+    if (!open) return;
+    let was = store.currentAdapter?.isConnected ?? false;
+    return store.subscribe(() => {
+      const is = store.currentAdapter?.isConnected ?? false;
+      if (is && !was) close();
+      was = is;
+    });
+  }, [open, store, close]);
   useEffect(() => {
     let tries = 0;
     let busy = false;
     const retry = () => {
-      if (busy || store.currentAdapter?.isConnected) return;
+      if (busy || choosing.current || store.currentAdapter?.isConnected) return;
       if (!window.localStorage.getItem(ZCASH_WALLET_KEY)) return;
       busy = true;
       void store.autoConnect().finally(() => {

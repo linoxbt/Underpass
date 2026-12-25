@@ -4,6 +4,7 @@ import {
   bridgeInQuote,
   confidentialAccountId,
   holdReleaseQuote,
+  privateDepositQuote,
   pickPayoutAt,
   pickReleaseDelaySeconds,
   releaseWaitSeconds,
@@ -28,7 +29,7 @@ import { formatEther, getAddress, hexToBigInt, type Address, type Hex } from "vi
 import { swapLimitWei } from "../relayer-details";
 import { findDeposit, loadPoolActivity } from "../asp";
 import { exitKnown, exitNote, gateFor, trackExit } from "./exit";
-import { cancelled, intoAccountRefund, payGroup } from "./group";
+import { cancelled, payGroup } from "./group";
 import {
   HoldBelowFloor,
   holdFloorApplies,
@@ -338,7 +339,14 @@ export async function startBridgeIn(
     const today = await getQuote(direct);
     // The real quote refunds into the hold account, so 1Click's status for it names
     // no Zcash address of the payer's; a refund there is released like the held ZEC.
-    return getQuote(intoAccountRefund(withHoldMargin(today.amountIn), holdAccount));
+    return getQuote(
+      privateDepositQuote({
+        dry: false,
+        now: Date.now(),
+        amountZec: withHoldMargin(today.amountIn),
+        account: holdAccount,
+      }),
+    );
   };
   let q;
   if (shielded) {

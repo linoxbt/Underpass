@@ -373,9 +373,9 @@
     },
     "unit_tests": {
       "text": "Unit tests passing, simulated: fakes stand in for the chains and 1Click (pnpm -r test)",
-      "value": 1812,
+      "value": 1813,
       "unit": "tests in 73 files",
-      "file": "evidence/runs/2026-12-25T18-36-20-448Z-unit-PASS.json",
+      "file": "evidence/runs/2026-12-25T19-50-44-957Z-unit-PASS.json",
       "command": "pnpm -r test",
       "date": "2026-12-25",
       "status": "VERIFIED",
