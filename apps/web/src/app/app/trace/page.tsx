@@ -306,7 +306,7 @@ export default function TracePage() {
 
   return (
     <>
-      <PageHead title="Trace" />
+      <PageHead title="Trace" about="trace" />
 
       <Card className="mb-5">
         <form

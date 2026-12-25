@@ -23,8 +23,12 @@ After Limits: For the judges (one row per published criterion, with its exact na
 
 ## Words on the site and in the app
 
-- Name the thing and stop: Keep, Spend, Pay, Address, Amount, Wait. No sentence that explains a feature, and no qualifier on a label ("Address", not "Shielded address").
-- Explanations live in the docs. Numbers, explorer links and warnings about losing money or privacy stay, in as few words as possible.
+- App labels name the thing and stop: Keep, Spend, Pay, Address, Amount, Wait. No qualifier on a label ("Address", not "Shielded address").
+- App explanations stay behind the small "i" button beside a page or card title (`apps/web/src/components/app/about.tsx`). None sits on the page itself. One or two plain sentences each.
+- The landing page has one or two plain sentences per section and card, no more. Every number in them is read from evidence.
+- No sentence claims more than Limits allows: say what the chain does not show, not that nothing can be known.
+- Numbers, explorer links and warnings about losing money or privacy stay, in as few words as possible.
+- Activity, Withdraw and the vault appear in menus and Settings only once a wallet is connected.
 
 ## Commits
 

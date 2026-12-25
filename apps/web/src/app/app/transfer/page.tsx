@@ -44,6 +44,7 @@ function TransferView() {
     <>
       <PageHead
         title={out ? `${fmtOutIn(t.facts)} → ZEC` : inTitle(t.facts)}
+        about="transfer"
         aside={<StepBadge t={t} />}
       />
       <div className="grid gap-5 lg:items-start lg:grid-cols-[0.9fr_1.1fr]">

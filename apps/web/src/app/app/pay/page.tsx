@@ -140,7 +140,7 @@ export default function PayPage() {
   if (noLink)
     return (
       <>
-        <PageHead title="Pay link" />
+        <PageHead title="Pay link" about="payLink" />
         <div className="flex flex-wrap items-center gap-4">
           <Link prefetch={false} href="/app/send" className="btn btn-primary">
             Spend
@@ -158,16 +158,16 @@ export default function PayPage() {
   if (linkErr !== null)
     return (
       <>
-        <PageHead title="Pay link" />
+        <PageHead title="Pay link" about="payLink" />
         <ErrorNotice error={linkErr} />
       </>
     );
-  if (!link) return <PageHead title="Pay link" />;
+  if (!link) return <PageHead title="Pay link" about="payLink" />;
 
   const sent = payment !== null && paymentInFlight(payment);
   return (
     <>
-      <PageHead title="Pay link" />
+      <PageHead title="Pay link" about="payLink" />
       <p className="num mb-6 text-3xl font-medium tracking-tight">{fmtBnb(link.wei, 4)}</p>
 
       {(err ?? pollErr) !== null && (

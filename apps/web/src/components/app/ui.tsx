@@ -1,5 +1,6 @@
 "use client";
 
+import { About, type AboutKey } from "@/components/app/about";
 import type { KeyboardEvent, ReactNode } from "react";
 import { plainError } from "@/lib/errors";
 
@@ -25,12 +26,24 @@ export function SectionHead({
 }
 
 /** An app page's title, and its controls beside it. */
-export function PageHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
+/** A page's name, a button that slides out what the page is for, and its own actions. */
+export function PageHead({
+  title,
+  about,
+  aside,
+}: {
+  title: ReactNode;
+  about?: AboutKey;
+  aside?: ReactNode;
+}) {
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <h1 className="h-display text-4xl sm:text-[44px]">
-        <span>{title}</span>
-      </h1>
+      <div className="flex min-w-0 items-center gap-3">
+        <h1 className="h-display min-w-0 text-4xl sm:text-[44px]">
+          <span>{title}</span>
+        </h1>
+        {about && <About of={about} name={typeof title === "string" ? title : "this page"} />}
+      </div>
       {aside}
     </header>
   );
@@ -40,10 +53,21 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <section className={`card p-5 sm:p-6 ${className ?? ""}`}>{children}</section>;
 }
 
-export function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+export function CardTitle({
+  children,
+  about,
+  aside,
+}: {
+  children: ReactNode;
+  about?: AboutKey;
+  aside?: ReactNode;
+}) {
   return (
     <div className="mb-5 flex items-center justify-between gap-4">
-      <h2 className="text-[15px] font-semibold tracking-tight">{children}</h2>
+      <div className="flex items-center gap-2.5">
+        <h2 className="text-[15px] font-semibold tracking-tight">{children}</h2>
+        {about && <About of={about} name={typeof children === "string" ? children : "this card"} />}
+      </div>
       {aside}
     </div>
   );
@@ -61,10 +85,38 @@ export function StatStrip({ label, children }: { label: string; children: ReactN
   );
 }
 
-export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+/** A small label over a card's content, with its explainer. */
+export function Eyebrow({
+  children,
+  about,
+  className = "",
+}: {
+  children: string;
+  about: AboutKey;
+  className?: string;
+}) {
+  return (
+    <div className={`flex items-center gap-2 ${className}`}>
+      <p className="eyebrow">{children}</p>
+      <About of={about} name={children} />
+    </div>
+  );
+}
+
+export function Stat({
+  label,
+  value,
+  sub,
+  about,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  about?: AboutKey;
+}) {
   return (
     <div className="min-w-0">
-      <p className="eyebrow">{label}</p>
+      {about ? <Eyebrow about={about}>{label}</Eyebrow> : <p className="eyebrow">{label}</p>}
       <p className="num mt-1 text-2xl font-medium tracking-tight">{value}</p>
       {sub && <p className="mt-1 text-xs text-faint">{sub}</p>}
     </div>

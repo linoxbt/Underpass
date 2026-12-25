@@ -78,6 +78,7 @@ const STEPS: StoryStep[] = [
   {
     title: "Deposit",
     note: "BNB Chain",
+    text: "Your BNB goes into a shared pool, next to everyone else's deposits. This step is public.",
     head: "Deposit",
     tag: day(deposit.time),
     figure: { value: paidIn, unit: "BNB", caption: "Privacy Pools v2" },
@@ -90,6 +91,7 @@ const STEPS: StoryStep[] = [
   {
     title: "Wait",
     note: `${String(WAIT.minLaterDeposits)} deposits + ${String(WAIT.minAgeSeconds / 3600)} h`,
+    text: "More people deposit after you. The more there are, the harder it is to tell whose money leaves next.",
     head: "Wait",
     tag: `${day(deposit.time)} – ${day(withdrawal.time)}`,
     figure: {
@@ -106,6 +108,7 @@ const STEPS: StoryStep[] = [
   {
     title: "Withdraw",
     note: "Relayer",
+    text: "A relayer sends the money out to a new address, so your wallet never signs the way out. From there it is swapped for ZEC.",
     head: "Withdraw",
     tag: day(withdrawal.time),
     figure: { value: withdrawn, unit: "BNB", caption: "one-time address" },
@@ -120,6 +123,7 @@ const STEPS: StoryStep[] = [
   {
     title: "Payout",
     note: "Zcash",
+    text: "It arrives in your shielded Zcash wallet, where the chain hides the balance and the recipient.",
     head: "Payout",
     tag: day(zcashPayout.time),
     figure: { value: landed, unit: "ZEC", caption: "shielded", ok: true },
@@ -132,10 +136,34 @@ const STEPS: StoryStep[] = [
 ];
 
 const CARDS = [
-  { t: "Keep", d: "BNB → ZEC", href: "/app/keep", art: <KeepDrawing /> },
-  { t: "Spend", d: "ZEC → USDT, BNB", href: "/app/send", art: <SpendDrawing /> },
-  { t: "Bring back", d: "ZEC → BNB", href: "/app/keep?dir=in", art: <BringBackDrawing /> },
-  { t: "Trace", d: "Wallet → payout", href: "/app/trace", art: <TraceDrawing /> },
+  {
+    t: "Keep",
+    d: "BNB → ZEC",
+    s: "Move what you earned out of the wallet everyone can look up, and into your own shielded Zcash.",
+    href: "/app/keep",
+    art: <KeepDrawing />,
+  },
+  {
+    t: "Spend",
+    d: "ZEC → USDT, BNB",
+    s: "Pay people on BNB Chain in the coins they use. One ZEC payment can cover a whole list.",
+    href: "/app/send",
+    art: <SpendDrawing />,
+  },
+  {
+    t: "Bring back",
+    d: "ZEC → BNB",
+    s: "Need BNB again? Turn ZEC back into BNB through the same pool, then send it to a new address.",
+    href: "/app/keep?dir=in",
+    art: <BringBackDrawing />,
+  },
+  {
+    t: "Trace",
+    d: "Wallet → payout",
+    s: "Look for the link yourself. Trace searches the public data the way a stranger would.",
+    href: "/app/trace",
+    art: <TraceDrawing />,
+  },
 ];
 
 const BUILT_ON = [
@@ -150,18 +178,21 @@ const BUILT_ON = [
 const SEEN = [
   {
     t: "Hidden",
+    s: "What the chains do not show.",
     art: <LockDrawing />,
     items: ["The link between your wallets", "Who paid", "Your Zcash balance"],
     link: ["Trace", "/app/trace"],
   },
   {
     t: "Public",
+    s: "Each step is on a public chain. What is missing is the line between them.",
     art: <ChainDrawing />,
     items: ["Deposits", "Withdrawals", "Swaps", "Payouts"],
     link: ["Replay", "/replay"],
   },
   {
     t: "Services see",
+    s: "The services that move the money see part of it.",
     art: <EyeDrawing />,
     items: ["1Click: addresses", "0xbow, RPC, host: IP address"],
     link: ["Limits", `${REPO}#limits`],
@@ -225,17 +256,22 @@ export default function Landing() {
 function SectionHead({
   title,
   muted,
+  text,
   link,
 }: {
   title: string;
   muted: string;
+  text: string;
   link?: readonly [string, string];
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
-      <h2 className="h-section max-w-2xl">
-        {title} <span className="text-faint">{muted}</span>
-      </h2>
+      <div>
+        <h2 className="h-section max-w-2xl">
+          {title} <span className="text-faint">{muted}</span>
+        </h2>
+        <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-dim">{text}</p>
+      </div>
       {link && (
         <SiteLink href={link[1]} className="link-accent text-sm">
           {link[0]} <Arrow />
@@ -271,7 +307,8 @@ function Hero() {
             no one can.
           </h1>
           <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-dim sm:mt-6 sm:text-[17px]">
-            Get paid in BNB. Keep it in Zcash.
+            Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.
+            When you need to pay someone, spend it from there.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-2">
             <Link prefetch={false} href="/app/keep" className="btn btn-primary">
@@ -304,7 +341,12 @@ function Hero() {
 function Moves() {
   return (
     <section id="what" className="mx-auto max-w-[84rem] px-5 py-20 sm:py-28">
-      <SectionHead title="Earn. Keep." muted="Spend." link={["Docs", "/docs/"]} />
+      <SectionHead
+        title="Earn. Keep."
+        muted="Spend."
+        text="A BNB wallet shows its balance to anyone you give the address to. Underpass gives your earnings somewhere private to go."
+        link={["Docs", "/docs/"]}
+      />
       <div className="mt-10 grid gap-4 sm:grid-cols-2">
         {CARDS.map((x, i) => (
           <Link
@@ -322,6 +364,7 @@ function Moves() {
             <h3 className="mt-2 text-lg font-medium tracking-tight">{x.t}</h3>
             <span aria-hidden className="my-4 h-px w-full max-w-[240px] bg-line-strong/70" />
             <p className="num text-sm text-dim">{x.d}</p>
+            <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-dim">{x.s}</p>
           </Link>
         ))}
       </div>
@@ -346,6 +389,10 @@ function Proof() {
         <h2 className="h-section max-w-3xl">
           The crowd. <span className="text-faint">Every deposit in the pool.</span>
         </h2>
+        <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-dim">
+          Your deposit hides among these. The pool is Privacy Pools v2, shared with everyone who
+          uses it, and the counts below are read live. Each receipt opens on its own explorer.
+        </p>
         <ul className="mt-10 flex flex-wrap gap-x-10 gap-y-3 text-sm font-medium text-fg/70">
           {BUILT_ON.map((n) => (
             <li key={n} className="flex items-center gap-2">
@@ -402,6 +449,10 @@ function Verify() {
         <h2 className="h-section">
           Check it <span className="text-faint">yourself.</span>
         </h2>
+        <p className="mt-4 max-w-md text-[16px] leading-relaxed text-dim">
+          You don&apos;t have to trust this page. One command rechecks the published results against
+          public data, on your own computer.
+        </p>
         <div className="mt-8">
           <CopyChip text={`git clone ${REPO} && cd underpass && pnpm i && pnpm verify`} />
         </div>
@@ -451,6 +502,10 @@ function Scenario() {
           <p className="mt-5 max-w-xl text-xl leading-snug font-medium tracking-tight sm:text-[28px]">
             Paid in BNB. That wallet should not be their Zcash balance.
           </p>
+          <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-dim">
+            A client who pays that wallet can open it and see every other payment. With Underpass,
+            what they earn moves on, and the chain does not show where.
+          </p>
           <p className="mt-6 text-sm text-dim">
             Run of {day(deposit.time)} – {day(zcashPayout.time)}, on mainnet.
           </p>
@@ -484,7 +539,12 @@ function Scenario() {
 function Privacy() {
   return (
     <section id="privacy" className="mx-auto max-w-[84rem] px-5 pb-20 sm:pb-28">
-      <SectionHead title="What" muted="is seen." link={["Limits", `${REPO}#limits`]} />
+      <SectionHead
+        title="What"
+        muted="is seen."
+        text="No privacy tool hides everything. This is what Underpass hides, and what it does not."
+        link={["Limits", `${REPO}#limits`]}
+      />
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {SEEN.map((x, i) => (
           <article
@@ -497,6 +557,7 @@ function Privacy() {
             <div className="h-36 w-full max-w-[240px]">{x.art}</div>
             <h3 className="mt-2 text-lg font-medium tracking-tight">{x.t}</h3>
             <span aria-hidden className="my-4 h-px w-full max-w-[200px] bg-line-strong/70" />
+            <p className="mb-3 max-w-xs text-[15px] leading-relaxed text-balance">{x.s}</p>
             <ul className="space-y-1 text-sm text-dim">
               {x.items.map((n) => (
                 <li key={n}>{n}</li>
@@ -519,6 +580,9 @@ function Questions() {
         <h2 className="h-section">
           Questions, <span className="text-faint">answered.</span>
         </h2>
+        <p className="mt-4 max-w-sm text-[16px] leading-relaxed text-dim">
+          Short answers here. The docs have the full ones, with the limits.
+        </p>
         <SiteLink href="/docs/" className="link-accent mt-4 text-sm">
           Docs <Arrow />
         </SiteLink>

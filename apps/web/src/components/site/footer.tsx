@@ -8,8 +8,7 @@ const COLS = [
     [
       ["Keep", "/app/keep"],
       ["Spend", "/app/send"],
-      ["Activity", "/app/activity"],
-      ["Withdraw", "/app/exit"],
+      ["Bring back", "/app/keep?dir=in"],
       ["Settings", "/app/settings"],
     ],
   ],
@@ -40,7 +39,9 @@ export function Footer() {
       <div className="mx-auto grid max-w-[84rem] grid-cols-2 gap-x-6 gap-y-10 px-5 pt-14 pb-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="col-span-2 md:col-span-1">
           <Logo />
-          <p className="mt-4 max-w-xs text-sm text-dim">Get paid in BNB. Keep it in Zcash.</p>
+          <p className="mt-4 max-w-xs text-sm text-dim">
+            Get paid in BNB. Keep it in shielded Zcash. Spend it when you need to.
+          </p>
         </div>
         {COLS.map(([title, links]) => (
           <div key={title} className="flex flex-col items-start gap-2.5 text-sm">
@@ -63,7 +64,7 @@ export function Footer() {
         aria-hidden
         className="pointer-events-none mx-auto -mb-[0.16em] max-w-[84rem] px-5 text-[clamp(64px,19.5vw,310px)] leading-none font-semibold tracking-[-0.07em] text-soft select-none"
       >
-        underpass
+        Underpass
       </div>
     </footer>
   );

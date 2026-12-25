@@ -66,6 +66,7 @@ export function KeptBalance() {
       <StatStrip label="Kept">
         <Stat
           label="Kept"
+          about="kept"
           value={
             <span aria-live="polite">
               {z.isConnected ? (

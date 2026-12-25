@@ -6,7 +6,7 @@ import { useAccount } from "wagmi";
 import { canBridge } from "@underpass/core";
 import { LogoMark } from "@/components/logo";
 import { network } from "@/lib/network";
-import { useSession } from "@/lib/session";
+import { unlockLabel, useSession } from "@/lib/session";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
 import { BscButton } from "./wallets";
 import { plainError } from "@/lib/errors";
@@ -34,9 +34,7 @@ export function LockScreen({ title, page = false }: { title: string; page?: bool
         className="absolute inset-0 bg-[radial-gradient(var(--color-line-strong)_1px,transparent_1.5px)] [mask-image:radial-gradient(closest-side,transparent_25%,#000)] bg-[size:14px_14px] opacity-70"
       />
       <div className="relative flex w-full max-w-xs flex-col items-center">
-        <span className="grid size-20 place-items-center rounded-3xl border border-line bg-raised text-fg shadow-card">
-          <LogoMark size={40} />
-        </span>
+        <LogoMark size={76} className="rounded-[18px] shadow-card" />
         <Title className="h-section mt-7 text-3xl">{title}</Title>
         {isConnected && !!stored && (
           <p className="num mt-2 text-xs text-dim">{transfersOnDevice(stored)}</p>
@@ -48,7 +46,7 @@ export function LockScreen({ title, page = false }: { title: string; page?: bool
             disabled={s.unlocking}
             onClick={() => void s.unlock()}
           >
-            {s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock"}
+            {unlockLabel(s)}
           </button>
         ) : (
           <button
@@ -115,7 +113,7 @@ export function UnlockInline({
         disabled={s.unlocking}
         onClick={() => void s.unlock()}
       >
-        {s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : label}
+        {unlockLabel(s, label)}
       </button>
       {s.error && <p className="text-xs text-bad">{plainError(new Error(s.error)).text}</p>}
     </div>

@@ -43,7 +43,7 @@ import { atAmount, sizesOf, usePoolNumbers } from "@/lib/pool-stats";
 import { AmountPresets, RareAmount } from "@/components/app/crowd";
 // The fee alone needs no Privacy Pools SDK: read it from the SDK-free half of the relayer code.
 import { relayerFeeBps } from "@/lib/relayer-details";
-import { useSession } from "@/lib/session";
+import { unlockLabel, useSession } from "@/lib/session";
 import { groupAttention, listed } from "@/lib/split-view";
 import { useProving } from "@/lib/use-proving";
 import { useSendTx } from "@/lib/use-send-tx";
@@ -382,7 +382,7 @@ function Bridge() {
     };
   else if (!s.vault)
     action = {
-      label: s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock",
+      label: unlockLabel(s),
       run: () => void s.unlock(),
     };
   else if (pocketOn) {
@@ -755,6 +755,7 @@ function Bridge() {
     >
       <Card>
         <CardTitle
+          about={stage === "amount" ? "amount" : "check"}
           aside={
             <span className="num text-xs text-faint">{stage === "amount" ? "1 / 2" : "2 / 2"}</span>
           }
@@ -1195,7 +1196,11 @@ function Layout({
 }) {
   return (
     <>
-      <PageHead title={title} aside={<KeepNav dir={dir} />} />
+      <PageHead
+        title={title}
+        about={dir === "out" ? "keep" : "bringBack"}
+        aside={<KeepNav dir={dir} />}
+      />
       <KeptBalance />
       <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr] lg:items-start">
         <div className="min-w-0">{children}</div>
@@ -1228,6 +1233,7 @@ function ActivityPanel({
   return (
     <Card>
       <CardTitle
+        about="recent"
         aside={
           s.transfers.length > 0 && (
             <Link prefetch={false} href="/app/activity" className="link-accent text-sm">

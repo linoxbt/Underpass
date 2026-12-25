@@ -10,7 +10,7 @@ import {
   type Transfer,
 } from "@underpass/core";
 import { useEffect, useState } from "react";
-import { ErrorNotice, ExtLink, onRadioKeys } from "@/components/app/ui";
+import { ErrorNotice, ExtLink, Eyebrow, onRadioKeys } from "@/components/app/ui";
 import { readHeldZec } from "@/lib/confidential";
 import { poolGasReserve } from "@/lib/flows/common";
 import {
@@ -206,7 +206,7 @@ export function PocketPanel({
     <div className="mt-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Pocket</p>
+          <Eyebrow about="pocket">Pocket</Eyebrow>
           <p className="num mt-1 text-3xl font-medium tracking-tight">
             {t.step !== "pocket"
               ? "—"

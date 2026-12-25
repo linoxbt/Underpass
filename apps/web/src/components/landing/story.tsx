@@ -6,6 +6,8 @@ import { useMedia, useReducedMotion } from "./motion";
 export type StoryStep = {
   title: string;
   note: string;
+  /** What this move does, in a sentence. */
+  text: string;
   head: string;
   tag: string;
   /** The figure the card leads with. */
@@ -61,7 +63,11 @@ export function Story({ steps }: { steps: readonly StoryStep[] }) {
           <h2 className="h-section">
             One deposit. <span className="text-faint">Four moves.</span>
           </h2>
-          <div className="mt-8 grid grid-cols-1 items-center gap-6 sm:mt-12 lg:grid-cols-[1fr_1.05fr] lg:gap-12">
+          <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-dim">
+            This is a real run on mainnet, from a public BNB wallet to shielded Zcash. Open any step
+            on its explorer.
+          </p>
+          <div className="mt-8 grid grid-cols-1 items-center gap-6 sm:mt-12 lg:[@media(max-height:780px)]:mt-6 lg:grid-cols-[1fr_1.05fr] lg:gap-12">
             <ol className="relative hidden lg:block">
               <span aria-hidden className="absolute top-6 bottom-6 left-[5px] w-px bg-line" />
               <span
@@ -75,7 +81,7 @@ export function Story({ steps }: { steps: readonly StoryStep[] }) {
                     type="button"
                     onClick={() => go(i)}
                     aria-current={i === at ? "step" : undefined}
-                    className="relative flex w-full items-start gap-5 py-5 text-left"
+                    className="relative flex w-full items-start gap-5 py-4 text-left [@media(max-height:780px)]:py-2.5"
                   >
                     <span
                       aria-hidden
@@ -89,6 +95,14 @@ export function Story({ steps }: { steps: readonly StoryStep[] }) {
                         {s.title}
                       </span>
                       <span className="mt-1 block text-sm text-dim">{s.note}</span>
+                      {/* Only the current move is spelled out, so the list fits a short screen. */}
+                      <span
+                        className={`grid transition-[grid-template-rows,opacity] duration-300 ${i === at ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+                      >
+                        <span className="block max-w-md overflow-hidden text-[15px] leading-relaxed text-dim">
+                          <span className="block pt-1.5">{s.text}</span>
+                        </span>
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -108,6 +122,7 @@ export function Story({ steps }: { steps: readonly StoryStep[] }) {
                 </button>
               ))}
             </div>
+            {step && <p className="text-[15px] leading-relaxed text-dim lg:hidden">{step.text}</p>}
             {step && <StepCard key={at} step={step} />}
           </div>
         </div>

@@ -9,14 +9,18 @@ import { duration } from "@/lib/format";
 import { network } from "@/lib/network";
 import { usePoolNumbersState } from "@/lib/pool-stats";
 
+/** `own` pages show one person's transfers: they join the menu once a wallet is connected. */
 export const APP_PAGES = [
-  { href: "/app/keep", label: "Keep", icon: "◐" },
-  { href: "/app/send", label: "Spend", icon: "⇉" },
-  { href: "/app/activity", label: "Activity", icon: "≡" },
-  { href: "/app/exit", label: "Withdraw", icon: "↥" },
-  { href: "/app/trace", label: "Trace", icon: "◎" },
-  { href: "/app/settings", label: "Settings", icon: "⚙" },
+  { href: "/app/keep", label: "Keep", icon: "◐", own: false },
+  { href: "/app/send", label: "Spend", icon: "⇉", own: false },
+  { href: "/app/activity", label: "Activity", icon: "≡", own: true },
+  { href: "/app/exit", label: "Withdraw", icon: "↥", own: true },
+  { href: "/app/trace", label: "Trace", icon: "◎", own: false },
+  { href: "/app/settings", label: "Settings", icon: "⚙", own: false },
 ] as const;
+
+/** What anyone can open; the landing page has no wallet, so it lists only these. */
+const OPEN_PAGES = APP_PAGES.filter((p) => !p.own);
 
 /** The docs are served from the same site, under /docs, outside the app's router. */
 export const DOCS_URL = "/docs/";
@@ -122,7 +126,7 @@ function AppMenu() {
       {open && (
         <div id="app-menu" className="absolute top-full left-0 pt-2">
           <div className="w-64 animate-rise rounded-2xl border border-line bg-raised p-2 shadow-float">
-            {APP_PAGES.map((p) => (
+            {OPEN_PAGES.map((p) => (
               <Link
                 key={p.href}
                 prefetch={false}
@@ -149,7 +153,16 @@ function AppMenu() {
  * The site header, one floating pill on every page. App pages pass their wallet buttons in,
  * which also turns its links into the app's pages and shows the live status.
  */
-export function Header({ wallet, inert = false }: { wallet?: ReactNode; inert?: boolean }) {
+export function Header({
+  wallet,
+  connected = false,
+  inert = false,
+}: {
+  wallet?: ReactNode;
+  /** A BNB wallet is connected, so the pages about its own transfers are listed. */
+  connected?: boolean;
+  inert?: boolean;
+}) {
   const path = usePathname();
   const app = wallet !== undefined;
   const [open, setOpen] = useState(false);
@@ -177,10 +190,9 @@ export function Header({ wallet, inert = false }: { wallet?: ReactNode; inert?: 
     };
   }, [open]);
 
-  const links = app ? APP_PAGES.map((p) => [p.href, p.label] as const) : SITE_LINKS;
-  const sheet = app
-    ? [...links, ["/", "Home"] as const, [DOCS_URL, "Docs"] as const]
-    : [...APP_PAGES.map((p) => [p.href, p.label] as const), ...SITE_LINKS.slice(1)];
+  const pages = (connected ? APP_PAGES : OPEN_PAGES).map((p) => [p.href, p.label] as const);
+  const links = app ? pages : SITE_LINKS;
+  const sheet = app ? [...pages, [DOCS_URL, "Docs"] as const] : [...pages, ...SITE_LINKS.slice(1)];
 
   return (
     <header inert={inert} className="sticky top-0 z-40 px-3 pt-3 sm:px-4">
@@ -272,7 +284,7 @@ export function Header({ wallet, inert = false }: { wallet?: ReactNode; inert?: 
             className="mx-auto mt-2 max-w-[84rem] animate-rise rounded-3xl border border-line bg-raised p-2 shadow-float"
           >
             {sheet.map(([href, label]) => {
-              const on = app && href !== "/" && path.startsWith(href);
+              const on = app && path.startsWith(href);
               return (
                 <SiteLink
                   key={href}

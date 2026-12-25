@@ -25,7 +25,7 @@ function TrailTxView() {
   if (!t) {
     return (
       <>
-        <PageHead title="Transaction" />
+        <PageHead title="Transaction" about="transaction" />
         <Notice>
           Not found.{" "}
           <Link prefetch={false} className="underline" href="/app/trace#transactions">

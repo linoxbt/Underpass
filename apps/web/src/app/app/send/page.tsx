@@ -17,12 +17,20 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
-import { CardTitle, Card, ErrorNotice, Notice, PageHead, onRadioKeys } from "@/components/app/ui";
+import {
+  CardTitle,
+  Card,
+  Eyebrow,
+  ErrorNotice,
+  Notice,
+  PageHead,
+  onRadioKeys,
+} from "@/components/app/ui";
 import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
 import { TransparentRefundNeeded } from "@/lib/flows/in";
 import { cleanAmountInput, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
 import { network } from "@/lib/network";
-import { useSession } from "@/lib/session";
+import { unlockLabel, useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
 
 /** A row: an address and amount typed in, or an invoice read from a pasted pay link. */
@@ -213,8 +221,7 @@ export default function SendPage() {
       label: switching ? "Switching…" : "Switch to BNB Chain",
       run: () => switchChain({ chainId: network.bsc.id }),
     };
-  else if (!s.vault)
-    action = { label: s.unlocking ? "Sign…" : "Unlock", run: () => void s.unlock() };
+  else if (!s.vault) action = { label: unlockLabel(s), run: () => void s.unlock() };
   else if (zat === undefined) action = { label: "One moment…" };
   else if (zat === null) action = { label: cost?.err ? "No rate" : "One moment…" };
   else if (busy) action = { label: "One moment…" };
@@ -224,10 +231,11 @@ export default function SendPage() {
 
   return (
     <>
-      <PageHead title="Spend" />
+      <PageHead title="Spend" about="spend" />
       <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr] lg:items-start">
         <Card>
           <CardTitle
+            about="pay"
             aside={
               <div className="seg" role="radiogroup" aria-label="Pay in" onKeyDown={onRadioKeys}>
                 {(["USDT", "BNB"] as const).map((x) => (
@@ -428,7 +436,7 @@ export default function SendPage() {
 
         {/* What it costs, beside the form: the ZEC to approve and the ZEC there is. */}
         <Card className="lg:sticky lg:top-24">
-          <p className="eyebrow">Cost</p>
+          <Eyebrow about="cost">Cost</Eyebrow>
           <p className="num mt-1 truncate text-4xl font-medium tracking-tight">
             {zat ? `≈ ${formatAmount(zat, ZEC_DECIMALS, 6)}` : "—"}
             <span className="ml-1 text-sm font-normal text-faint">ZEC</span>

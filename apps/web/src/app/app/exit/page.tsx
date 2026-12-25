@@ -24,7 +24,7 @@ import { useSession } from "@/lib/session";
 export default function ExitPage() {
   return (
     <RequireUnlock title="Withdraw">
-      <PageHead title="Withdraw" />
+      <PageHead title="Withdraw" about="withdraw" />
       <Suspense>
         <ExitList />
       </Suspense>

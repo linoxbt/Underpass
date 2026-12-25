@@ -23,6 +23,7 @@ export default function ActivityPage() {
     <RequireUnlock needsBridge={false} title="Activity">
       <PageHead
         title="Activity"
+        about="activity"
         aside={
           <Link prefetch={false} href="/app/exit" className="link-accent text-sm">
             Withdraw

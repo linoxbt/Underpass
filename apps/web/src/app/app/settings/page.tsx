@@ -1,7 +1,8 @@
 "use client";
 
 import { canBridge } from "@underpass/core";
-import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
+import { useAccount } from "wagmi";
+import { Card, ExtLink, Eyebrow, Notice, PageHead, Row } from "@/components/app/ui";
 import { NotifyToggle, useNotifyState } from "@/components/app/notify-toggle";
 import { LockScreen } from "@/components/app/unlock";
 import { VaultBackup } from "@/components/app/vault-backup";
@@ -12,14 +13,17 @@ import { useSession } from "@/lib/session";
 
 export default function SettingsPage() {
   const s = useSession();
+  const { address } = useAccount();
   const notify = useNotifyState();
   const pools = network.privacyPools;
   return (
     <>
-      <PageHead title="Settings" />
+      <PageHead title="Settings" about="settings" />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <p className="eyebrow mb-2">Network</p>
+          <Eyebrow about="network" className="mb-2">
+            Network
+          </Eyebrow>
           <Row k="Build" v={network.network} />
           <Row k="BNB Chain" v={`${network.bsc.name} (${String(network.bsc.id)})`} />
           <Row k="Zcash" v={network.zcash.name} />
@@ -31,7 +35,9 @@ export default function SettingsPage() {
           )}
         </Card>
         <Card>
-          <p className="eyebrow mb-2">Services</p>
+          <Eyebrow about="services" className="mb-2">
+            Services
+          </Eyebrow>
           <Row
             k="Privacy Pools"
             v={
@@ -61,13 +67,17 @@ export default function SettingsPage() {
         {/* Notifications can be turned off without the vault, never on. */}
         {notifyNetwork && (s.vault || notify.on) && (
           <Card className="lg:col-span-2">
-            <p className="eyebrow mb-3">Notifications</p>
+            <Eyebrow about="notifications" className="mb-3">
+              Notifications
+            </Eyebrow>
             <NotifyToggle variant="setting" />
           </Card>
         )}
         {s.vault ? (
           <Card className="lg:col-span-2">
-            <p className="eyebrow mb-2">Vault</p>
+            <Eyebrow about="vault" className="mb-2">
+              Vault
+            </Eyebrow>
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-mono text-sm">Unlocked</span>
               <button type="button" className="btn btn-ghost" onClick={s.lock}>
@@ -79,7 +89,7 @@ export default function SettingsPage() {
             </div>
           </Card>
         ) : (
-          <LockScreen title="Vault" />
+          address && <LockScreen title="Vault" />
         )}
       </div>
     </>

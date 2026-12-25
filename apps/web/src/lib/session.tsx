@@ -69,6 +69,8 @@ type SessionValue = {
    */
   poolLocked: boolean;
   unlocking: boolean;
+  /** `unlocking` after a reload: the tab reopens the vault itself and the wallet asks nothing. */
+  restoring: boolean;
   /** The wallet is asked for the same signature a second time, to check it signs the same. */
   confirming: boolean;
   error: string | null;
@@ -100,6 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [vault, setVault] = useState<Vault | null>(null);
   const [pool, setPool] = useState<PoolSession | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
@@ -164,6 +167,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       if (unlocking$.current) return;
       unlocking$.current = true;
+      setRestoring(restoreOnly);
       setUnlocking(true);
       setError(null);
       try {
@@ -251,6 +255,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         unlocking$.current = false;
         setConfirming(false);
         setUnlocking(false);
+        setRestoring(false);
       }
     },
     [address, walletClient, vault, pool],
@@ -484,6 +489,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       pool: sameOwner ? pool : null,
       poolLocked,
       unlocking,
+      restoring,
       confirming,
       error,
       transfers: sameOwner ? transfers : [],
@@ -503,6 +509,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       vault,
       pool,
       unlocking,
+      restoring,
       confirming,
       error,
       transfers,
@@ -521,4 +528,14 @@ export function useSession(): SessionValue {
   const v = useContext(Ctx);
   if (!v) throw new Error("useSession outside SessionProvider");
   return v;
+}
+
+/** What an Unlock button says: "Sign…" only while the wallet is really asking. */
+export function unlockLabel(
+  s: { unlocking: boolean; restoring: boolean; confirming: boolean },
+  idle = "Unlock",
+): string {
+  if (!s.unlocking) return idle;
+  if (s.restoring) return "One moment…";
+  return s.confirming ? "Sign again…" : "Sign…";
 }
