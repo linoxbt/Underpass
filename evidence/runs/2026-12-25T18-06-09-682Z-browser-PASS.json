@@ -1,0 +1,78 @@
+{
+  "run": "tests/browser/judge-path.cjs",
+  "at": "2026-12-25T18:06:09.682Z",
+  "commit": "d60a77d6c295e451091b21c019ad36b10a36bedd",
+  "dirty": true,
+  "base": "https://underpass.linoxbt.tech",
+  "result": "PASS",
+  "passed": 14,
+  "total": 14,
+  "results": [
+    {
+      "viewport": "desktop",
+      "steps": [
+        {
+          "name": "landing: one sentence and headline number visible",
+          "ok": true
+        },
+        {
+          "name": "click 1: the landing page links the shielded Zcash payout",
+          "ok": true
+        },
+        {
+          "name": "click 2: the landing page links the BNB Chain pool deposit",
+          "ok": true
+        },
+        {
+          "name": "click 3: status page shows the live confidential-intents checks",
+          "ok": true
+        },
+        {
+          "name": "also: Find who paid names a payee but not the payer, from live data",
+          "ok": true
+        },
+        {
+          "name": "click 4: trace page finds no public link from the wallet to the payout, from live data",
+          "ok": true
+        },
+        {
+          "name": "also: Keep shows a live BNB to shielded ZEC rate without a wallet",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "viewport": "phone",
+      "steps": [
+        {
+          "name": "landing: one sentence and headline number visible",
+          "ok": true
+        },
+        {
+          "name": "click 1: the landing page links the shielded Zcash payout",
+          "ok": true
+        },
+        {
+          "name": "click 2: the landing page links the BNB Chain pool deposit",
+          "ok": true
+        },
+        {
+          "name": "click 3: status page shows the live confidential-intents checks",
+          "ok": true
+        },
+        {
+          "name": "also: Find who paid names a payee but not the payer, from live data",
+          "ok": true
+        },
+        {
+          "name": "click 4: trace page finds no public link from the wallet to the payout, from live data",
+          "ok": true
+        },
+        {
+          "name": "also: Keep shows a live BNB to shielded ZEC rate without a wallet",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

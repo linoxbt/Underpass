@@ -14,14 +14,15 @@ const headline = claims.claims[claims.headline];
 if (headline.value !== 0) throw new Error("the landing only words a headline of 0");
 
 const results = [];
-async function check(name, path, mustContain = []) {
+async function check(name, path, mustContain = [], mustNotContain = []) {
   const url = BASE + path;
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
     const body = (await r.text()).replace(/<!-- -->/g, "");
     const missing = mustContain.filter((s) => !body.includes(s));
-    const ok = r.status === 200 && missing.length === 0;
-    results.push({ name, url, status: r.status, ok, missing });
+    const unexpected = mustNotContain.filter((s) => body.includes(s));
+    const ok = r.status === 200 && missing.length === 0 && unexpected.length === 0;
+    results.push({ name, url, status: r.status, ok, missing, unexpected });
   } catch (e) {
     results.push({ name, url, ok: false, error: e.message });
   }
@@ -32,7 +33,13 @@ await check("landing shows the one sentence and the headline number", "/", [
   // How many of the addresses in between name the wallet.
   `${headline.value} / ${headline.unit.match(/of (\d+)/)[1]}`,
 ]);
-await check("Keep page serves the app's menu", "/app/keep", ["Keep", "Spend", "Withdraw", "Trace"]);
+// Without a wallet the menu lists only the pages anyone can use.
+await check(
+  "Keep page serves the app's menu, without the pages that need a wallet",
+  "/app/keep",
+  ["/app/send", "/app/trace", "/app/settings"].map((h) => `href="${h}"`),
+  ["/app/activity", "/app/exit"].map((h) => `href="${h}"`),
+);
 await check("trace page serves its two tools", "/app/trace", ["<span>Trace</span>", "Replay"]);
 await check("docs load", "/docs/", ["<title>Underpass Docs</title>"]);
 
@@ -105,7 +112,7 @@ writeFileSync(
 );
 for (const r of results)
   console.log(
-    `${r.ok ? "PASS" : "FAIL"}  ${r.name}  (${r.status ?? r.error}${r.missing?.length ? `, missing: ${r.missing.join(" | ")}` : ""})`,
+    `${r.ok ? "PASS" : "FAIL"}  ${r.name}  (${r.status ?? r.error}${r.missing?.length ? `, missing: ${r.missing.join(" | ")}` : ""}${r.unexpected?.length ? `, unexpected: ${r.unexpected.join(" | ")}` : ""})`,
   );
 console.log(`wrote ${out.slice(ROOT.length + 1)}`);
 process.exit(pass ? 0 : 1);
