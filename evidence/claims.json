@@ -379,11 +379,11 @@
     },
     "unit_tests": {
       "text": "Unit tests passing, simulated: fakes stand in for the chains and 1Click (pnpm -r test)",
-      "value": 1682,
-      "unit": "tests in 62 files",
-      "file": "evidence/runs/2026-12-24T10-32-38-707Z-unit-PASS.json",
+      "value": 1808,
+      "unit": "tests in 72 files",
+      "file": "evidence/runs/2026-12-25T18-21-30-671Z-unit-PASS.json",
       "command": "pnpm -r test",
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "check": {
         "type": "json",
@@ -682,9 +682,9 @@
   "gates": {
     "unit": {
       "result": "PASS",
-      "passed": 1682,
-      "total": 1682,
-      "file": "evidence/runs/2026-12-24T10-32-38-707Z-unit-PASS.json",
+      "passed": 1808,
+      "total": 1808,
+      "file": "evidence/runs/2026-12-25T18-21-30-671Z-unit-PASS.json",
       "command": "node tests/unit/run.mjs"
     },
     "browser": {

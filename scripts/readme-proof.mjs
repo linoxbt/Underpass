@@ -315,7 +315,7 @@ const ROWS = [
   ],
   [
     "unit_tests",
-    "Dec 24",
+    "Dec 25",
     "Unit tests passing (simulated: fakes stand in for the chains and 1Click)",
     (c) => `${n(c.value)} ${c.unit.replace(/^tests /, "")}`,
     (c) => rec(c.file, "run"),
