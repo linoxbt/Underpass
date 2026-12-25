@@ -95,16 +95,6 @@ async function bsc(method, params) {
   });
 }
 
-/** A 1Click swap's status from 1Click's public endpoint: no key, nothing Underpass runs. */
-async function oneClickStatus(depositAddress) {
-  const r = await fetch(
-    `https://1click.chaindefuser.com/v0/status?depositAddress=${encodeURIComponent(depositAddress)}`,
-    { signal: AbortSignal.timeout(30000) },
-  );
-  if (!r.ok) throw new Error(`1Click status HTTP ${r.status}`);
-  return r.json();
-}
-
 let snapshot;
 async function aspSnapshot(url) {
   snapshot ??= await fetch(url, { signal: AbortSignal.timeout(300000) }).then((r) => {
@@ -247,42 +237,6 @@ const CHECKS = {
       return lc(d.asset) === pool.nativeAsset && t >= from && t < to;
     }).length;
   },
-  // A NEAR Intents 1Click swap, from 1Click's own public status endpoint (no key, not through
-  // Underpass). It must have succeeded and paid the recorded Zcash transaction. Returns the asked field: what 1Click delivered, or the quote's confidentiality.
-  "oneclick-status": async (c) => {
-    const rec = readJson(c.file);
-    const st = await oneClickStatus(rec.oneClick.depositAddress);
-    if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
-    const paid = (st.swapDetails?.destinationChainTxHashes ?? []).map((h) => h.hash);
-    if (!paid.includes(rec.oneClick.zcashTx))
-      throw new Error(`1Click paid ${paid.join(", ") || "nothing"}, not ${rec.oneClick.zcashTx}`);
-    return at(st, c.check.field);
-  },
-  // A ZEC deposit into 1Click (a Pocket or a bridge in): 1Click reports SUCCESS and names the
-  // recorded Zcash transaction as the deposit it took.
-  "oneclick-deposit": async (c) => {
-    const rec = readJson(c.file);
-    const st = await oneClickStatus(rec.oneClick.depositAddress);
-    if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
-    // A swap paid in from Zcash names the Zcash payment it took; one paid out to Zcash, the payout.
-    const side = rec.oneClick.zcashTx ? "originChainTxHashes" : "destinationChainTxHashes";
-    const want = rec.oneClick.zcashTx ?? rec.oneClick.payoutTx;
-    const seen = (st.swapDetails?.[side] ?? []).map((h) => h.hash);
-    if (!seen.includes(want))
-      throw new Error(`1Click lists ${seen.join(", ") || "nothing"}, not ${want}`);
-    return at(st, c.check.field);
-  },
-  // A swap paid in from BNB Chain: 1Click reports SUCCESS and names the recorded BNB Chain
-  // transaction as the deposit it took. Returns the asked field.
-  "oneclick-paid-in": async (c) => {
-    const rec = readJson(c.file);
-    const st = await oneClickStatus(rec.oneClick.depositAddress);
-    if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
-    const seen = (st.swapDetails?.originChainTxHashes ?? []).map((h) => lc(h.hash));
-    if (!seen.includes(lc(rec.oneClick.bscTx)))
-      throw new Error(`1Click lists ${seen.join(", ") || "nothing"}, not ${rec.oneClick.bscTx}`);
-    return at(st, c.check.field);
-  },
   // Token payouts on BNB Chain: each recorded transaction succeeded and moved exactly the recorded
   // amount of the token to the recorded payee. Returns the amounts, in order.
   "bep20-transfers": async (c) => {
@@ -380,24 +334,8 @@ const CHECKS = {
     ).length,
   // NEAR transactions, from the NearBlocks API: each one exists and succeeded, with the recorded
   // signer, receiver and action. Returns how many match.
-  // With check.oneClick, the deposit addresses of the swaps: 1Click's own status must list every
-  // recorded NEAR transaction among its nearTxHashes, so the NEAR side is tied to those swaps.
   "near-txs": async (c) => {
     const rec = readJson(c.file);
-    if (c.check.oneClick) {
-      const listed = new Set();
-      for (const a of c.check.oneClick) {
-        const st = await oneClickStatus(a);
-        for (const h of st.swapDetails?.nearTxHashes ?? [])
-          listed.add(typeof h === "string" ? h : h.hash);
-      }
-      // oneClickCovers names the transactions those swaps must list; without it, every one.
-      const covers = new Set(c.check.oneClickCovers ?? rec.nearTxs.map((t) => t.hash));
-      const missing = rec.nearTxs
-        .filter((t) => covers.has(t.hash) && !listed.has(t.hash))
-        .map((t) => t.hash);
-      if (missing.length) throw new Error(`1Click's status does not list ${missing.join(", ")}`);
-    }
     let ok = 0;
     for (const want of rec.nearTxs) {
       const r = await politeFetch(`https://api.nearblocks.io/v1/txns/${want.hash}`);
@@ -434,6 +372,22 @@ const CHECKS = {
     if (rec.from && !(d.inputs ?? []).some((i) => i.recipient === rec.from))
       throw new Error(`no input from ${rec.from}: the chain shows other inputs`);
     return c.check.field ? t[c.check.field] : t.shielded_value_delta;
+  },
+  // What a Zcash transaction paid to the recorded 1Click deposit address, a transparent one, in
+  // zatoshis, from the Blockchair API, in the recorded block.
+  "zcash-paid": async (c) => {
+    const rec = readJson(c.file);
+    const r = await politeFetch(
+      `https://api.blockchair.com/zcash/dashboards/transaction/${rec.txid}`,
+    );
+    if (!r.ok) throw new Error(`Blockchair HTTP ${r.status}`);
+    const d = (await r.json()).data?.[rec.txid];
+    if (!d?.transaction) throw new Error(`Zcash transaction ${rec.txid} not found`);
+    if (String(d.transaction.block_id) !== String(rec.block))
+      throw new Error(`block: chain says ${d.transaction.block_id}, file says ${rec.block}`);
+    const paid = (d.outputs ?? []).filter((o) => o.recipient === rec.oneClick.depositAddress);
+    if (!paid.length) throw new Error("the transaction pays no output to that deposit address");
+    return paid.reduce((n, o) => n + BigInt(o.value), 0n).toString();
   },
   // The live site answers 200 and shows the given strings.
   http: async (c) => {

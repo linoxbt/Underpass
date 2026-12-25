@@ -238,7 +238,7 @@ async function fundPrivateAccount(
   let q;
   if (shielded) {
     // A refund goes into the new account, not to the payer's shielded address: 1Click's
-    // public status for this payment then names nothing the payer uses again. Underpass
+    // status for this payment then names nothing the payer uses again. Underpass
     // sends a refund on to the shielded address from there.
     q = await getQuote(intoAccountRefund(total, account));
   } else {

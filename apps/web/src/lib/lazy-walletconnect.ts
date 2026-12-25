@@ -26,6 +26,35 @@ function wasLastUsed(id: string): boolean {
   }
 }
 
+/** How long WalletConnect gets to answer with a code to scan. */
+export const WALLETCONNECT_WAIT_MS = 12_000;
+
+const quiet = new Set<() => void>();
+
+/** Calls back when WalletConnect was asked for a code and sent none. Returns the unsubscribe. */
+export function onWalletConnectQuiet(listener: () => void): () => void {
+  quiet.add(listener);
+  return () => void quiet.delete(listener);
+}
+
+type UriSource = { once?: (event: "display_uri", f: () => void) => unknown };
+
+/**
+ * Runs a connection and reports when no code comes back in time. When its servers refuse this
+ * site or can't be reached, WalletConnect only retries and logs: the dialog would spin forever.
+ */
+async function watched<T>(provider: () => Promise<unknown>, connect: () => Promise<T>): Promise<T> {
+  const timer = setTimeout(() => quiet.forEach((f) => f()), WALLETCONNECT_WAIT_MS);
+  const stop = () => clearTimeout(timer);
+  // A restored session connects with no code, and a rejection is shown by the dialog itself.
+  provider().then((p) => (p as UriSource | undefined)?.once?.("display_uri", stop), stop);
+  try {
+    return await connect();
+  } finally {
+    stop();
+  }
+}
+
 /** Wraps a connector so WalletConnect stays off until it is wanted. Others pass unchanged. */
 export function lazyWalletConnect(create: CreateConnectorFn): CreateConnectorFn {
   return (config) => {
@@ -37,7 +66,10 @@ export function lazyWalletConnect(create: CreateConnectorFn): CreateConnectorFn 
       setup: () => Promise.resolve(),
       connect(params) {
         wanted = true;
-        return c.connect.call(this, params);
+        return watched(
+          () => c.getProvider.call(this),
+          () => c.connect.call(this, params),
+        );
       },
       getProvider(params) {
         return wanted ? c.getProvider.call(this, params) : Promise.resolve(undefined);

@@ -3,6 +3,14 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://underpass.linoxbt.tech"),
+  // The card a link to Underpass shows on X, in chats and on HackQuest.
+  openGraph: {
+    type: "website",
+    siteName: "Underpass",
+    images: [{ url: "/social.png", width: 1200, height: 630, alt: "Underpass" }],
+  },
+  twitter: { card: "summary_large_image" },
   title: { default: "Underpass", template: "%s · Underpass" },
   description:
     "Earn it where everyone looks. Keep it where no one can. Spend it without a trail. Get paid in BNB and hold it as shielded Zcash that no one can connect to that wallet.",

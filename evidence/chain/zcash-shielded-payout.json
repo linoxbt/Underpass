@@ -17,7 +17,7 @@
     "confidentiality": "advanced",
     "amountOut": "1028171",
     "amountOutFormatted": "0.01028171 ZEC",
-    "note": "The 1Click deposit address is left out: its public status names the Zcash address that was paid."
+    "note": "The 1Click deposit address is left out: 1Click's status for it names the Zcash address that was paid."
   },
   "notThePool": "This run skipped Privacy Pools and the wait on purpose: one wallet paid 1Click straight, held the ZEC on NEAR's private shard for under a minute and released it. It shows the NEAR and Zcash half only."
 }

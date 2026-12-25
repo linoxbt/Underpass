@@ -478,7 +478,7 @@ export const TRAIL: TrailRun[] = [
         about:
           "The one-time address sends the BNB into a confidential BNB→ZEC swap that pays a private account on NEAR's private shard.",
         proves:
-          "1Click's public status for this swap names a private account as the recipient, not a Zcash address.",
+          "1Click's status for this swap, recorded on Dec 25, names a private account as the recipient, not a Zcash address.",
         record: "evidence/chain/test-keep/2-forward.json",
         facts: [
           ["From", "0xb9ef…138f (one-time address)"],
@@ -677,7 +677,7 @@ export const TRAIL: TrailRun[] = [
         at: "2026-12-22T15:28:59Z",
         about: "Step 5: the ZEC payout to the owner's shielded Zcash address.",
         proves:
-          "The payout is a Zcash mainnet transaction into the shielded pool. Zcash explorers don't show the recipient; 1Click's public status and NearBlocks do.",
+          "The payout is a Zcash mainnet transaction into the shielded pool. Zcash explorers don't show the recipient; NearBlocks does, inside the swap's intent.",
         record: "evidence/chain/bridge-out/5-zcash.json",
         facts: [
           ["Paid by", "1Click's address"],

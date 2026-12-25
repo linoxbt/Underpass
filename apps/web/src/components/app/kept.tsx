@@ -68,9 +68,18 @@ export function KeptValue() {
  * The top of Keep: what you hold in shielded Zcash, what is still on its way there, and the
  * crowd it hides in. Underpass is a place you keep money, so it opens on the money.
  */
-export function KeptBalance() {
+export function KeptBalance({
+  wait,
+  amount,
+}: {
+  /** The wait for the amount being typed, once there is one; without it, the pool's own pace. */
+  wait?: number | null | undefined;
+  /** That amount, shown under the wait it belongs to. */
+  amount?: string | undefined;
+}) {
   const s = useSession();
   const pool = usePoolNumbers();
+  const waits = wait === undefined ? pool?.bnb.gateWait : wait;
 
   // Keep transfers still moving on this device, by what was paid in.
   const { bnb, usdt, count: moving } = holdings(s.transfers).toZcash;
@@ -100,8 +109,8 @@ export function KeptBalance() {
         <Stat label="Pool" value={pool ? pool.bnb.total : "…"} sub="deposits" />
         <Stat
           label="Wait"
-          value={pool?.bnb.gateWait ? `~${duration(pool.bnb.gateWait)}` : pool ? "—" : "…"}
-          sub="now"
+          value={waits ? `~${duration(waits)}` : pool ? "—" : "…"}
+          sub={wait === undefined || !amount ? "now" : `for ${amount}`}
         />
       </StatStrip>
     </div>

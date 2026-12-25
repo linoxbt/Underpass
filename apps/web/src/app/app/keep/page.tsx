@@ -712,9 +712,9 @@ function Bridge() {
                     note: fast
                       ? "soon"
                       : (() => {
-                          const w =
-                            sized?.wait ??
-                            (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
+                          const w = sized
+                            ? sized.wait
+                            : (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
                           return w ? `~${duration(w)}` : "—";
                         })(),
                   },
@@ -746,6 +746,9 @@ function Bridge() {
     <Layout
       dir={dir}
       title={title}
+      // One wait on the page: the one for the amount being typed.
+      wait={dir === "out" ? sized?.wait : undefined}
+      amount={`${amount.trim()} ${inUnit}`}
       side={
         <>
           {outcome}
@@ -1083,7 +1086,10 @@ function Bridge() {
                   {delivery.address && (
                     <>
                       <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
-                      <Line k="Ready" v={readyIn(fast, sized?.wait ?? poolNumbers?.bnb.gateWait)} />
+                      <Line
+                        k="Ready"
+                        v={readyIn(fast, sized ? sized.wait : poolNumbers?.bnb.gateWait)}
+                      />
                     </>
                   )}
                 </>
@@ -1188,9 +1194,13 @@ function Layout({
   title,
   children,
   side,
+  wait,
+  amount,
 }: {
   dir: Dir;
   title: string;
+  wait?: number | null | undefined;
+  amount?: string | undefined;
   children: ReactNode;
   side: ReactNode;
 }) {
@@ -1201,7 +1211,7 @@ function Layout({
         about={dir === "out" ? "keep" : "bringBack"}
         aside={<KeepNav dir={dir} />}
       />
-      <KeptBalance />
+      <KeptBalance wait={wait} amount={amount} />
       <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr] lg:items-start">
         <div className="min-w-0">{children}</div>
         <aside className="grid min-w-0 gap-5 lg:sticky lg:top-24">{side}</aside>

@@ -74,5 +74,5 @@ The deposit to the shielded payout took about two minutes, because this run rele
 
 1. Open the [status section](https://underpass.linoxbt.tech/app/trace#status) of Trace: five checks, run hourly against mainnet.
 2. Open [`/api/near/health`](https://underpass.linoxbt.tech/api/near/health) and look at `detail` for the two quote checks: `signed, advanced`.
-3. Open `evidence/runs/2026-12-22-near-confidential-run.json` in the repository and follow the BscScan link and the 1Click status links. The hold's status shows the swap into the private account with no public destination transaction; the release's status shows the Zcash payout.
+3. Open `evidence/runs/2026-12-22-near-confidential-run.json` in the repository and follow the BscScan link. The hold's recorded status shows the swap into the private account with no public destination transaction; the release's shows the Zcash payout. 1Click now answers its status links only to a caller with a partner key.
 4. Read the checks in the code: `packages/core/src/oneclick.ts` (quote bodies), `packages/core/src/oneclick-response.ts` (echo check), `packages/core/src/hold.ts` (`checkPayoutIntent`, sign-in, split release), `apps/push/src/near-health.ts` (the live checks).

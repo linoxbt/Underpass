@@ -93,7 +93,7 @@ const ROWS = [
   [
     "pocket_returned",
     "Dec 23",
-    "After its hold on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
+    "After its hold on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash, recorded from 1Click's status",
     (c) => zats(c.value),
     (c) =>
       `${link("Zcash transaction", zec("e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399"))} · ${rec(c.file)}`,
@@ -101,7 +101,7 @@ const ROWS = [
   [
     "browser_pocket_paid",
     "Dec 23",
-    "Paid in a browser on the live site with one NoirWallet approval: ZEC 1Click took into a Pocket on NEAR's private shard",
+    "Paid in a browser on the live site with one NoirWallet approval: ZEC sent to 1Click for a Pocket on NEAR's private shard",
     (c) => zats(c.value),
     (c) =>
       `${link("Zcash transaction", zec(POCKET_ZEC))} · ${rec(c.file)} · ${link("screens", SCREENS)}`,
@@ -116,7 +116,7 @@ const ROWS = [
   [
     "browser_hold_in_paid",
     "Dec 23",
-    "Paid the same way: ZEC 1Click took for a Bring back transfer (ZEC → BNB), held on NEAR's private shard for a random 2–12 h before it pays 0.02 BNB into the pool",
+    "Paid the same way: ZEC sent to 1Click for a Bring back transfer (ZEC → BNB), held on NEAR's private shard for a random 2–12 h before it pays 0.02 BNB into the pool",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(HOLD_ZEC))} · ${rec(c.file)}`,
   ],
@@ -160,14 +160,14 @@ const ROWS = [
   [
     "bridge_out_delivered",
     "Dec 22",
-    "ZEC that 1Click reports it delivered to the shielded address (the Zcash transaction moved a little more into the shielded pool than that)",
+    "ZEC delivered to the shielded address, recorded from 1Click's status (the Zcash transaction moved a little more into the shielded pool than that)",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(PAYOUT))} · ${rec(c.file)}`,
   ],
   [
     "bridge_out_confidential",
     "Dec 22",
-    "Confidentiality of its NEAR Intents swap, from 1Click's status",
+    "Confidentiality of its NEAR Intents swap, recorded from 1Click's status",
     (c) => `\`${c.value}\``,
     (c) =>
       `${link("NEAR transaction", near("4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF"))} · ${rec(c.file)}`,
@@ -294,7 +294,7 @@ const ROWS = [
   [
     "test_swap_recipient",
     "Dec 23",
-    "Who 1Click's public status names as the recipient of its swap",
+    "Recipient of its swap, recorded from 1Click's status",
     () => "a private account, not a Zcash address",
     (c) => rec(c.file),
   ],
@@ -370,7 +370,7 @@ const HEADLINE = [
   [
     "pocket_returned",
     "Dec 23",
-    "After its hold on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash",
+    "After its hold on NEAR's private shard, ZEC the emptied Pocket sent back to shielded Zcash, recorded from 1Click's status",
     (c) => zats(c.value),
     (c) =>
       `${link("Zcash transaction", zec("e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399"))} · ${rec(c.file)}`,
@@ -424,7 +424,7 @@ function rowsOf(list, C) {
 }
 
 /**
- * Check types that read public data (a chain, an explorer, 1Click's status, the ASP snapshot).
+ * Check types that read public data (a chain, an explorer, the ASP snapshot).
  * The rest (json, sha256, glob-count) read files in this repo: recorded runs and frozen sets.
  */
 export const NETWORK_CHECKS = new Set([
@@ -434,9 +434,7 @@ export const NETWORK_CHECKS = new Set([
   "pool-between",
   "pool-candidates",
   "pool-window",
-  "oneclick-status",
-  "oneclick-deposit",
-  "oneclick-paid-in",
+  "zcash-paid",
   "bep20-transfers",
   "gap-minutes",
   "shared-addresses",
@@ -485,7 +483,7 @@ export function renderAll(claims) {
   return [
     ALL_START,
     "",
-    `\`pnpm verify\` rechecks each row, with no wallet and no key, and exits 1 if any differs. ${sourceCounts(claims).public} rows are read from public data (BNB Chain mainnet, the ASP's public snapshot, 1Click's status, NearBlocks, Blockchair); the other ${sourceCounts(claims).files} are read from run records and frozen files in this repo.`,
+    `\`pnpm verify\` rechecks each row, with no wallet and no key, and exits 1 if any differs. ${sourceCounts(claims).public} rows are read from public data (BNB Chain mainnet, the ASP's public snapshot, NearBlocks, Blockchair); the other ${sourceCounts(claims).files} are read from records and frozen files in this repo. Rows marked "recorded from 1Click's status" are among those: 1Click now shows a confidential swap's status only to a caller with a partner key.`,
     "",
     "| Date | Result | Value | Proof |",
     "| --- | --- | --- | --- |",

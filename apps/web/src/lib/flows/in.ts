@@ -336,7 +336,7 @@ export async function startBridgeIn(
     // The hold first parks ZEC privately and swaps it hours later, so it takes what the
     // direct swap would cost today plus a margin for the rate to move in between.
     const today = await getQuote(direct);
-    // The real quote refunds into the hold account, so 1Click's public status for it names
+    // The real quote refunds into the hold account, so 1Click's status for it names
     // no Zcash address of the payer's; a refund there is released like the held ZEC.
     return getQuote(intoAccountRefund(withHoldMargin(today.amountIn), holdAccount));
   };

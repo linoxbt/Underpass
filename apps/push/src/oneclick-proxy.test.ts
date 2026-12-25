@@ -3,6 +3,7 @@ import {
   bridgeInHoldQuote,
   bridgeInQuote,
   bridgeOutQuote,
+  checkStatus,
   groupPayoutQuote,
   holdPayoutQuote,
   holdReleaseQuote,
@@ -249,6 +250,60 @@ describe("proxyOneClick", () => {
       { key: "k", fetch: upstream() },
     );
     expect(extra.status).toBe(400);
+  });
+
+  it("passes on only the status fields the app reads, never who a swap paid or refunds to", async () => {
+    const raw = {
+      status: "SUCCESS",
+      correlationId: "c",
+      quoteResponse: {
+        signature: "s",
+        quoteRequest: {
+          confidentiality: "advanced",
+          recipient: "RECIPIENT",
+          refundTo: "REFUND",
+          recipientType: "DESTINATION_CHAIN",
+        },
+        quote: { depositAddress: "0xdep", amountIn: "1" },
+      },
+      swapDetails: {
+        amountIn: "5",
+        amountOut: "7",
+        refundedAmount: "0",
+        nearTxHashes: ["NEAR"],
+        originChainTxHashes: [{ hash: "ORIGIN", explorerUrl: "u" }],
+        destinationChainTxHashes: [{ hash: "PAYOUT", explorerUrl: "u" }],
+      },
+    };
+    const status = (body: unknown, code = 200) =>
+      proxyOneClick(
+        req(`${base}/v0/status`, {
+          method: "POST",
+          body: JSON.stringify({ depositAddress: "0xdep" }),
+        }),
+        { key: "k", fetch: upstream(code, body) },
+      );
+    const ok = await status(raw);
+    expect(await ok.json()).toEqual({
+      status: "SUCCESS",
+      swapDetails: {
+        amountOut: "7",
+        refundedAmount: "0",
+        destinationChainTxHashes: [{ hash: "PAYOUT" }],
+      },
+      quoteResponse: { quoteRequest: { confidentiality: "advanced" } },
+    });
+    // What the app keeps is the same from the trimmed answer as from 1Click's own.
+    expect(checkStatus(await (await status(raw)).json())).toEqual(checkStatus(raw));
+
+    const pending = await status({ status: "PENDING_DEPOSIT" });
+    expect(checkStatus(await pending.json()).status).toBe("PENDING_DEPOSIT");
+    // An error keeps 1Click's message, which the app words for the user, and nothing else.
+    const missing = await status({ message: "not found", recipient: "RECIPIENT" }, 404);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ message: "not found" });
+    // An answer that isn't a status is not relayed as one.
+    expect((await status({ recipient: "RECIPIENT" })).status).toBe(502);
   });
 
   it("sends dry and live quotes with the partner key: confidential quotes need it", async () => {

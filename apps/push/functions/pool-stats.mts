@@ -2,6 +2,7 @@ import { loadDeposits, NATIVE_ASSET, PPUSDT_ASSET } from "../src/asp";
 import type { Config } from "../src/netlify";
 import { secured } from "../src/http";
 import { allPoolStats } from "../src/pool-stats";
+import { relayerFeeBps } from "../src/relayer-fee";
 
 /**
  * Public pool numbers for the landing page, the Bridge card's wait estimate and the Pool page. The ASP snapshot runs to about a megabyte; this sends a
@@ -17,13 +18,16 @@ export default secured(async (req: Request) => {
     );
   }
   try {
-    const deposits = await loadDeposits(AbortSignal.timeout(60_000));
+    const [deposits, fee] = await Promise.all([
+      loadDeposits(AbortSignal.timeout(60_000)),
+      relayerFeeBps(),
+    ]);
     const stats = allPoolStats(
       deposits,
       { bnb: NATIVE_ASSET, ppUsdt: PPUSDT_ASSET },
       Math.floor(Date.now() / 1000),
     );
-    return Response.json(stats, {
+    return Response.json(fee === undefined ? stats : { ...stats, relayerFeeBps: fee }, {
       headers: {
         "cache-control": "public, max-age=300",
         "netlify-cdn-cache-control": "public, durable, s-maxage=900, stale-while-revalidate=3600",

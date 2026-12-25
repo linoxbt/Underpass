@@ -174,6 +174,34 @@ export function bodyShapeProblem(path: string, body: unknown): string | null {
   }
 }
 
+/**
+ * What the app reads from a swap's status, and nothing else. 1Click hides a confidential
+ * swap's status from callers without a key, and its full answer names the recipient and the
+ * refund address: passing it on would tell anyone who has a deposit address where the money
+ * went. An answer that isn't a status is dropped, not relayed.
+ */
+export function trimStatus(raw: unknown): Record<string, unknown> | null {
+  if (!isObject(raw) || typeof raw.status !== "string") return null;
+  const swap = isObject(raw.swapDetails) ? raw.swapDetails : {};
+  const quote = isObject(raw.quoteResponse) ? raw.quoteResponse : {};
+  const asked = isObject(quote.quoteRequest) ? quote.quoteRequest : {};
+  const units = (v: unknown) => (typeof v === "string" ? v : null);
+  const payouts = Array.isArray(swap.destinationChainTxHashes) ? swap.destinationChainTxHashes : [];
+  return {
+    status: raw.status,
+    swapDetails: {
+      amountOut: units(swap.amountOut),
+      refundedAmount: units(swap.refundedAmount),
+      destinationChainTxHashes: payouts
+        .filter((h): h is { hash: string } => isObject(h) && typeof h.hash === "string")
+        .map((h) => ({ hash: h.hash })),
+    },
+    ...(typeof asked.confidentiality === "string"
+      ? { quoteResponse: { quoteRequest: { confidentiality: asked.confidentiality } } }
+      : {}),
+  };
+}
+
 export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Response> {
   const url = new URL(req.url);
   if (crossSite(req, url)) return deny(403, "Only Underpass's own pages can use this");
@@ -258,6 +286,18 @@ export async function proxyOneClick(req: Request, deps: ProxyDeps): Promise<Resp
     "cache-control": "no-store",
     "content-type": "application/json; charset=utf-8",
   });
+  if (path === "/v0/status") {
+    const raw: unknown = await res.json().catch(() => null);
+    if (res.ok) {
+      const status = trimStatus(raw);
+      return status
+        ? new Response(JSON.stringify(status), { status: res.status, headers: out })
+        : deny(502, "1Click sent a status Underpass can't read");
+    }
+    const message = isObject(raw) && typeof raw.message === "string" ? raw.message : "";
+    const body = JSON.stringify({ message: message || `1Click: HTTP ${String(res.status)}` });
+    return new Response(bodyless(res.status) ? null : body, { status: res.status, headers: out });
+  }
   return new Response(bodyless(res.status) ? null : await res.arrayBuffer(), {
     status: res.status,
     headers: out,

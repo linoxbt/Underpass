@@ -1,0 +1,29 @@
+{
+  "run": "pnpm -r test (vitest)",
+  "at": "2026-12-25T18:36:20.448Z",
+  "commit": "188fb981b0e1bfe50f2fc6e4a05df9cab30775e6",
+  "dirty": true,
+  "result": "PASS",
+  "suites": {
+    "packages/core": {
+      "tests": 1409,
+      "files": 25
+    },
+    "packages/live": {
+      "tests": 6,
+      "files": 1
+    },
+    "apps/push": {
+      "tests": 61,
+      "files": 13
+    },
+    "apps/web": {
+      "tests": 336,
+      "files": 34
+    }
+  },
+  "total": {
+    "tests": 1812,
+    "files": 73
+  }
+}

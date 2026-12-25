@@ -78,15 +78,10 @@
       "unit": "transactions",
       "file": "evidence/chain/near-private-shard.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "check": {
-        "type": "near-txs",
-        "oneClick": ["0x71C4053Ad45b95CBfC624444896c4873A3a00874"],
-        "oneClickCovers": [
-          "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
-          "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw"
-        ]
+        "type": "near-txs"
       },
       "tracks": ["NEAR Intents"]
     },
@@ -245,45 +240,44 @@
       "tracks": ["Privacy Pools", "NEAR Intents"]
     },
     "bridge_out_near": {
-      "text": "NEAR mainnet transactions of that swap that exist and succeeded",
+      "text": "NEAR mainnet transactions recorded for that swap that exist and succeeded",
       "value": 4,
       "unit": "transactions",
       "file": "evidence/chain/bridge-out/4-near.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "check": {
-        "type": "near-txs",
-        "oneClick": ["0x9df7cea43d7fe58250f495734aacd5107f493b8f"]
+        "type": "near-txs"
       },
       "tracks": ["NEAR Intents"]
     },
     "bridge_out_confidential": {
-      "text": "Confidentiality of that transfer's 1Click swap, as 1Click's status reports the quote",
+      "text": "Confidentiality of that transfer's 1Click swap, recorded from 1Click's status",
       "value": "advanced",
       "unit": "confidentiality",
       "file": "evidence/chain/bridge-out/3-forward.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "tracks": ["NEAR Intents"],
       "check": {
-        "type": "oneclick-status",
-        "field": "quoteResponse.quoteRequest.confidentiality"
+        "type": "json",
+        "path": "oneClick.confidentiality"
       }
     },
     "bridge_out_delivered": {
-      "text": "ZEC that 1Click reports it delivered to the shielded address, in that Zcash transaction",
+      "text": "ZEC delivered to the shielded address in that Zcash transaction, recorded from 1Click's status",
       "value": 1415297,
       "unit": "zatoshis (0.01415297 ZEC)",
       "file": "evidence/chain/bridge-out/3-forward.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"],
       "check": {
-        "type": "oneclick-status",
-        "field": "swapDetails.amountOut"
+        "type": "json",
+        "path": "oneClick.amountOut"
       }
     },
     "bridge_out_payout": {
@@ -334,7 +328,7 @@
       "tracks": ["Privacy Pools"]
     },
     "test_swap_recipient": {
-      "text": "Who 1Click's public status names as the recipient of the test transfer's swap",
+      "text": "Recipient type of the test transfer's swap, recorded from 1Click's status",
       "value": "CONFIDENTIAL_INTENTS",
       "unit": "recipient type: a private account on NEAR's private shard, not a Zcash address",
       "file": "evidence/chain/test-keep/2-forward.json",
@@ -342,8 +336,8 @@
       "date": "2026-12-25",
       "status": "VERIFIED",
       "check": {
-        "type": "oneclick-paid-in",
-        "field": "quoteResponse.quoteRequest.recipientType"
+        "type": "json",
+        "path": "oneClick.recipientType"
       },
       "tracks": ["NEAR Intents"]
     },
@@ -379,9 +373,9 @@
     },
     "unit_tests": {
       "text": "Unit tests passing, simulated: fakes stand in for the chains and 1Click (pnpm -r test)",
-      "value": 1808,
-      "unit": "tests in 72 files",
-      "file": "evidence/runs/2026-12-25T18-21-30-671Z-unit-PASS.json",
+      "value": 1812,
+      "unit": "tests in 73 files",
+      "file": "evidence/runs/2026-12-25T18-36-20-448Z-unit-PASS.json",
       "command": "pnpm -r test",
       "date": "2026-12-25",
       "status": "VERIFIED",
@@ -568,30 +562,28 @@
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
     },
     "browser_pocket_paid": {
-      "text": "ZEC 1Click took into a Pocket on NEAR's private shard, paid by one NoirWallet approval in a browser on the live site",
+      "text": "ZEC paid to 1Click's deposit address for a Pocket on NEAR's private shard, by one NoirWallet approval in a browser on the live site",
       "value": "1500000",
       "unit": "zatoshis (0.015 ZEC)",
       "file": "evidence/chain/browser-2026-12-23/2-pocket.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "check": {
-        "type": "oneclick-deposit",
-        "field": "swapDetails.depositedAmount"
+        "type": "zcash-paid"
       },
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
     },
     "browser_hold_in_paid": {
-      "text": "ZEC 1Click took for a Bring back transfer held on NEAR's private shard, paid by one NoirWallet approval in a browser on the live site",
+      "text": "ZEC paid to 1Click's deposit address for a Bring back transfer held on NEAR's private shard, by one NoirWallet approval in a browser on the live site",
       "value": "1329954",
       "unit": "zatoshis (0.01329954 ZEC)",
       "file": "evidence/chain/browser-2026-12-23/3-hold-in.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "check": {
-        "type": "oneclick-deposit",
-        "field": "swapDetails.depositedAmount"
+        "type": "zcash-paid"
       },
       "tracks": ["Zcash × NoirWallet", "NEAR Intents"]
     },
@@ -665,16 +657,16 @@
       "tracks": ["NEAR Intents"]
     },
     "pocket_returned": {
-      "text": "ZEC an emptied Pocket sent back to shielded Zcash, after holding it 2 hours on NEAR's private shard and paying three people",
+      "text": "ZEC an emptied Pocket sent back to shielded Zcash, after holding it 2 hours on NEAR's private shard and paying three people, recorded from 1Click's status",
       "value": "596277",
       "unit": "zatoshis (0.00596277 ZEC)",
       "file": "evidence/chain/browser-2026-12-23/5-pocket-empty.json",
       "command": "pnpm verify",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "status": "VERIFIED",
       "check": {
-        "type": "oneclick-deposit",
-        "field": "swapDetails.amountOut"
+        "type": "json",
+        "path": "oneClick.amountOut"
       },
       "tracks": ["NEAR Intents", "Zcash × NoirWallet"]
     }

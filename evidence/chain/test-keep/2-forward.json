@@ -1,6 +1,6 @@
 {
   "what": "The one-time address forwards the BNB to the NEAR Intents (1Click) deposit address of a confidential BNB→ZEC swap that pays a private account on NEAR's private shard.",
-  "proves": "The one-time address's only transaction goes into the swap, five seconds after the withdrawal. Anyone who looks this swap up on 1Click's public status finds a private account as its recipient, not a Zcash address.",
+  "proves": "The one-time address's only transaction goes into the swap, five seconds after the withdrawal. 1Click's status, recorded here, names a private account as the swap's recipient, not a Zcash address.",
   "chainId": 56,
   "hash": "0xb19a6fc4c31e02b136cfc143aa7755290617443ade8b0f4e15b24f99e10238ce",
   "explorer": "https://bscscan.com/tx/0xb19a6fc4c31e02b136cfc143aa7755290617443ade8b0f4e15b24f99e10238ce",
@@ -28,6 +28,6 @@
       "5AwKeGvbbuCG1BxmjxZYPdK27qc3R4CBhnCJm3yq5qTL",
       "4FJwujsZuQ969HWz4PbhgTjPiszYppLy8sT1T77Rys42"
     ],
-    "how": "1Click's public status for this deposit address, read on 2026-12-25; pnpm verify asks it again."
+    "how": "1Click's status for this deposit address, read on 2026-12-25 before 1Click stopped showing confidential swaps to callers without a partner key."
   }
 }

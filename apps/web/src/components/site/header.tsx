@@ -69,6 +69,7 @@ function LiveStatus() {
   const s = usePoolNumbersState();
   const mainnet = network.network === "mainnet";
   const bnb = s.state === "ok" ? s.numbers.bnb : null;
+  const keep = usePathname().startsWith("/app/keep");
   return (
     <span className="flex items-center gap-3 text-xs whitespace-nowrap">
       <span className="flex items-center gap-1.5">
@@ -79,7 +80,10 @@ function LiveStatus() {
         <span className="text-dim">{mainnet ? "Mainnet" : "Testnet"}</span>
       </span>
       <span className="num">Pool {bnb ? bnb.total : "…"}</span>
-      {bnb?.gateWait ? <span className="num text-dim">Wait ~{duration(bnb.gateWait)}</span> : null}
+      {/* Keep shows the wait for the amount typed there, so the header doesn't show another. */}
+      {bnb?.gateWait && !keep ? (
+        <span className="num text-dim">Wait ~{duration(bnb.gateWait)}</span>
+      ) : null}
     </span>
   );
 }

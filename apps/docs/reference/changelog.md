@@ -2,6 +2,10 @@
 
 ## December 25, 2026
 
+- **A swap's status says less.** Underpass's relay passes on only a swap's state, amount, payout transaction and confidentiality. It no longer repeats the recipient or refund address 1Click sends with them.
+- **`pnpm verify` needs nothing from 1Click.** 1Click stopped showing confidential swaps to callers without a partner key. Every check now reads BNB Chain, Zcash, NEAR, the ASP or a file in the repository, and results that rest on 1Click's word say so.
+- **One wait on Keep.** The page shows the wait for the amount you type, and nowhere a second one.
+- **WalletConnect says when it isn't answering,** instead of waiting for a code that never comes.
 - **A dashboard of your own.** Connect a wallet and [Dashboard](https://underpass.linoxbt.tech/app/dashboard) joins the menu: what is in your wallet, on its way, in the pool and kept, the transfers that need you first, and the pool's deposits by day.
 - **One word for each thing.** Keep, Spend, Trace, Address, Amount, Pay. The site and the app name what a thing is and leave the explaining to these docs. Every number and explorer link is still there.
 

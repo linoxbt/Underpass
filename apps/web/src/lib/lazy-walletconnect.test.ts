@@ -74,4 +74,38 @@ describe("lazyWalletConnect", () => {
     expect(await c.isAuthorized()).toBe(true);
     expect(await c.getProvider()).toEqual({ real: true });
   });
+
+  it("reports when no code comes back in time, and stays silent when one does", async () => {
+    vi.useFakeTimers();
+    try {
+      const m = await import("./lazy-walletconnect");
+      const said = vi.fn();
+      m.onWalletConnectQuiet(said);
+      let sendUri: () => void = () => undefined;
+      const provider = {
+        once: (_: string, f: () => void) => {
+          sendUri = f;
+        },
+      };
+      const hanging = (() => ({
+        id: "walletConnect",
+        type: "walletConnect",
+        getProvider: () => Promise.resolve(provider),
+        connect: () => new Promise(() => undefined),
+      })) as unknown as CreateConnectorFn;
+      const c = m.lazyWalletConnect(hanging)({} as never) as unknown as Made;
+
+      void c.connect();
+      await vi.advanceTimersByTimeAsync(10);
+      sendUri();
+      await vi.advanceTimersByTimeAsync(m.WALLETCONNECT_WAIT_MS * 2);
+      expect(said).not.toHaveBeenCalled();
+
+      void c.connect();
+      await vi.advanceTimersByTimeAsync(m.WALLETCONNECT_WAIT_MS + 10);
+      expect(said).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
