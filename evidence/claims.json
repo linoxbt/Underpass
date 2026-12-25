@@ -1,7 +1,7 @@
 {
   "oneSentence": "Earn it where everyone looks. Keep it where no one can. Spend it without a trail.",
   "headline": "bridge_out_unlinked",
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "claims": {
     "crowd_at_deposit": {
       "text": "BNB deposits already in the pool when the live app's test deposit landed",
@@ -300,15 +300,82 @@
       "tracks": ["Zcash × NoirWallet"]
     },
     "test_deposit_unlinked": {
-      "text": "The throwaway test deposit (Dec 22) reaches Zcash with no on-chain link to its wallet",
-      "value": null,
-      "unit": "not shown",
-      "file": "evidence/baseline/sender-candidates.json",
+      "text": "The throwaway test deposit (Dec 22), through the pool and a private hold: addresses on its BNB Chain path out that are the deposit wallet",
+      "value": 0,
+      "unit": "of 3 addresses on that path (relayer, one-time address, 1Click deposit address)",
+      "file": "evidence/chain/test-keep/1-withdrawal.json",
       "command": "pnpm verify",
-      "date": "2026-12-24",
-      "status": "UNVERIFIED",
-      "why": "its withdrawal had not been sent when this was checked on Dec 24; the anonymity wait and its random delay run only while an Underpass tab with that wallet is open, and that tab was not kept open",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "shared-addresses",
+        "files": [
+          "evidence/chain/bsc-pool-deposit.json",
+          "evidence/chain/test-keep/1-withdrawal.json",
+          "evidence/chain/test-keep/2-forward.json"
+        ]
+      },
+      "tracks": ["Privacy Pools", "NEAR Intents"],
+      "why": "pnpm verify reads the deposit, the relayed withdrawal and the forward from BNB Chain and counts how many of the 3 addresses that touched the payout (the relayer that sent the withdrawal, the one-time address it paid, and the 1Click deposit address) are the depositing wallet itself. It also checks that the one-time address has no contract code and sent only the forward. It does not list transfers into those addresses: a keyless public node can't, so a payment from the depositing wallet into one of them would not show here."
+    },
+    "test_deposits_between": {
+      "text": "BNB deposits that entered the pool between the test deposit and its withdrawal",
+      "value": 7,
+      "unit": "deposits",
+      "file": "evidence/chain/test-keep/1-withdrawal.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "pool-between",
+        "after": "evidence/chain/bsc-pool-deposit.json",
+        "before": "evidence/chain/test-keep/1-withdrawal.json"
+      },
       "tracks": ["Privacy Pools"]
+    },
+    "test_swap_recipient": {
+      "text": "Who 1Click's public status names as the recipient of the test transfer's swap",
+      "value": "CONFIDENTIAL_INTENTS",
+      "unit": "recipient type: a private account on NEAR's private shard, not a Zcash address",
+      "file": "evidence/chain/test-keep/2-forward.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "oneclick-paid-in",
+        "field": "quoteResponse.quoteRequest.recipientType"
+      },
+      "tracks": ["NEAR Intents"]
+    },
+    "test_payout": {
+      "text": "ZEC the test transfer's payout transaction moved into Zcash's shielded pool (1Click reports 0.01193738 ZEC delivered)",
+      "value": 1200738,
+      "unit": "zatoshis (0.01200738 ZEC)",
+      "file": "evidence/chain/test-keep/3-zcash.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx"
+      },
+      "tracks": ["Zcash × NoirWallet", "NEAR Intents"],
+      "why": "This checks that the payout exists. What ties it to the held swap is the app's transfer page and 1Click's status for the release, whose address is left out because it names the Zcash recipient."
+    },
+    "test_hold_minutes": {
+      "text": "Minutes from the test transfer's BNB leaving for the swap to its ZEC payout, held on NEAR's private shard in between",
+      "value": 629,
+      "unit": "minutes (10 h 29 min)",
+      "file": "evidence/chain/test-keep/3-zcash.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "gap-minutes",
+        "zcashTx": "85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409",
+        "bscBlock": 141099246,
+        "zcashLast": true
+      },
+      "tracks": ["NEAR Intents", "Zcash × NoirWallet"]
     },
     "unit_tests": {
       "text": "Unit tests passing, simulated: fakes stand in for the chains and 1Click (pnpm -r test)",
@@ -649,7 +716,7 @@
       "total": 1,
       "file": "evidence/baseline/sender-candidates.json",
       "command": "pnpm verify",
-      "why": "Direct send: 1 sender candidate. Through the pool: 117 at deposit (VERIFIED); after payout: UNVERIFIED until the test deposit is withdrawn."
+      "why": "Direct send: 1 sender candidate. Through the pool: 117 at deposit (VERIFIED). The test deposit has since been withdrawn: 0 of the 3 addresses on its path out are the deposit wallet (VERIFIED, test_deposit_unlinked)."
     },
     "refusals": {
       "result": "PASS",

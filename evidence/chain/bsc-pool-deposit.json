@@ -14,5 +14,11 @@
   "valueWei": "20000000000000000",
   "value": "0.02 BNB",
   "earlierNativeDeposits": 116,
-  "earlierNativeDepositsHow": "count of deposits with asset 0xeee\u2026eee and blockNumber < 140808865 in the 0xbow ASP snapshot"
+  "earlierNativeDepositsHow": "count of deposits with asset 0xeee…eee and blockNumber < 140808865 in the 0xbow ASP snapshot",
+  "pool": {
+    "entrypoint": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+    "nativeAsset": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "aspSnapshot": "https://api-v2.0xbow.io/56/public/event-snapshot/payload?entrypoint=0xca1e072236D231130059eeA6Bfceb7F4e9a1F0C3"
+  },
+  "then": "Withdrawn on 2026-12-23 and paid out as shielded ZEC on 2026-12-24: evidence/chain/test-keep/"
 }

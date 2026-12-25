@@ -272,6 +272,17 @@ const CHECKS = {
       throw new Error(`1Click lists ${seen.join(", ") || "nothing"}, not ${want}`);
     return at(st, c.check.field);
   },
+  // A swap paid in from BNB Chain: 1Click reports SUCCESS and names the recorded BNB Chain
+  // transaction as the deposit it took. Returns the asked field.
+  "oneclick-paid-in": async (c) => {
+    const rec = readJson(c.file);
+    const st = await oneClickStatus(rec.oneClick.depositAddress);
+    if (st.status !== "SUCCESS") throw new Error(`1Click status is ${st.status}`);
+    const seen = (st.swapDetails?.originChainTxHashes ?? []).map((h) => lc(h.hash));
+    if (!seen.includes(lc(rec.oneClick.bscTx)))
+      throw new Error(`1Click lists ${seen.join(", ") || "nothing"}, not ${rec.oneClick.bscTx}`);
+    return at(st, c.check.field);
+  },
   // Token payouts on BNB Chain: each recorded transaction succeeded and moved exactly the recorded
   // amount of the token to the recorded payee. Returns the amounts, in order.
   "bep20-transfers": async (c) => {
@@ -309,7 +320,9 @@ const CHECKS = {
     if (!t) throw new Error(`Zcash transaction ${txid} not found`);
     const b = await bsc("eth_getBlockByNumber", ["0x" + block.toString(16), false]);
     const zec = Date.parse(t.time.replace(" ", "T") + "Z") / 1000;
-    return Math.floor((parseInt(b.timestamp, 16) - zec) / 60);
+    // zcashLast: the BNB Chain block came first and the Zcash transaction is the payout.
+    const seconds = (parseInt(b.timestamp, 16) - zec) * (c.check.zcashLast ? -1 : 1);
+    return Math.floor(seconds / 60);
   },
   // Public links between the deposit wallet and the payout path, read from the chain alone: the
   // deposit's sender and value, the withdrawal's sender, the address the pool paid, and the

@@ -13,7 +13,7 @@
     "tx": "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334",
     "earlierDeposits": 116,
     "senderCandidatesAtDeposit": 117,
-    "status": "VERIFIED (deposit side)",
-    "notYet": "The withdrawal that pays the swap has not happened yet (gate: 24 h + 5 later deposits + random 1-12 h). Until it does, nothing shows that the payout side really carries no link: that part is UNVERIFIED."
+    "status": "VERIFIED",
+    "after": "Withdrawn on 2026-12-23 after 7 later BNB deposits. 0 of the 3 addresses on its path out (relayer, one-time address, 1Click deposit address) are the deposit wallet: claim test_deposit_unlinked, records in evidence/chain/test-keep/."
   }
 }

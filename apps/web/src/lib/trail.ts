@@ -455,7 +455,7 @@ export const TRAIL: TrailRun[] = [
     ],
   },
   {
-    title: "Dec 22 · test deposit, waiting",
+    title: "Dec 22–24 · 0.02 BNB → 0.01193738 shielded ZEC, held on NEAR for 10 h 29 min",
     txs: [
       {
         n: 19,
@@ -478,6 +478,69 @@ export const TRAIL: TrailRun[] = [
         hidden: [
           "Which later withdrawal spends this note: the proof says only that it spends one of the pool's deposits.",
         ],
+      },
+      {
+        n: 29,
+        chain: "bnb",
+        hash: "0x5dd814f66aefd6b6d4839c6b2a43efc09431107294032a1cd0544f904512ed28",
+        label: "Relayed withdrawal to a one-time address",
+        at: "2026-12-23T21:47:21Z",
+        about: "The relayer withdraws a 0.02 BNB note from the pool to a fresh one-time address.",
+        proves:
+          "The withdrawal is sent by the relayer, not by the wallet that deposited. 7 other BNB deposits entered the pool in between.",
+        record: "evidence/chain/test-keep/1-withdrawal.json",
+        facts: [
+          ["Sent by", "Privacy Pools relayer"],
+          ["Paid to", "0xb9ef…138f (one-time address)"],
+          ["Withdrawn", "0.019999919 BNB"],
+          ["Relayer fee", "0.000080919 BNB"],
+          ["Deposits between deposit and withdrawal", "7"],
+          ["Block", "141099236"],
+        ],
+        sees: ["The relayer withdrawing 0.02 BNB to a fresh one-time address."],
+        hidden: ["Which deposit it spends. That is the link the pool breaks."],
+      },
+      {
+        n: 30,
+        chain: "bnb",
+        hash: "0xb19a6fc4c31e02b136cfc143aa7755290617443ade8b0f4e15b24f99e10238ce",
+        label: "One-time address pays 1Click",
+        at: "2026-12-23T21:47:26Z",
+        about:
+          "The one-time address sends the BNB into a confidential BNB→ZEC swap that pays a private account on NEAR's private shard.",
+        proves:
+          "1Click's public status for this swap names a private account as the recipient, not a Zcash address.",
+        record: "evidence/chain/test-keep/2-forward.json",
+        facts: [
+          ["From", "0xb9ef…138f (one-time address)"],
+          ["To", '1Click deposit address of a confidentiality "advanced" quote'],
+          ["Amount", "0.0199169 BNB"],
+          ["Received on the private shard", "0.01257738 ZEC"],
+          ["Block", "141099246"],
+        ],
+        sees: ["The one-time address paying 1Click, 5 seconds after the withdrawal."],
+        hidden: ["Where the ZEC goes next: it lands in a private account and waits."],
+      },
+      {
+        n: 31,
+        chain: "zec",
+        hash: "85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409",
+        label: "Shielded ZEC, after the hold",
+        at: "2026-12-24T08:17:17Z",
+        about:
+          "The ZEC leaves NEAR's private shard 10 h 29 min later, for a shielded Zcash address.",
+        proves:
+          "The payout is a real Zcash transaction into the shielded pool. What ties it to the held ZEC is the app's transfer page and 1Click's status for the release.",
+        record: "evidence/chain/test-keep/3-zcash.json",
+        facts: [
+          ["Paid by", "1Click's address"],
+          ["Into the shielded pool", "0.01200738 ZEC"],
+          ["1Click delivered", "0.01193738 ZEC"],
+          ["Held for", "10 h 29 min"],
+          ["Block", "3709895"],
+        ],
+        sees: ["1Click paying ZEC into the shielded pool, hours after the withdrawal."],
+        hidden: ["The recipient: shielded."],
       },
     ],
   },

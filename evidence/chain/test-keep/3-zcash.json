@@ -1,0 +1,13 @@
+{
+  "what": "The ZEC payout to a shielded Zcash address, after 10 h 29 min on NEAR's private shard.",
+  "proves": "The payout is a Zcash mainnet transaction into the shielded pool. No Zcash explorer shows the recipient.",
+  "txid": "85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409",
+  "explorer": "https://blockchair.com/zcash/transaction/85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409",
+  "block": 3709895,
+  "time": "2026-12-24T08:17:17Z",
+  "shieldedValueDeltaZats": 1200738,
+  "delivered": "0.01193738 ZEC (1Click's amountOut for the release)",
+  "recipient": "withheld (shielded)",
+  "leftOut": "The release has its own 1Click deposit address, which is not on BNB Chain, and its last NEAR transaction names the Zcash address inside the intent. Both would name the recipient, so neither is printed here. That also means this record's tie between the held ZEC and this payout rests on the app's transfer page and 1Click's status for the release, not on a check a stranger can repeat.",
+  "limit": "The amounts are close (0.01257738 ZEC held, 0.01193738 ZEC paid), so someone reading intents on NEAR in the hours after the swap can guess this payout by amount."
+}

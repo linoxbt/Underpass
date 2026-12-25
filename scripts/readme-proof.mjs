@@ -54,6 +54,9 @@ const WITHDRAWAL = "0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff2
 const FORWARD = "0x4b03f18e1cdaec8bd43ad30aefdde7209f3dc8e9063c769cd2508efda0dfb29c";
 const PAYOUT = "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644";
 const TEST_DEPOSIT = "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334";
+const TEST_WITHDRAWAL = "0x5dd814f66aefd6b6d4839c6b2a43efc09431107294032a1cd0544f904512ed28";
+const TEST_FORWARD = "0xb19a6fc4c31e02b136cfc143aa7755290617443ade8b0f4e15b24f99e10238ce";
+const TEST_PAYOUT = "85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409";
 const DIRECT = "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276";
 const DEC22_PAYOUT = "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68";
 // Dec 23: paid in a browser on the live site, from the NoirWallet extension.
@@ -269,9 +272,46 @@ const ROWS = [
   [
     "crowd_at_deposit",
     "Dec 22",
-    "A second, throwaway test deposit through the live app, still waiting: BNB deposits already in the pool",
+    "A second Keep in Zcash transfer through the live app, from a throwaway test wallet: BNB deposits already in the pool when its 0.02 BNB went in",
     (c) => n(c.value),
     () => `${link("BscScan", bsc(TEST_DEPOSIT))} · ${rec("evidence/chain/bsc-pool-deposit.json")}`,
+  ],
+  [
+    "test_deposits_between",
+    "Dec 22–23",
+    "BNB deposits that came in between that deposit and its withdrawal",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
+  [
+    "test_deposit_unlinked",
+    "Dec 23",
+    "Addresses on that transfer's BNB Chain path out that are the depositing wallet",
+    (c) => `${c.value} of ${c.unit.match(/of (\d+)/)[1]}`,
+    (c) =>
+      `${link("withdrawal", bsc(TEST_WITHDRAWAL))} · ${link("forward", bsc(TEST_FORWARD))} · ${rec(c.file)}`,
+  ],
+  [
+    "test_swap_recipient",
+    "Dec 23",
+    "Who 1Click's public status names as the recipient of its swap",
+    () => "a private account, not a Zcash address",
+    (c) => rec(c.file),
+  ],
+  [
+    "test_hold_minutes",
+    "Dec 23–24",
+    "Minutes from its BNB leaving for the swap to its ZEC payout, held on NEAR's private shard in between",
+    (c) => n(c.value),
+    (c) => rec(c.file),
+  ],
+  [
+    "test_payout",
+    "Dec 24",
+    "ZEC its payout moved into Zcash's shielded pool",
+    (c) => zats(c.value),
+    (c) =>
+      `${link("Zcash transaction", zec(TEST_PAYOUT))} · ${rec(c.file)} · ${rec("evidence/runs/2026-12-24T08-17Z-test-keep-delivered-PASS.json", "run")}`,
   ],
   [
     "unit_tests",
@@ -396,6 +436,7 @@ export const NETWORK_CHECKS = new Set([
   "pool-window",
   "oneclick-status",
   "oneclick-deposit",
+  "oneclick-paid-in",
   "bep20-transfers",
   "gap-minutes",
   "shared-addresses",

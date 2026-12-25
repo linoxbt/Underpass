@@ -1,0 +1,23 @@
+{
+  "what": "The relayer withdraws the Dec 22 test deposit's note from the pool to a fresh one-time address, once the anonymity wait was over.",
+  "proves": "The withdrawal is sent by the relayer, not by the wallet that deposited. 7 other BNB deposits entered the pool between the deposit and this withdrawal.",
+  "chainId": 56,
+  "hash": "0x5dd814f66aefd6b6d4839c6b2a43efc09431107294032a1cd0544f904512ed28",
+  "explorer": "https://bscscan.com/tx/0x5dd814f66aefd6b6d4839c6b2a43efc09431107294032a1cd0544f904512ed28",
+  "block": 141099236,
+  "time": "2026-12-23T21:47:21Z",
+  "status": "success",
+  "from": "0x9e2f1b234953f46c6091636290e9035618ea3c07",
+  "fromRole": "Privacy Pools relayer",
+  "to": "0x01a8fa4dbb60187ad8d3c3d08e7fb8c14198a461",
+  "toRole": "Privacy Pools relay contract (the caller in the ASP snapshot)",
+  "valueWei": "0",
+  "recipient": "0xb9ef9844fdba72203dc32ae54bfd3068cd9b138f",
+  "recipientRole": "one-time address made by the browser for this transfer",
+  "withdrawnValueWei": "19999919000000000",
+  "relayFeeWei": "80919000000000",
+  "withdrawnValueHow": "withdrawnValue and relayFee of this txHash in the ASP snapshot's transacts",
+  "depositsBetween": 7,
+  "depositsBetweenHow": "deposits with asset 0xeee…eee and 140808865 < blockNumber < 141099236 in the ASP snapshot",
+  "deposit": "evidence/chain/bsc-pool-deposit.json"
+}

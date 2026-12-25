@@ -29,6 +29,7 @@ For each claim in `claims.json` marked VERIFIED, it recomputes the value and com
 | `bep20-transfers`  | Reads each recorded BNB Chain payout's receipt and checks it moved exactly the recorded USDT amount to the recorded payee                                                                                                                                                                                                                                                                                                              |
 | `gap-minutes`      | Whole minutes between a Zcash payment's time on Blockchair and the first payout's BNB Chain block                                                                                                                                                                                                                                                                                                                                      |
 | `oneclick-deposit` | Asks 1Click's public status for a swap's deposit address: checks it is SUCCESS, that the Zcash transaction it took (paying in) or paid (paying out) is the recorded one, and reads the recorded amount                                                                                                                                                                                                                                 |
+| `oneclick-paid-in` | The same for a swap paid in from BNB Chain: checks it is SUCCESS and took the recorded BNB Chain transaction, then reads who the swap pays                                                                                                                                                                                                                                                                                             |
 | `oneclick-status`  | Asks 1Click's public status endpoint directly, with no key, for the swap's deposit address: checks it is SUCCESS, that its Zcash transaction is the recorded one, and reads the delivered amount or the confidentiality                                                                                                                                                                                                                |
 | `pool-window`      | Counts native BNB deposits in the ASP snapshot between two fixed dates, for the pool's deposit rate                                                                                                                                                                                                                                                                                                                                    |
 | `json`             | Reads a number from a run record, such as the unit-test count                                                                                                                                                                                                                                                                                                                                                                          |
@@ -39,7 +40,7 @@ Last, it renders the README's results block from `claims.json` and fails if the 
 
 Any mismatch prints FAIL and the command exits 1. Claims marked UNVERIFIED are listed as SKIP and never counted.
 
-## Output on Dec 24, 2026
+## Output on Dec 25, 2026
 
 The last online run, `NODE_USE_ENV_PROXY=1 node scripts/verify.mjs`, exit code 0 (the variable only makes Node use this sandbox's proxy; elsewhere `pnpm verify` is enough):
 
@@ -49,11 +50,11 @@ PASS  pool_deposit: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  baseline_sender_candidates: 1 wallet (from public data)
 PASS  direct_swap: 14976650000000000 wei (0.01497665 BNB) (from public data)
 PASS  shielded_payout: 1040171 zatoshis (0.01040171 ZEC) (from public data)
-PASS  hold_run_delivered: 1028171 zatoshis (0.01028171 ZEC) (from public data)
 PASS  private_shard_hold: 4 transactions (from public data)
 PASS  near_status_runs: 37 runs (33 all green; 4 with a failure, in 2 outages: Dec 22 10:23 and Dec 23 08:23 with its two reruns) (from a file in this repo)
 PASS  private_shard_up: 37 of 37 runs (from a file in this repo)
 PASS  bridge_out_unlinked: 0 of 3 addresses on the payout path (relayer, one-time address, 1Click deposit address) (from public data)
+PASS  bridge_out_deposit: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  bridge_out_crowd_at_deposit: 111 earlier deposits (from public data)
 PASS  bridge_out_deposits_between: 7 deposits (from public data)
 PASS  bridge_out_candidates: 72 deposits (from public data)
@@ -64,7 +65,11 @@ PASS  bridge_out_near: 4 transactions (from public data)
 PASS  bridge_out_confidential: advanced confidentiality (from public data)
 PASS  bridge_out_delivered: 1415297 zatoshis (0.01415297 ZEC) (from public data)
 PASS  bridge_out_payout: 1427297 zatoshis (0.01427297 ZEC) (from public data)
-SKIP  test_deposit_unlinked: UNVERIFIED (its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it)
+PASS  test_deposit_unlinked: 0 of 3 addresses on that path (relayer, one-time address, 1Click deposit address) (from public data)
+PASS  test_deposits_between: 7 deposits (from public data)
+PASS  test_swap_recipient: CONFIDENTIAL_INTENTS recipient type: a private account on NEAR's private shard, not a Zcash address (from public data)
+PASS  test_payout: 1200738 zatoshis (0.01200738 ZEC) (from public data)
+PASS  test_hold_minutes: 629 minutes (10 h 29 min) (from public data)
 PASS  unit_tests: 1682 tests in 62 files (from a file in this repo)
 PASS  frozen_set: 91a4c9086612bd6909ed6d718843461a23a6275045c8bfe34c30a210dc99804b sha256 (from a file in this repo)
 PASS  refusals: 37 of 37 refused for the right reason; 8 of 8 good inputs accepted (from a file in this repo)
@@ -89,14 +94,13 @@ PASS  pocket_wait_minutes: 62 minutes (from public data)
 PASS  pocket_returned: 596277 zatoshis (0.00596277 ZEC) (from public data)
 PASS  readme: headline, results table and unverified list match evidence/claims.json
 
-40 passed, 0 failed, 4 skipped
+45 passed, 0 failed, 3 skipped
 ```
 
 ## Not verified
 
-| Claim                   | Why not                                                                                                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test_deposit_unlinked` | Its anonymity wait ended on Dec 23; the withdrawal waits out its random 1–12 h delay, then the open app tab finishes it.                                                      |
-| `pay_link_paid`         | Pay links are built and unit-tested, but no link has been paid with real funds yet.                                                                                           |
-| `invoices_paid`         | Invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet.                                                                          |
-| `pocket_held_spent`     | A Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC). |
+| Claim               | Why not                                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pay_link_paid`     | Pay links are built and unit-tested, but no link has been paid with real funds yet.                                                                                           |
+| `invoices_paid`     | Invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet.                                                                          |
+| `pocket_held_spent` | A Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC). |
