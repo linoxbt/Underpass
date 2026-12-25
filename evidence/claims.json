@@ -528,6 +528,61 @@
       },
       "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
     },
+    "invoices_paid": {
+      "text": "ZEC paid for two 0.02 BNB pay links at once by one NoirWallet approval, in a browser on the live site",
+      "value": "2499376",
+      "unit": "zatoshis (0.02499376 ZEC)",
+      "file": "evidence/chain/browser-2026-12-25/4-invoices-zec.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-paid"
+      },
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "invoices_transparent_inputs": {
+      "text": "Transparent inputs of the ZEC payment for the two pay links",
+      "value": 0,
+      "unit": "inputs",
+      "file": "evidence/chain/browser-2026-12-25/4-invoices-zec.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx",
+        "field": "input_count"
+      },
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "invoice_first_deposited": {
+      "text": "The first of the two paid links' BNB, deposited into Privacy Pools v2 by its own receiver's browser",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/browser-2026-12-25/6-invoice-first-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      },
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "invoice_second_deposited": {
+      "text": "The second of the two paid links' BNB, deposited into Privacy Pools v2 by its own receiver's browser",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/browser-2026-12-25/8-invoice-second-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      },
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
+    },
     "group_paid": {
       "text": "One shielded ZEC payment from NoirWallet pays three people exact USDT amounts on BNB Chain from NEAR's private shard",
       "value": "1.00, 2.00, 3.00",
@@ -540,17 +595,6 @@
       "check": {
         "type": "bep20-transfers"
       }
-    },
-    "invoices_paid": {
-      "text": "One shielded ZEC payment from NoirWallet pays two freelancers' pay links, and each lands as that freelancer's own Privacy Pools note on BNB Chain",
-      "value": null,
-      "unit": "not shown",
-      "file": "apps/web/src/lib/flows/group.ts",
-      "command": "pnpm verify",
-      "date": "2026-12-24",
-      "status": "UNVERIFIED",
-      "why": "invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet",
-      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
     },
     "pocket_held_spent": {
       "text": "A Pocket filled from NoirWallet holds ZEC on NEAR's private shard for two hours or more, then spends into the Privacy Pool",

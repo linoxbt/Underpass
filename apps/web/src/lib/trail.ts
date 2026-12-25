@@ -95,6 +95,112 @@ export const TRAIL: TrailRun[] = [
     ],
   },
   {
+    title: "Dec 25 · Two pay links",
+    txs: [
+      {
+        n: 32,
+        chain: "zec",
+        hash: "5d8210c9ef76e59a36c2457fc7f5dce9ecbab519b6c6905d8e555e3d3893244f",
+        label: "Payment",
+        at: "2026-12-25T20:16:32Z",
+        about:
+          "Two pay links for 0.02 BNB each, made in two browsers and paid from a third with one NoirWallet approval.",
+        proves:
+          "Blockchair shows 0.02499376 ZEC paid to 1Click's one-time deposit address with 0 transparent inputs.",
+        record: "evidence/chain/browser-2026-12-25/4-invoices-zec.json",
+        facts: [
+          ["Paid to", "1Click's one-time deposit address t1Sx8p…Pz5H"],
+          ["Amount", "0.02499376 ZEC"],
+          ["Transparent inputs", "0"],
+          ["Fee", "0.00003600 ZEC"],
+          ["Block", "3715064"],
+          ["1Click status", "SUCCESS"],
+        ],
+        sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
+        hidden: ["Who paid", "That it pays two people"],
+      },
+      {
+        n: 33,
+        chain: "bnb",
+        hash: "0x091069f0925bee7698260faab8bcee167e8103bd4dc5530cdb0bbb0d49146e36",
+        label: "Payout 1",
+        at: "2026-12-25T20:32:23Z",
+        about: "NEAR Intents pays 0.020225 BNB to the first link's one-time address.",
+        proves:
+          "BscScan shows the BNB leaving NEAR Intents' contract for 0x2F8b…9677, 15 min 51 s after the ZEC payment.",
+        record: "evidence/chain/browser-2026-12-25/5-invoice-first-bnb.json",
+        facts: [
+          ["From", "NEAR Intents' contract 0x073c…5720"],
+          ["To", "0x2F8b…9677 (one-time address)"],
+          ["Amount", "0.020225 BNB"],
+          ["Block", "141473044"],
+        ],
+        sees: ["NEAR Intents paying a new address, and the amount."],
+        hidden: ["Who paid"],
+      },
+      {
+        n: 34,
+        chain: "bnb",
+        hash: "0xe635a88aa1f64897469d2dd7592a39f278c50b52bb6da6488cc99519808f9bdc",
+        label: "Deposit 1",
+        at: "2026-12-25T20:32:33Z",
+        about:
+          "The browser that made the first link deposits its 0.02 BNB into Privacy Pools v2, with nothing pressed.",
+        proves:
+          "BscScan shows a 0.02 BNB deposit to the Privacy Pools v2 Entrypoint from 0x2F8b…9677, 10 seconds after it was paid.",
+        record: "evidence/chain/browser-2026-12-25/6-invoice-first-deposit.json",
+        facts: [
+          ["From", "0x2F8b…9677 (one-time address)"],
+          ["To", "Privacy Pools v2 Entrypoint"],
+          ["Amount", "0.02 BNB"],
+          ["Block", "141473067"],
+        ],
+        sees: ["A one-time address depositing 0.02 BNB into the pool right after it was paid."],
+        hidden: ["Who paid", "Which withdrawal spends it"],
+      },
+      {
+        n: 35,
+        chain: "bnb",
+        hash: "0xdeca78a1479892b22ef7f853a3530f9f80762530847216519a29d00a1c2c9e67",
+        label: "Payout 2",
+        at: "2026-12-25T20:57:18Z",
+        about:
+          "NEAR Intents pays 0.020225 BNB to the second link's one-time address, after a random wait.",
+        proves:
+          "BscScan shows the BNB leaving NEAR Intents' contract for 0x869C…E149, 24 min 55 s after the first payout.",
+        record: "evidence/chain/browser-2026-12-25/7-invoice-second-bnb.json",
+        facts: [
+          ["From", "NEAR Intents' contract 0x073c…5720"],
+          ["To", "0x869C…E149 (one-time address)"],
+          ["Amount", "0.020225 BNB"],
+          ["Block", "141476365"],
+        ],
+        sees: ["NEAR Intents paying a new address, and the amount."],
+        hidden: ["Who paid"],
+      },
+      {
+        n: 36,
+        chain: "bnb",
+        hash: "0x53fcf783bf9c2cf59f3042c6939dfb4bc3278e26dc9a3ffcf5f5161c2089bdbb",
+        label: "Deposit 2",
+        at: "2026-12-25T21:02:20Z",
+        about:
+          "The browser that made the second link deposits its 0.02 BNB into Privacy Pools v2, with nothing pressed.",
+        proves:
+          "BscScan shows a 0.02 BNB deposit to the Privacy Pools v2 Entrypoint from 0x869C…E149, 5 min 2 s after it was paid.",
+        record: "evidence/chain/browser-2026-12-25/8-invoice-second-deposit.json",
+        facts: [
+          ["From", "0x869C…E149 (one-time address)"],
+          ["To", "Privacy Pools v2 Entrypoint"],
+          ["Amount", "0.02 BNB"],
+          ["Block", "141477035"],
+        ],
+        sees: ["A one-time address depositing 0.02 BNB into the pool after it was paid."],
+        hidden: ["Who paid", "Which withdrawal spends it"],
+      },
+    ],
+  },
+  {
     title: "Dec 23 · Pay",
     txs: [
       {

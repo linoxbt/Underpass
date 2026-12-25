@@ -1,0 +1,19 @@
+{
+  "what": "NEAR Intents pays the second link: 0.020225 BNB to its one-time address.",
+  "proves": "The BNB arrived 40 min 46 s after the ZEC payment. The sender is NEAR Intents' relayer; nothing in the transaction names the Zcash side or the other link.",
+  "chainId": 56,
+  "hash": "0xdeca78a1479892b22ef7f853a3530f9f80762530847216519a29d00a1c2c9e67",
+  "explorer": "https://bscscan.com/tx/0xdeca78a1479892b22ef7f853a3530f9f80762530847216519a29d00a1c2c9e67",
+  "block": 141476365,
+  "time": "2026-12-25T20:57:18Z",
+  "status": "success",
+  "from": "0xae6118f695e078da03d7c59ad84a6a810d37b707",
+  "fromRole": "NEAR Intents relayer",
+  "to": "0x073c8a225c8cf9d3f9157f5c1a1dbe02407f5720",
+  "toRole": "NEAR Intents' contract on BNB Chain",
+  "paidTo": "0x869ca27caab8c257717f4789d70c4de83814e149",
+  "paidToRole": "the link's one-time address, made in that receiver's own browser",
+  "paidWei": "20225000000000000",
+  "paidSource": "the address's balance after its three transactions, plus the deposit and the gas of all three",
+  "run": "evidence/runs/2026-12-25T21-02Z-invoices-PASS.json"
+}

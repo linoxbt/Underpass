@@ -69,6 +69,10 @@ const SCREENS = "evidence/chain/browser-2026-12-23/screens/";
 // Dec 25: a pay link paid from NoirWallet, in browsers on the live site.
 const LINK_ZEC = "35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635";
 const LINK_DEPOSIT = "0xa3e10ba74b5870c5cbd3b1b10e7bf85077a873c0ddacd7a393370e38ea6f8d01";
+// Dec 25: two pay links paid with one ZEC payment.
+const INVOICES_ZEC = "5d8210c9ef76e59a36c2457fc7f5dce9ecbab519b6c6905d8e555e3d3893244f";
+const INVOICE_1 = "0xe635a88aa1f64897469d2dd7592a39f278c50b52bb6da6488cc99519808f9bdc";
+const INVOICE_2 = "0x53fcf783bf9c2cf59f3042c6939dfb4bc3278e26dc9a3ffcf5f5161c2089bdbb";
 const PAYOUTS = [
   "0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae",
   "0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07",
@@ -98,6 +102,34 @@ const ROWS = [
     "That link's BNB, deposited into Privacy Pools v2 from its one-time address by the receiver's browser",
     (c) => bnb(c.value),
     (c) => `${link("BscScan", bsc(LINK_DEPOSIT))} · ${rec(c.file)}`,
+  ],
+  [
+    "invoices_paid",
+    "Dec 25",
+    "Two more pay links for 0.02 BNB each, from two browsers, paid together with one NoirWallet approval: ZEC sent to 1Click",
+    (c) => zats(c.value),
+    (c) => `${link("Zcash transaction", zec(INVOICES_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "invoices_transparent_inputs",
+    "Dec 25",
+    "Transparent inputs of that payment",
+    (c) => `${n(c.value)}: paid from the shielded pool`,
+    (c) => `${link("Zcash transaction", zec(INVOICES_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "invoice_first_deposited",
+    "Dec 25",
+    "The first link's BNB, deposited into Privacy Pools v2 by its receiver's browser",
+    (c) => bnb(c.value),
+    (c) => `${link("BscScan", bsc(INVOICE_1))} · ${rec(c.file)}`,
+  ],
+  [
+    "invoice_second_deposited",
+    "Dec 25",
+    "The second link's BNB, deposited into Privacy Pools v2 by its receiver's browser",
+    (c) => bnb(c.value),
+    (c) => `${link("BscScan", bsc(INVOICE_2))} · ${rec(c.file)}`,
   ],
   [
     "group_paid",

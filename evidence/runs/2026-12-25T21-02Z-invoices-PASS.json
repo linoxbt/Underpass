@@ -1,0 +1,41 @@
+{
+  "label": "INVOICES",
+  "date": "2026-12-25",
+  "status": "PASS",
+  "what": "Two browsers each made a pay link for 0.02 BNB. A third opened Spend, pasted both, and paid them with one shielded ZEC payment from NoirWallet. Each link was paid at its own random time, and each receiver's browser deposited its BNB into the pool on its own.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and throwaway BNB Chain test wallets",
+  "wallets": "throwaway test wallets funded by the owner for these runs. The payer and both people paid were Underpass's own test wallets, in three separate browser profiles",
+  "earlier": "An attempt at 19:46 UTC stopped before any payment, at a quote the relay refused; the fix is commit feabd3a. A second at 20:12 UTC stopped at the form: the test script pasted the links wrongly and the app refused them. No ZEC was sent in either.",
+  "steps": [
+    {
+      "at": "2026-12-25T20:16:32Z",
+      "step": "Pay both links: 0.02499376 ZEC from NoirWallet's shielded balance, one approval",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/4-invoices-zec.json"
+    },
+    {
+      "at": "2026-12-25T20:32:23Z",
+      "step": "0.020225 BNB arrives at the first link's one-time address",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/5-invoice-first-bnb.json"
+    },
+    {
+      "at": "2026-12-25T20:32:33Z",
+      "step": "The first link's 0.02 BNB deposited into Privacy Pools v2",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/6-invoice-first-deposit.json"
+    },
+    {
+      "at": "2026-12-25T20:57:18Z",
+      "step": "0.020225 BNB arrives at the second link's one-time address",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/7-invoice-second-bnb.json"
+    },
+    {
+      "at": "2026-12-25T21:02:20Z",
+      "step": "The second link's 0.02 BNB deposited into Privacy Pools v2",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/8-invoice-second-deposit.json"
+    }
+  ]
+}
