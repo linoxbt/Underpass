@@ -21,6 +21,11 @@ Above Limits: the name, the sentence in bold, the job line under it, the one per
 
 After Limits: For the judges (one row per published criterion, with its exact name and weight, and a function name that exists in the file named), how it works, threat model, sponsor primitives, contracts, run it yourself, license.
 
+## Words on the site and in the app
+
+- Name the thing and stop: Keep, Spend, Pay, Address, Amount, Wait. No sentence that explains a feature, and no qualifier on a label ("Address", not "Shielded address").
+- Explanations live in the docs. Numbers, explorer links and warnings about losing money or privacy stay, in as few words as possible.
+
 ## Commits
 
 - Author and committer are `linoxbt <97504279+linoxbt@users.noreply.github.com>`. No attribution trailers, no session links. The hook in `scripts/check-repo.sh` enforces this; run `scripts/check-repo.sh install` once per clone.

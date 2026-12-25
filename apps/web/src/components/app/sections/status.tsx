@@ -22,7 +22,7 @@ type Health = {
 
 function parse(raw: unknown): Health {
   const h = raw as Partial<Health> | null;
-  if (!h || !Array.isArray(h.checks)) throw new Error("The live checks came back malformed.");
+  if (!h || !Array.isArray(h.checks)) throw new Error("Checks unavailable.");
   return { lastRun: typeof h.lastRun === "number" ? h.lastRun : null, ...h } as Health;
 }
 
@@ -35,7 +35,7 @@ export function StatusSection() {
   useEffect(() => {
     fetch("/api/near/health", { signal: AbortSignal.timeout(20_000) })
       .then(async (r) => {
-        if (!r.ok) throw new Error(`The live checks are unavailable (HTTP ${String(r.status)}).`);
+        if (!r.ok) throw new Error(`Checks unavailable (${String(r.status)}).`);
         return parse(await r.json());
       })
       .then(
@@ -55,18 +55,17 @@ export function StatusSection() {
       {err !== null && <ErrorNotice error={err} onRetry={() => setAttempt((n) => n + 1)} />}
       {!health && err === null && (
         <p className="text-sm text-dim" aria-live="polite">
-          Loading the live checks…
+          One moment…
         </p>
       )}
-      {health && health.lastRun === null && <Notice>No checks have run yet.</Notice>}
+      {health && health.lastRun === null && <Notice>No checks yet</Notice>}
       {health && health.lastRun !== null && (
         <div className="space-y-6">
           <Notice tone={up ? "ok" : "warn"}>
-            {up ? "Confidential intents: all checks passing" : "Some checks are failing"} · checked{" "}
-            {utcTime(health.lastRun)}
+            {up ? "All checks passing" : "Checks failing"} · {utcTime(health.lastRun)}
           </Notice>
           <Card>
-            <p className="eyebrow mb-2">NEAR Intents, live every hour</p>
+            <p className="eyebrow mb-2">NEAR Intents</p>
             {all.map((c) => (
               <Row
                 key={c.id}
@@ -89,7 +88,7 @@ export function StatusSection() {
           </Card>
           {health.recent && health.recent.length > 0 && (
             <Card>
-              <p className="eyebrow mb-3">Last {String(health.recent.length)} runs</p>
+              <p className="eyebrow mb-3">History</p>
               <div className="flex flex-wrap gap-1" aria-label="Recent runs, newest first">
                 {health.recent.map((r) => {
                   const ok = r.checks.every((c) => c.ok);
@@ -103,9 +102,9 @@ export function StatusSection() {
                 })}
               </div>
               <p className="mt-3 text-xs text-faint">
-                Raw results:{" "}
                 <a className="underline" href="/api/near/health">
-                  /api/near/health
+                  {" "}
+                  Raw{" "}
                 </a>
               </p>
             </Card>

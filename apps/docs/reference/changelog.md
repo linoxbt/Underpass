@@ -1,5 +1,9 @@
 # Changelog
 
+## December 25, 2026
+
+- **One word for each thing.** Keep, Spend, Trace, Address, Amount, Pay. The site and the app name what a thing is and leave the explaining to these docs. Every number and explorer link is still there.
+
 ## December 24, 2026
 
 - **Earn, Keep, Spend, shown with real receipts.** The landing page's three steps are now the owner's own mainnet run: the public BNB wallet, the 0.02 BNB that left it for the pool, the shielded ZEC that arrived, and the three USDT payments of Dec 23. Every number and link comes from the evidence folder. "How it works" shows the way to Zcash, with bringing it back as a note under it.

@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  ANONYMITY_GATE_DEFAULTS,
-  attention,
-  RELEASE_DELAY,
-  STEP_LABELS,
-  type Transfer,
-} from "@underpass/core";
+import { ANONYMITY_GATE_DEFAULTS, attention, STEP_LABELS, type Transfer } from "@underpass/core";
 import { useEffect, useState } from "react";
-import { between } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { groupAttention, partsOf } from "@/lib/split-view";
+import { groupAttention } from "@/lib/split-view";
 
 const OUT_BASE = ["depositing", "awaiting_asp", "gated", "quoting", "withdrawing", "swapping"];
 const IN_BASE = ["funding", "swapping", "received", "depositing", "awaiting_asp", "in_pool"];
@@ -18,15 +11,10 @@ const IN_BASE = ["funding", "swapping", "received", "depositing", "awaiting_asp"
 const IN_LINK_BASE = ["requested", "received", "depositing", "awaiting_asp", "in_pool"];
 
 const EXPLAIN: Record<string, string> = {
-  awaiting_asp: "Often hours; can take up to 7 days.",
-  gated: `Pays out after ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits and ${String(
+  awaiting_asp: "Up to 7 days",
+  gated: `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(
     ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
-  )} h, then a random ${between(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)}.`,
-  funding: "Send the ZEC below.",
-  swapping: "Usually a few minutes.",
-  quoting: "A moment.",
-  withdrawing: "The relayer pays the gas; usually under a minute.",
-  exiting: "The relayer pays the gas; usually under a minute.",
+  )} h`,
 };
 
 /** Steps worth a "so far" clock: the ones a user waits on. */
@@ -53,10 +41,10 @@ export function timeAtStep(t: Transfer, step: string, now = Date.now()): number 
 
 function soFar(ms: number): string {
   const s = Math.round(ms / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${String(Math.round(s / 60))} min so far`;
-  if (s < 86_400 * 2) return `${String(Math.round(s / 3600))} h so far`;
-  return `${String(Math.round(s / 86_400))} days so far`;
+  if (s < 60) return "now";
+  if (s < 3600) return `${String(Math.round(s / 60))}  min`;
+  if (s < 86_400 * 2) return `${String(Math.round(s / 3600))}  h`;
+  return `${String(Math.round(s / 86_400))}  days`;
 }
 
 /** Where the transfer actually is (a failed one sits at the step it failed in). */
@@ -206,9 +194,9 @@ function StepClock({ t, step }: { t: Transfer; step: string }) {
 
 /** What the user must do at a step that waits for them. */
 const ACTION_LABELS: Partial<Record<string, string>> = {
-  in_pool: "Ready to withdraw",
-  refunded: "Sweep the refund",
-  exited: "Sweep the BNB",
+  in_pool: "Withdraw",
+  refunded: "Recover",
+  exited: "Recover",
   draft: "Not started",
 };
 
@@ -228,7 +216,7 @@ export function StepBadge({ t }: { t: Transfer }) {
     t.step === "in_pool" && t.facts.deliverTo
       ? "Delivering"
       : t.step === "split" && a !== "done"
-        ? `Paying out ${String(partsOf(t, s.transfers).length)} parts`
+        ? "Paying out"
         : a === "action"
           ? (ACTION_LABELS[t.step] ?? STEP_LABELS[t.step])
           : STEP_LABELS[t.step];

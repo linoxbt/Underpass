@@ -95,13 +95,13 @@ export function Replay() {
     (others ?? []).forEach((dep, i) =>
       ev.push({ kind: "other", at: dep.timestamp, dep, nth: i + 1 }),
     );
-    ev.push({ kind: "mark", at: start + 86_400, text: "24 hours since the deposit" });
+    ev.push({ kind: "mark", at: start + 86_400, text: "24 h" });
     const fifth = (others ?? [])[4];
     if (fifth)
       ev.push({
         kind: "mark",
         at: fifth.timestamp + 1,
-        text: "Fifth later deposit: the wait can open once 24 hours have passed",
+        text: "5 deposits",
       });
     return ev.sort((a, b) => a.at - b.at);
   }, [own, others, start]);
@@ -123,7 +123,7 @@ export function Replay() {
 
   return (
     <>
-      <SectionHead id="replay" title="Replay the Dec 18–22 transfer" />
+      <SectionHead id="replay" title="Replay" />
       <Card>
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -136,7 +136,7 @@ export function Replay() {
             }}
           >
             <Roll>
-              {others === null ? "Loading the pool…" : running ? "Pause" : done ? "Replay" : "Play"}
+              {others === null ? "One moment…" : running ? "Pause" : done ? "Replay" : "Play"}
             </Roll>
           </button>
           <button
@@ -148,7 +148,7 @@ export function Replay() {
               setShown(events.length);
             }}
           >
-            <Roll>Skip to the end</Roll>
+            <Roll>Skip</Roll>
           </button>
           <span className="ml-auto font-mono text-sm text-dim" data-testid="replay-clock">
             {shown ? `${clock(now)} · +${since(now - start)}` : clock(start)}
@@ -176,9 +176,7 @@ export function Replay() {
             />
           ))}
         </div>
-        <p className="mb-4 text-[0.8rem] font-semibold text-faint">
-          Other deposits so far: {othersSoFar}
-        </p>
+        <p className="mb-4 text-[0.8rem] font-semibold text-faint">Crowd {othersSoFar}</p>
 
         <ol className="grid gap-2" data-testid="replay-events" aria-live="polite">
           {visible.map((e, i) => (
@@ -196,20 +194,17 @@ export function Replay() {
                   >
                     {e.tx.label}
                   </Link>
-                  {e.tx.sees[0] && (
-                    <span className="block text-dim">Anyone sees: {e.tx.sees[0]}</span>
-                  )}
                 </span>
               ) : e.kind === "other" ? (
                 <span className="text-dim">
-                  Someone else deposits {fmtBnb(e.dep.value, 4)} ·{" "}
+                  {fmtBnb(e.dep.value, 4)} ·{" "}
                   <a
                     href={bscTx(e.dep.txHash)}
                     target="_blank"
                     rel="noreferrer"
                     className="underline"
                   >
-                    deposit {e.nth}
+                    crowd {e.nth}
                   </a>
                 </span>
               ) : (
@@ -221,9 +216,7 @@ export function Replay() {
 
         {done && (
           <p className="mt-5 border-t border-line pt-4 text-sm" data-testid="replay-summary">
-            {since(end - start)} from the public deposit to shielded ZEC. {othersSoFar} other
-            deposits entered the pool during the wait, and the payout path, from the relayed
-            withdrawal on, never names the depositing wallet. Trace it above with your own inputs.
+            {since(end - start)} · crowd {othersSoFar} · not linked
           </p>
         )}
       </Card>

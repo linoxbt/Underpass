@@ -124,7 +124,7 @@ function ZecButton() {
           setErr(null);
           connectZcash()
             .catch((e: unknown) =>
-              setErr(e instanceof Error ? plainError(e).text : "NoirWallet not found."),
+              setErr(e instanceof Error ? plainError(e).text : "NoirWallet not found"),
             )
             .finally(() => setBusy(false));
         }}
@@ -156,7 +156,7 @@ function ZecError({ text, onClose }: { text: string; onClose: () => void }) {
         {missing && (
           <>
             {" "}
-            Install NoirWallet from{" "}
+            Get NoirWallet:{" "}
             <a
               className="text-shield-light underline"
               href="https://zknoir.com"

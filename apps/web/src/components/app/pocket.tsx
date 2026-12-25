@@ -30,17 +30,17 @@ import { Roll } from "@/components/landing/roll";
 
 type Kind = PocketSpend["kind"];
 const KINDS: readonly [Kind, string][] = [
-  ["pool", "Into the pool"],
-  ["person", "To a person"],
-  ["zcash", "To Zcash"],
+  ["pool", "Pool"],
+  ["person", "Pay"],
+  ["zcash", "Zcash"],
 ];
 
 /** Any valid address prices a dry quote; the real recipient comes with the spend. */
 const PRICE_RECIPIENT = "0x5b861dfc817daeb8322f67B70AA97C54CaDc8B74";
 
 function spendLabel(p: GroupPayee): string {
-  if (p.pool) return `Into the pool · ${fmtBnb(p.amount, 4)}`;
-  if (p.token === "ZEC") return `To Zcash · ${fmtZec(p.amount, 6)}`;
+  if (p.pool) return `Pool ·  ${fmtBnb(p.amount, 4)}`;
+  if (p.token === "ZEC") return `Zcash ·  ${fmtZec(p.amount, 6)}`;
   const amount = p.token === "USDT" ? fmtUsdt(p.amount) : fmtBnb(p.amount, 6);
   return `To ${short(p.to)} · ${amount}`;
 }
@@ -148,14 +148,13 @@ export function PocketPanel({
   const zat = kind === "zcash" ? value : cost?.key === priceKey ? cost.zat : undefined;
 
   let problem: string | null = null;
-  if (!value) problem = "Enter an amount";
-  else if (kind === "pool" && value < min) problem = `The pool takes at least ${fmtBnb(min, 2)}`;
-  else if (kind !== "pool" && !to)
-    problem = kind === "zcash" ? "Add a u1… address" : "Add an address";
-  else if (zat === undefined) problem = "Getting a price…";
-  else if (zat === null) problem = "No price right now";
-  else if (held === null) problem = "Can't read the Pocket right now";
-  else if (held !== undefined && zat > held) problem = "More than the Pocket holds";
+  if (!value) problem = "Enter amount";
+  else if (kind === "pool" && value < min) problem = `Minimum ${fmtBnb(min, 2)}`;
+  else if (kind !== "pool" && !to) problem = "Enter address";
+  else if (zat === undefined) problem = "One moment…";
+  else if (zat === null) problem = "No rate";
+  else if (held === null) problem = "Unavailable";
+  else if (held !== undefined && zat > held) problem = "Not enough ZEC";
 
   const spend = () => {
     if (!value) return;
@@ -222,8 +221,6 @@ export function PocketPanel({
         {filledAt && t.step === "pocket" && (
           <p className="text-right text-xs text-faint">
             Held {duration(Math.max(0, Math.floor(((now ?? filledAt) - filledAt) / 1000)))}
-            <br />
-            on NEAR&apos;s private shard
           </p>
         )}
       </div>
@@ -240,7 +237,7 @@ export function PocketPanel({
                     type="button"
                     className="text-ember-light underline-offset-4 hover:underline"
                     disabled={busy}
-                    title="It now costs more than when you added it."
+                    title="New price"
                     onClick={() => accept(i, costNow.amountIn)}
                   >
                     Accept {fmtZec(costNow.amountIn, 6)} ZEC
@@ -289,12 +286,12 @@ export function PocketPanel({
           </div>
           {kind !== "pool" && (
             <input
-              aria-label="Spend to"
+              aria-label="Address"
               spellCheck={false}
               autoComplete="off"
               value={to}
               onChange={(e) => setTo(e.target.value.trim())}
-              placeholder={kind === "zcash" ? "u1… shielded address" : "0x… BNB Chain address"}
+              placeholder={kind === "zcash" ? "u1…" : "0x…"}
               className="mb-2 w-full rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
             />
           )}
@@ -304,12 +301,12 @@ export function PocketPanel({
               onClick={() => setTo(t.facts.groupRestTo ?? "")}
               className="mb-2 text-xs text-faint underline-offset-4 hover:text-dim hover:underline"
             >
-              Use the address it was filled from
+              Same address
             </button>
           )}
           <div className="flex items-center gap-2">
             <input
-              aria-label="Spend amount"
+              aria-label="Amount"
               inputMode="decimal"
               autoComplete="off"
               value={amount}
@@ -344,14 +341,11 @@ export function PocketPanel({
               </span>
             )}
           </div>
-          <p className="mt-2 text-xs text-faint">
-            {kind === "pool"
-              ? "Becomes a new Privacy Pools note of yours on BNB Chain."
-              : kind === "zcash"
-                ? "Sent to a shielded address from the private shard; the fee comes out of it."
-                : "Paid an exact amount by a 1Click solver, not by you."}
-            {zat && kind !== "zcash" ? ` Costs ≈ ${formatAmount(zat, ZEC_DECIMALS, 6)} ZEC.` : ""}
-          </p>
+          {zat && kind !== "zcash" ? (
+            <p className="mt-2 text-right font-mono text-xs text-faint">
+              ≈ {formatAmount(zat, ZEC_DECIMALS, 6)} ZEC
+            </p>
+          ) : null}
           <div className="mt-4 flex gap-2">
             <button
               type="button"
@@ -359,16 +353,16 @@ export function PocketPanel({
               disabled={busy || busySpend || problem !== null}
               onClick={spend}
             >
-              <Roll>{busySpend ? "Spending…" : (problem ?? "Spend")}</Roll>
+              <Roll>{busySpend ? "One moment…" : (problem ?? "Pay")}</Roll>
             </button>
             <button
               type="button"
               className="btn btn-ghost"
               disabled={busy || !t.facts.groupRestTo}
               onClick={empty}
-              title="Send what is left back to your shielded address"
+              title="Empty"
             >
-              <Roll>Empty to Zcash</Roll>
+              <Roll>Empty</Roll>
             </button>
           </div>
         </div>
@@ -380,18 +374,18 @@ export function PocketPanel({
           disabled={busy || !t.facts.groupRestTo}
           onClick={empty}
         >
-          <Roll>Empty to Zcash</Roll>
+          <Roll>Empty</Roll>
         </button>
       )}
       {t.facts.pocketClosing && t.step === "pocket" && (
-        <p className="mt-3 text-sm text-dim">Sending what is left back to your shielded address.</p>
+        <p className="mt-3 text-sm text-dim">Emptying…</p>
       )}
       {err !== null && (
         <div className="mt-3">
           <ErrorNotice error={err} />
         </div>
       )}
-      <p className="mt-3 text-xs text-faint">Runs while Underpass is open.</p>
+      <p className="mt-3 text-xs text-faint">Keep this tab open</p>
     </div>
   );
 }

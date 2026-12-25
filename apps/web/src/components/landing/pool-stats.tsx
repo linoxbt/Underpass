@@ -21,19 +21,3 @@ export function useLandingStats(): { pool: Live<AssetStats>; fee: Live<string> }
     fee: bps === undefined ? { state: "failed" } : { state: "ok", value: pct(bps) },
   };
 }
-
-/** The relayer's live fee, or `none` while it loads or when it isn't known. */
-export function RelayerFee({ none = "—" }: { none?: string }) {
-  const { fee } = useLandingStats();
-  return <>{fee.state === "ok" ? fee.value : none}</>;
-}
-
-/** The FAQ's cost line: the live fee when it is known, otherwise where to find it. */
-export function RelayerFeeSentence() {
-  const { fee } = useLandingStats();
-  return fee.state === "ok" ? (
-    <>The relayer&apos;s fee ({fee.value} right now)</>
-  ) : (
-    <>The relayer&apos;s fee (the app shows it before you start)</>
-  );
-}

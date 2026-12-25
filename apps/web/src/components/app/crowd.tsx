@@ -1,7 +1,7 @@
 "use client";
 
-import { commonestSize, crowdFor, RARE_SIZE, waitFor, type PoolSizes } from "@underpass/core";
-import { duration, fmtBnb } from "@/lib/format";
+import { commonestSize, crowdFor, RARE_SIZE, type PoolSizes } from "@underpass/core";
+import { fmtBnb } from "@/lib/format";
 
 /** Amounts offered as one tap, in wei: the sizes people most often deposit. */
 export const BNB_PRESETS = [2n, 5n, 10n, 50n].map((n) => n * 10n ** 16n);
@@ -13,38 +13,25 @@ const label = (wei: bigint) => fmtBnb(wei, 2).replace(" BNB", "");
  * fixed grid and hold the count's place before it loads, so nothing moves when it arrives.
  */
 export function AmountPresets({
-  sizes,
   wei,
   onPick,
 }: {
-  sizes: PoolSizes | null | undefined;
   wei: bigint | null;
   onPick: (amount: string) => void;
 }) {
   return (
-    <div role="group" aria-label="Common amounts" className="mt-3 grid grid-cols-2 gap-1.5">
+    <div role="group" aria-label="Common amounts" className="mt-3 grid grid-cols-4 gap-1.5">
       {BNB_PRESETS.map((v) => {
-        const same = sizes ? crowdFor(sizes, v).same : null;
         return (
           <button
             key={v.toString()}
             type="button"
             aria-pressed={wei === v}
             onClick={() => onPick(label(v))}
-            className={`truncate rounded-full border px-2.5 py-1 text-left font-mono text-[0.7rem] whitespace-nowrap transition-colors ${wei === v ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
+            className={`truncate rounded-full border px-2.5 py-1.5 text-center font-mono text-[0.75rem] whitespace-nowrap transition-colors ${wei === v ? "border-line-strong text-fg" : "border-line text-faint hover:text-dim"}`}
           >
             {label(v)}
             <span className="sr-only"> BNB</span>
-            {same !== null ? (
-              // No one else at this size: the deposit would stand out, so say so in the warning tone.
-              <span className={`ml-1.5 ${same === 0 ? "text-public-light" : "text-faint"}`}>
-                · {same} others
-              </span>
-            ) : (
-              <span aria-hidden className="ml-1.5 text-faint/50">
-                · … others
-              </span>
-            )}
           </button>
         );
       })}
@@ -67,15 +54,12 @@ export function RareAmount({
   if (same >= RARE_SIZE) return null;
   const best = commonestSize(sizes, BNB_PRESETS);
   const better = best !== null && best !== wei ? crowdFor(sizes, best).same : 0;
-  const wait = best === null ? null : waitFor(sizes, best);
   return (
     <p
       data-testid="rare-amount"
       className="mx-3 mt-2 rounded-xl border border-ember/40 bg-ember-deep/60 px-3 py-2 text-xs leading-relaxed text-ember-light"
     >
-      {same === 0
-        ? `No open deposit is exactly ${fmtBnb(wei, 2)}, so yours stands out.`
-        : `Only ${String(same)} open ${same === 1 ? "deposit is" : "deposits are"} exactly ${fmtBnb(wei, 2)}, so yours stands out.`}
+      Crowd {same}
       {best !== null && better > same && (
         <>
           {" "}
@@ -86,7 +70,7 @@ export function RareAmount({
           >
             Use {fmtBnb(best, 2)}
           </button>
-          {`: ${String(better)} others this size${wait === null ? "" : `, ready in ~${duration(wait)}`}.`}
+          {` (${String(better)})`}
         </>
       )}
     </p>

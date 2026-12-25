@@ -38,7 +38,7 @@ export function PayLinkShare({ t }: { t: InTransfer }) {
       />
       <div className="min-w-0 space-y-2 text-sm">
         <button type="button" className="btn btn-primary w-full" onClick={copy}>
-          <Roll>{copied ? "Copied" : "Copy pay link"}</Roll>
+          <Roll>{copied ? "Copied" : "Copy"}</Roll>
         </button>
         {canShare && (
           <button
@@ -49,7 +49,7 @@ export function PayLinkShare({ t }: { t: InTransfer }) {
             <Roll>Share</Roll>
           </button>
         )}
-        <p className="text-xs text-faint">Keep this device: it holds the key.</p>
+        <p className="text-xs text-faint">Key is on this device</p>
       </div>
     </div>
   );

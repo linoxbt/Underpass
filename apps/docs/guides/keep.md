@@ -20,32 +20,32 @@ A few minutes of your time, then usually **3 to 6 days** of waiting while the po
 <li><strong>Enter an amount</strong> of at least 0.02 BNB, in steps of 0.01 BNB (whole dollars for USDT): an odd amount would pair your deposit with its withdrawal. <em>Max</em> fills in your balance minus the gas reserve, rounded down. The ZEC panel shows the estimated payout.</li>
 <li><strong>Set the recipient.</strong> With NoirWallet connected, its shielded address is used. Otherwise paste a <code>u1…</code> address. Transparent <code>t1…</code> addresses are refused.</li>
 <li><strong>Review the details</strong> under the panels: relayer fee, release rule, <em>Ready in</em> (the likely wait at the pool's recent deposit rate) and estimated swap time.</li>
-<li><strong>Choose Keep in Zcash</strong> and confirm in your wallet. Underpass first proves the deposit in your browser, which takes a few seconds, then asks your wallet to send it.</li>
+<li><strong>Choose Keep</strong> and confirm in your wallet. Underpass first proves the deposit in your browser, which takes a few seconds, then asks your wallet to send it.</li>
 </ol>
 
 Once the deposit is sent, the card switches to your transfer's stages. The [Activity panel](/guides/tracking) beside it lists all your transfers.
 
 ## The stages
 
-| #   | Stage                         | What is happening                                                             | Typical time                        |
-| --- | ----------------------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
-| 1   | Depositing into the pool      | Your deposit is being mined and recorded in your pool account.                | Under a minute                      |
-| 2   | Waiting for ASP review        | 0xbow's ASP is reviewing the deposit.                                         | Usually under an hour, up to 7 days |
-| 3   | Waiting for more deposits     | Underpass waits for 24 hours and 5 later BNB deposits.                        | 1 to 6 days                         |
-| 4   | Getting a swap quote          | A one-time address is made and 1Click quotes BNB → ZEC.                       | Seconds                             |
-| 5   | Relayer withdrawing           | The relayer withdraws your note to the one-time address.                      | 1 to 2 minutes                      |
-| 6   | Swapping through NEAR Intents | The one-time address pays 1Click, which swaps and pays your shielded address. | 3 to 8 minutes                      |
-| 7   | Delivered                     | ZEC is at your shielded address.                                              | —                                   |
+| #   | Stage                | What is happening                                                             | Typical time                        |
+| --- | -------------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
+| 1   | Depositing           | Your deposit is being mined and recorded in your pool account.                | Under a minute                      |
+| 2   | Checking             | 0xbow's ASP is reviewing the deposit.                                         | Usually under an hour, up to 7 days |
+| 3   | Waiting              | Underpass waits for 24 hours and 5 later BNB deposits.                        | 1 to 6 days                         |
+| 4   | Getting a swap quote | A one-time address is made and 1Click quotes BNB → ZEC.                       | Seconds                             |
+| 5   | Withdrawing          | The relayer withdraws your note to the one-time address.                      | 1 to 2 minutes                      |
+| 6   | Swapping             | The one-time address pays 1Click, which swaps and pays your shielded address. | 3 to 8 minutes                      |
+| 7   | Delivered            | ZEC is at your shielded address.                                              | —                                   |
 
 Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit, not from approval.
 
 ## While you wait
 
 - **Close the tab if you like.** Progress is saved in your browser's vault, and the transfer picks up where it stopped when you open Underpass again. It only moves while a tab is open, so turn on notifications to hear when to come back.
-- **Get notified.** Press **Notify me when it's ready** and you'll be told when to come back. See [Ready notifications](/guides/notifications).
+- **Get notified.** Press **Notify me** and you'll be told when to come back. See [Ready notifications](/guides/notifications).
 - **Come back to finish.** Your keys stay in your browser, so the next stage only starts while an Underpass tab is open.
 - **Don't clear this site's data.** That would delete the vault. Keep the [backup](/guides/recovery#back-up-your-vault).
-- **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Finish your open deposit** until it does. **Discard** and **Check deposit** on a draft wait 10 minutes after it was prepared and refuse while your wallet has a transaction pending, so a deposit still on its way isn't sent twice or forgotten. A discarded draft whose deposit lands later comes back on its own.
+- **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Open deposit** until it does. **Discard** and **Check deposit** on a draft wait 10 minutes after it was prepared and refuse while your wallet has a transaction pending, so a deposit still on its way isn't sent twice or forgotten. A discarded draft whose deposit lands later comes back on its own.
 - **Changed your mind?** See [Stop a Keep in Zcash transfer](#stop-a-keep-in-zcash-transfer).
 
 ## Fast mode
@@ -60,7 +60,7 @@ Set **Privacy** to **Fast** on the Keep card to send the payout as soon as the A
 
 ## Split the payout
 
-Press **Split into parts** on the Keep card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
+Press **Split** on the Keep card to take the deposit out of the pool in 2 to 5 parts instead of one. Pick the number of parts under **Parts**, then add up to 5 shielded Zcash addresses with **+ Add address**.
 
 - **Random sizes.** Each part is a random share of the note, at least 0.005 BNB. No single withdrawal matches your deposit's amount.
 - **Random times.** The first part leaves when the wait ends, after the usual random wait. Each later part leaves 30 minutes to 4 hours after the one before.

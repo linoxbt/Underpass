@@ -40,14 +40,12 @@ export function GroupPayees({
       : fmtBnb(wei, 6);
   return (
     <div className="mt-4">
-      <p className="eyebrow mb-2">
-        Paying {String(group.length)} {group.length === 1 ? "person" : "people"}
-      </p>
+      <p className="eyebrow mb-2">Pay</p>
       <ul className="divide-y divide-line rounded-xl border border-line">
         {group.map((p, i) => (
           <li key={p.to} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="font-mono text-dim" title={p.to}>
-              {String(i + 1)}. {p.invoice ? "Invoice " : ""}
+              {String(i + 1)}. {p.invoice ? "Link " : ""}
               {short(p.to)}
             </span>
             <span className="font-mono">{amount(p.amount)}</span>
@@ -59,9 +57,7 @@ export function GroupPayees({
                   <span className="text-shield-light">paid</span>
                 )
               ) : p.status === "skipped" ? (
-                <span className="text-faint">
-                  {p.cancelled ? "skipped" : "paid by someone else"}
-                </span>
+                <span className="text-faint">{p.cancelled ? "skipped" : "paid"}</span>
               ) : p.status === "sent" ? (
                 <span className="text-dim">sending</span>
               ) : (
@@ -89,24 +85,18 @@ export function GroupPayees({
             disabled={busy}
             onClick={() => change(payRestNow({ vault }, t.id))}
           >
-            Pay the rest now
+            Pay now
           </button>
         </p>
       )}
       {t.facts.groupRest?.status === "paid" && (
-        <p className="mt-2 text-xs text-dim">
-          {fmtZec(t.facts.groupRest.amount, 8)} left over went back to your shielded address.
-        </p>
+        <p className="mt-2 text-xs text-dim">Returned {fmtZec(t.facts.groupRest.amount, 8)}</p>
       )}
       {err !== null && (
         <div className="mt-2">
           <ErrorNotice error={err} />
         </div>
       )}
-      <p className="mt-2 text-xs text-faint">
-        Paid from NEAR&apos;s private shard.
-        {group.some((p) => p.invoice) ? " Each invoice lands in its owner's pool account." : ""}
-      </p>
     </div>
   );
 }

@@ -1,13 +1,11 @@
 "use client";
 
-import { GROUP_GAP } from "@underpass/core";
 import { useRef, useState, useSyncExternalStore } from "react";
 import {
   FILL,
   PAID_BY,
   PAYOUTS,
   RELAYER,
-  SHIELD,
   SHIELD_MINUTES,
   SIGNED_IN,
   SPAN_MINUTES,
@@ -21,39 +19,22 @@ import {
 } from "@/lib/replay";
 
 const SUSPECTS = [
-  ["The contract that paid", PAID_BY],
-  ["The relayer", RELAYER],
+  ["Contract", PAID_BY],
+  ["Relayer", RELAYER],
   ["Test account 1", PAYOUTS[0].to],
-  ["The payer's own BNB wallet", SIGNED_IN],
+  ["Payer's BNB wallet", SIGNED_IN],
 ] as const;
-
-const minutes = (ms: number) => String(ms / 60_000);
 
 function verdictText(guess: string, v: Verdict): [string, string] {
   if (!("role" in v))
     return guess.toLowerCase() === SIGNED_IN
-      ? [
-          "In 0 of 3 payouts.",
-          "This is the wallet that was signed in to Underpass that day. Nothing in the payouts points to it.",
-        ]
-      : ["In 0 of 3 payouts.", "Nothing in the payouts points to this address."];
-  const n = `In ${String(v.found)} of 3 payouts.`;
-  if (v.role === "contract")
-    return [
-      n,
-      "It's NEAR Intents' contract. Every payout NEAR Intents makes on BNB Chain comes from it, so it isn't the payer.",
-    ];
-  if (v.role === "relayer")
-    return [
-      n,
-      "It's NEAR's relayer. It submits payouts for everyone who uses NEAR Intents, so it isn't the payer.",
-    ];
-  if (v.role === "payee")
-    return [
-      n,
-      "It's one of the three people paid. Their payout doesn't name the other two, or who paid.",
-    ];
-  return [n, "It's named in the payout, but it isn't a payer: it's a token or service contract."];
+      ? ["0 of 3 payouts", "The payer. Not named."]
+      : ["0 of 3 payouts", "Not named"];
+  const n = `${String(v.found)} of 3 payouts`;
+  if (v.role === "contract") return [n, "NEAR Intents, not the payer"];
+  if (v.role === "relayer") return [n, "NEAR relayer, not the payer"];
+  if (v.role === "payee") return [n, "Paid, not the payer"];
+  return [n, "Token or service, not the payer"];
 }
 
 /** The challenge: look for any address in the three public payouts, read live from BNB Chain. */
@@ -84,7 +65,7 @@ export function FindWhoPaid() {
     setGuess(address);
     setResult(null);
     if (!isAddress(address)) {
-      setErr("That isn't a BNB Chain address. It starts with 0x and has 40 more characters.");
+      setErr("Check the address");
       return;
     }
     run(async () => {
@@ -95,11 +76,7 @@ export function FindWhoPaid() {
 
   return (
     <section id="find" className="mt-20 scroll-mt-20">
-      <h2 className="lp-h text-[clamp(2.6rem,5vw,4.2rem)]">You&apos;re the analyst.</h2>
-      <p className="lp-sub mt-3 max-w-xl text-[0.95rem] leading-relaxed">
-        Pick a suspect or paste any address. This page reads the three payouts from BNB Chain and
-        looks for it in every field. Your guess stays in your browser.
-      </p>
+      <h2 className="lp-h text-[clamp(2.6rem,5vw,4.2rem)]">Suspects</h2>
 
       <div className="mt-6 flex flex-wrap gap-2">
         {SUSPECTS.map(([label, a]) => (
@@ -127,8 +104,8 @@ export function FindWhoPaid() {
           onChange={(e) => setGuess(e.target.value)}
           spellCheck={false}
           autoComplete="off"
-          aria-label="Any BNB Chain address"
-          placeholder="0x… any BNB Chain address"
+          aria-label="Address"
+          placeholder="Address"
           className="lp-mono min-w-0 flex-1 rounded-full border border-line-strong bg-raised px-5 py-3 text-[0.85rem] placeholder:text-faint focus:border-ink"
         />
         <button type="submit" className="lp-pill" disabled={busy || !ready || !guess.trim()}>
@@ -137,7 +114,7 @@ export function FindWhoPaid() {
       </form>
 
       <div aria-live="polite" className="mt-4">
-        {busy && <p className="lp-sub text-sm">Reading public records…</p>}
+        {busy && <p className="lp-sub text-sm">One moment…</p>}
         {err && <p className="text-sm text-bad">{err}</p>}
         {result && !busy && (
           <div className="lp-card px-5 py-4" data-testid="verdict">
@@ -149,10 +126,7 @@ export function FindWhoPaid() {
 
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         <div className="lp-card p-5">
-          <p className="lp-h text-[1.8rem]">Try the Zcash side</p>
-          <p className="lp-sub mt-2 text-sm leading-relaxed">
-            An explorer names a Zcash payer through the payment&apos;s transparent inputs.
-          </p>
+          <p className="lp-h text-[1.8rem]">Zcash</p>
           {inputs === null ? (
             <button
               type="button"
@@ -160,53 +134,39 @@ export function FindWhoPaid() {
               disabled={busy || !ready}
               onClick={() => run(async () => setInputs(await readZcashInputs()))}
             >
-              Ask Blockchair
+              Check
             </button>
           ) : (
             <p className="mt-4 text-sm" data-testid="zcash-inputs">
-              <span className="lp-h text-[1.6rem]">{inputs}</span> transparent inputs, so{" "}
+              <span className="lp-h text-[1.6rem]">{inputs}</span> transparent inputs{" "}
               <a
                 href={`https://blockchair.com/zcash/transaction/${FILL.txid}`}
                 target="_blank"
                 rel="noreferrer"
                 className="lp-link"
               >
-                the explorer
-              </a>{" "}
-              {inputs === 0 ? "names no payer." : "names a payer."}
+                Blockchair ↗{" "}
+              </a>
             </p>
           )}
         </div>
         <div id="analyst" className="lp-card scroll-mt-6 p-5">
-          <h3 className="lp-h text-[1.8rem]">What a good analyst could still work out</h3>
-          <ul className="lp-sub mt-2 list-disc space-y-1.5 pl-4 text-sm leading-relaxed">
-            <li>
-              Three payouts in {SPAN_MINUTES} minutes look like one payer. When you pay a list,
-              Underpass now leaves a random {minutes(GROUP_GAP.minMs)} to {minutes(GROUP_GAP.maxMs)}{" "}
-              minutes between people.
-            </li>
-            <li>
-              {FILL.zec} ZEC left the shielded pool {WAIT_MINUTES} minutes before the first payout.
-              That&apos;s a guess by timing, and it still names no one.
-            </li>
-            <li>1Click ran the swaps, so it knows both ends.</li>
-            <li>
-              1Click&apos;s public status for a Pocket fill or a Bring back names the Zcash refund
-              address the payer gave. Payments that share it are tied together.
-            </li>
-            <li>
-              The test ZEC was{" "}
-              <a
-                href={`https://blockchair.com/zcash/transaction/${SHIELD.txid}`}
-                target="_blank"
-                rel="noreferrer"
-                className="lp-link"
-              >
-                shielded from a transparent address
-              </a>{" "}
-              {SHIELD_MINUTES} minutes before this payment, so its timing points at that address.
-            </li>
-          </ul>
+          <h3 className="lp-h text-[1.8rem]">Linkable</h3>
+          <dl className="mt-3 text-sm">
+            {(
+              [
+                ["Between payouts", `${String(SPAN_MINUTES)} min`],
+                ["ZEC to first payout", `${String(WAIT_MINUTES)} min`],
+                ["Shielded to payment", `${String(SHIELD_MINUTES)} min`],
+                ["1Click", "sees both ends"],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 border-t border-line py-2">
+                <dt className="text-faint">{k}</dt>
+                <dd className="font-mono">{v}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
     </section>

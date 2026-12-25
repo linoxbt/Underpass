@@ -14,12 +14,7 @@ export default function NotFound() {
         </Link>
       </header>
       <main className="mx-auto max-w-5xl px-5 pt-16 pb-28 sm:px-8">
-        <p className="lp-label">Not found</p>
-        <h1 className="lp-h mt-5 text-[clamp(3.4rem,9vw,8rem)]">There&apos;s no page here.</h1>
-        <p className="mt-6 max-w-md text-[1.1rem] leading-relaxed">
-          The link may be old or mistyped. Nothing was sent, and nothing about your wallet is on
-          this page.
-        </p>
+        <h1 className="lp-h mt-5 text-[clamp(3.4rem,9vw,8rem)]">Not found</h1>
         <div className="mt-10 flex flex-wrap items-center gap-3">
           <Link prefetch={false} href="/" className="lp-pill">
             Home

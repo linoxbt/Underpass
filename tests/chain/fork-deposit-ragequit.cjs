@@ -241,6 +241,8 @@ async function walletRequest(method, params) {
   const shot = (n) => page.screenshot({ path: path.join(os.tmpdir(), `underpass-fork-${n}.png`) });
   const mainText = async () => (await page.locator("main").innerText()).replace(/\s+/g, " ");
   const btn = () => page.locator("main button.btn-primary").first();
+  // On a waiting transfer: opens the choice to stop and take the money out.
+  const stopButton = () => page.locator("main").getByRole("button", { name: /^Withdraw$/ });
   const waitBtn = async (re, ms = 120000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
@@ -271,26 +273,27 @@ async function walletRequest(method, params) {
       .first()
       .click();
   }
-  await waitBtn(/Unlock|Enter|Keep in Zcash|Minimum|Not enough/, 60000);
+  await waitBtn(/Unlock|Enter|Next|Keep|Minimum|Not enough/, 60000);
   log("connected; button:", await btn().innerText());
   if (/Unlock/.test(await btn().innerText())) {
     await btn().click();
   }
-  await waitBtn(/^(Enter|Keep in Zcash|Minimum|Not enough|Getting|Open pool)/, 180000);
+  await waitBtn(/^(Enter|Next|Keep|Minimum|Not enough|One moment|Open pool)/, 180000);
   if (/Open pool/.test(await btn().innerText())) {
     await btn().click();
-    await waitBtn(/^(Enter|Keep in Zcash|Minimum|Not enough|Getting)/, 180000);
+    await waitBtn(/^(Enter|Next|Keep|Minimum|Not enough|One moment)/, 180000);
   }
   log("unlocked; button:", await btn().innerText());
   await shot("1-unlocked");
 
   const amt = page.locator("main input").first();
   await amt.fill("0.02");
-  await page.getByLabel("Zcash recipient").fill(UA);
-  const ready = await waitBtn(/Keep in Zcash$|Not enough|Minimum|No rate/, 90000);
+  if (/^Next$/.test(await waitBtn(/^(Next|Keep)$/, 90000))) await btn().click();
+  await page.getByLabel("Address").first().fill(UA);
+  const ready = await waitBtn(/^Keep$|Not enough|Minimum|No rate/, 90000);
   log("form ready:", ready, "|", (await mainText()).match(/Relayer fee.*?Swap \S+ \S+/)?.[0]);
   await shot("2-form");
-  if (!/^Keep in Zcash$/.test(ready)) throw new Error("cannot start Keep in Zcash: " + ready);
+  if (!/^Keep$/.test(ready)) throw new Error("cannot start Keep: " + ready);
   await btn().click();
   log("bridge clicked; proving and depositing…");
 
@@ -299,24 +302,23 @@ async function walletRequest(method, params) {
   let txt = "";
   while (Date.now() - t0 < 600000) {
     txt = await mainText();
-    if (/ASP review|Waiting for ASP|pool check|awaiting/i.test(txt) && /Withdraw your/.test(txt))
-      break;
+    if (/Checking/.test(txt) && (await stopButton().count())) break;
     if (/error|failed|declined/i.test(txt) && !/Relayer fee/.test(txt))
       log("note:", txt.slice(0, 300));
     await page.waitForTimeout(3000);
   }
   log("after deposit:", txt.slice(0, 600));
   await shot("3-deposited");
-  if (!/Withdraw your/.test(txt)) throw new Error("deposit did not reach ASP review");
+  if (!(await stopButton().count())) throw new Error("deposit did not reach ASP review");
 
   const proof = txt.match(/On-chain proof.*?(?=Details|New transfer)/)?.[0];
   log("proof links on card:", proof ?? "(none)");
 
   // Take it back: public ragequit to the depositing wallet.
-  await page.getByRole("button", { name: /Withdraw your/ }).click();
+  await stopButton().click();
   await page.waitForTimeout(1500);
   await shot("4-stop-open");
-  log("stop panel:", (await mainText()).match(/Withdraw your.*?(?=Activity)/)?.[0]?.slice(0, 500));
+  log("stop panel:", (await mainText()).match(/Withdraw.*?(?=Activity)/)?.[0]?.slice(0, 500));
   const back = page
     .getByRole("button", { name: /back to|Back to|wallet you deposited|Take it back|Ragequit/i })
     .first();

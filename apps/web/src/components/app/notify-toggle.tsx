@@ -43,12 +43,8 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
   if (!notifyNetwork) return null;
   if (!supported) {
     if (!homeScreen)
-      return variant === "setting" ? (
-        <p className="text-sm text-faint">Not supported in this browser.</p>
-      ) : null;
-    return (
-      <p className="text-xs text-faint">On iPhone, add Underpass to your Home Screen first.</p>
-    );
+      return variant === "setting" ? <p className="text-sm text-faint">Unavailable</p> : null;
+    return <p className="text-xs text-faint">Add to Home Screen</p>;
   }
 
   const toggle = async () => {
@@ -69,9 +65,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
     return (
       <div className="flex flex-col items-center gap-1.5">
         {on ? (
-          <p className="text-xs text-faint">
-            We&apos;ll notify this device when it&apos;s ready. Open it and unlock to finish.
-          </p>
+          <p className="text-xs text-faint">Notifications on</p>
         ) : (
           <button
             type="button"
@@ -79,7 +73,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
             onClick={() => void toggle()}
             className="rounded-full border border-line px-4 py-1.5 text-xs text-dim transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
-            {busy ? "Turning on…" : "Notify me when it’s ready"}
+            {busy ? "One moment…" : "Notify me"}
           </button>
         )}
         {err && <p className="text-xs text-bad">{err}</p>}
@@ -91,8 +85,8 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
   if (!on && !s.vault) {
     return (
       <div className="flex items-center justify-between gap-4">
-        <span className="text-sm">Notify me when a transfer is ready</span>
-        <UnlockInline label="Unlock to turn on" />
+        <span className="text-sm">Transfers</span>
+        <UnlockInline label="Unlock" />
       </div>
     );
   }
@@ -100,7 +94,7 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
   return (
     <div className="space-y-1.5">
       <label className="flex items-center justify-between gap-4">
-        <span className="text-sm">Notify me when a transfer is ready</span>
+        <span className="text-sm">Transfers</span>
         <button
           type="button"
           role="switch"
@@ -114,10 +108,6 @@ export function NotifyToggle({ variant }: { variant: "inline" | "setting" }) {
           />
         </button>
       </label>
-      <p className="text-xs text-faint">
-        This device then keeps each waiting deposit&apos;s time, unencrypted, until the transfer
-        moves on. Someone with the device could match it to your deposit.
-      </p>
       {err && <p className="text-xs text-bad">{err}</p>}
     </div>
   );

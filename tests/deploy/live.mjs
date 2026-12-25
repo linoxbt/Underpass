@@ -29,14 +29,11 @@ async function check(name, path, mustContain = []) {
 
 await check("landing shows the one sentence and the headline number", "/", [
   claims.oneSentence,
-  // A headline of 0 is written as "None of the 3 addresses in between is that wallet".
-  `None of the <span class="text-white/80">${headline.unit.match(/of (\d+)/)[1]}</span> addresses in between is that wallet`,
+  // How many of the addresses in between name the wallet.
+  `${headline.value} / ${headline.unit.match(/of (\d+)/)[1]}`,
 ]);
 await check("Keep page serves the app's menu", "/app/keep", ["Keep", "Spend", "Withdraw", "Trace"]);
-await check("trace page serves its two tools", "/app/trace", [
-  "Trace it yourself",
-  "Replay the Dec 18–22 transfer",
-]);
+await check("trace page serves its two tools", "/app/trace", ["<span>Trace</span>", "Replay"]);
 await check("docs load", "/docs/", ["<title>Underpass Docs</title>"]);
 
 // The pool stats the landing reads: live numbers from the ASP snapshot, not a placeholder.

@@ -50,7 +50,7 @@ export function ZecPay({ address, zats }: { address: string; zats: bigint }) {
         >
           {short(address, 10, 8)} {copied === "address" ? "· copied" : ""}
         </button>
-        <p className="text-xs text-faint">Send from a shielded balance, exact amount.</p>
+        <p className="text-xs text-faint">Exact amount</p>
       </div>
     </div>
   );

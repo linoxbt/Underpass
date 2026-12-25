@@ -6,7 +6,6 @@ import { useSession } from "@/lib/session";
 import { loadTransfers, pauseTransfer } from "@/lib/transfers";
 import { isWrappedBackup, unwrapBackup, wrapBackup } from "@/lib/vault";
 import { Notice } from "./ui";
-import { UnlockInline } from "./unlock";
 import { Roll } from "@/components/landing/roll";
 
 type Msg = { tone: "ok" | "bad"; text: string };
@@ -25,12 +24,7 @@ export function VaultBackup() {
   const [passphrase, setPassphrase] = useState("");
   const vault = s.vault;
   if (!vault) {
-    return (
-      <div className="grid gap-3">
-        <p className="text-sm text-dim">Unlock to back up or restore this vault.</p>
-        <UnlockInline />
-      </div>
-    );
+    return null;
   }
 
   async function download() {
@@ -56,7 +50,7 @@ export function VaultBackup() {
       const n = backup.records.length - 1;
       setMsg({
         tone: "ok",
-        text: `Backup saved: ${String(n)} encrypted record${n === 1 ? "" : "s"}${passphrase ? ", sealed with your passphrase" : ""}.`,
+        text: `Saved (${String(n)})`,
       });
     } catch (e) {
       setMsg({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
@@ -74,11 +68,11 @@ export function VaultBackup() {
       try {
         json = JSON.parse(await file.text());
       } catch {
-        throw new Error("That file isn't JSON.");
+        throw new Error("Not a backup file.");
       }
       if (isWrappedBackup(json)) {
-        const pass = window.prompt("This backup is sealed with a passphrase. Enter it:");
-        if (!pass) throw new Error("Restore cancelled: the backup needs its passphrase.");
+        const pass = window.prompt("Passphrase");
+        if (!pass) throw new Error("Passphrase needed.");
         json = await unwrapBackup(json, pass);
       }
       const before = new Map((await loadTransfers(vault)).map((t) => [t.id, t.updatedAt]));
@@ -93,7 +87,7 @@ export function VaultBackup() {
       await s.refresh();
       setMsg({
         tone: "ok",
-        text: `Restored ${String(r.added)} record${r.added === 1 ? "" : "s"}, brought ${String(r.updated)} transfer${r.updated === 1 ? "" : "s"} up to date; ${String(r.kept)} already here were kept.`,
+        text: `Restored ${String(r.added + r.updated)}`,
       });
     } catch (e) {
       setMsg({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
@@ -112,7 +106,7 @@ export function VaultBackup() {
           disabled={busy}
           onClick={() => void download()}
         >
-          <Roll>Download encrypted backup</Roll>
+          <Roll>Back up</Roll>
         </button>
         <button
           type="button"
@@ -120,7 +114,7 @@ export function VaultBackup() {
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          <Roll>Restore from backup</Roll>
+          <Roll>Restore</Roll>
         </button>
         <input
           ref={input}
@@ -135,7 +129,7 @@ export function VaultBackup() {
         />
       </div>
       <label className="grid gap-1.5 text-sm">
-        <span className="text-dim">Backup passphrase (optional, 8+ characters)</span>
+        <span className="text-dim">Passphrase (optional, 8+)</span>
         <input
           type="password"
           value={passphrase}
@@ -144,12 +138,7 @@ export function VaultBackup() {
           className="w-full rounded-xl border border-line bg-transparent px-4 py-3 text-sm outline-none focus:border-line-strong"
         />
       </label>
-      <p className="text-xs text-faint">
-        Keep the backup private: with your wallet’s signature it opens your one-time keys. Sign
-        “Unlock Underpass on this device.” only on this site, since any page that gets that
-        signature can open the file. A passphrase seals it a second time, so the signature alone
-        isn’t enough; without the passphrase, the file can’t be restored.
-      </p>
+      <p className="text-xs text-faint">Keep the file private.</p>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>
   );

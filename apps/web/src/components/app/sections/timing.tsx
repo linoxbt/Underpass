@@ -8,10 +8,10 @@ import { duration } from "@/lib/format";
 import { network } from "@/lib/network";
 
 const DAYS = 90;
-const RULE = "Underpass's wait";
+const RULE = "Underpass";
 const WINDOWS = [
-  { label: "Withdrawn 35 min later", seconds: 35 * 60 },
-  { label: "Withdrawn 1 day later", seconds: 86_400 },
+  { label: "35 min", seconds: 35 * 60 },
+  { label: "1 day", seconds: 86_400 },
 ];
 
 const pct = (n: number, of: number) => (of ? `${String(Math.round((100 * n) / of))}%` : "—");
@@ -53,12 +53,7 @@ export function TimingSection() {
 
   return (
     <>
-      <SectionHead id="timing" title="When you withdraw matters" />
-      <p className="mb-6 max-w-2xl text-dim">
-        Every BNB deposit into the pool in the last {DAYS} days, read from the ASP&apos;s public
-        snapshot. Had its owner withdrawn this long after, how many other deposits came in between?
-        With none, timing alone pairs the withdrawal with its deposit.
-      </p>
+      <SectionHead id="timing" title="Timing" />
       {!network.privacyPools ? (
         <Notice tone="warn">{network.unavailable.privacyPools}</Notice>
       ) : err ? (
@@ -81,23 +76,23 @@ export function TimingSection() {
                 <p className="mt-3 font-display text-4xl tracking-[-0.02em]">
                   {row ? pct(row.alone, row.considered) : "…"}
                 </p>
-                <p className="mt-1 text-sm text-dim">paired by timing alone</p>
+                <p className="mt-1 text-sm text-dim">linked</p>
                 <dl className="mt-4 grid gap-1.5 text-sm">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-dim">Other deposits in between</dt>
-                    <dd className="font-mono">{row ? `median ${num(row.median)}` : "…"}</dd>
+                    <dt className="text-dim">Crowd</dt>
+                    <dd className="font-mono">{row ? num(row.median) : "…"}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-dim">Of the same size</dt>
-                    <dd className="font-mono">{row ? `median ${num(row.medianSameSize)}` : "…"}</dd>
+                    <dt className="text-dim">Same size</dt>
+                    <dd className="font-mono">{row ? num(row.medianSameSize) : "…"}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-dim">Deposits measured</dt>
+                    <dt className="text-dim">Deposits</dt>
                     <dd className="font-mono">{row ? row.considered : "…"}</dd>
                   </div>
                   {rule && (
                     <div className="flex justify-between gap-3">
-                      <dt className="text-dim">The cost: median wait</dt>
+                      <dt className="text-dim">Wait</dt>
                       <dd className="font-mono">
                         {row?.medianWaitSeconds !== undefined
                           ? duration(row.medianWaitSeconds)
@@ -106,13 +101,6 @@ export function TimingSection() {
                     </div>
                   )}
                 </dl>
-                {rule && (
-                  <p className="mt-4 text-sm text-dim">
-                    At least {ANONYMITY_GATE_DEFAULTS.minLaterDeposits} later deposits and{" "}
-                    {ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600} hours before a withdrawal, every
-                    time.
-                  </p>
-                )}
               </Card>
             );
           })}

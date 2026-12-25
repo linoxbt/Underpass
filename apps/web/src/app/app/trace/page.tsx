@@ -279,9 +279,8 @@ export default function TracePage() {
     try {
       const wallet = w.trim();
       const zcashTx = z.trim();
-      if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("Enter a BNB Chain address (0x…).");
-      if (!/^[0-9a-fA-F]{64}$/.test(zcashTx))
-        throw new Error("Enter a Zcash transaction id (64 hex characters).");
+      if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("Check the wallet");
+      if (!/^[0-9a-fA-F]{64}$/.test(zcashTx)) throw new Error("Check the payout");
       const t = await runTrace(wallet, zcashTx);
       if (run === runs.current) setTrace({ t, wallet, zcashTx });
     } catch (e) {
@@ -308,8 +307,7 @@ export default function TracePage() {
 
   return (
     <>
-      <PageHead title="Trace it yourself" />
-      <p className="mb-6 max-w-2xl text-dim">What links a BNB wallet to a Zcash payout?</p>
+      <PageHead title="Trace" />
 
       <Card className="mb-6">
         <form
@@ -320,7 +318,7 @@ export default function TracePage() {
           }}
         >
           <label className="grid gap-1.5 text-sm">
-            <span className="text-dim">BNB Chain wallet that deposited</span>
+            <span className="text-dim">Wallet</span>
             <input
               className="rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
               value={wallet}
@@ -329,7 +327,7 @@ export default function TracePage() {
             />
           </label>
           <label className="grid gap-1.5 text-sm">
-            <span className="text-dim">Zcash payout transaction</span>
+            <span className="text-dim">Payout</span>
             <input
               className="rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
               value={zcashTx}
@@ -342,7 +340,7 @@ export default function TracePage() {
             disabled={busy || !wallet.trim() || !zcashTx.trim()}
             className="btn btn-primary justify-self-start"
           >
-            <Roll>{busy ? "Reading public data…" : "Trace"}</Roll>
+            <Roll>{busy ? "One moment…" : "Trace"}</Roll>
           </button>
         </form>
       </Card>
@@ -355,9 +353,7 @@ export default function TracePage() {
         ) : (
           busy && (
             // Holds the result's place while public data loads, so the page below doesn't jump.
-            <Card className="mb-6 min-h-[36rem] animate-pulse">
-              <p className="text-sm text-dim">Reading public data…</p>
-            </Card>
+            <Card className="mb-6 min-h-[36rem] animate-pulse">{null}</Card>
           )
         )}
       </div>
@@ -379,41 +375,36 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
   const named = t.zecNamedRecipients.length > 0;
   const gap = ts(t.zec.time) - ts(t.deposit.blockTimestamp);
   return (
-    <div className="grid gap-6" data-testid="trace-result">
-      <Notice tone={linked || named ? "warn" : "ok"}>
-        <p className="font-medium" data-testid="trace-verdict">
-          {linked
-            ? "A public event after the deposit names this wallet."
-            : named
-              ? "The Zcash transaction names a transparent recipient."
-              : "Public data does not connect this wallet to this payout."}
-        </p>
-        <p className="mt-1">
-          {`${String(t.laterNamingWallet.length)} of ${String(t.later.length)} withdrawals after the deposit name the wallet. ${named ? "The payout names a transparent recipient." : "The payout's recipient is shielded: the transaction names none."}`}
-        </p>
-      </Notice>
+    <div className="grid gap-6 lg:grid-cols-2" data-testid="trace-result">
+      <div className="lg:col-span-2">
+        <Notice tone={linked || named ? "warn" : "ok"}>
+          <p className="font-medium" data-testid="trace-verdict">
+            {linked ? "Linked" : named ? "Recipient is public" : "Not linked"}
+          </p>
+        </Notice>
+      </div>
 
       <Card>
-        <p className="eyebrow">1 · The deposit</p>
+        <p className="eyebrow">Deposit</p>
         <Row k="Wallet" v={<ExtLink href={bscAddress(wallet)}>{short(wallet)}</ExtLink>} />
         <Row
-          k="Deposited"
+          k="Amount"
           v={<ExtLink href={bscTx(t.deposit.txHash)}>{fmtBnb(t.deposit.depositedValue)}</ExtLink>}
         />
         <Row k="When" v={new Date(t.deposit.blockTimestamp).toUTCString()} />
-        <Row k="BNB deposits already in the pool" v={String(t.crowdBefore)} />
+        <Row k="In the pool before" v={String(t.crowdBefore)} />
       </Card>
 
       <Card>
-        <p className="eyebrow">2 · What left the pool before the payout</p>
-        <Row k="Relayed BNB withdrawals" v={String(t.later.length)} />
-        <Row k="No larger than the deposit" v={String(t.laterLargeEnough)} />
-        <Row k="That name this wallet" v={String(t.laterNamingWallet.length)} />
-        <Row k="Ragequits by this wallet" v={String(t.ragequits.length)} />
+        <p className="eyebrow">Withdrawals</p>
+        <Row k="After the deposit" v={String(t.later.length)} />
+        <Row k="Candidates" v={String(t.laterLargeEnough)} />
+        <Row k="Name this wallet" v={String(t.laterNamingWallet.length)} />
+        <Row k="Ragequits" v={String(t.ragequits.length)} />
       </Card>
 
       <Card>
-        <p className="eyebrow">3 · The Zcash payout</p>
+        <p className="eyebrow">Payout</p>
         <Row
           k="Transaction"
           v={
@@ -422,72 +413,46 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
             </ExtLink>
           }
         />
+        <Row k="When" v={`${new Date(t.zec.time).toUTCString()} · +${duration(gap)}`} />
+        <Row k="Amount" v={fmtZec(BigInt(t.zec.delta), 8)} />
         <Row
-          k="When"
-          v={`${new Date(t.zec.time).toUTCString()} · ${duration(gap)} after the deposit`}
-        />
-        <Row k="Moved into the shielded pool" v={fmtZec(BigInt(t.zec.delta), 8)} />
-        <Row
-          k="Paid from"
+          k="From"
           v={t.zec.inputs.map((i) => short(i.recipient, 6, 4)).join(", ") || "shielded"}
         />
         {t.zec.sender && (
           <Row
-            k="That sender"
-            v={`holds ${fmtZec(BigInt(t.zec.sender.balance), 0)}, paying since ${t.zec.sender.since.slice(0, 7)}`}
+            k="Sender"
+            v={`${fmtZec(BigInt(t.zec.sender.balance), 0)} · since ${t.zec.sender.since.slice(0, 7)}`}
           />
         )}
         <Row
-          k="Transparent recipients"
-          v={
-            named
-              ? t.zecNamedRecipients.map((r) => short(r)).join(", ")
-              : "none: the recipient is shielded"
-          }
+          k="Recipient"
+          v={named ? t.zecNamedRecipients.map((r) => short(r)).join(", ") : "shielded"}
         />
       </Card>
 
       {t.nearest && (
         <Card>
-          <p className="eyebrow">4 · Timing</p>
-          <Row k="Withdrawals in the hour before the payout" v={String(t.nearest.inHour)} />
+          <p className="eyebrow">Timing</p>
+          <Row k="Last hour" v={String(t.nearest.inHour)} />
           <Row
-            k="The closest one"
+            k="Closest"
             v={
               <ExtLink href={bscTx(t.nearest.tx.txHash)}>
                 {`${fmtBnb(t.nearest.tx.withdrawnValue)} · ${duration(ts(t.zec.time) - ts(t.nearest.tx.blockTimestamp))} before`}
               </ExtLink>
             }
           />
-          <Row k="Earlier deposits that could have funded it" v={String(t.nearest.funders)} />
-          <Row k="Of those, the same size as this wallet's" v={String(t.nearest.sameSize)} />
-          <Row
-            k="Left out: earlier deposits a ragequit has named"
-            v={String(t.nearest.exitedBefore)}
-          />
-          <p className="mt-3 text-sm text-dim">
-            Timing points at that withdrawal, not back at this wallet.
-          </p>
+          <Row k="Possible deposits" v={String(t.nearest.funders)} />
+          <Row k="Same size" v={String(t.nearest.sameSize)} />
         </Card>
       )}
 
-      <Card>
-        <p className="eyebrow">What an observer can still pair</p>
-        <ul className="mt-3 grid gap-2 text-sm text-dim">
-          <li>
-            The withdrawal and the swap deposit, which share a one-time address. That link is
-            public.
-          </li>
-          <li>
-            The swap and this payout. 1Click&apos;s public status page, given the swap&apos;s
-            deposit address, names the Zcash address it paid.
-          </li>
-          <li>
-            Where this wallet&apos;s deposit went: only by guessing among the{" "}
-            {String(t.laterLargeEnough)} later withdrawals no larger than it. On a quiet pool,
-            matching amount and timing can narrow that.
-          </li>
-        </ul>
+      <Card className={t.nearest ? "lg:col-span-2" : ""}>
+        <p className="eyebrow">Linkable</p>
+        <Row k="Withdrawal and swap" v="same address" />
+        <Row k="Swap and payout" v="1Click status" />
+        <Row k="Deposit and withdrawal" v={`1 of ${String(t.laterLargeEnough)}`} />
       </Card>
     </div>
   );

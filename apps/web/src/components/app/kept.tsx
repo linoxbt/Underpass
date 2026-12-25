@@ -41,9 +41,9 @@ export function KeptBalance({ dir }: { dir: "out" | "in" }) {
       <div className="flex items-center justify-between text-[0.8rem] opacity-70">
         <span className="flex items-center gap-2">
           <span className="size-2 rounded-full bg-lime" aria-hidden />
-          Kept in shielded Zcash
+          Kept
         </span>
-        {onTheWay.length > 0 && <span>+{onTheWay.join(" · ")} on the way</span>}
+        {onTheWay.length > 0 && <span>+{onTheWay.join(" · ")}</span>}
       </div>
       <div className="mt-2 min-h-[3.75rem]" aria-live="polite">
         {z.isConnected ? (
@@ -58,13 +58,13 @@ export function KeptBalance({ dir }: { dir: "out" | "in" }) {
             onClick={() => void connect().catch(() => undefined)}
             className="mt-2 text-left font-display text-2xl font-extrabold tracking-tight underline-offset-4 hover:underline"
           >
-            Connect NoirWallet to see it
+            Connect ZEC wallet
           </button>
         )}
       </div>
-      <nav aria-label="What to do with it" className="mt-4 grid grid-cols-3 gap-1.5">
+      <nav aria-label="Actions" className="mt-4 grid grid-cols-3 gap-1.5">
         <Action href="/app/keep?dir=out" active={dir === "out"}>
-          Keep more
+          Keep
         </Action>
         <Action href="/app/keep?dir=in" active={dir === "in"}>
           Bring back
@@ -95,7 +95,7 @@ function Action({ href, active, children }: { href: string; active?: boolean; ch
  */
 export function PrivacyPath({ stops }: { stops: readonly { at: string; note: ReactNode }[] }) {
   return (
-    <ol className="relative mx-1 my-3 grid grid-cols-3 gap-2 px-2" aria-label="The way it goes">
+    <ol className="relative mx-1 my-3 grid grid-cols-3 gap-2 px-2" aria-label="Path">
       {/* The line the stops sit on, from public purple to shielded lime. */}
       <span
         aria-hidden
@@ -121,9 +121,9 @@ type Stage = { label: string; steps: readonly string[] };
 function stagesFor(t: Transfer): Stage[] {
   if (t.direction === "out")
     return [
-      { label: "Your wallet", steps: ["draft", "depositing"] },
+      { label: "Wallet", steps: ["draft", "depositing"] },
       {
-        label: "In the pool",
+        label: "Pool",
         steps: [
           "awaiting_asp",
           "gated",
@@ -135,13 +135,13 @@ function stagesFor(t: Transfer): Stage[] {
         ],
       },
       {
-        label: "Crossing",
+        label: "Swap",
         steps: ["quoting", "withdrawing", "swapping", "holding", "paying_out", "refunded"],
       },
       { label: "Kept", steps: ["delivered", "swept"] },
     ];
-  const start = { label: "Your ZEC", steps: ["draft", "funding", "requested", "cancelled"] };
-  const crossing = { label: "Crossing", steps: ["swapping", "holding", "received", "refunded"] };
+  const start = { label: "ZEC", steps: ["draft", "funding", "requested", "cancelled"] };
+  const crossing = { label: "Swap", steps: ["swapping", "holding", "received", "refunded"] };
   if (t.facts.pocket || t.facts.group)
     return [
       start,
@@ -154,13 +154,13 @@ function stagesFor(t: Transfer): Stage[] {
     ? [
         start,
         crossing,
-        { label: "In the pool", steps: ["depositing", "awaiting_asp", "in_pool", "rejected"] },
+        { label: "Pool", steps: ["depositing", "awaiting_asp", "in_pool", "rejected"] },
         { label: "Delivered", steps: ["exiting", "withdrawn", "ragequitting", "exited", "swept"] },
       ]
     : [
         start,
         crossing,
-        { label: "In the pool", steps: ["depositing", "awaiting_asp", "rejected"] },
+        { label: "Pool", steps: ["depositing", "awaiting_asp", "rejected"] },
         {
           label: "Kept",
           steps: ["in_pool", "exiting", "withdrawn", "ragequitting", "exited", "swept"],
@@ -179,7 +179,6 @@ export function MoneyStages({ t }: { t: Transfer }) {
   const failed = t.step === "failed" || t.step === "rejected";
   return (
     <div className="px-3 pb-4">
-      <p className="eyebrow mb-3">Where your money is</p>
       <ol
         className="grid gap-1.5"
         style={{ gridTemplateColumns: `repeat(${String(stages.length)}, 1fr)` }}

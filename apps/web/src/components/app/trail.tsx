@@ -55,7 +55,7 @@ export function TrailList() {
       <span id="live-runs" />
       <div className="flex items-baseline justify-between gap-3 border-b border-line pb-3">
         <h2 className="font-display text-xl tracking-tight">Transactions</h2>
-        <span className="font-mono text-xs text-faint">{TRAIL_TXS.length}, all public</span>
+        <span className="font-mono text-xs text-faint">{TRAIL_TXS.length}</span>
       </div>
       <ol data-testid="transactions">
         {TRAIL.map((run) => (

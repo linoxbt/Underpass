@@ -16,7 +16,6 @@ import {
   parseAmount,
   ZEC_DECIMALS,
   orchardRefundAddress,
-  RELEASE_DELAY,
   shieldedPayoutAddress,
   type Transfer,
 } from "@underpass/core";
@@ -28,7 +27,7 @@ import { erc20Abi } from "viem";
 import { useAccount, useBalance, useGasPrice, useReadContract, useSwitchChain } from "wagmi";
 import { BnbIcon, ZecIcon } from "@/components/app/chain-icons";
 import { StageBar, StepBadge, Timeline } from "@/components/app/timeline";
-import { NotifyToggle, useNotifyState } from "@/components/app/notify-toggle";
+import { NotifyToggle } from "@/components/app/notify-toggle";
 import { TransferActions } from "@/components/app/transfer-actions";
 import { estimateBridgeIn, estimateBridgeOut, USDT_ROUND_TRIP_BPS } from "@/lib/estimate";
 import { evidenceRows } from "@/lib/evidence";
@@ -36,16 +35,7 @@ import { exitKnown } from "@/lib/flows/exit";
 import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { groupPayAvailable, POCKET_MIN_ZAT, startPocket } from "@/lib/flows/group";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import {
-  ago,
-  between,
-  cleanAmountInput,
-  duration,
-  fmtZec,
-  fmtOutIn,
-  inTitle,
-  short,
-} from "@/lib/format";
+import { ago, cleanAmountInput, duration, fmtZec, fmtOutIn, inTitle, short } from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
@@ -57,7 +47,7 @@ import { useSession } from "@/lib/session";
 import { groupAttention, listed } from "@/lib/split-view";
 import { useProving } from "@/lib/use-proving";
 import { useSendTx } from "@/lib/use-send-tx";
-import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
+import { useLockedTransferCount } from "@/lib/use-stored-transfers";
 import {
   useConnectZcash,
   useShieldedBalance,
@@ -269,7 +259,7 @@ function Bridge() {
   const splitErr = !splitOn
     ? null
     : splitTo.bad
-      ? "Shielded addresses only"
+      ? "Check the address"
       : !payout.address || !splitTo.addresses || wei === null
         ? null
         : splitProblem(wei, splitParts, [payout.address, ...splitTo.addresses]);
@@ -372,19 +362,18 @@ function Bridge() {
 
   // One button walks the user through whatever is missing, like any bridge.
   let action: { label: string; run?: (() => void) | undefined } = {
-    label: dir === "out" ? "Keep in Zcash" : "Bring back to BNB Chain",
+    label: dir === "out" ? "Keep" : "Bring back",
   };
   if (!canBridge(network)) action = { label: "Mainnet only" };
   else if (zcashWrongNetwork) action = { label: `Switch NoirWallet to ${network.network}` };
   else if (dir === "in" && !byLink && !z.isConnected && !refund.address)
     action = refund.bad
-      ? { label: "Refund needs a u1… address with Orchard" }
+      ? { label: "Check the refund address" }
       : {
-          label: "Connect NoirWallet or paste a refund address",
+          label: "Connect NoirWallet",
           run: () => void connectZcash().catch((e: unknown) => setErr(firstLine(e))),
         };
-  else if (dir === "in" && !pocketOn && delivery.bad)
-    action = { label: "Check the delivery address" };
+  else if (dir === "in" && !pocketOn && delivery.bad) action = { label: "Check the address" };
   else if (!isConnected) action = { label: "Connect BNB wallet", run: openConnectModal };
   else if (chainId !== network.bsc.id)
     action = {
@@ -393,20 +382,16 @@ function Bridge() {
     };
   else if (!s.vault)
     action = {
-      label: s.unlocking
-        ? s.confirming
-          ? "Sign once more to confirm…"
-          : "Sign in your wallet…"
-        : "Unlock",
+      label: s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock",
       run: () => void s.unlock(),
     };
   else if (pocketOn) {
-    if (!pocketZat) action = { label: "Enter an amount" };
+    if (!pocketZat) action = { label: "Enter amount" };
     else if (pocketZat < POCKET_MIN_ZAT)
-      action = { label: `At least ${formatAmount(POCKET_MIN_ZAT, ZEC_DECIMALS)} ZEC` };
+      action = { label: `Minimum ${formatAmount(POCKET_MIN_ZAT, ZEC_DECIMALS)} ZEC` };
     else if (z.isConnected && zecHave !== null && pocketZat > zecHave)
-      action = { label: "Not enough shielded ZEC" };
-    else if (busy) action = { label: "Locking quote…" };
+      action = { label: "Not enough ZEC" };
+    else if (busy) action = { label: "One moment…" };
     else
       action = {
         label: "Fill Pocket",
@@ -428,14 +413,14 @@ function Bridge() {
             } catch (e) {
               // Emptying a Pocket sends what is left back to this address: shielded only.
               if (e instanceof TransparentRefundNeeded) {
-                throw new Error("A Pocket needs a shielded Zcash address.");
+                throw new Error("Use a u1 address.");
               }
               throw e;
             }
           }),
       };
-  } else if (dir === "in" && zecText && !amount && !inRate) action = { label: "Getting a rate…" };
-  else if (wei === null) action = { label: amount ? "Enter a valid amount" : "Enter an amount" };
+  } else if (dir === "in" && zecText && !amount && !inRate) action = { label: "One moment…" };
+  else if (wei === null) action = { label: amount ? "Check the amount" : "Enter amount" };
   else if (!amountOk) {
     const minZec = dir === "in" ? zecForWei(min) : null;
     action = {
@@ -445,35 +430,35 @@ function Bridge() {
           : `Minimum ${formatAmount(min, BNB_DECIMALS)} ${inUnit}`,
     };
   } else if (insufficient) action = { label: `Not enough ${inUnit}` };
-  else if (zecShort) action = { label: "Not enough shielded ZEC" };
+  else if (zecShort) action = { label: "Not enough ZEC" };
   else if (noGas) action = { label: "Not enough BNB for gas" };
   else if (dir === "out" && distinctive)
-    action = { label: usdtIn ? "Use a whole-dollar amount" : "Use a round amount (0.01 steps)" };
+    action = { label: usdtIn ? "Whole dollars only" : "Steps of 0.01" };
   else if (dir === "out" && !payout.address)
-    action = { label: payout.bad ? "Shielded address only" : "Enter a Zcash address" };
+    action = { label: payout.bad ? "Check the address" : "Enter address" };
   else if (dir === "out" && splitErr) action = { label: splitErr };
   else if (dir === "out" && !s.pool && network.privacyPools)
     action = s.unlocking
-      ? { label: "Sign in your wallet…" }
+      ? { label: "Sign…" }
       : { label: "Open pool account", run: () => void s.unlock() };
   else if (busy)
     action = {
-      label: dir === "out" ? (proving ? "Proving…" : "Confirm in wallet…") : "Locking quote…",
+      label: dir === "out" ? (proving ? "Proving…" : "Confirm…") : "One moment…",
     };
   else if (dir === "out" && openDeposit)
     // A deposit the wallet may already have sent: settle it before offering another, so a
     // retry can't deposit twice.
     action = {
-      label: "Finish your open deposit",
+      label: "Open deposit",
       run: () => watch(openDeposit.id, "out"),
     };
   else if (dir === "out" && (current?.zec === undefined || current.swapIn === undefined))
     // The estimate sets the rate floor: no bridge out until there is one.
-    action = { label: current?.err ? "No rate right now" : "Getting a rate…" };
-  else if (dir === "out" && !quoteFresh) action = { label: "Refreshing the rate…" };
+    action = { label: current?.err ? "No rate" : "One moment…" };
+  else if (dir === "out" && !quoteFresh) action = { label: "One moment…" };
   else if (dir === "out")
     action = {
-      label: "Keep in Zcash",
+      label: "Keep",
       run: () =>
         go(async () => {
           if (!s.vault || !s.pool || !s.owner || !sendTx || wei === null || !payout.address)
@@ -507,7 +492,7 @@ function Bridge() {
     };
   else if (byLink)
     action = {
-      label: "Make pay link",
+      label: "Create link",
       run: () =>
         go(async () => {
           if (!s.vault || wei === null) throw new Error("Not ready");
@@ -530,7 +515,7 @@ function Bridge() {
     };
   else
     action = {
-      label: "Bring back to BNB Chain",
+      label: "Bring back",
       run: () =>
         go(async () => {
           if (!s.vault || wei === null) throw new Error("Not ready");
@@ -564,11 +549,10 @@ function Bridge() {
   const bnbPanel = (side: "From" | "To") => (
     <Panel
       side={side}
-      title={side === "From" ? "From your public wallet" : "Lands as"}
+      title={side === "From" ? "Amount" : "Receive"}
       icon={<BnbIcon />}
       chain="BNB Chain"
-      tag={side === "To" ? "private pool" : undefined}
-      tagTone={side === "To" ? "shield" : "public"}
+
       aside={
         side === "From" && (usdtIn ? usdtBal.data !== undefined : balance.data) ? (
           <button
@@ -578,13 +562,12 @@ function Bridge() {
               setAmount(formatAmount(maxOut - (maxOut % roundGrid), BNB_DECIMALS, usdtIn ? 0 : 2))
             }
           >
-            Balance{" "}
+            Max{" "}
             {formatAmount(
               usdtIn ? (usdtBal.data ?? 0n) : (balance.data?.value ?? 0n),
               BNB_DECIMALS,
               usdtIn ? 2 : 4,
-            )}{" "}
-            · Max<span className="sr-only">, use the most you can send</span>
+            )}
           </button>
         ) : undefined
       }
@@ -631,10 +614,10 @@ function Bridge() {
   const zecPanel = (side: "From" | "To") => (
     <Panel
       side={side}
-      title={side === "From" ? "From your shielded Zcash" : "Lands in your shielded Zcash"}
+      title={side === "From" ? "Amount" : "Receive"}
       icon={<ZecIcon />}
       chain="Zcash"
-      tag={side === "To" ? "shielded · unlinked" : "shielded"}
+
       aside={
         side === "From" && zecBalance !== null ? (
           <button
@@ -648,14 +631,8 @@ function Bridge() {
               );
             }}
           >
-            Shielded {zecBalance} · Max<span className="sr-only">, use the most you can send</span>
+            Max {zecBalance}
           </button>
-        ) : side === "To" && quote ? (
-          quoteFresh ? (
-            "Live rate"
-          ) : (
-            "Updating rate…"
-          )
         ) : undefined
       }
     >
@@ -684,20 +661,7 @@ function Bridge() {
     </Panel>
   );
 
-  const heading =
-    stage === "check"
-      ? dir === "out"
-        ? "Check, then keep it"
-        : byLink
-          ? "Check, then make the link"
-          : "Check, then bring it back"
-      : dir === "out"
-        ? "How much do you want to keep?"
-        : byLink
-          ? "How much should they pay you?"
-          : pocketOn
-            ? "How much goes in your Pocket?"
-            : "How much do you want back?";
+  const heading = dir === "out" ? "Keep" : byLink ? "Pay link" : pocketOn ? "Pocket" : "Bring back";
   const amountReady =
     dir === "in" && pocketOn ? !!pocketZat && pocketZat >= POCKET_MIN_ZAT : amountOk;
   const summary =
@@ -728,12 +692,7 @@ function Bridge() {
         <KeptBalance dir={dir} />
         {/* As metamask.io's hero card does, the form rises in once as the page opens. */}
         <div className="glass lp-card-in rounded-[1.75rem] p-2.5 shadow-[0_30px_80px_-40px_rgb(61_6_95/0.55)]">
-          <Steps
-            at={stage}
-            last={dir === "out" ? "Keep" : "Bring back"}
-            onAmount={() => setStage("amount")}
-          />
-          <h1 className="px-3 pt-1 pb-4 font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-tight">
+          <h1 className="px-3 pt-3 pb-4 font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-tight">
             <span className="mm-line mm-line-in">
               <span key={`${dir}-${stage}`}>{heading}</span>
             </span>
@@ -755,7 +714,7 @@ function Bridge() {
                     aria-pressed={!byLink && !pocketOn}
                     className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${!byLink && !pocketOn ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                   >
-                    From my NoirWallet
+                    NoirWallet
                   </button>
                   <button
                     type="button"
@@ -766,7 +725,7 @@ function Bridge() {
                     aria-pressed={byLink}
                     className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${byLink ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                   >
-                    Invoice someone
+                    Pay link
                   </button>
                   {groupPayAvailable && (
                     <button
@@ -797,7 +756,6 @@ function Bridge() {
               {dir === "out" && !usdtIn && network.privacyPools && (
                 <div className="px-3 pb-3">
                   <AmountPresets
-                    sizes={bnbSizes}
                     wei={wei}
                     onPick={(a) => {
                       setAmount(a);
@@ -822,14 +780,12 @@ function Bridge() {
               {dir === "out" && (
                 <dl className="px-3 pt-2 pb-1 text-sm">
                   <Line
-                    k="Lands as"
+                    k="Receive"
                     v={
                       quote ? (
-                        <span data-testid="lands-as">
+                        <span data-testid="lands-as" className={quoteFresh ? "" : "text-faint"}>
+                          {" "}
                           ≈ {fmtZec(quote.zec, 5)}{" "}
-                          <span className="text-faint">
-                            · {quoteFresh ? "Live rate" : "Updating rate…"}
-                          </span>
                         </span>
                       ) : (
                         "—"
@@ -844,7 +800,7 @@ function Bridge() {
                 disabled={!amountReady}
                 onClick={() => setStage("check")}
               >
-                <Roll>Check</Roll>
+                <Roll>Next</Roll>
               </button>
             </>
           ) : (
@@ -858,7 +814,7 @@ function Bridge() {
                   onClick={() => setStage("amount")}
                   className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
                 >
-                  Change
+                  Edit{" "}
                 </button>
               </div>
               {dir === "out" && <div className="mt-2">{zecPanel("To")}</div>}
@@ -866,43 +822,47 @@ function Bridge() {
                 stops={
                   dir === "out"
                     ? [
-                        { at: "Pool", note: "deposit today" },
+                        { at: "Pool", note: "today" },
                         {
                           at: "Crowd",
-                          note: fast
-                            ? "pool check only"
-                            : sized
-                              ? `${String(same ?? sized.crowd)} ${same !== null ? "the same size" : "like it"}`
-                              : "others like it",
+                          note: fast ? (
+                            "—"
+                          ) : sized ? (
+                            <span className={sized.crowd < 10 ? "text-ember-light" : ""}>
+                              {same ?? sized.crowd}
+                            </span>
+                          ) : (
+                            "—"
+                          ),
                         },
                         {
                           at: "Zcash",
                           note: fast
-                            ? "after the check"
+                            ? "soon"
                             : (() => {
                                 const w =
                                   sized?.wait ??
                                   (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
-                                return w ? `in about ${duration(w)}` : "when the wait ends";
+                                return w ? `~${duration(w)}` : "—";
                               })(),
                         },
                       ]
                     : [
-                        { at: "NoirWallet", note: "one approval" },
+                        { at: "NoirWallet", note: "now" },
                         {
                           at: hold && !pocketOn && !byLink ? "Hold" : "Swap",
                           note:
                             hold && !pocketOn && !byLink
-                              ? `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h on NEAR`
+                              ? `${String(HOLD_DEFAULTS.minHoldMs / 3_600_000)}–${String(HOLD_DEFAULTS.maxHoldMs / 3_600_000)} h`
                               : quote?.seconds
-                                ? `about ${duration(quote.seconds)}`
-                                : "NEAR Intents",
+                                ? `~${duration(quote.seconds)}`
+                                : "—",
                         },
                         pocketOn
-                          ? { at: "Pocket", note: "NEAR private shard" }
+                          ? { at: "Pocket", note: "NEAR" }
                           : delivery.address
-                            ? { at: asUsdt ? "USDT" : "BNB", note: "at your address" }
-                            : { at: "Pool", note: "private balance" },
+                            ? { at: asUsdt ? "USDT" : "BNB", note: "address" }
+                            : { at: "Pool", note: "balance" },
                       ]
                 }
               />
@@ -910,8 +870,7 @@ function Bridge() {
               {dir === "out" && (
                 <div className="mt-2 grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
                   <label htmlFor="keep-recipient" className="text-[0.7rem] text-faint">
-                    {splitOn ? "Zcash recipients" : "Zcash recipient"}
-                    {recipient === null && z.shieldedAddress ? " · your NoirWallet" : ""}
+                    {splitOn ? "Addresses" : "Address"}
                   </label>
                   <input
                     id="keep-recipient"
@@ -919,7 +878,7 @@ function Bridge() {
                     autoComplete="off"
                     value={to}
                     onChange={(e) => setRecipient(e.target.value.trim())}
-                    placeholder="u1… shielded address"
+                    placeholder="u1…"
                     className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${payout.bad ? "text-bad" : ""}`}
                   />
                   {splitOn &&
@@ -928,17 +887,17 @@ function Bridge() {
                         <input
                           spellCheck={false}
                           autoComplete="off"
-                          aria-label={`Zcash recipient ${String(i + 2)}`}
+                          aria-label={`Address ${String(i + 2)}`}
                           value={a}
                           onChange={(e) =>
                             setMoreTo((m) => m.map((x, j) => (j === i ? e.target.value.trim() : x)))
                           }
-                          placeholder="u1… shielded address"
+                          placeholder="u1…"
                           className="min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-faint"
                         />
                         <button
                           type="button"
-                          aria-label={`Remove recipient ${String(i + 2)}`}
+                          aria-label={`Remove address ${String(i + 2)}`}
                           className="text-faint hover:text-fg"
                           onClick={(e) => {
                             e.preventDefault();
@@ -958,7 +917,7 @@ function Bridge() {
                         setMoreTo((m) => [...m, ""]);
                       }}
                     >
-                      + Add address
+                      + Address
                     </button>
                   )}
                 </div>
@@ -969,13 +928,13 @@ function Bridge() {
                   {!pocketOn && (
                     <div className="flex items-end gap-2 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
                       <label className="grid min-w-0 flex-1 gap-1">
-                        <span className="text-[0.7rem] text-faint">Deliver to (optional)</span>
+                        <span className="text-[0.7rem] text-faint">Address (optional)</span>
                         <input
                           spellCheck={false}
                           autoComplete="off"
                           value={deliverTo}
                           onChange={(e) => setDeliverTo(e.target.value.trim())}
-                          placeholder="0x… BNB Chain address"
+                          placeholder="0x…"
                           className={`min-w-0 bg-transparent font-mono text-sm outline-none placeholder:text-faint ${delivery.bad ? "text-bad" : ""}`}
                         />
                       </label>
@@ -998,15 +957,13 @@ function Bridge() {
                   )}
                   {!z.isConnected && !byLink && (
                     <label className="grid gap-1 rounded-2xl border border-line bg-fg/[0.02] px-4 py-3 focus-within:border-line-strong">
-                      <span className="text-[0.7rem] text-faint">
-                        Refund address, from any Zcash wallet
-                      </span>
+                      <span className="text-[0.7rem] text-faint">Refund address</span>
                       <input
                         spellCheck={false}
                         autoComplete="off"
                         value={refundTo}
                         onChange={(e) => setRefundTo(e.target.value.trim())}
-                        placeholder="u1… shielded address"
+                        placeholder="u1…"
                         className={`w-full bg-transparent font-mono text-sm outline-none placeholder:text-faint ${refund.bad ? "text-bad" : ""}`}
                       />
                     </label>
@@ -1028,7 +985,7 @@ function Bridge() {
                       aria-pressed={split}
                       className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${split ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                     >
-                      Split into parts
+                      Split
                     </button>
                   )}
                   {holdAvailable && !byLink && !pocketOn && (
@@ -1039,7 +996,7 @@ function Bridge() {
                       className={`rounded-full px-3.5 py-1.5 text-[0.8rem] font-medium transition-colors ${hold ? "bg-ink text-on-ink" : "bg-fg/5 text-dim hover:bg-fg/10 hover:text-fg"}`}
                     >
                       Hold {HOLD_DEFAULTS.minHoldMs / 3_600_000}–
-                      {HOLD_DEFAULTS.maxHoldMs / 3_600_000} h first
+                      {HOLD_DEFAULTS.maxHoldMs / 3_600_000} h
                     </button>
                   )}
                 </div>
@@ -1048,23 +1005,23 @@ function Bridge() {
                 {dir === "out" ? (
                   <>
                     <Line
-                      k="Relayer fee"
+                      k="Fee"
                       v={
                         usdtIn
-                          ? `~${(Number(USDT_ROUND_TRIP_BPS) / 100).toFixed(1)}% in ppUSDT`
+                          ? `~${(Number(USDT_ROUND_TRIP_BPS) / 100).toFixed(1)}%`
                           : feeBps === null
                             ? "—"
                             : `${(feeBps / 100).toFixed(2)}%`
                       }
                     />
-                    {usdtIn && <Line k="Pool" v="ppUSDT · earns Aave yield while it waits" />}
+                    {usdtIn && <Line k="Pool" v="ppUSDT" />}
                     <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
                     {splitOn && (
                       <Line
                         k="Parts"
                         v={
                           splitMost < 2 ? (
-                            <span className="text-ember-light">Too small to split</span>
+                            <span className="text-ember-light">Too small</span>
                           ) : (
                             <span role="group" aria-label="Parts" className="flex gap-1">
                               {Array.from({ length: MAX_SPLIT_PARTS - 1 }, (_, i) => i + 2).map(
@@ -1087,53 +1044,24 @@ function Bridge() {
                       />
                     )}
                     <Line
-                      k="Pays out after"
+                      k="Wait"
                       v={
                         fast ? (
-                          <span className="text-ember-light">pool check · smaller crowd</span>
+                          <span className="text-ember-light">Pool check</span>
                         ) : (
-                          `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} more deposits, ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h, then ${between(RELEASE_DELAY.minSeconds, RELEASE_DELAY.maxSeconds)} more`
+                          `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
                         )
                       }
                     />
-                    <Line
-                      k="Ready in"
-                      v={readyIn(
-                        fast,
-                        sized?.wait ?? (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait,
-                      )}
-                    />
-                    {/* Held in place before the pool numbers load, so the card doesn't grow. */}
-                    {!fast && (
-                      <Line
-                        k="Hidden among"
-                        v={
-                          !sized ? (
-                            "—"
-                          ) : sized.crowd < 10 ? (
-                            <span className="text-ember-light">
-                              {sized.crowd} deposits this size or more · try less
-                            </span>
-                          ) : same !== null ? (
-                            `${String(same)} others this size · ${String(sized.crowd)} this size or larger`
-                          ) : (
-                            `${String(sized.crowd)} deposits this size or more`
-                          )
-                        }
-                      />
-                    )}
-                    <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
                   </>
                 ) : pocketOn ? (
                   <>
                     <Line
-                      k="You pay"
+                      k="Pay"
                       v={
                         pocketZat ? (
                           z.isConnected && zecHave !== null && pocketZat > zecHave ? (
-                            <span className="text-ember-light">
-                              {fmtZec(pocketZat, 5)} · more than you hold
-                            </span>
+                            <span className="text-ember-light">{fmtZec(pocketZat, 5)}</span>
                           ) : (
                             fmtZec(pocketZat, 5)
                           )
@@ -1142,21 +1070,19 @@ function Bridge() {
                         )
                       }
                     />
-                    <Line k="Lands as" v="Pocket on NEAR's private shard" />
-                    <Line k="Spend" v="when you choose" />
                   </>
                 ) : (
                   <>
                     <Line
-                      k={byLink ? "They pay" : "You pay"}
+                      k="Pay"
                       v={
                         wei !== null && !amountOk && zecForWei(min) !== null ? (
                           <span className="text-ember-light">
-                            Minimum ≈ {formatAmount(zecForWei(min) ?? 0n, ZEC_DECIMALS, 4)} ZEC
+                            ≥ {formatAmount(zecForWei(min) ?? 0n, ZEC_DECIMALS, 4)} ZEC
                           </span>
                         ) : zecShort ? (
                           <span className="text-ember-light">
-                            {quote ? fmtZec(quote.zec, 5) : "—"} · more than you hold
+                            {quote ? fmtZec(quote.zec, 5) : "—"}
                           </span>
                         ) : quote ? (
                           fmtZec(quote.zec, 5)
@@ -1165,28 +1091,18 @@ function Bridge() {
                         )
                       }
                     />
-                    <Line
-                      k="Lands as"
-                      v={
-                        delivery.address ? (
-                          `${asUsdt ? "USDT" : "BNB"} at your address · ${fast ? "after the pool check" : "after the wait"}`
-                        ) : asUsdt ? (
-                          <span className="text-ember-light">private balance · add Deliver to</span>
-                        ) : (
-                          "private balance"
-                        )
-                      }
-                    />
+                    {!delivery.address && asUsdt && (
+                      <Line k="Address" v={<span className="text-ember-light">needed</span>} />
+                    )}
                     {delivery.address && (
                       <>
                         <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
                         <Line
-                          k="Ready in"
+                          k="Ready"
                           v={readyIn(fast, sized?.wait ?? poolNumbers?.bnb.gateWait)}
                         />
                       </>
                     )}
-                    <Line k="Swap" v={quote?.seconds ? `~${duration(quote.seconds)}` : "—"} />
                   </>
                 )}
               </dl>
@@ -1213,10 +1129,10 @@ function Bridge() {
                   className="mt-3 rounded-2xl border border-line p-4 text-sm"
                 >
                   <p id="refund-ask-title" className="font-medium">
-                    Refund to your public t-address?
+                    Refund to t-address?
                   </p>
                   <p id="refund-ask-text" className="mt-1 text-dim">
-                    {refundAsk}
+                    Public.{" "}
                   </p>
                   <div className="mt-3 flex gap-2">
                     <button
@@ -1256,7 +1172,7 @@ function Bridge() {
                         });
                       }}
                     >
-                      <Roll>Refund to t-address</Roll>
+                      <Roll>Accept</Roll>
                     </button>
                   </div>
                 </div>
@@ -1286,6 +1202,12 @@ function parseSplitTo(moreTo: readonly string[]): { addresses: string[] | null; 
 
 /** The bridge card stays centred; activity sits in the free space beside it (below on phones). */
 function Layout({ children, side }: { children: ReactNode; side: ReactNode }) {
+  const { isConnected } = useAccount();
+  // With no wallet there is no activity to show, so the card takes the middle of the page.
+  if (!isConnected)
+    return (
+      <div className="mm-own mx-auto max-w-[40rem] pt-2 sm:pt-6 xl:max-w-[44rem]">{children}</div>
+    );
   return (
     <div className="mm-own mx-auto grid max-w-[36rem] gap-8 pt-2 sm:pt-6 lg:max-w-none lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] xl:gap-16">
       <div>{children}</div>
@@ -1322,14 +1244,14 @@ function ActivityPanel({
         <h2 className="font-display tracking-tight">Activity</h2>
         {s.transfers.length > 0 && (
           <Link prefetch={false} href="/app/activity" className="text-xs text-dim hover:text-fg">
-            All →
+            All
           </Link>
         )}
       </div>
       {list.length === 0 ? (
         <p className="px-3 pb-3 text-sm text-faint">
           {s.vault ? (
-            "No transfers yet."
+            "None"
           ) : (
             <button
               type="button"
@@ -1338,12 +1260,12 @@ function ActivityPanel({
               className="text-left text-ember-light underline-offset-4 hover:underline disabled:opacity-60"
             >
               {s.unlocking
-                ? "Sign in your wallet…"
+                ? "Sign…"
                 : isConnected
                   ? stored
-                    ? `${transfersOnDevice(stored)} · Unlock →`
-                    : "Unlock to see your transfers →"
-                  : "Connect a wallet to see your transfers →"}
+                    ? `Unlock (${String(stored)})`
+                    : "Unlock"
+                  : "Connect"}
             </button>
           )}
         </p>
@@ -1360,7 +1282,7 @@ function ActivityPanel({
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm">
                     {t.facts.splitIndex
-                      ? `Part ${String(t.facts.splitIndex)} of ${String(t.facts.splitCount ?? t.facts.splitIndex)} → ZEC`
+                      ? `Part ${String(t.facts.splitIndex)}/${String(t.facts.splitCount ?? t.facts.splitIndex)}`
                       : t.direction === "out"
                         ? `${fmtOutIn(t.facts)} → ZEC${t.facts.splitParts ? ` · ${String(t.facts.splitParts)} parts` : ""}`
                         : inTitle(t.facts)}
@@ -1388,11 +1310,11 @@ function ProofLinks({ t }: { t: Transfer }) {
     // Closed by default, so the deposit and the payout aren't side by side on screen.
     <details className="group mt-2 rounded-2xl border border-line px-4 py-3">
       <summary className="eyebrow flex cursor-pointer list-none items-center justify-between">
-        On-chain proof
+        Proof
         <span className="text-faint group-open:hidden">Show</span>
         <span className="hidden text-faint group-open:inline">Hide</span>
       </summary>
-      <p className="mt-1.5 text-xs text-ember-light">These link your deposit to your payout.</p>
+      <p className="mt-1.5 text-xs text-ember-light">Private</p>
       <ul className="mt-1.5 space-y-1 text-sm">
         {rows.map((r) => (
           <li key={r.step} className="flex justify-between gap-4">
@@ -1429,7 +1351,6 @@ function Progress({
   onNew: () => void;
 }) {
   const out = t.direction === "out";
-  const notify = useNotifyState();
   return (
     <>
       <div className="relative">
@@ -1456,66 +1377,21 @@ function Progress({
               href={`/app/transfer?id=${t.id}`}
               className="text-dim hover:text-fg"
             >
-              Details →
+              Details
             </Link>
             <button type="button" onClick={onNew} className="text-dim hover:text-fg">
-              New transfer
+              New
             </button>
           </div>
         </div>
       </div>
       {!isTerminal(t) && (
         <div className="mt-5 space-y-3 text-center">
-          <p className="text-xs text-faint">
-            {watchable(t) && notify.on
-              ? "Runs while Underpass is open. You'll be notified."
-              : "Runs while Underpass is open."}
-          </p>
+          <p className="text-xs text-faint">Keep this tab open</p>
           {watchable(t) && <NotifyToggle variant="inline" />}
         </div>
       )}
     </>
-  );
-}
-
-/** Where you are in the three steps. Amount can be reopened from Check. */
-function Steps({
-  at,
-  last,
-  onAmount,
-}: {
-  at: "amount" | "check";
-  last: string;
-  onAmount: () => void;
-}) {
-  const item = (label: string, on: boolean, done: boolean, onClick?: () => void) => (
-    <li className="flex items-center gap-2">
-      {onClick ? (
-        <button
-          type="button"
-          onClick={onClick}
-          className="text-dim underline-offset-4 hover:text-fg hover:underline"
-        >
-          {label}
-        </button>
-      ) : (
-        <span
-          aria-current={on ? "step" : undefined}
-          className={on ? "font-medium text-fg" : done ? "text-dim" : "text-faint"}
-        >
-          {label}
-        </span>
-      )}
-    </li>
-  );
-  return (
-    <ol className="flex items-center gap-2 px-3 pt-2 pb-3 text-[0.8rem]" aria-label="Steps">
-      {item("Amount", at === "amount", at === "check", at === "check" ? onAmount : undefined)}
-      <li aria-hidden className="h-px w-5 bg-line-strong" />
-      {item("Check", at === "check", false)}
-      <li aria-hidden className="h-px w-5 bg-line-strong" />
-      {item(last, false, false)}
-    </ol>
   );
 }
 
@@ -1572,11 +1448,9 @@ function Unit({ children }: { children: ReactNode }) {
  * rate, or the ASP review alone in Fast mode. The ASP review runs alongside the wait.
  */
 function readyIn(fast: boolean, gateWait: number | null | undefined): string {
-  if (fast) return "after the pool check";
+  if (fast) return "soon";
   if (gateWait === undefined) return "—";
-  return gateWait === null
-    ? "quiet pool, no estimate"
-    : `about ${duration(gateWait)} · the wait hides you`;
+  return gateWait === null ? "—" : `~${duration(gateWait)}`;
 }
 
 /** Full privacy (wait for the crowd) or Fast (go once the ASP approves). */
@@ -1613,12 +1487,8 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolea
         radios[fast ? 0 : 1]?.focus();
       }}
     >
-      {opt(
-        false,
-        "Full",
-        `Wait for more deposits and ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} hours, so the payout hides in a bigger crowd`,
-      )}
-      {opt(true, "Fast", "Go once the pool check passes; fewer deposits to hide among")}
+      {opt(false, "Full", "Full")}
+      {opt(true, "Fast", "Fast")}
     </span>
   );
 }

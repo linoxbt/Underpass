@@ -26,7 +26,7 @@ export default function ActivityPage() {
         title="Activity"
         aside={
           <Link prefetch={false} href="/app/exit" className="text-sm text-faint hover:text-dim">
-            Withdraw →
+            Withdraw
           </Link>
         }
       />
@@ -42,7 +42,7 @@ function ActivityList() {
   if (s.transfers.length === 0) {
     return (
       <Card>
-        <p className="text-dim">No transfers yet.</p>
+        <p className="text-dim">None</p>
         <Link prefetch={false} href="/app/keep" className="btn btn-primary mt-5">
           <Roll>Keep</Roll>
         </Link>
@@ -74,12 +74,12 @@ function ActivityList() {
                 <span className="min-w-0">
                   <span className="block font-display tracking-tight">
                     {t.facts.splitIndex
-                      ? `Part ${String(t.facts.splitIndex)} of ${String(t.facts.splitCount ?? t.facts.splitIndex)} → shielded ZEC`
+                      ? `Part ${String(t.facts.splitIndex)}/${String(t.facts.splitCount ?? t.facts.splitIndex)}`
                       : t.direction === "out"
-                        ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → shielded ZEC${t.facts.splitParts ? `, in ${String(t.facts.splitParts)} parts` : ""}`
+                        ? `${t.facts.payToken === "USDT" ? "USDT" : "BNB"} → ZEC`
                         : t.facts.pocket || t.facts.group || t.facts.payLink || t.facts.deliverTo
                           ? inTitle(t.facts)
-                          : "ZEC → private balance"}
+                          : "ZEC → BNB"}
                   </span>
                   <span className="block text-sm text-dim">
                     {t.direction === "out"

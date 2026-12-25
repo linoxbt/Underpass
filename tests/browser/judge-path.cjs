@@ -50,30 +50,26 @@ async function steps(page) {
   await step("landing: one sentence and headline number visible", async () => {
     await page.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.getByText(claims.oneSentence).first().waitFor({ state: "visible", timeout: 20000 });
-    // A headline of 0 is written as "None of the 3 addresses in between is that wallet".
-    if (headline.value !== 0) throw new Error("the landing only words a headline of 0");
+    // How many of the addresses in between name the wallet.
     const outOf = headline.unit.match(/of (\d+)/)?.[1];
     await page
-      .getByText(`None of the ${outOf} addresses in between is that wallet.`)
+      .getByText(`${headline.value} / ${outOf}`)
       .first()
       .waitFor({ state: "visible", timeout: 10000 });
   });
   await step("click 1: the landing page links the shielded Zcash payout", async () => {
-    const out = await page.getByRole("link", { name: "shielded ZEC" }).first().getAttribute("href");
-    if (out !== PAYOUT) throw new Error(`payout link is ${out}`);
+    if (!(await page.locator(`a[href="${PAYOUT}"]`).first().isVisible()))
+      throw new Error("no visible payout link");
   });
   await step("click 2: the landing page links the BNB Chain pool deposit", async () => {
-    const href = await page
-      .getByRole("link", { name: "0.02 BNB went in" })
-      .first()
-      .getAttribute("href");
-    if (href !== RECEIPT) throw new Error(`deposit link is ${href}`);
+    if (!(await page.locator(`a[href="${RECEIPT}"]`).first().isVisible()))
+      throw new Error("no visible deposit link");
   });
   await step("click 3: status page shows the live confidential-intents checks", async () => {
     await page.goto(BASE + "/app/status", { waitUntil: "domcontentloaded", timeout: 60000 });
     // A result of the live hourly checks, not just a heading: passing, or which are failing.
     await page
-      .getByText(/Confidential intents: all checks passing|Some checks are failing/)
+      .getByText(/All checks passing|Checks failing/)
       .first()
       .waitFor({ state: "visible", timeout: 30000 });
   });
@@ -81,8 +77,8 @@ async function steps(page) {
     await page.goto(BASE + "/replay", { waitUntil: "domcontentloaded", timeout: 60000 });
     const verdict = page.getByTestId("verdict");
     for (const [suspect, want] of [
-      ["Test account 1", "In 1 of 3 payouts."],
-      ["The payer's own BNB wallet", "In 0 of 3 payouts."],
+      ["Test account 1", "1 of 3 payouts"],
+      ["Payer's BNB wallet", "0 of 3 payouts"],
     ]) {
       await page.getByRole("button", { name: suspect }).click();
       await verdict.getByText(want).waitFor({ state: "visible", timeout: 30000 });
@@ -95,7 +91,7 @@ async function steps(page) {
       const verdict = page.getByTestId("trace-verdict");
       await verdict.waitFor({ state: "visible", timeout: 180000 });
       const text = await verdict.innerText();
-      if (!/does not connect/.test(text)) throw new Error(`verdict: ${text}`);
+      if (!/Not linked/.test(text)) throw new Error(`verdict: ${text}`);
       // The page computes the crowd itself; it must match the VERIFIED claims.
       for (const k of ["bridge_out_candidates", "bridge_out_same_size"]) {
         const v = String(claims.claims[k].value);
@@ -109,17 +105,16 @@ async function steps(page) {
   );
   await step("also: Keep shows a live BNB to shielded ZEC rate without a wallet", async () => {
     await page.goto(BASE + "/app/keep", { waitUntil: "domcontentloaded", timeout: 60000 });
+    // An amount appears only once a signed 1Click quote has arrived and been checked.
     await page
-      .getByText(/shielded/i)
+      .getByTestId("lands-as")
+      .filter({ hasText: /\d+\.\d+/ })
       .first()
-      .waitFor({ state: "visible", timeout: 30000 });
-    // The amount and its "ZEC" unit are separate elements; "Live rate" appears only
-    // once a signed 1Click quote has arrived and been checked.
-    await page.getByText("Live rate").first().waitFor({ state: "visible", timeout: 60000 });
+      .waitFor({ state: "visible", timeout: 60000 });
     const zec = (await page.getByTestId("lands-as").allInnerTexts()).join(" ");
     const amount = zec.match(/\d+\.\d+/)?.[0];
     if (!amount || Number(amount) <= 0)
-      throw new Error(`no ZEC amount next to the live rate: ${zec}`);
+      throw new Error(`no ZEC amount from the live quote: ${zec}`);
   });
   return out;
 }

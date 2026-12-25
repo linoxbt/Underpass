@@ -234,7 +234,7 @@ export function describeOneClickFailure(
   if (httpStatus === 401 || httpStatus === 403) {
     return {
       // 401 or 403: the site's partner key (ONE_CLICK_API_KEY on the server) was refused.
-      message: "Swap quotes are off on this site right now. Nothing was sent. Try again later.",
+      message: "No quotes right now. Try again later.",
       retryable: false,
       detail,
     };

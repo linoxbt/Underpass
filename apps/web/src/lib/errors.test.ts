@@ -13,16 +13,16 @@ describe("plainError", () => {
     const raw =
       "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.\n\nThis error could arise when the account does not have enough funds to:\n - pay for the total gas fee,\n\nDetails: insufficient funds for gas * price + value\nVersion: viem@2.21.0";
     const p = plainError(new Error(raw));
-    expect(p.text).toBe("Not enough BNB for the amount and gas.");
+    expect(p.text).toBe("Not enough BNB.");
     expect(p.detail).toBe(raw);
   });
 
   it("recognises a wallet decline, a timeout and an unreachable RPC", () => {
-    expect(plainError(new Error("User rejected the request.")).text).toMatch(/declined/);
+    expect(plainError(new Error("User rejected the request.")).text).toMatch(/Declined/);
     expect(plainError(new Error("The request took too long to respond.")).text).toMatch(
-      /didn't answer in time/,
+      /No answer/,
     );
-    expect(plainError(new TypeError("Failed to fetch")).text).toMatch(/Couldn't reach/);
+    expect(plainError(new TypeError("Failed to fetch")).text).toMatch(/No connection/);
   });
 
   it("cuts an unknown long message at a word and keeps the rest", () => {

@@ -37,14 +37,14 @@ type Parsed = { group: Payee[] | null; problem: string | null };
 /** The filled-in lines as a group, or the first thing wrong with them. */
 function parseLines(lines: readonly Line[], token: GroupToken): Parsed {
   const filled = lines.filter((l) => l.to.trim() || l.amount.trim());
-  if (filled.length === 0) return { group: null, problem: "Add someone to pay" };
+  if (filled.length === 0) return { group: null, problem: "Enter address" };
   const payees: Payee[] = [];
-  for (const [i, l] of filled.entries()) {
-    if (l.bad) return { group: null, problem: `Person ${String(i + 1)}: ${l.bad}` };
+  for (const l of filled) {
+    if (l.bad) return { group: null, problem: l.bad };
     const amount = parseAmount(l.amount, 18);
-    if (!l.to.trim()) return { group: null, problem: `Person ${String(i + 1)}: add an address` };
+    if (!l.to.trim()) return { group: null, problem: "Enter address" };
     if (amount === null || amount === 0n) {
-      return { group: null, problem: `Person ${String(i + 1)}: enter an amount` };
+      return { group: null, problem: "Enter amount" };
     }
     payees.push({ to: l.to, amount, ...(l.invoice ? { invoice: true } : {}) });
   }
@@ -194,34 +194,34 @@ export default function SendPage() {
   let action: { label: string; run?: () => void } = { label: "Pay" };
   const n = parsed.group?.length ?? 0;
   if (!canBridge(network)) action = { label: "Mainnet only" };
-  else if (!groupPayAvailable) action = { label: "Needs NEAR's private shard" };
+  else if (!groupPayAvailable) action = { label: "Unavailable" };
   else if (parsed.problem) action = { label: parsed.problem };
   else if (pasteRefund && !refund.address)
     action = refund.bad
-      ? { label: "Refund needs a u1… address with Orchard" }
+      ? { label: "Check the refund address" }
       : z.isConnected
-        ? { label: "Paste a shielded refund address" }
+        ? { label: "Enter refund address" }
         : {
-            label: "Connect NoirWallet or paste a refund address",
+            label: "Connect NoirWallet",
             run: () => void connectZcash().catch((e: unknown) => setErr(e)),
           };
   else if (!isConnected)
     action = openConnectModal
-      ? { label: "Connect BNB wallet to unlock", run: openConnectModal }
-      : { label: "Connect BNB wallet to unlock" };
+      ? { label: "Connect BNB wallet", run: openConnectModal }
+      : { label: "Connect BNB wallet" };
   else if (chainId !== network.bsc.id)
     action = {
       label: switching ? "Switching…" : "Switch to BNB Chain",
       run: () => switchChain({ chainId: network.bsc.id }),
     };
   else if (!s.vault)
-    action = { label: s.unlocking ? "Sign in your wallet…" : "Unlock", run: () => void s.unlock() };
-  else if (zat === undefined) action = { label: "Getting a price…" };
-  else if (zat === null) action = { label: cost?.err ? "No price right now" : "Getting a price…" };
-  else if (busy) action = { label: "Locking quote…" };
+    action = { label: s.unlocking ? "Sign…" : "Unlock", run: () => void s.unlock() };
+  else if (zat === undefined) action = { label: "One moment…" };
+  else if (zat === null) action = { label: cost?.err ? "No rate" : "One moment…" };
+  else if (busy) action = { label: "One moment…" };
   else if (z.isConnected && shieldedZat !== null && shieldedZat < zat)
-    action = { label: "Not enough shielded ZEC in NoirWallet" };
-  else action = { label: `Pay ${String(n)} ${n === 1 ? "person" : "people"}`, run: () => start() };
+    action = { label: "Not enough ZEC" };
+  else action = { label: "Pay", run: () => start() };
 
   return (
     <>
@@ -230,13 +230,13 @@ export default function SendPage() {
         className="mb-6 flex max-w-xl items-baseline justify-between gap-4 rounded-2xl border border-line px-4 py-3"
         data-testid="kept"
       >
-        <span className="text-sm text-faint">Kept in shielded Zcash</span>
+        <span className="text-sm text-faint">Kept</span>
         {z.isConnected ? (
           <span className="font-mono text-fg" aria-live="polite">
             {shieldedZat !== null ? (
               fmtZec(shieldedZat, 5)
             ) : balanceLate ? (
-              <span className="text-sm text-faint">NoirWallet hasn&apos;t said yet</span>
+              <span className="text-sm text-faint">—</span>
             ) : (
               "…"
             )}
@@ -247,7 +247,7 @@ export default function SendPage() {
             className="text-sm text-dim underline-offset-2 hover:text-fg hover:underline"
             onClick={() => void connectZcash().catch((e: unknown) => setErr(e))}
           >
-            Connect NoirWallet to see it
+            Connect ZEC wallet
           </button>
         )}
       </div>
@@ -279,7 +279,7 @@ export default function SendPage() {
           {lines.map((l, i) => (
             <li key={i} className="flex min-w-0 gap-2">
               <input
-                aria-label={`Person ${String(i + 1)} address`}
+                aria-label={`Address ${String(i + 1)}`}
                 spellCheck={false}
                 autoComplete="off"
                 value={l.to}
@@ -298,11 +298,11 @@ export default function SendPage() {
                   setLines((ls) => [...ls.slice(0, i), ...rows, ...ls.slice(i + 1)]);
                   if (rows.some((r) => r.invoice)) setToken("BNB");
                 }}
-                placeholder="0x… address or pay link"
+                placeholder="Address"
                 className={`min-w-0 flex-1 rounded-lg border bg-transparent px-3 py-2 font-mono text-sm ${l.invoice ? "border-shield-light/40 text-shield-light" : "border-line"}`}
               />
               <input
-                aria-label={`Person ${String(i + 1)} amount`}
+                aria-label={`Amount ${String(i + 1)}`}
                 inputMode="decimal"
                 autoComplete="off"
                 value={l.amount}
@@ -328,7 +328,7 @@ export default function SendPage() {
               {(lines.length > 1 || l.invoice) && (
                 <button
                   type="button"
-                  aria-label={`Remove person ${String(i + 1)}`}
+                  aria-label={`Remove ${String(i + 1)}`}
                   onClick={() =>
                     setLines((ls) =>
                       ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ to: "", amount: "" }],
@@ -349,9 +349,8 @@ export default function SendPage() {
               onClick={() => setLines((ls) => [...ls, { to: "", amount: "" }])}
               className="text-sm underline-offset-4 hover:text-dim hover:underline"
             >
-              + Add person
+              + Address
             </button>
-            or paste a list: address, amount, one per line
           </p>
         )}
 
@@ -364,8 +363,8 @@ export default function SendPage() {
           >
             {(
               [
-                [true, "Spread out"],
-                [false, "All at once"],
+                [true, "Spread"],
+                [false, "Now"],
               ] as const
             ).map(([v, name]) => (
               <button
@@ -383,25 +382,21 @@ export default function SendPage() {
           </div>
           {spread && n > 0 && (
             <p className="mt-2 text-xs text-dim" data-testid="timing-note">
-              {`${spell(groupSpreadRange(n).minMs)} to ${spell(groupSpreadRange(n).maxMs)} in all`}
+              {`${spell(groupSpreadRange(n).minMs)} – ${spell(groupSpreadRange(n).maxMs)}`}
             </p>
           )}
         </div>
 
         {pasteRefund && (
           <label className="mt-5 grid gap-1 text-sm">
-            <span className="text-faint">
-              {z.isConnected
-                ? "Your shielded address, for any leftover"
-                : "Paying from another Zcash wallet? Your shielded address, for any leftover"}
-            </span>
+            <span className="text-faint">Refund address</span>
             <input
               ref={refundInput}
               spellCheck={false}
               autoComplete="off"
               value={refundTo}
               onChange={(e) => setRefundTo(e.target.value.trim())}
-              placeholder="u1… shielded address"
+              placeholder="u1…"
               className={`rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm ${refund.bad ? "text-bad" : ""}`}
             />
           </label>
@@ -409,14 +404,14 @@ export default function SendPage() {
 
         <div className="mt-5 grid gap-1 border-t border-line pt-4 text-sm">
           <div className="flex justify-between">
-            <span className="text-dim">You pay</span>
+            <span className="text-dim">Pay</span>
             <span className="font-mono">
               {zat ? `≈ ${formatAmount(zat, ZEC_DECIMALS, 6)} ZEC` : "—"}
             </span>
           </div>
           {z.isConnected && shielded !== null && (
             <div className="flex justify-between text-xs text-faint">
-              <span>Shielded balance</span>
+              <span>Balance</span>
               <span className="font-mono">{shielded} ZEC</span>
             </div>
           )}
@@ -424,14 +419,14 @@ export default function SendPage() {
 
         {askTransparent ? (
           <div className="mt-5">
-            <Notice tone="warn">Refunds would go to your public t-address.</Notice>
+            <Notice tone="warn">Refund to t-address? Public.</Notice>
             <button
               type="button"
               className="btn mt-3 w-full"
               disabled={busy}
               onClick={() => start(true)}
             >
-              <Roll>Use the transparent address for refunds</Roll>
+              <Roll>Accept</Roll>
             </button>
             <button
               type="button"
@@ -444,7 +439,7 @@ export default function SendPage() {
                 setTimeout(() => refundInput.current?.focus(), 0);
               }}
             >
-              <Roll>Use a shielded refund address instead</Roll>
+              <Roll>Other address</Roll>
             </button>
           </div>
         ) : (
@@ -460,7 +455,7 @@ export default function SendPage() {
         {/* A disabled button can't be focused, so say what it is waiting for out loud. */}
         <p className="sr-only" aria-live="polite">
           {askTransparent
-            ? "Refunds would go to your public t-address."
+            ? "Refund to t-address? Public."
             : !action.run || busy
               ? action.label
               : ""}

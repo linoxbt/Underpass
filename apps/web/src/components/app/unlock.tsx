@@ -35,7 +35,7 @@ export function RequireUnlock({
     return (
       <>
         {head}
-        <Notice tone="warn">Testnet build: transfers run on mainnet only.</Notice>
+        <Notice tone="warn">Mainnet only</Notice>
       </>
     );
   }
@@ -44,7 +44,7 @@ export function RequireUnlock({
       <>
         {head}
         <Card className="max-w-xl">
-          <h2 className="font-display text-xl tracking-tight">Connect a BNB wallet</h2>
+          <h2 className="font-display text-xl tracking-tight">Wallet</h2>
           <div className="mt-5">
             <BscButton />
           </div>
@@ -60,23 +60,13 @@ export function RequireUnlock({
           <h2 className="font-display text-xl tracking-tight">
             {stored ? `${transfersOnDevice(stored)}` : "Unlock"}
           </h2>
-          <p className="mt-1 text-sm text-dim">
-            {stored ? `Unlock to see ${stored === 1 ? "it" : "them"}. ` : ""}Two signatures, no
-            transactions.
-          </p>
           <button
             type="button"
             className="btn btn-primary mt-6"
             disabled={s.unlocking}
             onClick={() => void s.unlock()}
           >
-            <Roll>
-              {s.unlocking
-                ? s.confirming
-                  ? "Sign once more to confirm…"
-                  : "Sign in your wallet…"
-                : "Unlock"}
-            </Roll>
+            <Roll>{s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : "Unlock"}</Roll>
           </button>
           {s.error && (
             <p className="mt-4 text-sm text-bad">{plainError(new Error(s.error)).text}</p>
@@ -101,13 +91,7 @@ export function UnlockInline({ label = "Unlock" }: { label?: string }) {
         disabled={s.unlocking}
         onClick={() => void s.unlock()}
       >
-        <Roll>
-          {s.unlocking
-            ? s.confirming
-              ? "Sign once more to confirm…"
-              : "Sign in your wallet…"
-            : label}
-        </Roll>
+        <Roll>{s.unlocking ? (s.confirming ? "Sign again…" : "Sign…") : label}</Roll>
       </button>
       {s.error && <p className="text-xs text-bad">{plainError(new Error(s.error)).text}</p>}
     </div>

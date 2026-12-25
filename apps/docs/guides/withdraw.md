@@ -42,7 +42,7 @@ Your connected wallet is allowed, with a warning: a fresh address keeps the exit
 
 ## Exiting before the wait ends
 
-You can tick **Exit early (smaller crowd)** to leave before the wait ends. The exit still works, but with fewer later deposits your withdrawal is easier to pair with your deposit by timing. The [privacy receipt](/privacy/receipt) records how small the crowd was.
+You can tick **Withdraw early** to leave before the wait ends. The exit still works, but with fewer later deposits your withdrawal is easier to pair with your deposit by timing. The [privacy receipt](/privacy/receipt) records how small the crowd was.
 
 ## If the relayer doesn't answer
 

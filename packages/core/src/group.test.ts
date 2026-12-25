@@ -195,7 +195,7 @@ describe("group steps", () => {
     t = applyEvent(t, "group_paid", 4);
     expect(t.step).toBe("paid");
     expect(IN_TERMINAL).toContain("paid");
-    expect(STEP_LABELS.paying_group).toMatch(/Paying people/);
+    expect(STEP_LABELS.paying_group).toMatch(/Paying/);
   });
   it("a retry from paying_group gives every person fresh attempts", () => {
     let t = createTransfer("in", "mainnet", id, 0, {

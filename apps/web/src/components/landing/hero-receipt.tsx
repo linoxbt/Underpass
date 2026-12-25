@@ -4,7 +4,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 export type ReceiptStep = {
   label: string;
-  sub: string;
   value: string;
   url: string;
 };
@@ -83,7 +82,7 @@ export function HeroReceipt({
               Mainnet
             </span>
           </div>
-          <p className="mt-6 text-[0.8rem] text-white/60">Kept in Zcash, {days}</p>
+          <p className="mt-6 text-[0.8rem] text-white/60">{days}</p>
           <p className="lp-h mt-1 text-[clamp(3rem,7vw,4.4rem)] tabular-nums">{amount}</p>
           <p className="mt-1 font-mono text-[0.9rem] text-lime">→ {arrived}</p>
           <ol className="mt-6 divide-y divide-white/10 border-t border-white/10">
@@ -98,10 +97,7 @@ export function HeroReceipt({
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 font-display text-[0.9rem] font-extrabold text-lilac transition-colors duration-300 group-hover:bg-lilac group-hover:text-ink">
                     {i + 1}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[0.9rem] font-medium">{s.label}</span>
-                    <span className="block truncate text-[0.72rem] text-white/55">{s.sub}</span>
-                  </span>
+                  <span className="min-w-0 flex-1 text-[0.9rem] font-medium">{s.label}</span>
                   <span className="font-mono text-[0.78rem] whitespace-nowrap underline decoration-white/30 underline-offset-[3px] group-hover:decoration-white">
                     {s.value}
                   </span>

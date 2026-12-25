@@ -14,20 +14,20 @@
 <li>On the Keep page, choose <em>Bring it back</em> under the card, so it reads <em>From Zcash, To BNB Chain</em>.</li>
 <li>Connect NoirWallet and your BNB wallet, then unlock.</li>
 <li>Enter the BNB amount you want in the pool, at least 0.02. The ZEC panel shows what you'll pay.</li>
-<li>Choose <strong>Bring back to BNB Chain</strong>. Underpass locks a 1Click quote to a fresh one-time BNB address.</li>
+<li>Choose <strong>Bring back</strong>. Underpass locks a 1Click quote to a fresh one-time BNB address.</li>
 <li>On the transfer, choose <strong>Send ZEC</strong> and approve the payment in NoirWallet. It is paid from your shielded balance.</li>
 </ol>
 
 ## The stages
 
-| #   | Stage                         | What is happening                                                         | Typical time          |
-| --- | ----------------------------- | ------------------------------------------------------------------------- | --------------------- |
-| 1   | Waiting for your ZEC          | Underpass waits for 1Click to see your payment.                           | A few minutes         |
-| 2   | Swapping through NEAR Intents | 1Click swaps the ZEC and sends BNB to the one-time address.               | 5 to 10 minutes       |
-| 3   | BNB received                  | The BNB is on the one-time address.                                       | —                     |
-| 4   | Depositing into the pool      | The one-time address deposits into the pool from a one-time pool account. | Under a minute        |
-| 5   | Waiting for ASP review        | The ASP reviews the deposit.                                              | Usually under an hour |
-| 6   | In the pool                   | Your note is ready. Use Withdraw when the wait ends.                      | —                     |
+| #   | Stage           | What is happening                                                         | Typical time          |
+| --- | --------------- | ------------------------------------------------------------------------- | --------------------- |
+| 1   | Waiting for ZEC | Underpass waits for 1Click to see your payment.                           | A few minutes         |
+| 2   | Swapping        | 1Click swaps the ZEC and sends BNB to the one-time address.               | 5 to 10 minutes       |
+| 3   | BNB received    | The BNB is on the one-time address.                                       | —                     |
+| 4   | Depositing      | The one-time address deposits into the pool from a one-time pool account. | Under a minute        |
+| 5   | Checking        | The ASP reviews the deposit.                                              | Usually under an hour |
+| 6   | In the pool     | Your note is ready. Use Withdraw when the wait ends.                      | —                     |
 
 ## Pay from any Zcash wallet
 

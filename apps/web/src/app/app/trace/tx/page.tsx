@@ -28,7 +28,7 @@ function TrailTxView() {
       <>
         <PageHead title="Transaction" />
         <Notice>
-          No such transaction.{" "}
+          Not found.{" "}
           <Link prefetch={false} className="underline" href="/app/trace#transactions">
             All transactions
           </Link>
@@ -46,7 +46,7 @@ function TrailTxView() {
         href="/app/trace#transactions"
         className="font-mono text-xs text-faint hover:text-dim"
       >
-        ← All {TRAIL_TXS.length} transactions
+        ← All
       </Link>
 
       <p className="mt-8 font-mono text-5xl tracking-tight text-faint">{num(t.n)}</p>
@@ -60,8 +60,6 @@ function TrailTxView() {
         )}
       </p>
 
-      <p className="mt-4 text-sm leading-relaxed text-dim">{t.about}</p>
-
       {t.facts.length > 0 && (
         <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-t border-line pt-4 text-sm">
           {t.facts.map(([k, v]) => (
@@ -73,17 +71,9 @@ function TrailTxView() {
         </dl>
       )}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-line p-4">
-          <h2 className="eyebrow">Anyone can see</h2>
-          <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-dim">
-            {t.sees.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-        </div>
+      <div className="mt-6">
         <div className="rounded-2xl border border-ember/40 p-4">
-          <h2 className="eyebrow">No one can see</h2>
+          <h2 className="eyebrow">Hidden</h2>
           <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-dim">
             {t.hidden.map((x) => (
               <li key={x}>{x}</li>
@@ -100,7 +90,7 @@ function TrailTxView() {
         <p className="font-mono text-xs break-all text-dim">{t.hash}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a href={explorerUrl(t)} target="_blank" rel="noreferrer" className="btn btn-primary">
-            <Roll>{`Open in ${explorerName(t.chain)} ↗`}</Roll>
+            <Roll>{`${explorerName(t.chain)} ↗`}</Roll>
           </a>
           <button
             type="button"
@@ -111,7 +101,7 @@ function TrailTxView() {
               })
             }
           >
-            <Roll>{copied ? "Copied" : "Copy hash"}</Roll>
+            <Roll>{copied ? "Copied" : "Copy"}</Roll>
           </button>
         </div>
       </div>

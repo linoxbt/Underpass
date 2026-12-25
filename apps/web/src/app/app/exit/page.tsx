@@ -44,9 +44,9 @@ function ExitList() {
   if (notes.length === 0) {
     return (
       <Card>
-        <p className="text-dim">No private balances yet.</p>
+        <p className="text-dim">None</p>
         <Link prefetch={false} href="/app/keep?dir=in" className="btn btn-primary mt-5">
-          <Roll>Bring back to BNB Chain</Roll>
+          <Roll>Bring back</Roll>
         </Link>
       </Card>
     );
@@ -93,7 +93,7 @@ function ExitCard({ t }: { t: InTransfer }) {
     // Read the transfer again under the lock: another tab may have moved it since this render.
     withTransferLock(t.id, async () => {
       const now = await loadTransfer(vault, t.id);
-      if (now?.direction !== "in") throw new Error("This transfer is no longer on this device.");
+      if (now?.direction !== "in") throw new Error("Not on this device.");
       return exitNote(vault, now, recipient, opts);
     })
       .then((n) => s.upsert(n))
@@ -118,8 +118,7 @@ function ExitCard({ t }: { t: InTransfer }) {
       <Card>
         <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <p className="mt-3 text-sm text-dim" role="status">
-          Withdrawal to <span className="font-mono text-fg">{short(t.facts.exitRecipient)}</span> is
-          with the relayer…
+          Withdrawing to <span className="font-mono text-fg">{short(t.facts.exitRecipient)}</span> …
         </p>
       </Card>
     );
@@ -131,10 +130,10 @@ function ExitCard({ t }: { t: InTransfer }) {
         <p className="font-display text-xl tracking-tight">{fmtBnb(t.facts.noteValue)}</p>
         <p className="mt-3 text-sm text-dim">
           Delivers{t.facts.deliverToken === "USDT" ? " as USDT" : ""} to{" "}
-          <span className="font-mono text-fg">{short(t.facts.deliverTo)}</span> when ready.
+          <span className="font-mono text-fg">{short(t.facts.deliverTo)}</span>
         </p>
         <Link prefetch={false} href={`/app/transfer?id=${t.id}`} className="btn btn-ghost mt-4">
-          <Roll>Change or cancel</Roll>
+          <Roll>Edit</Roll>
         </Link>
       </Card>
     );
@@ -146,13 +145,13 @@ function ExitCard({ t }: { t: InTransfer }) {
   const label = busy
     ? "Proving…"
     : !to
-      ? "Enter an address"
+      ? "Enter address"
       : !valid
         ? "Check the address"
         : gate === undefined
-          ? "Checking the wait…"
+          ? "One moment…"
           : !open && !force
-            ? "Waiting for the crowd"
+            ? "Waiting"
             : !open
               ? "Withdraw anyway"
               : "Withdraw";
@@ -172,7 +171,7 @@ function ExitCard({ t }: { t: InTransfer }) {
       </div>
       <div className="mt-4 rounded-xl border border-line px-4">
         <Row
-          k="Later deposits"
+          k="Crowd"
           v={
             gate
               ? `${String(gate.laterDeposits)} / ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)}`
@@ -189,8 +188,8 @@ function ExitCard({ t }: { t: InTransfer }) {
               ? open
                 ? "over"
                 : gate.etaSeconds === null
-                  ? "quiet pool"
-                  : `opens in ~${duration(gate.etaSeconds)}`
+                  ? "—"
+                  : `~${duration(gate.etaSeconds)}`
               : gate === null
                 ? "unknown"
                 : "…"
@@ -199,7 +198,6 @@ function ExitCard({ t }: { t: InTransfer }) {
       </div>
       {gate === null && (
         <p className="mt-2 text-sm text-dim">
-          The pool&apos;s public data didn&apos;t load.{" "}
           <button
             type="button"
             className="underline underline-offset-4 hover:text-fg"
@@ -214,7 +212,7 @@ function ExitCard({ t }: { t: InTransfer }) {
       )}
       <div className="mt-6 flex items-center justify-between">
         <label className="eyebrow block" htmlFor={`to-${t.id}`}>
-          To
+          Address
         </label>
         {network.privacyPools?.usdt && (
           <div role="group" aria-label="Receive as" className="flex gap-1">
@@ -235,7 +233,7 @@ function ExitCard({ t }: { t: InTransfer }) {
       <input
         id={`to-${t.id}`}
         className="field mt-2 text-sm"
-        placeholder="0x… fresh address"
+        placeholder="0x…"
         value={to}
         onChange={(e) => setTo(e.target.value.trim())}
       />
@@ -249,16 +247,12 @@ function ExitCard({ t }: { t: InTransfer }) {
             checked={force}
             onChange={(e) => setForce(e.target.checked)}
           />
-          {gate
-            ? "Withdraw early (smaller crowd)"
-            : "Withdraw without the wait check (crowd unknown)"}
+          Withdraw early
         </label>
       )}
       {!open && force && (
         <p role="alert" className="mt-3 text-sm text-ember-light">
-          {gate
-            ? `Only ${String(gate.laterDeposits)} deposit${gate.laterDeposits === 1 ? "" : "s"} since yours. Easy to pair with your deposit.`
-            : "Crowd unknown right now."}
+          {gate ? `Crowd ${String(gate.laterDeposits)}. Easy to link.` : "Crowd unknown."}
         </p>
       )}
       <button

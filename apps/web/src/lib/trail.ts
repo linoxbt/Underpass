@@ -29,13 +29,13 @@ export type TrailRun = { title: string; txs: TrailTx[] };
 
 export const TRAIL: TrailRun[] = [
   {
-    title: "Dec 23 · NoirWallet → Pocket → three people → back to Zcash",
+    title: "Dec 23 · Pay",
     txs: [
       {
         n: 1,
         chain: "zec",
         hash: "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e4782",
-        label: "NoirWallet shields the test ZEC",
+        label: "Shield",
         at: "2026-12-23T18:51:27Z",
         about:
           "NoirWallet's Shield button moves the test wallet's public ZEC into the shielded pool.",
@@ -49,15 +49,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "3707953"],
         ],
         sees: ["The test wallet's public t1 address moving its ZEC into the shielded pool."],
-        hidden: [
-          "Nothing yet: this is the public step. From here on, a payment from this ZEC names no payer.",
-        ],
+        hidden: ["Nothing"],
       },
       {
         n: 2,
         chain: "zec",
         hash: "143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0",
-        label: "0.015 ZEC into a Pocket",
+        label: "Pocket, 0.015 ZEC",
         at: "2026-12-23T18:58:40Z",
         about:
           "Underpass fills a Pocket: one NoirWallet approval in the browser pays 0.015 ZEC from the shielded pool to 1Click's deposit address, and 1Click credits it to a private account on NEAR's private shard.",
@@ -73,15 +71,13 @@ export const TRAIL: TrailRun[] = [
           ["1Click status", "SUCCESS"],
         ],
         sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
-        hidden: [
-          "Who paid: the transaction has 0 transparent inputs, so no Zcash explorer can name a payer.",
-        ],
+        hidden: ["Who paid"],
       },
       {
         n: 3,
         chain: "near",
         hash: "4hXXvJaJ4V2Q9DsT6YFRppCp99xok9eQbhMQseGmSu2y",
-        label: "Pocket swap on NEAR",
+        label: "Swap",
         at: "2026-12-23T18:58:40Z",
         about: "1Click's swap of the Pocket's ZEC into a private account on NEAR's private shard.",
         proves:
@@ -92,14 +88,14 @@ export const TRAIL: TrailRun[] = [
           ["Receiver", "zcash-connector.bridge.near"],
         ],
         sees: ["The ZEC arriving on NEAR through the Zcash connector, and its amount."],
-        hidden: ["Who sent it on Zcash: the deposit came out of the shielded pool."],
+        hidden: ["Who sent it"],
         signer: "omni-relayer.bridge.near",
       },
       {
         n: 4,
         chain: "near",
         hash: "5KQ18guJpteY8jKnAhrENhzGRfwDBwdoCXk42fJybgpM",
-        label: "Pocket swap on NEAR",
+        label: "Swap",
         at: "2026-12-23T18:58:40Z",
         about: "1Click's swap of the Pocket's ZEC into a private account on NEAR's private shard.",
         proves:
@@ -107,16 +103,14 @@ export const TRAIL: TrailRun[] = [
         record: "evidence/chain/browser-2026-12-23/2-pocket.json",
         facts: [["Contract", "intents.near"]],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 5,
         chain: "bnb",
         hash: "0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae",
-        label: "1.00 USDT to a person",
+        label: "1.00 USDT paid",
         at: "2026-12-23T20:01:21Z",
         about:
           "NEAR Intents' contract on BNB Chain pays one of three people an exact USDT amount, spent from the Pocket.",
@@ -130,15 +124,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "141085109"],
         ],
         sees: ["NEAR Intents paying exactly 1.00 USDT to a BNB Chain address."],
-        hidden: [
-          "The Zcash wallet that paid: nothing on BNB Chain points to the Zcash payment or to the other two payees.",
-        ],
+        hidden: ["Who paid"],
       },
       {
         n: 6,
         chain: "bnb",
         hash: "0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07",
-        label: "2.00 USDT to a person",
+        label: "2.00 USDT paid",
         at: "2026-12-23T20:05:39Z",
         about:
           "NEAR Intents' contract on BNB Chain pays one of three people an exact USDT amount, spent from the Pocket.",
@@ -152,15 +144,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "141085682"],
         ],
         sees: ["NEAR Intents paying exactly 2.00 USDT to a BNB Chain address."],
-        hidden: [
-          "The Zcash wallet that paid: nothing on BNB Chain points to the Zcash payment or to the other two payees.",
-        ],
+        hidden: ["Who paid"],
       },
       {
         n: 7,
         chain: "bnb",
         hash: "0x6145b4ff12d89bf20b276838a894c364c1c3ce013226b8c66c3f293384fdd7b7",
-        label: "3.00 USDT to a person",
+        label: "3.00 USDT paid",
         at: "2026-12-23T20:09:06Z",
         about:
           "NEAR Intents' contract on BNB Chain pays one of three people an exact USDT amount, spent from the Pocket.",
@@ -174,15 +164,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "141086141"],
         ],
         sees: ["NEAR Intents paying exactly 3.00 USDT to a BNB Chain address."],
-        hidden: [
-          "The Zcash wallet that paid: nothing on BNB Chain points to the Zcash payment or to the other two payees.",
-        ],
+        hidden: ["Who paid"],
       },
       {
         n: 8,
         chain: "zec",
         hash: "e82ebb5ae2d4e62e365e2322d285689e8430a6283fb8f404530e778d08867399",
-        label: "0.00596277 ZEC back to Zcash",
+        label: "0.00596277 ZEC returned",
         at: "2026-12-23T21:02:15Z",
         about:
           "Underpass empties a Pocket after it held ZEC for 2 hours on NEAR's private shard: pressing Empty to Zcash in the browser sends what is left back to the shielded address it was filled from, through its own 1Click swap.",
@@ -197,20 +185,18 @@ export const TRAIL: TrailRun[] = [
           ["Block", "3708260"],
         ],
         sees: ["1Click paying ZEC into the shielded pool."],
-        hidden: [
-          "What the recipient holds and pays later: it is a shielded address. 1Click's public status does name it.",
-        ],
+        hidden: ["Recipient balance"],
       },
     ],
   },
   {
-    title: "Dec 23–24 · shielded ZEC → 0.02 BNB, held on NEAR for 6 h 54 min",
+    title: "Dec 23–24 · Bring back",
     txs: [
       {
         n: 9,
         chain: "zec",
         hash: "fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce",
-        label: "0.0133 ZEC paid, held on NEAR",
+        label: "Payment, 0.0133 ZEC",
         at: "2026-12-23T19:04:17Z",
         about:
           "Underpass brings it back with the private-shard hold on: one NoirWallet approval pays 0.01329954 ZEC from the shielded pool to 1Click; the ZEC is held on NEAR's private shard and released later as 0.02 BNB into Privacy Pools.",
@@ -226,15 +212,13 @@ export const TRAIL: TrailRun[] = [
           ["1Click status", "SUCCESS"],
         ],
         sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
-        hidden: [
-          "Who paid: the transaction has 0 transparent inputs, so no Zcash explorer can name a payer.",
-        ],
+        hidden: ["Who paid"],
       },
       {
         n: 10,
         chain: "near",
         hash: "8bm9eXHnVx9NxDh1VyoXF3pAdCpHwy5eTmuE76397XwH",
-        label: "Hold on NEAR's private shard",
+        label: "Hold",
         at: "2026-12-23T19:04:17Z",
         about:
           "1Click's swap into a private account on NEAR's private shard, where the ZEC waits a random 2–12 hours before it pays 0.02 BNB into the pool.",
@@ -246,14 +230,14 @@ export const TRAIL: TrailRun[] = [
           ["Receiver", "zcash-connector.bridge.near"],
         ],
         sees: ["The ZEC arriving on NEAR through the Zcash connector, and its amount."],
-        hidden: ["Who sent it on Zcash: the deposit came out of the shielded pool."],
+        hidden: ["Who sent it"],
         signer: "omni-relayer.bridge.near",
       },
       {
         n: 11,
         chain: "near",
         hash: "rMEoEctVjjR52c5wbhPrBzCLsLiarvEYMp6E3bzHtNv",
-        label: "Hold on NEAR's private shard",
+        label: "Hold",
         at: "2026-12-23T19:04:17Z",
         about:
           "1Click's swap into a private account on NEAR's private shard, where the ZEC waits a random 2–12 hours before it pays 0.02 BNB into the pool.",
@@ -262,16 +246,14 @@ export const TRAIL: TrailRun[] = [
         record: "evidence/chain/browser-2026-12-23/3-hold-in.json",
         facts: [["Contract", "intents.near"]],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 28,
         chain: "bnb",
         hash: "0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765",
-        label: "Released into the pool",
+        label: "Deposit",
         at: "2026-12-24T01:58:27Z",
         about:
           "6 h 54 min after the ZEC payment, the hold ends: the BNB lands at a one-time address the browser made for this transfer, which deposits 0.02 BNB into Privacy Pools v2 as a new private balance.",
@@ -287,21 +269,18 @@ export const TRAIL: TrailRun[] = [
         sees: [
           "A one-time address depositing 0.02 BNB into the pool, 6 h 54 min after the Zcash payment.",
         ],
-        hidden: [
-          "The Zcash wallet that paid: the BNB came out of NEAR's private shard, and the address sent nothing before.",
-          "Which later withdrawal spends it: that is what the pool hides.",
-        ],
+        hidden: ["Who paid", "Which withdrawal spends it"],
       },
     ],
   },
   {
-    title: "Dec 23 · 0.02 BNB → shielded ZEC, waiting",
+    title: "Dec 23 · Keep, waiting",
     txs: [
       {
         n: 12,
         chain: "bnb",
         hash: "0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87",
-        label: "0.02 BNB into Privacy Pools",
+        label: "Deposit, 0.02 BNB",
         at: "2026-12-23T18:32:40Z",
         about:
           "Underpass keeps it in Zcash: the browser presses Keep in Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from the test wallet.",
@@ -315,20 +294,18 @@ export const TRAIL: TrailRun[] = [
           ["Block", "141073288"],
         ],
         sees: ["This wallet depositing 0.02 BNB into Privacy Pools."],
-        hidden: [
-          "Which later withdrawal spends this note: the proof says only that it spends one of the pool's deposits.",
-        ],
+        hidden: ["Which withdrawal spends it"],
       },
     ],
   },
   {
-    title: "Dec 22 · baseline: the same swap without the pool",
+    title: "Dec 22 · Without the pool",
     txs: [
       {
         n: 13,
         chain: "bnb",
         hash: "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
-        label: "One wallet pays 1Click directly",
+        label: "Swap deposit",
         at: "2026-12-22T08:36:53Z",
         about:
           "0.01497665 BNB sent from one wallet straight to a 1Click deposit address (the Dec 22 confidential-intents run, which skips the pool).",
@@ -344,13 +321,13 @@ export const TRAIL: TrailRun[] = [
         sees: [
           "The baseline without the pool: one wallet paying 1Click straight. Anyone can see that wallet paid for the swap.",
         ],
-        hidden: ["Nothing on BNB Chain. This is why Underpass puts the pool first."],
+        hidden: ["Nothing"],
       },
       {
         n: 14,
         chain: "near",
         hash: "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
-        label: "The BNB arrives on NEAR through the Omni bridge",
+        label: "Arrival on NEAR",
         at: null,
         about:
           "The same run's NEAR side: the swap into a Confidential Intents account on NEAR's private shard, then a signed release.",
@@ -363,14 +340,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "fin_transfer"],
         ],
         sees: ["BNB arriving on NEAR through the Omni bridge."],
-        hidden: ["Nothing about the Zcash side: the swap that follows is confidential."],
+        hidden: ["Nothing"],
         signer: "omni-relayer.bridge.near",
       },
       {
         n: 15,
         chain: "near",
         hash: "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw",
-        label: "The swap settles into the Confidential Intents account",
+        label: "Swap",
         at: null,
         about:
           "The same run's NEAR side: the swap into a Confidential Intents account on NEAR's private shard, then a signed release.",
@@ -383,16 +360,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "execute_intents"],
         ],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 16,
         chain: "near",
         hash: "7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz",
-        label: "The signed release",
+        label: "Release",
         at: null,
         about:
           "The same run's NEAR side: the swap into a Confidential Intents account on NEAR's private shard, then a signed release.",
@@ -405,16 +380,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "execute_intents"],
         ],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 17,
         chain: "near",
         hash: "HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a",
-        label: "The release settles toward the Zcash withdrawal",
+        label: "Settlement",
         at: null,
         about:
           "The same run's NEAR side: the swap into a Confidential Intents account on NEAR's private shard, then a signed release.",
@@ -427,16 +400,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "execute_intents"],
         ],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 18,
         chain: "zec",
         hash: "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
-        label: "0.01028171 ZEC, shielded",
+        label: "Payout, 0.01028171 ZEC",
         at: "2026-12-22T08:38:50Z",
         about:
           "The Dec 22 run's payout: 0.01028171 ZEC to a shielded Zcash address, as 1Click reports it delivered.",
@@ -450,18 +421,18 @@ export const TRAIL: TrailRun[] = [
           ["Block", "3703049"],
         ],
         sees: ["1Click paying ZEC into the shielded pool."],
-        hidden: ["The recipient: shielded."],
+        hidden: ["Recipient"],
       },
     ],
   },
   {
-    title: "Dec 22–24 · 0.02 BNB → 0.01193738 shielded ZEC, held on NEAR for 10 h 29 min",
+    title: "Dec 22–24 · Keep",
     txs: [
       {
         n: 19,
         chain: "bnb",
         hash: "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334",
-        label: "0.02 BNB into Privacy Pools",
+        label: "Deposit, 0.02 BNB",
         at: "2026-12-22T09:28:32Z",
         about:
           "The Underpass live app deposits 0.02 BNB into Privacy Pools v2 on BNB Chain mainnet, from a throwaway test wallet.",
@@ -475,15 +446,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "140808865"],
         ],
         sees: ["This wallet depositing 0.02 BNB into Privacy Pools."],
-        hidden: [
-          "Which later withdrawal spends this note: the proof says only that it spends one of the pool's deposits.",
-        ],
+        hidden: ["Which withdrawal spends it"],
       },
       {
         n: 29,
         chain: "bnb",
         hash: "0x5dd814f66aefd6b6d4839c6b2a43efc09431107294032a1cd0544f904512ed28",
-        label: "Relayed withdrawal to a one-time address",
+        label: "Withdrawal",
         at: "2026-12-23T21:47:21Z",
         about: "The relayer withdraws a 0.02 BNB note from the pool to a fresh one-time address.",
         proves:
@@ -498,13 +467,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "141099236"],
         ],
         sees: ["The relayer withdrawing 0.02 BNB to a fresh one-time address."],
-        hidden: ["Which deposit it spends. That is the link the pool breaks."],
+        hidden: ["Which deposit"],
       },
       {
         n: 30,
         chain: "bnb",
         hash: "0xb19a6fc4c31e02b136cfc143aa7755290617443ade8b0f4e15b24f99e10238ce",
-        label: "One-time address pays 1Click",
+        label: "Swap deposit",
         at: "2026-12-23T21:47:26Z",
         about:
           "The one-time address sends the BNB into a confidential BNB→ZEC swap that pays a private account on NEAR's private shard.",
@@ -519,13 +488,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "141099246"],
         ],
         sees: ["The one-time address paying 1Click, 5 seconds after the withdrawal."],
-        hidden: ["Where the ZEC goes next: it lands in a private account and waits."],
+        hidden: ["Where it goes next"],
       },
       {
         n: 31,
         chain: "zec",
         hash: "85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409",
-        label: "Shielded ZEC, after the hold",
+        label: "Payout, 0.01193738 ZEC",
         at: "2026-12-24T08:17:17Z",
         about:
           "The ZEC leaves NEAR's private shard 10 h 29 min later, for a shielded Zcash address.",
@@ -540,18 +509,18 @@ export const TRAIL: TrailRun[] = [
           ["Block", "3709895"],
         ],
         sees: ["1Click paying ZEC into the shielded pool, hours after the withdrawal."],
-        hidden: ["The recipient: shielded."],
+        hidden: ["Recipient"],
       },
     ],
   },
   {
-    title: "Dec 18–22 · 0.02 BNB → 0.01415297 shielded ZEC, the owner's own",
+    title: "Dec 18–22 · Keep",
     txs: [
       {
         n: 20,
         chain: "bnb",
         hash: "0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167",
-        label: "0.02 BNB into Privacy Pools",
+        label: "Deposit, 0.02 BNB",
         at: "2026-12-18T15:59:43Z",
         about:
           "Step 1 of a real Keep in Zcash transfer made in the Underpass app: 0.02 BNB deposited into Privacy Pools v2 from the project owner's own wallet.",
@@ -568,15 +537,13 @@ export const TRAIL: TrailRun[] = [
           ["Block", "140093314"],
         ],
         sees: ["The owner's public wallet depositing 0.02 BNB into Privacy Pools."],
-        hidden: [
-          "Which withdrawal spends it. Four days later the withdrawal below spends a note without saying which.",
-        ],
+        hidden: ["Which withdrawal spends it"],
       },
       {
         n: 21,
         chain: "bnb",
         hash: "0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7",
-        label: "Relayed withdrawal to a one-time address",
+        label: "Withdrawal",
         at: "2026-12-22T15:25:57Z",
         about:
           "Step 2: the relayer withdraws the note from the pool to a fresh one-time address, after the anonymity gate opened.",
@@ -598,13 +565,13 @@ export const TRAIL: TrailRun[] = [
         sees: [
           "The relayer withdrawing 0.02 BNB to a fresh one-time address. The depositing wallet signs nothing here.",
         ],
-        hidden: ["Which of the 72 earlier deposits it spends. That is the link the pool breaks."],
+        hidden: ["Which deposit"],
       },
       {
         n: 22,
         chain: "bnb",
         hash: "0x4b03f18e1cdaec8bd43ad30aefdde7209f3dc8e9063c769cd2508efda0dfb29c",
-        label: "One-time address pays 1Click",
+        label: "Swap deposit",
         at: "2026-12-22T15:26:02Z",
         about:
           "Step 3: the one-time address forwards the BNB to the NEAR Intents (1Click) deposit address of a confidential BNB→ZEC quote.",
@@ -620,15 +587,13 @@ export const TRAIL: TrailRun[] = [
         sees: [
           "The one-time address paying 1Click's deposit address, 5 seconds after the withdrawal.",
         ],
-        hidden: [
-          "The depositing wallet: it appears nowhere in this transaction or the one before it.",
-        ],
+        hidden: ["The depositing wallet"],
       },
       {
         n: 23,
         chain: "near",
         hash: "4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF",
-        label: "BNB arrives on NEAR through the Omni bridge",
+        label: "Arrival on NEAR",
         at: null,
         about:
           "Step 4: the swap on NEAR, as 1Click reported it (nearTxHashes), each checked on NearBlocks.",
@@ -641,14 +606,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "fin_transfer"],
         ],
         sees: ["BNB arriving on NEAR through the Omni bridge."],
-        hidden: ["Nothing about the Zcash side: the swap that follows is confidential."],
+        hidden: ["Nothing"],
         signer: "omni-relayer.bridge.near",
       },
       {
         n: 24,
         chain: "near",
         hash: "u8uzUNv1uk8YKkaFzLYvkQStXPRtQcw2sh5S3nkBxgK",
-        label: "Swap intent",
+        label: "Swap",
         at: null,
         about:
           "Step 4: the swap on NEAR, as 1Click reported it (nearTxHashes), each checked on NearBlocks.",
@@ -661,16 +626,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "execute_intents"],
         ],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 25,
         chain: "near",
         hash: "5f4py3HsT5dqbK4qrTTCFfaD2yNj3c8zao5GtPEVT3ZP",
-        label: "Swap intent",
+        label: "Swap",
         at: null,
         about:
           "Step 4: the swap on NEAR, as 1Click reported it (nearTxHashes), each checked on NearBlocks.",
@@ -683,16 +646,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "execute_intents"],
         ],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 26,
         chain: "near",
         hash: "J6s1gRF2d842tZMZpFpPo5H4TK6exreJJbYbChSxkk6h",
-        label: "ZEC withdrawal intent",
+        label: "Settlement",
         at: null,
         about:
           "Step 4: the swap on NEAR, as 1Click reported it (nearTxHashes), each checked on NearBlocks.",
@@ -705,16 +666,14 @@ export const TRAIL: TrailRun[] = [
           ["Method", "execute_intents"],
         ],
         sees: ["A NEAR Intents transaction on intents.near that succeeded."],
-        hidden: [
-          "The amounts and the account inside the confidential intent: they are not published on NEAR.",
-        ],
+        hidden: ["Amounts and account"],
         signer: "intents.near",
       },
       {
         n: 27,
         chain: "zec",
         hash: "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",
-        label: "0.01415297 ZEC, shielded",
+        label: "Payout, 0.01415297 ZEC",
         at: "2026-12-22T15:28:59Z",
         about: "Step 5: the ZEC payout to the owner's shielded Zcash address.",
         proves:
@@ -727,7 +686,7 @@ export const TRAIL: TrailRun[] = [
           ["Block", "3704024"],
         ],
         sees: ["1Click paying ZEC into the shielded pool."],
-        hidden: ["The recipient: shielded. And the BNB wallet the money left on Dec 18."],
+        hidden: ["Recipient"],
       },
     ],
   },

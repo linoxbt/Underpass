@@ -33,7 +33,7 @@ export default function SettingsPage() {
         <Card>
           <p className="eyebrow mb-2">Services</p>
           <Row
-            k="Privacy Pools entrypoint"
+            k="Privacy Pools"
             v={
               pools ? (
                 <ExtLink href={`https://bscscan.com/address/${pools.contracts.entrypoint}`}>
@@ -45,19 +45,15 @@ export default function SettingsPage() {
             }
           />
           <Row k="ASP" v={pools?.aspUrl.replace("https://", "") ?? "—"} />
-          <Row k="Relayer" v={pools ? "0xbow relayer" : "—"} mono={false} />
+          <Row k="Relayer" v={pools ? "0xbow" : "—"} mono={false} />
+          <Row k="1Click" v={network.oneClickUrl ? "on" : "unavailable"} mono={false} />
+          <Row k="RPC" v={new URL(bscRpcUrl).host} />
+          <Row k="Wallet RPC" v={new URL(walletRpcUrl).host} />
           <Row
-            k="1Click"
-            v={network.oneClickUrl ? "via this site (partner key server-side)" : "unavailable"}
-            mono={false}
-          />
-          <Row k="RPC, one-time addresses" v={new URL(bscRpcUrl).host} />
-          <Row k="RPC, your wallet" v={new URL(walletRpcUrl).host} />
-          <Row
-            k="RPC, your pool account"
+            k="Pool RPC"
             v={
               poolAccountRpcUrl === bscRpcUrl
-                ? `${new URL(walletRpcUrl).host}; pool events from ${new URL(bscRpcUrl).host}`
+                ? new URL(walletRpcUrl).host
                 : new URL(poolAccountRpcUrl).host
             }
           />
@@ -72,20 +68,21 @@ export default function SettingsPage() {
           <p className="eyebrow mb-2">Vault</p>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm">
-              <span className="text-dim">This device&apos;s vault is </span>
-              <span className="font-mono">{s.vault ? "unlocked" : "locked"}</span>
+              <span className="font-mono">{s.vault ? "Unlocked" : "Locked"}</span>
             </span>
             {s.vault ? (
               <button type="button" className="btn btn-ghost" onClick={s.lock}>
-                <Roll>Lock now</Roll>
+                <Roll>Lock</Roll>
               </button>
             ) : (
               <UnlockInline />
             )}
           </div>
-          <div className="mt-6 border-t border-line pt-6">
-            <VaultBackup />
-          </div>
+          {s.vault && (
+            <div className="mt-6 border-t border-line pt-6">
+              <VaultBackup />
+            </div>
+          )}
         </Card>
       </div>
     </>

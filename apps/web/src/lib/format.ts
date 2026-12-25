@@ -39,7 +39,7 @@ export function inTitle(f: InTitleFacts): string {
   if (f.pocket) return `Pocket · ${fmtZec(f.amountIn, 6)}`;
   if (f.group) {
     const n = f.group.length;
-    return `Pay ${String(n)} ${n === 1 ? "person" : "people"}`;
+    return `Pay · ${String(n)}`;
   }
   const to = f.deliverTo ? (f.deliverToken === "USDT" ? "USDT" : "BNB") : fmtBnb(f.noteValue);
   return f.payLink ? `Pay link · ${fmtBnb(f.noteValue)}` : `ZEC → ${to}`;

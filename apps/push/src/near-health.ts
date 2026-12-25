@@ -41,11 +41,11 @@ export type CheckResult = { id: CheckId; ok: boolean; ms: number; detail: string
 export type HealthRun = { at: number; checks: CheckResult[] };
 
 export const CHECK_LABELS: Record<CheckId, string> = {
-  tokens: "1Click lists BNB and ZEC",
-  hold_quote: "Signed confidential quote, BNB into a private account",
-  release_quote: "Signed confidential quote, private ZEC to a shielded address",
-  salt: "Private-shard nonce salt from intents.near",
-  private_account: "Sign-in and balance read of a private account",
+  tokens: "Tokens",
+  hold_quote: "BNB quote",
+  release_quote: "ZEC quote",
+  salt: "Contract",
+  private_account: "Private account",
 };
 
 export type HealthDeps = {

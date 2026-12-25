@@ -17,30 +17,28 @@ function Tx({ href, children }: { href: string; children: ReactNode }) {
 const STEPS: { at: string; did: string; seen: ReactNode }[] = [
   {
     at: clock(FILL.time),
-    did: `Approve once in NoirWallet: ${FILL.zec} ZEC into a Pocket.`,
+    did: `Approve ${FILL.zec} ZEC`,
     seen: (
       <>
-        <Tx href={`https://blockchair.com/zcash/transaction/${FILL.txid}`}>
-          {FILL.zec} ZEC leaves Zcash&apos;s shielded pool
-        </Tx>
-        . No sender is listed.
+        <Tx href={`https://blockchair.com/zcash/transaction/${FILL.txid}`}>{FILL.zec} ZEC</Tx>, no
+        sender
       </>
     ),
   },
   {
-    at: `${String(WAIT_MINUTES)} minutes`,
-    did: "The ZEC waits on NEAR's private shard.",
-    seen: "The shard doesn't publish its balances or transfers.",
+    at: `${String(WAIT_MINUTES)} min`,
+    did: "Wait",
+    seen: "Nothing",
   },
-  ...PAYOUTS.map((p, i) => ({
+  ...PAYOUTS.map((p) => ({
     at: clock(p.time),
-    did: `Pay person ${String(i + 1)} exactly ${p.usdt} USDT.`,
+    did: `Pay ${p.usdt} USDT`,
     seen: (
       <>
         <Tx href={bscTx(p.hash)}>
-          NEAR Intents pays {short(p.to)} {p.usdt} USDT
+          {p.usdt} USDT to {short(p.to)}
         </Tx>
-        . The payer isn&apos;t in the transaction.
+        , no payer
       </>
     ),
   })),
@@ -66,8 +64,8 @@ export function Replay() {
       </button>
       <div className="mt-8 hidden grid-cols-[8.5rem_1fr_1fr] gap-5 px-5 text-[0.8rem] font-semibold text-faint md:grid">
         <span>When</span>
-        <span>What the payer did</span>
-        <span>What anyone can see</span>
+        <span>Payer</span>
+        <span>Public</span>
       </div>
       <ol className="mt-4 space-y-2.5">
         {STEPS.map((s, i) => (

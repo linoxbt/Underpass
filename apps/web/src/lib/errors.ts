@@ -7,24 +7,24 @@ export type PlainError = { text: string; detail: string | null };
 const KNOWN: [RegExp, string][] = [
   [
     /user rejected|user denied|rejected the request|request rejected|user cancel/i,
-    "You declined in your wallet. Nothing was sent.",
+    "Declined. Nothing was sent.",
   ],
-  [/insufficient funds/i, "Not enough BNB for the amount and gas."],
+  [/insufficient funds/i, "Not enough BNB."],
   [
     /nonce too low|replacement transaction underpriced|nonce has already been used/i,
-    "Another transaction from this wallet got there first. Wait for it to confirm, then try again.",
+    "Another transaction is pending. Try again after it.",
   ],
   [
     /does not match the target chain|chain mismatch|wrong network|unsupported chain id/i,
-    "Your wallet is on another network. Switch to BNB Chain, then try again.",
+    "Switch to BNB Chain.",
   ],
-  [/\b429\b|rate.?limit|too many requests/i, "The network is busy. Try again in a minute."],
-  [/timed? ?out|timeout|took too long/i, "The network didn't answer in time. Try again."],
+  [/\b429\b|rate.?limit|too many requests/i, "Network busy. Try again."],
+  [/timed? ?out|timeout|took too long/i, "No answer. Try again."],
   [
     /failed to fetch|fetch failed|networkerror|network error|econn|enotfound|http request failed|load failed/i,
-    "Couldn't reach the network. Check your connection, then try again.",
+    "No connection. Try again.",
   ],
-  [/execution reverted|reverted/i, "The contract refused the transaction. Nothing moved."],
+  [/execution reverted|reverted/i, "Refused. Nothing moved."],
 ];
 
 /** Signs that a message is a library dump rather than a sentence for people. */

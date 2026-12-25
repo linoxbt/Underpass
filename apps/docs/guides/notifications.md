@@ -4,7 +4,7 @@
 
 ## Turn them on
 
-1. Start a transfer. While it waits for ASP review or the anonymity wait, the Keep page shows **Notify me when it's ready**.
+1. Start a transfer. While it waits for ASP review or the anonymity wait, the Keep page shows **Notify me**.
 2. Press it and allow notifications when your browser asks.
 
 You can also switch them on or off in **Settings → Notifications**. Each device is set up on its own.

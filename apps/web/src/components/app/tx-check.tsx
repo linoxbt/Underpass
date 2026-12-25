@@ -146,14 +146,10 @@ export function TxCheck({ tx }: { tx: TrailTx }) {
   const recorded = Number(tx.facts.find(([k]) => k === "Block")?.[1]);
   return (
     <div className="rounded-2xl border border-line p-4">
-      <h2 className="eyebrow">Checked live, now</h2>
-      {check.state === "loading" && <p className="mt-3 text-sm text-faint">Reading the chain…</p>}
+      <h2 className="eyebrow">Live</h2>
+      {check.state === "loading" && <p className="mt-3 text-sm text-faint">One moment…</p>}
       {check.state === "fail" && (
-        <p className="mt-3 text-sm text-dim">
-          {tx.chain === "near"
-            ? "NEAR's nodes did not return this transaction just now. Open it on NearBlocks below."
-            : `The public node did not answer (${check.why}). Open it in the explorer below.`}
-        </p>
+        <p className="mt-3 text-sm text-dim">No answer. Use the explorer.</p>
       )}
       {check.state === "ok" && (
         <>
@@ -166,11 +162,11 @@ export function TxCheck({ tx }: { tx: TrailTx }) {
             ))}
           </dl>
           <p className="mt-3 text-xs text-faint">
-            From {check.source}, in your browser.
+            {check.source}
             {check.block && recorded
               ? check.block === recorded
-                ? " Same block as the record."
-                : " Block differs from the record."
+                ? " · block matches"
+                : " · block differs"
               : ""}
           </p>
         </>

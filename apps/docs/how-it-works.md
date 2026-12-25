@@ -38,7 +38,7 @@
 | ----------------------- | -------------------------------------------------- | ------------------------------------------------------ |
 | Before you start        | In your wallet                                     | You                                                    |
 | In the pool             | In the Privacy Pools contract, as a note           | Only a proof made from your browser's keys             |
-| Relayer withdrawing     | Moving from the pool to a one-time address         | The pool contract, as the proof says                   |
+| Withdrawing             | Moving from the pool to a one-time address         | The pool contract, as the proof says                   |
 | On the one-time address | At an address whose key is in your browser's vault | Your browser                                           |
 | Swapping                | With 1Click, under a signed quote                  | 1Click, which pays out or refunds the one-time address |
 | Delivered               | At your shielded Zcash address                     | You                                                    |

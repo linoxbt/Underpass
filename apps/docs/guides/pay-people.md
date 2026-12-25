@@ -11,7 +11,7 @@ Someone who holds shielded ZEC and owes people on BNB Chain: a team paid in USDT
 <ol class="steps">
 <li>Open <strong>Spend</strong> from the menu.</li>
 <li>Choose <strong>USDT</strong> or <strong>BNB</strong>, and add up to 20 addresses with the exact amount each gets. You can paste a whole list, one <code>address, amount</code> per line, or a freelancer's <a href="#pay-invoices">pay link</a> in place of an address.</li>
-<li>Keep <strong>Spread out</strong>, or choose <strong>All at once</strong> if speed matters more than privacy.</li>
+<li>Keep <strong>Spread</strong>, or choose <strong>Now</strong> if speed matters more than privacy.</li>
 <li>Connect NoirWallet, or paste a shielded <code>u1…</code> refund address to pay from another wallet.</li>
 <li>Connect your BNB wallet and unlock. It signs free messages and sends nothing.</li>
 <li>Choose <strong>Pay</strong>, then <strong>Send ZEC</strong> on the transfer and approve once in NoirWallet.</li>
@@ -29,12 +29,12 @@ Each invoice is paid like a person, then each freelancer's own Underpass puts th
 
 ## What happens
 
-| #   | Stage                                | What is happening                                                                                                     | Typical time                                                        |
-| --- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 1   | Waiting for your ZEC                 | 1Click waits for your one shielded payment.                                                                           | A few minutes                                                       |
-| 2   | Swapping through NEAR Intents        | The ZEC lands in a private account on NEAR's private shard, owned by a one-time key in your browser.                  | A few minutes                                                       |
-| 3   | Paying people from the private shard | For each person, 1Click quotes the exact amount (`EXACT_OUTPUT`) and the one-time key signs one intent that funds it. | Spread out: 5 to 30 minutes each. All at once: a minute or two each |
-| 4   | Paid                                 | Everyone is paid. Leftover ZEC goes back to your shielded address.                                                    | —                                                                   |
+| #   | Stage           | What is happening                                                                                                     | Typical time                                                        |
+| --- | --------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 1   | Waiting for ZEC | 1Click waits for your one shielded payment.                                                                           | A few minutes                                                       |
+| 2   | Swapping        | The ZEC lands in a private account on NEAR's private shard, owned by a one-time key in your browser.                  | A few minutes                                                       |
+| 3   | Paying          | For each person, 1Click quotes the exact amount (`EXACT_OUTPUT`) and the one-time key signs one intent that funds it. | Spread out: 5 to 30 minutes each. All at once: a minute or two each |
+| 4   | Paid            | Everyone is paid. Leftover ZEC goes back to your shielded address.                                                    | —                                                                   |
 
 You pay what the payouts cost when you start, plus a margin for the rate to move: 5% when payments are spread out, 3% when they go all at once. What isn't used comes back to you. If the rate moves further, Underpass waits rather than sign a payment the account can't cover. A refunded payment goes back into the private account and is tried again.
 
@@ -42,7 +42,7 @@ The payments run while Underpass is open on your device. If you close it, they c
 
 ## Spread out or all at once
 
-Payments that land one after another look like one payroll, even though none of them names you. **Spread out**, the default, waits a random 5 to 30 minutes before each person. That makes a list harder to tie together; it can't make it impossible, and a short list to people who know each other can still be guessed.
+Payments that land one after another look like one payroll, even though none of them names you. **Spread**, the default, waits a random 5 to 30 minutes before each person. That makes a list harder to tie together; it can't make it impossible, and a short list to people who know each other can still be guessed.
 
 **Pay the rest now** on the transfer drops the remaining waits.
 

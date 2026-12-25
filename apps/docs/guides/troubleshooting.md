@@ -26,7 +26,7 @@ A public BNB Chain RPC refused a request. Underpass retries each request five ti
 
 ## During a transfer
 
-### The deposit stays at "Depositing into the pool"
+### The deposit stays at "Depositing"
 
 Check the deposit on BscScan from the transfer's **Details**.
 
@@ -35,17 +35,17 @@ Check the deposit on BscScan from the transfer's **Details**.
 
 ### My wallet asks me to deposit again
 
-Cancel it if your first deposit went through. Check your wallet's history or BscScan. Underpass adopts a deposit your wallet sent even when the page never heard back, and the main button reads **Finish your open deposit** until it does. Don't press **Check deposit** on a draft whose deposit you can't find on-chain unless you want to send it.
+Cancel it if your first deposit went through. Check your wallet's history or BscScan. Underpass adopts a deposit your wallet sent even when the page never heard back, and the main button reads **Open deposit** until it does. Don't press **Check deposit** on a draft whose deposit you can't find on-chain unless you want to send it.
 
 ### "Another Underpass tab is working on this transfer"
 
 Each transfer runs in one tab at a time, so two tabs can't act on it twice. Close the other tab, or leave this one to wait.
 
-### "Waiting for ASP review" for a long time
+### "Checking" for a long time
 
 Most deposits are approved within an hour, and review can take up to 7 days. Nothing in Underpass can speed it up. See [ASP review](/privacy/asp-review).
 
-### "Waiting for more deposits" for days
+### "Waiting" for days
 
 This is expected on a quiet pool. The wait needs 24 hours and 5 later BNB deposits. See [The anonymity wait](/privacy/anonymity-wait) to estimate when yours ends.
 

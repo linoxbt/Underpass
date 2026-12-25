@@ -31,7 +31,7 @@ function TransferView() {
       <>
         <PageHead title="Transfer" />
         <Notice>
-          Not found in this browser.{" "}
+          Not found.{" "}
           <Link prefetch={false} className="underline" href="/app/activity">
             Activity
           </Link>
@@ -57,7 +57,7 @@ function TransferView() {
                 href="/app/settings"
                 className="text-sm text-ember-light underline-offset-4 hover:underline"
               >
-                Back up this browser&apos;s keys →
+                Back up
               </Link>
             </div>
           )}
@@ -72,6 +72,9 @@ function TransferView() {
   );
 }
 
+/** The first words of what an event pairs with: "nothing", "the swap". */
+const linksTo = (x: string) => x.split(/[:,(]/)[0]?.trim() ?? x;
+
 /** What an outside observer sees for this transfer, and what each event pairs with. */
 function Receipt({ t }: { t: Transfer }) {
   const out = t.direction === "out";
@@ -83,22 +86,25 @@ function Receipt({ t }: { t: Transfer }) {
         className={`absolute inset-0 -z-10 ${out ? "glow-shield" : "glow-public"} opacity-50`}
       />
       <div className="flex items-baseline justify-between">
-        <p className="eyebrow">Privacy receipt</p>
-        <p className="eyebrow text-faint">pairs with</p>
+        <p className="eyebrow">Privacy</p>
+        <p className="eyebrow text-faint">Links to</p>
       </div>
       <div className="mt-2">
         {r.rows.map((row) => (
           <Row
             key={row.event}
             k={row.event}
-            v={row.weak ? <span className="text-ember-light">{row.pairsWith}</span> : row.pairsWith}
+            v={
+              row.weak ? (
+                <span className="text-ember-light">{linksTo(row.pairsWith)}</span>
+              ) : (
+                linksTo(row.pairsWith)
+              )
+            }
             mono={false}
           />
         ))}
       </div>
-      <p className={`mt-4 text-sm ${r.weak ? "text-ember-light" : "text-shield-light"}`}>
-        {r.summary}
-      </p>
     </Card>
   );
 }
@@ -121,13 +127,11 @@ function Evidence({ t }: { t: Transfer }) {
     <Card>
       <details className="group">
         <summary className="eyebrow flex cursor-pointer list-none items-center justify-between">
-          On-chain proof
+          Proof
           <span className="text-faint group-open:hidden">Show</span>
           <span className="hidden text-faint group-open:inline">Hide</span>
         </summary>
-        <p className="mt-2 text-xs text-ember-light">
-          These links tie your deposit to your payout. Don&apos;t share or screenshot them.
-        </p>
+        <p className="mt-2 text-xs text-ember-light">Private. Don&apos;t share.</p>
         <div className="mt-2">
           {rows.map((r) => (
             <Row
@@ -143,16 +147,14 @@ function Evidence({ t }: { t: Transfer }) {
         </div>
         {asking ? (
           <div role="alertdialog" aria-label="Copy the proof table" className="mt-3 text-sm">
-            <p className="text-dim">
-              Anyone you give this table can see which deposit paid which payout.
-            </p>
+            <p className="text-dim">Private. Copy?</p>
             <div className="mt-2 flex gap-4">
               <button
                 type="button"
                 className="text-ember-light underline-offset-4 hover:underline"
                 onClick={copy}
               >
-                Copy anyway
+                Copy
               </button>
               <button
                 type="button"
@@ -169,7 +171,7 @@ function Evidence({ t }: { t: Transfer }) {
             className="mt-3 text-xs text-faint underline-offset-4 hover:underline"
             onClick={() => setAsking(true)}
           >
-            {copied ? "Copied" : "Copy as table"}
+            {copied ? "Copied" : "Copy"}
           </button>
         )}
       </details>
@@ -184,34 +186,27 @@ function Facts({ t }: { t: Transfer }) {
       <p className="eyebrow mb-2">Details</p>
       {f.amountOut && (
         <Row
-          k={t.direction === "out" ? "Quoted ZEC" : "Quoted BNB"}
+          k={t.direction === "out" ? "ZEC" : "BNB"}
           v={t.direction === "out" ? fmtZec(f.amountOut) : fmtBnb(f.amountOut)}
         />
       )}
-      {f.holdAccount && <Row k="Private account" v={short(f.holdAccount)} />}
+      {f.holdAccount && <Row k="Account" v={short(f.holdAccount)} />}
       {f.holdAmount && <Row k="Held" v={fmtZec(f.holdAmount)} />}
       {f.payoutAt !== undefined && (f.payoutParts?.length ?? (f.zcashTx ? 0 : 1)) > 0 && (
-        <Row
-          k={f.payoutParts ? "Next part from" : "Payout from"}
-          v={new Date(f.payoutAt).toLocaleString()}
-        />
+        <Row k={f.payoutParts ? "Next" : "Payout"} v={new Date(f.payoutAt).toLocaleString()} />
       )}
       {(f.payoutParts || f.payoutsDone) && (
         <Row
-          k="Paid in parts"
-          v={`${String(f.payoutsDone?.length ?? 0)} of ${String((f.payoutsDone?.length ?? 0) + (f.payoutParts?.length ?? 0))}`}
+          k="Parts"
+          v={`${String(f.payoutsDone?.length ?? 0)}/${String((f.payoutsDone?.length ?? 0) + (f.payoutParts?.length ?? 0))}`}
         />
       )}
       {f.payoutIntentHash && <Row k="Payout intent" v={short(f.payoutIntentHash)} />}
-      {f.zcashRecipient && <Row k="Zcash recipient" v={short(f.zcashRecipient, 8, 6)} />}
-      {!f.exitTx && f.exitedAt !== undefined && (
-        <Row k="Withdrawn" v={`done, to ${short(f.exitRecipient)}`} />
-      )}
-      {f.relayerFee && <Row k="Relayer fee" v={fmtNoteUnits(f, f.relayerFee)} />}
+      {f.zcashRecipient && <Row k="Address" v={short(f.zcashRecipient, 8, 6)} />}
+      {!f.exitTx && f.exitedAt !== undefined && <Row k="Withdrawn" v={short(f.exitRecipient)} />}
+      {f.relayerFee && <Row k="Fee" v={fmtNoteUnits(f, f.relayerFee)} />}
       <Row k="Started" v={new Date(t.createdAt).toLocaleString()} />
-      {!isTerminal(t) && (
-        <p className="mt-3 text-xs text-faint">Saved. Runs while Underpass is open.</p>
-      )}
+      {!isTerminal(t) && <p className="mt-3 text-xs text-faint">Keep this tab open</p>}
     </Card>
   );
 }

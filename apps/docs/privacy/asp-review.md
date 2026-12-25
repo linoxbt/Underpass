@@ -29,7 +29,7 @@ In practice the review rarely decides how long a transfer takes. It runs at the 
 
 ## How Underpass follows the review
 
-While a transfer is in _Waiting for ASP review_, Underpass syncs your pool account every minute (while a tab is open). The sync reads the published approved set, so it doesn't ask the ASP anything about your account. When your note appears as approved, the transfer moves to _Waiting for more deposits_.
+While a transfer is in _Checking_, Underpass syncs your pool account every minute (while a tab is open). The sync reads the published approved set, so it doesn't ask the ASP anything about your account. When your note appears as approved, the transfer moves to _Waiting_.
 
 ## If a deposit is rejected
 

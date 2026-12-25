@@ -1,19 +1,7 @@
 import { Card, SectionHead } from "@/components/app/ui";
 
-const HIDDEN = [
-  "Which BSC wallet funds which Zcash wallet",
-  "Your Zcash balance and history",
-  "The swap on NEAR",
-  "Who owns a note brought back from Zcash",
-];
-const PUBLIC = [
-  "Your pool deposit",
-  "The relayer's withdrawal",
-  "The swap payout",
-  "BNB Chain amounts",
-  "Your IP, to the services you call",
-  "Your IP and swap addresses, to the Underpass quote relay",
-];
+const HIDDEN = ["The link between your wallets", "Zcash balance", "Zcash history", "Who paid"];
+const PUBLIC = ["Deposits", "Withdrawals", "Payouts", "IP address, to services"];
 
 export function PrivacySection() {
   return (
@@ -23,9 +11,6 @@ export function PrivacySection() {
         <Column tone="shield" label="Hidden" items={HIDDEN} />
         <Column tone="public" label="Public" items={PUBLIC} />
       </div>
-      <p className="mt-6 text-[0.8rem] font-medium text-faint">
-        ASP-checked · declined deposits can always ragequit
-      </p>
     </>
   );
 }

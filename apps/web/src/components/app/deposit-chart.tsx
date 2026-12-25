@@ -98,7 +98,7 @@ export function DepositChart({ data }: { data: DayCount[] }) {
         </div>
       )}
       <details className="mt-3 text-sm text-dim">
-        <summary className="cursor-pointer">Show as a table</summary>
+        <summary className="cursor-pointer">Table</summary>
         <table className="mt-2 w-full font-mono text-xs">
           <thead>
             <tr className="text-left text-faint">

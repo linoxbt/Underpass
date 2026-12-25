@@ -109,9 +109,9 @@ export function PoolSection() {
             </Card>
             <Card>
               <Stat
-                label="Smallest deposit waits"
-                value={a ? (wait === null ? "quiet pool" : `~${duration(wait)}`) : "…"}
-                sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h. Larger ones wait longer.`}
+                label="Wait"
+                value={a ? (wait === null ? "—" : `~${duration(wait)}`) : "…"}
+                sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`}
               />
             </Card>
             <Card>
@@ -124,19 +124,15 @@ export function PoolSection() {
           </div>
           {token === "BNB" && (
             <Card>
-              <p className="eyebrow mb-1">By amount</p>
-              <p className="mb-4 text-sm text-dim">
-                The wait counts only later deposits at least as large as yours, so a larger amount
-                waits longer and hides among fewer. Deposits a ragequit has named are left out.
-              </p>
+              <p className="eyebrow mb-4">By amount</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="by-amount">
                   <thead>
                     <tr className="text-left text-[0.8rem] font-semibold text-faint">
                       <th className="py-2 font-normal">Amount</th>
-                      <th className="py-2 font-normal">Deposits this size or more</th>
-                      <th className="py-2 font-normal">In the last {WINDOW_DAYS} days</th>
-                      <th className="py-2 font-normal">New deposit waits</th>
+                      <th className="py-2 font-normal">Crowd</th>
+                      <th className="py-2 font-normal">{WINDOW_DAYS} days</th>
+                      <th className="py-2 font-normal">Wait</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -152,7 +148,7 @@ export function PoolSection() {
                           <td className="py-2 font-mono">{a ? kept.length : "…"}</td>
                           <td className="py-2 font-mono">{a ? recent : "…"}</td>
                           <td className="py-2 font-mono">
-                            {a ? (w === null ? "quiet pool" : `~${duration(w)}`) : "…"}
+                            {a ? (w === null ? "—" : `~${duration(w)}`) : "…"}
                           </td>
                         </tr>
                       );
@@ -163,7 +159,7 @@ export function PoolSection() {
             </Card>
           )}
           <Card>
-            <p className="eyebrow mb-4">Per day · {WINDOW_DAYS} days</p>
+            <p className="eyebrow mb-4">Per day</p>
             {a ? (
               <DepositChart data={days} />
             ) : (

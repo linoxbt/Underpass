@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ANONYMITY_GATE_DEFAULTS,
   checkExitRecipient,
   needsSweep,
   retryTransfer,
@@ -139,7 +138,7 @@ export function TransferActions({ t }: { t: Transfer }) {
       const fresh = vaultNow ? await loadTransfer(vaultNow, t.id) : undefined;
       if (fresh && fresh.updatedAt !== t.updatedAt) {
         s.upsert(fresh);
-        throw new Error("This transfer moved on in another tab. Check its new state, then retry.");
+        throw new Error("Changed in another tab. Retry.");
       }
       return f();
     })
@@ -192,13 +191,10 @@ export function TransferActions({ t }: { t: Transfer }) {
   };
   /** Give up the rest of the anonymity gate: go once the ASP approves. */
   const fastOut = t.facts.fastMode ? (
-    <p className="text-sm text-ember-light">Fast: goes once the pool check passes.</p>
+    <p className="text-sm text-ember-light">Fast</p>
   ) : !canGoFast(t) ? null : confirmFast ? (
     <div className="space-y-3">
-      <Notice tone="warn">
-        Skips the wait for {ANONYMITY_GATE_DEFAULTS.minLaterDeposits} later deposits and{" "}
-        {ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600} h. Fewer deposits to hide among.
-      </Notice>
+      <Notice tone="warn">Less private</Notice>
       <div className="flex gap-2">
         <button
           type="button"
@@ -214,7 +210,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           disabled={busy}
           onClick={() => setConfirmFast(false)}
         >
-          <Roll>Keep waiting</Roll>
+          <Roll>Cancel</Roll>
         </button>
       </div>
     </div>
@@ -224,7 +220,7 @@ export function TransferActions({ t }: { t: Transfer }) {
       className="text-sm text-ember-light underline-offset-4 hover:underline"
       onClick={() => setConfirmFast(true)}
     >
-      Go once the ASP approves →
+      Go fast
     </button>
   );
   /** What this transfer moves on BNB Chain: BNB, or USDT for a bridge out paid in USDT. */
@@ -234,11 +230,11 @@ export function TransferActions({ t }: { t: Transfer }) {
     <div className="mt-5">
       {confirmBack ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Withdraw to">
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Address">
             {(
               [
-                ["back", "Wallet I deposited from"],
-                ["other", "Another wallet"],
+                ["back", "Same wallet"],
+                ["other", "Other wallet"],
               ] as const
             ).map(([mode, label]) => (
               <button
@@ -256,17 +252,14 @@ export function TransferActions({ t }: { t: Transfer }) {
             ))}
           </div>
           {stopMode === "back" ? (
-            <Notice tone="warn">
-              Public: anyone can link it to your deposit.
-              {token === "USDT" ? " It comes back as ppUSDT, the pool's USDT share." : ""}
-            </Notice>
+            <Notice tone="warn">Public{token === "USDT" ? " · ppUSDT" : ""}</Notice>
           ) : !pastCheck ? (
-            <Notice tone="warn">Available once the pool check approves your deposit.</Notice>
+            <Notice tone="warn">After the pool check</Notice>
           ) : (
             <>
               <input
                 className="field mt-2 text-sm"
-                placeholder="0x… BNB Chain address"
+                placeholder="0x…"
                 value={stopTo}
                 onChange={(e) => setStopTo(e.target.value)}
                 spellCheck={false}
@@ -277,7 +270,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 <p className="text-sm text-dim">{stopCheck.warning}</p>
               )}
               {stopGate === undefined ? (
-                <p className="text-sm text-dim">Checking the pool…</p>
+                <p className="text-sm text-dim">One moment…</p>
               ) : !gateOpen ? (
                 <label className="flex items-start gap-2 text-sm text-ember-light">
                   <input
@@ -287,7 +280,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                     onChange={(e) => setStopForce(e.target.checked)}
                   />
                   {stopGate
-                    ? `Only ${String(stopGate.laterDeposits)} deposit${stopGate.laterDeposits === 1 ? "" : "s"} since yours. Easy to pair. Withdraw anyway.`
+                    ? `Crowd ${String(stopGate.laterDeposits)}. Easy to link. Withdraw anyway.`
                     : "Crowd unknown. Withdraw anyway."}
                 </label>
               ) : null}
@@ -298,7 +291,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               <Roll>{`Withdraw ${token}`}</Roll>
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              <Roll>Keep waiting</Roll>
+              <Roll>Cancel</Roll>
             </button>
           </div>
         </div>
@@ -308,7 +301,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
           onClick={() => setConfirmBack(true)}
         >
-          Changed your mind? Withdraw your {token}
+          Withdraw
         </button>
       )}
     </div>
@@ -321,7 +314,7 @@ export function TransferActions({ t }: { t: Transfer }) {
         <div className="space-y-3">
           <input
             className="field text-sm"
-            placeholder="0x… BNB Chain address"
+            placeholder="0x…"
             value={stopTo}
             onChange={(e) => setStopTo(e.target.value)}
             spellCheck={false}
@@ -331,7 +324,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           {stopCheck?.ok && stopCheck.warning && (
             <p className="text-sm text-dim">{stopCheck.warning}</p>
           )}
-          <p className="text-sm text-dim">The parts not sent yet are cancelled.</p>
+          <p className="text-sm text-dim">Cancels unsent parts</p>
           <div className="flex gap-3">
             <button
               type="button"
@@ -356,7 +349,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               <Roll>Withdraw the rest</Roll>
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              <Roll>Keep sending</Roll>
+              <Roll>Continue</Roll>
             </button>
           </div>
         </div>
@@ -366,7 +359,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
           onClick={() => setConfirmBack(true)}
         >
-          Withdraw the rest to a wallet instead
+          Withdraw the rest
         </button>
       )}
     </div>
@@ -377,7 +370,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     <div className="mt-5">
       {confirmBack ? (
         <>
-          <Notice tone="warn">Public: anyone can link this back to your wallet.</Notice>
+          <Notice tone="warn">Public. Links to your wallet.</Notice>
           <div className="mt-3 flex gap-3">
             <button
               type="button"
@@ -388,7 +381,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               <Roll>Take it back</Roll>
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmBack(false)}>
-              <Roll>Keep waiting</Roll>
+              <Roll>Cancel</Roll>
             </button>
           </div>
         </>
@@ -398,7 +391,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           className="text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
           onClick={() => setConfirmBack(true)}
         >
-          Don&apos;t want to wait? Take it back publicly
+          Take it back
         </button>
       )}
     </div>
@@ -416,9 +409,7 @@ export function TransferActions({ t }: { t: Transfer }) {
           type="button"
           className="btn btn-ghost mt-2"
           onClick={() =>
-            void loadOneTimeKey(vault, t.id).then((k) =>
-              setRevealed(k?.privateKey ?? "No key for this transfer in this vault."),
-            )
+            void loadOneTimeKey(vault, t.id).then((k) => setRevealed(k?.privateKey ?? "No key"))
           }
         >
           <Roll>Show key</Roll>
@@ -435,18 +426,17 @@ export function TransferActions({ t }: { t: Transfer }) {
         <Notice tone="warn">{lead}</Notice>
         {pending ? (
           <p className="mt-4 text-sm text-dim">
-            Recovery sent to{" "}
-            <span className="font-mono">{short(t.facts.sweepRecipient ?? "")}</span>.{" "}
-            <ExtLink href={bscTx(t.facts.sweepTx ?? "")}>View transaction</ExtLink>
+            Sent to <span className="font-mono">{short(t.facts.sweepRecipient ?? "")}</span>.{" "}
+            <ExtLink href={bscTx(t.facts.sweepTx ?? "")}>Transaction</ExtLink>
           </p>
         ) : (
           <>
             <label className="mt-4 block text-sm">
-              <span className="text-dim">To</span>
+              <span className="text-dim">Address</span>
               <input
                 value={sweepTo}
                 onChange={(e) => setSweepTo(e.target.value.trim())}
-                placeholder="0x… a BNB Chain address"
+                placeholder="0x…"
                 spellCheck={false}
                 className="mt-2 w-full rounded-xl border border-line bg-transparent px-4 py-3 font-mono text-sm outline-none focus:border-line-strong"
               />
@@ -466,21 +456,15 @@ export function TransferActions({ t }: { t: Transfer }) {
           onClick={() =>
             run(async () => {
               const r = await sweepOneTime(vault, t, sweepTo);
-              if (r.status === "pending")
-                setInfo("Recovery is pending on BNB Chain; check again shortly.");
+              if (r.status === "pending") setInfo("Pending");
               return r.transfer;
             })
           }
         >
-          <Roll>{pending ? "Check recovery" : `Recover ${token}`}</Roll>
+          <Roll>{pending ? "Check" : `Recover ${token}`}</Roll>
         </button>
         {/* A way out that doesn't depend on Underpass: import the key into any wallet. */}
-        {keyReveal(
-          <>
-            Anyone with this key controls {short(t.facts.oneTimeBscAddress ?? "")}. Import it into a
-            wallet only to recover these funds yourself.
-          </>,
-        )}
+        {keyReveal(<>{short(t.facts.oneTimeBscAddress ?? "")} · keep secret</>)}
       </>
     );
   };
@@ -489,7 +473,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   if (s.paused.has(t.id)) {
     body = (
       <>
-        <Notice tone="warn">Restored and paused. Resume only if no other browser runs it.</Notice>
+        <Notice tone="warn">Paused. Resume in one browser only.</Notice>
         <button
           type="button"
           className="btn btn-primary mt-4"
@@ -502,7 +486,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               .finally(() => setBusy(false));
           }}
         >
-          <Roll>Resume in this browser</Roll>
+          <Roll>Resume</Roll>
         </button>
       </>
     );
@@ -512,7 +496,7 @@ export function TransferActions({ t }: { t: Transfer }) {
         <ErrorNotice error={new Error(t.error ?? "")} />
         {t.facts.sweepTx ? (
           // Going on would spend what the recovery is moving: check the recovery instead.
-          <p className="mt-4 text-sm text-dim">A recovery was sent. Check it below.</p>
+          <p className="mt-4 text-sm text-dim">Recovery sent</p>
         ) : (
           <button
             type="button"
@@ -527,43 +511,28 @@ export function TransferActions({ t }: { t: Transfer }) {
               })
             }
           >
-            <Roll>Try again</Roll>
+            <Roll>Retry</Roll>
           </button>
         )}
         {t.resumeStep === "pocket" || t.resumeStep === "paying_group"
-          ? keyReveal(
-              <>
-                The ZEC still in the private account {short(t.facts.holdAccount ?? "")} is
-                controlled by this key. Cancel a payment below, or try again; if paying keeps
-                failing, the key lets you withdraw it in any NEAR Intents app that accepts an EVM
-                wallet.
-              </>,
-            )
+          ? keyReveal(<>NEAR Intents · {short(t.facts.holdAccount ?? "")} · keep secret</>)
           : null}
         {outStop === "splitting" ? takeBack : outStop ? stopOut : null}
         {t.resumeStep === "holding" || t.resumeStep === "paying_out"
           ? keyReveal(
               <>
-                Your ZEC is held on NEAR&apos;s private shard for{" "}
-                {short(t.facts.holdAccount ?? t.facts.oneTimeBscAddress ?? "")}. If paying out keeps
-                failing, this key lets you withdraw it yourself in any NEAR Intents app that accepts
-                an EVM wallet.
+                NEAR Intents · {short(t.facts.holdAccount ?? t.facts.oneTimeBscAddress ?? "")} ·
+                keep secret
               </>,
             )
           : null}
-        {needsSweep(t) && (
-          <div className="mt-6">
-            {sweepPanel(
-              `${token} is still on this transfer's one-time address. You can move it out.`,
-            )}
-          </div>
-        )}
+        {needsSweep(t) && <div className="mt-6">{sweepPanel(`${token} to recover`)}</div>}
       </>
     );
   } else if (t.direction === "out" && t.step === "draft") {
     body = (
       <>
-        <Notice tone="warn">Deposit not seen yet.</Notice>
+        <Notice tone="warn">Deposit not seen</Notice>
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
@@ -571,7 +540,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             disabled={busy || !s.pool || !sendTx || !s.owner}
             onClick={() =>
               run(async () => {
-                if (!s.pool || !sendTx || !s.owner) throw new Error("Unlock and connect first.");
+                if (!s.pool || !sendTx || !s.owner) throw new Error("Unlock first.");
                 return resumeDraftDeposit(
                   { vault, pool: s.pool, owner: s.owner },
                   t as OutTransfer,
@@ -580,7 +549,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               })
             }
           >
-            <Roll>Check deposit</Roll>
+            <Roll>Check</Roll>
           </button>
           <button
             type="button"
@@ -608,12 +577,12 @@ export function TransferActions({ t }: { t: Transfer }) {
       <>
         <Notice tone="warn">
           {t.facts.fundingRequestedAt !== undefined
-            ? "1Click saw no ZEC before the quote ended. ZEC that arrives late goes back to your refund address."
-            : "The quote expired before any ZEC arrived. Nothing was sent."}
+            ? "Expired. Late ZEC is refunded."
+            : "Expired. Nothing sent."}
         </Notice>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link className="btn btn-primary" href="/app/keep?dir=in">
-            <Roll>Start again</Roll>
+            <Roll>Restart</Roll>
           </Link>
           <button
             type="button"
@@ -639,20 +608,18 @@ export function TransferActions({ t }: { t: Transfer }) {
   } else if (t.direction === "in" && t.step === "paid" && t.facts.groupLeft) {
     body = keyReveal(
       <>
-        {fmtZec(t.facts.groupLeft, 8)} ZEC stayed in the private account{" "}
-        {short(t.facts.holdAccount ?? "")}: too little to send back. This key withdraws it in any
-        NEAR Intents app that accepts an EVM wallet.
+        {fmtZec(t.facts.groupLeft, 8)} left · NEAR Intents · {short(t.facts.holdAccount ?? "")} ·
+        keep secret
       </>,
     );
   } else if (t.direction === "in" && t.step === "requested" && t.facts.pocketOf) {
     body = (
       <p className="text-sm text-dim">
-        Your Pocket pays this into the pool.{" "}
         <Link
           className="underline underline-offset-4 hover:text-fg"
           href={`/app/transfer?id=${t.facts.pocketOf}`}
         >
-          Open the Pocket
+          Pocket
         </Link>
       </p>
     );
@@ -682,17 +649,12 @@ export function TransferActions({ t }: { t: Transfer }) {
         </p>
         {t.facts.incompleteDeposit ? (
           <p className="mt-4 text-sm text-ember-light">
-            Underpaid: 1Click refunds it after the deadline. Don&apos;t pay again.
+            Underpaid. It is refunded. Don&apos;t pay again.
           </p>
         ) : fundingInFlight(t as InTransfer) && !busy ? (
-          <p className="mt-4 text-sm text-dim">
-            Looking for your ZEC at 1Click. Don&apos;t pay again.
-          </p>
+          <p className="mt-4 text-sm text-dim">Waiting. Don&apos;t pay again.</p>
         ) : fundingClosed(t as InTransfer) && !busy ? (
-          <p className="mt-4 text-sm text-dim">
-            The quote ends too soon to pay. Underpass checks 1Click once more, then you can start
-            again.
-          </p>
+          <p className="mt-4 text-sm text-dim">Expiring. Don&apos;t pay.</p>
         ) : z.isConnected && !payAnyWallet ? (
           <>
             <button
@@ -711,11 +673,11 @@ export function TransferActions({ t }: { t: Transfer }) {
                 )
               }
             >
-              <Roll>{busy ? "Confirm in NoirWallet…" : "Send ZEC"}</Roll>
+              <Roll>{busy ? "Confirm…" : "Pay"}</Roll>
             </button>
             {shielded !== null && (
               <p className="mt-2 text-center font-mono text-xs text-faint">
-                Shielded balance {shielded} ZEC
+                Balance {shielded} ZEC
               </p>
             )}
             <button
@@ -724,7 +686,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => setPayAnyWallet(true)}
             >
-              Pay from another Zcash wallet
+              Other wallet
             </button>
           </>
         ) : (
@@ -738,7 +700,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => markFundingSent({ vault }, t as InTransfer))}
             >
-              <Roll>I&apos;ve sent it</Roll>
+              <Roll>Sent</Roll>
             </button>
             {z.isConnected ? (
               <button
@@ -747,7 +709,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 disabled={busy}
                 onClick={() => setPayAnyWallet(false)}
               >
-                Pay with NoirWallet instead
+                NoirWallet
               </button>
             ) : (
               <button
@@ -759,7 +721,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                   )
                 }
               >
-                Or connect NoirWallet
+                Connect NoirWallet
               </button>
             )}
           </>
@@ -773,10 +735,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   ) {
     body = (
       <>
-        <Notice tone="warn">
-          1Click offers {fmtZec(t.facts.lowQuoteOut, 4)} ZEC, below the rate you started with.
-          Underpass keeps checking for a better one.
-        </Notice>
+        <Notice tone="warn">Lower rate: {fmtZec(t.facts.lowQuoteOut, 4)}</Notice>
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
@@ -784,7 +743,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             disabled={busy}
             onClick={() => run(() => acceptLowQuote(vault, t as OutTransfer))}
           >
-            <Roll>{`Accept ${fmtZec(t.facts.lowQuoteOut, 4)} ZEC`}</Roll>
+            <Roll>{"Accept"}</Roll>
           </button>
           {canStopQuote(t) && (
             <button
@@ -793,7 +752,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => stopQuoteOut(vault, t as OutTransfer))}
             >
-              <Roll>Stop waiting</Roll>
+              <Roll>Stop</Roll>
             </button>
           )}
           {canStopForward(t) && (
@@ -803,13 +762,12 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => stopForwardOut(vault, t as OutTransfer))}
             >
-              <Roll>Stop and recover</Roll>
+              <Roll>Stop</Roll>
             </button>
           )}
         </div>
         {t.step === "quoting" && t.facts.splitOf ? (
           <p className="mt-4 text-sm text-dim">
-            Nothing has left the pool for this part.{" "}
             <Link
               className="underline underline-offset-4 hover:text-fg"
               href={`/app/transfer?id=${t.facts.splitOf}`}
@@ -825,7 +783,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   } else if (t.step === "rejected") {
     body = (
       <>
-        <Notice tone="warn">Declined by the pool check. Ragequit returns it publicly.</Notice>
+        <Notice tone="warn">Declined. Returns publicly.</Notice>
         <button
           type="button"
           className="btn btn-ghost mt-4"
@@ -837,15 +795,7 @@ export function TransferActions({ t }: { t: Transfer }) {
       </>
     );
   } else if (needsSweep(t)) {
-    body = sweepPanel(
-      t.step === "cancelled" ? (
-        <>Link cancelled. If someone pays it anyway, the BNB lands here and you can move it out.</>
-      ) : (
-        <>
-          {t.direction === "out" ? "Swap refunded." : "Ragequit done."} Send it to a fresh address.
-        </>
-      ),
-    );
+    body = sweepPanel(t.step === "cancelled" ? <>Cancelled</> : <>Refunded</>);
   } else if (
     t.direction === "in" &&
     t.step === "in_pool" &&
@@ -858,7 +808,7 @@ export function TransferActions({ t }: { t: Transfer }) {
       <>
         <p className="text-sm text-dim">
           Delivers{t.facts.deliverToken === "USDT" ? " as USDT" : ""} to{" "}
-          <span className="font-mono text-fg">{short(to)}</span> when ready.
+          <span className="font-mono text-fg">{short(to)}</span>
         </p>
         {newTo === null ? (
           <div className="mt-4 flex flex-wrap gap-3">
@@ -876,7 +826,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy}
               onClick={() => run(() => setDelivery({ vault }, t as InTransfer, null))}
             >
-              <Roll>Cancel delivery</Roll>
+              <Roll>Cancel</Roll>
             </button>
           </div>
         ) : (
@@ -893,7 +843,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             }}
           >
             <label className="grid gap-1.5 text-xs text-faint">
-              New BNB Chain address
+              Address
               <input
                 className="field font-mono text-sm"
                 value={newTo}
@@ -908,7 +858,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                 <Roll>Save</Roll>
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setNewTo(null)}>
-                <Roll>{`Keep ${short(to)}`}</Roll>
+                <Roll>{"Cancel"}</Roll>
               </button>
             </div>
           </form>
@@ -920,7 +870,7 @@ export function TransferActions({ t }: { t: Transfer }) {
     body = (
       <>
         <Link href={`/app/exit?id=${t.id}`} className="btn btn-primary w-full">
-          <Roll>Exit privately</Roll>
+          <Roll>Withdraw</Roll>
         </Link>
         {takeBack}
       </>
@@ -932,14 +882,14 @@ export function TransferActions({ t }: { t: Transfer }) {
         <SplitParts t={t} />
         {t.step === "splitting" && t.facts.quoteStopped && (
           <>
-            <Notice tone="warn">Stopped. The rest waits in the pool.</Notice>
+            <Notice tone="warn">Stopped</Notice>
             <button
               type="button"
               className="btn btn-ghost mt-4"
               disabled={busy}
               onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
             >
-              <Roll>Keep sending</Roll>
+              <Roll>Continue</Roll>
             </button>
           </>
         )}
@@ -954,17 +904,15 @@ export function TransferActions({ t }: { t: Transfer }) {
           <div className="mt-5">
             {t.facts.splitRestTx ? (
               <p className="text-sm text-dim">
-                The rest, {fmtBnb(rest, 6)} BNB, went back to your wallet.{" "}
-                <ExtLink href={bscTx(t.facts.splitRestTx)}>View transaction</ExtLink>
+                Returned {fmtBnb(rest, 6)}{" "}
+                <ExtLink href={bscTx(t.facts.splitRestTx)}>Transaction</ExtLink>
               </p>
             ) : (
               <>
-                <p className="text-sm text-dim">
-                  {fmtBnb(rest, 6)} BNB is left in the pool, too little to withdraw.
-                </p>
+                <p className="text-sm text-dim">Left {fmtBnb(rest, 6)}</p>
                 {confirmBack ? (
                   <>
-                    <Notice tone="warn">Public: anyone can link this back to your wallet.</Notice>
+                    <Notice tone="warn">Public. Links to your wallet.</Notice>
                     <div className="mt-3 flex gap-3">
                       <button
                         type="button"
@@ -992,7 +940,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                         className="btn btn-ghost"
                         onClick={() => setConfirmBack(false)}
                       >
-                        <Roll>Leave it</Roll>
+                        <Roll>Cancel</Roll>
                       </button>
                     </div>
                   </>
@@ -1002,7 +950,7 @@ export function TransferActions({ t }: { t: Transfer }) {
                     className="mt-2 text-sm text-dim underline-offset-4 hover:text-fg hover:underline"
                     onClick={() => setConfirmBack(true)}
                   >
-                    Take back the rest publicly
+                    Take back the rest
                   </button>
                 )}
               </>
@@ -1014,14 +962,14 @@ export function TransferActions({ t }: { t: Transfer }) {
   } else if (t.direction === "out" && t.step === "gated" && t.facts.quoteStopped) {
     body = (
       <>
-        <Notice tone="warn">Stopped before the swap. Nothing has left the pool.</Notice>
+        <Notice tone="warn">Stopped</Notice>
         <button
           type="button"
           className="btn btn-ghost mt-4"
           disabled={busy}
           onClick={() => run(() => resumeQuoteOut(vault, t as OutTransfer))}
         >
-          <Roll>Quote again</Roll>
+          <Roll>Continue</Roll>
         </button>
         {stopOut}
       </>
@@ -1046,15 +994,10 @@ export function TransferActions({ t }: { t: Transfer }) {
         {t.step === "swept" && t.facts.sweepTx && (
           <p className="text-sm text-dim">
             Recovered to <span className="font-mono">{short(t.facts.sweepRecipient ?? "")}</span>.{" "}
-            <ExtLink href={bscTx(t.facts.sweepTx)}>View transaction</ExtLink>
+            <ExtLink href={bscTx(t.facts.sweepTx)}>Transaction</ExtLink>
           </p>
         )}
-        {keyReveal(
-          <>
-            Anyone with this key controls {short(t.facts.oneTimeBscAddress ?? "")}. Import it into a
-            wallet only to recover funds sent there yourself.
-          </>,
-        )}
+        {keyReveal(<>{short(t.facts.oneTimeBscAddress ?? "")} · keep secret</>)}
       </>
     );
   } else if (t.direction === "out" && t.step === "withdrawn") {
@@ -1075,17 +1018,14 @@ export function TransferActions({ t }: { t: Transfer }) {
     provingSecs !== null && (busy || PROVING_STEPS.has(t.step)) ? (
       <p role="status" className="mb-4 flex items-center gap-2 text-sm text-ember-light">
         <span aria-hidden className="size-2 animate-pulse rounded-full bg-ember-light" />
-        Proving… {provingSecs}s · usually under a minute
+        Proving… {provingSecs}s
       </p>
     ) : null;
   const costNow = t.facts.groupCostNow;
   const higherPrice =
     t.direction === "in" && t.facts.group && !t.facts.pocket && costNow ? (
       <div className="mt-6">
-        <Notice tone="warn">
-          Paying person {costNow.index + 1} now costs {fmtZec(costNow.amountIn, 8)} ZEC, more than
-          planned. Underpass waits for the rate.
-        </Notice>
+        <Notice tone="warn">New price: {fmtZec(costNow.amountIn, 8)}</Notice>
         <button
           type="button"
           className="btn btn-ghost mt-3"
@@ -1094,7 +1034,7 @@ export function TransferActions({ t }: { t: Transfer }) {
             runLocked(() => acceptHigherPrice({ vault }, t.id, costNow.index, costNow.amountIn))
           }
         >
-          <Roll>Accept the higher price</Roll>
+          <Roll>Accept</Roll>
         </button>
       </div>
     ) : null;
@@ -1112,23 +1052,23 @@ export function TransferActions({ t }: { t: Transfer }) {
           {extraSent ? (
             <>
               Sent to {short(t.facts.sweepRecipient ?? "")}.{" "}
-              <ExtLink href={bscTx(extraSent)}>View transaction</ExtLink>
+              <ExtLink href={bscTx(extraSent)}>Transaction</ExtLink>
             </>
           ) : (
             <>
               {extra?.token === "USDT"
-                ? `${fmtUsdt(extra.amount)} is left on the one-time address after the swap.`
-                : `${fmtBnb(extra?.amount, 6)} more than the note needs is on the one-time address.`}
+                ? `Left ${fmtUsdt(extra.amount)}`
+                : `Left ${fmtBnb(extra?.amount, 6)}`}
             </>
           )}
         </Notice>
         {!extraSent && (
           <>
             <input
-              aria-label={`Send the extra ${extra?.token ?? "BNB"} to`}
+              aria-label={"Address"}
               value={extraTo}
               onChange={(e) => setExtraTo(e.target.value.trim())}
-              placeholder="0x… a BNB Chain address"
+              placeholder="0x…"
               spellCheck={false}
               className="mt-3 w-full rounded-xl border border-line bg-transparent px-4 py-3 font-mono text-sm outline-none focus:border-line-strong"
             />
@@ -1141,7 +1081,7 @@ export function TransferActions({ t }: { t: Transfer }) {
               disabled={busy || !extraCheck?.ok}
               onClick={() => run(() => sweepExtra(vault, t, extraTo))}
             >
-              <Roll>{`Move the extra ${extra?.token ?? "BNB"}`}</Roll>
+              <Roll>{"Recover"}</Roll>
             </button>
           </>
         )}
