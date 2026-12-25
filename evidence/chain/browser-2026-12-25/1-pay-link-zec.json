@@ -1,0 +1,33 @@
+{
+  "what": "A pay link for 0.02 BNB, paid with one NoirWallet approval: 0.01190392 ZEC from the shielded pool to 1Click.",
+  "proves": "The payment has no transparent input, so an explorer shows what it paid and not who paid.",
+  "chainId": "zcash:mainnet",
+  "txid": "35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635",
+  "explorer": "https://blockchair.com/zcash/transaction/35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635",
+  "block": 3714966,
+  "time": "2026-12-25T19:35:01Z",
+  "transparentInputs": 0,
+  "shieldedValueDeltaZats": -1193992,
+  "feeZats": 3600,
+  "oneClick": {
+    "depositAddress": "t1J7to46YLisA8FWJanUCD8TxE8kbkjWGU5",
+    "zcashTx": "35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635",
+    "status": "SUCCESS",
+    "confidentiality": "advanced",
+    "depositedAmount": "1190392",
+    "depositedAmountFormatted": "0.01190392 ZEC",
+    "amountOut": "20225000000000000",
+    "amountOutFormatted": "0.020225 BNB",
+    "destinationTx": "0x657e7906ed6b37f1db1a7c9c1bfe2a3b402cdfc7d749091bb5c5407a6dc0fc44",
+    "readAt": "2026-12-25T20:18Z",
+    "nearTxs": [
+      "7nUF42uwx3JgcL18btnc3JEEq69ihN2t62kvjXvgbRjq",
+      "EwKUJ6XAtnveEapySKmPghLXZBebBkuuPaJ1qpK6mtnX",
+      "eABiGvPuaCP2axqqwfKsp2i2177s3QbbGMECSPhnkzT",
+      "BeWMaoAuf4MQtQdSHQ4YMhi3tGi6uXkC3dPG3irZdjsN"
+    ]
+  },
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and throwaway BNB Chain test wallets",
+  "wallets": "throwaway test wallets funded by the owner for these runs. The payer and the person paid were both Underpass's own test wallets, in separate browser profiles",
+  "run": "evidence/runs/2026-12-25T19-39Z-pay-link-PASS.json"
+}

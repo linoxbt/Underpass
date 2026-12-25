@@ -488,14 +488,44 @@
       }
     },
     "pay_link_paid": {
-      "text": "A pay link paid in shielded ZEC from NoirWallet lands as a fresh Privacy Pools note on BNB Chain",
-      "value": null,
-      "unit": "not shown",
-      "file": "apps/web/src/lib/flows/pay.ts",
+      "text": "ZEC paid for a 0.02 BNB pay link by one NoirWallet approval, in a browser on the live site",
+      "value": "1190392",
+      "unit": "zatoshis (0.01190392 ZEC)",
+      "file": "evidence/chain/browser-2026-12-25/1-pay-link-zec.json",
       "command": "pnpm verify",
-      "date": "2026-12-24",
-      "status": "UNVERIFIED",
-      "why": "pay links are built and unit-tested, but no link has been paid with real funds yet",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-paid"
+      },
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "pay_link_transparent_inputs": {
+      "text": "Transparent inputs of the pay link's ZEC payment from NoirWallet",
+      "value": 0,
+      "unit": "inputs",
+      "file": "evidence/chain/browser-2026-12-25/1-pay-link-zec.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "zcash-tx",
+        "field": "input_count"
+      },
+      "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
+    },
+    "pay_link_deposited": {
+      "text": "The paid link's BNB, deposited into Privacy Pools v2 from the link's one-time address by the receiver's browser",
+      "value": "20000000000000000",
+      "unit": "wei (0.02 BNB)",
+      "file": "evidence/chain/browser-2026-12-25/3-pay-link-deposit.json",
+      "command": "pnpm verify",
+      "date": "2026-12-25",
+      "status": "VERIFIED",
+      "check": {
+        "type": "bsc-tx",
+        "field": "valueWei"
+      },
       "tracks": ["Zcash × NoirWallet", "Privacy Pools"]
     },
     "group_paid": {

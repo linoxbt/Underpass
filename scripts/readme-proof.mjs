@@ -66,6 +66,9 @@ const SHIELD_ZEC = "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e
 const BROWSER_DEPOSIT = "0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87";
 const BROWSER_RUN = "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json";
 const SCREENS = "evidence/chain/browser-2026-12-23/screens/";
+// Dec 25: a pay link paid from NoirWallet, in browsers on the live site.
+const LINK_ZEC = "35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635";
+const LINK_DEPOSIT = "0xa3e10ba74b5870c5cbd3b1b10e7bf85077a873c0ddacd7a393370e38ea6f8d01";
 const PAYOUTS = [
   "0x146ca686bf20354217d6110d23d7286f109ee1d2f82dae5db0ebb0a757d383ae",
   "0xd38e34089c2bfbc4d122e3c4c3c316f40ed4b2c47c2f625de808d947f93d6f07",
@@ -75,6 +78,27 @@ const PAY_RECORD = "evidence/chain/pay-people/payouts.json";
 
 // [claim id, date of the event, result text, value text, proof]
 const ROWS = [
+  [
+    "pay_link_paid",
+    "Dec 25",
+    "A pay link for 0.02 BNB, paid in a browser on the live site with one NoirWallet approval: ZEC sent to 1Click",
+    (c) => zats(c.value),
+    (c) => `${link("Zcash transaction", zec(LINK_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "pay_link_transparent_inputs",
+    "Dec 25",
+    "Transparent inputs of that payment",
+    (c) => `${n(c.value)}: paid from the shielded pool`,
+    (c) => `${link("Zcash transaction", zec(LINK_ZEC))} · ${rec(c.file)}`,
+  ],
+  [
+    "pay_link_deposited",
+    "Dec 25",
+    "That link's BNB, deposited into Privacy Pools v2 from its one-time address by the receiver's browser",
+    (c) => bnb(c.value),
+    (c) => `${link("BscScan", bsc(LINK_DEPOSIT))} · ${rec(c.file)}`,
+  ],
   [
     "group_paid",
     "Dec 23",

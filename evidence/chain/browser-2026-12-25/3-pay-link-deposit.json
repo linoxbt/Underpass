@@ -1,0 +1,19 @@
+{
+  "what": "The receiver's browser deposits the link's 0.02 BNB into Privacy Pools v2 from the one-time address, on its own.",
+  "proves": "The paid link became a new note in the pool 37 seconds after the BNB arrived.",
+  "chainId": 56,
+  "hash": "0xa3e10ba74b5870c5cbd3b1b10e7bf85077a873c0ddacd7a393370e38ea6f8d01",
+  "explorer": "https://bscscan.com/tx/0xa3e10ba74b5870c5cbd3b1b10e7bf85077a873c0ddacd7a393370e38ea6f8d01",
+  "block": 141465947,
+  "time": "2026-12-25T19:39:09Z",
+  "status": "success",
+  "from": "0x575631a0fa2801f15e27debc08c661f768b1138f",
+  "fromRole": "the link's one-time address",
+  "to": "0xca1e072236d231130059eea6bfceb7f4e9a1f0c3",
+  "toRole": "Privacy Pools v2 Entrypoint",
+  "valueWei": "20000000000000000",
+  "value": "0.02 BNB",
+  "note": "The address first sent two transactions that register its pool keys. The 0.000225 BNB above the deposit covers their gas.",
+  "next": "The withdrawal is recorded in its own run when it happens.",
+  "run": "evidence/runs/2026-12-25T19-39Z-pay-link-PASS.json"
+}

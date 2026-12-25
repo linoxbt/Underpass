@@ -1,0 +1,33 @@
+{
+  "label": "PAY_LINK",
+  "date": "2026-12-25",
+  "status": "PASS",
+  "what": "One browser made a pay link for 0.02 BNB. Another opened it, connected NoirWallet and paid it in shielded ZEC. The first deposited the BNB into the pool on its own.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and throwaway BNB Chain test wallets",
+  "wallets": "throwaway test wallets funded by the owner for these runs. The payer and the person paid were both Underpass's own test wallets, in separate browser profiles",
+  "steps": [
+    {
+      "at": "2026-12-25T19:35:01Z",
+      "step": "Pay on the link's page: 0.01190392 ZEC from NoirWallet's shielded balance, one approval",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/1-pay-link-zec.json"
+    },
+    {
+      "at": "2026-12-25T19:38:32Z",
+      "step": "0.020225 BNB arrives at the link's one-time address",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/2-pay-link-bnb.json"
+    },
+    {
+      "at": "2026-12-25T19:39:09Z",
+      "step": "0.02 BNB deposited into Privacy Pools v2",
+      "result": "PASS",
+      "proof": "evidence/chain/browser-2026-12-25/3-pay-link-deposit.json"
+    },
+    {
+      "at": "2026-12-25T19:53:09Z",
+      "step": "The receiver's Activity page shows the link ready to withdraw",
+      "result": "PASS"
+    }
+  ]
+}

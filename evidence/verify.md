@@ -76,7 +76,9 @@ PASS  signature_only: 2 of 37 (from a file in this repo)
 PASS  early_failures: 3 runs (from a file in this repo)
 PASS  pool_deposits_30d: 32 deposits (about 1 a day) (from public data)
 PASS  pool_deposits_7d: 13 deposits (about 1.9 a day) (from public data)
-SKIP  pay_link_paid: UNVERIFIED (pay links are built and unit-tested, but no link has been paid with real funds yet)
+PASS  pay_link_paid: 1190392 zatoshis (0.01190392 ZEC) (from public data)
+PASS  pay_link_transparent_inputs: 0 inputs (from public data)
+PASS  pay_link_deposited: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  group_paid: 1.00, 2.00, 3.00 USDT, to three people, from one NoirWallet payment (from public data)
 SKIP  invoices_paid: UNVERIFIED (invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet)
 SKIP  pocket_held_spent: UNVERIFIED (a Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC))
@@ -92,13 +94,12 @@ PASS  pocket_wait_minutes: 62 minutes (from public data)
 PASS  pocket_returned: 596277 zatoshis (0.00596277 ZEC) (from a file in this repo)
 PASS  readme: headline, results table and unverified list match evidence/claims.json
 
-45 passed, 0 failed, 3 skipped
+48 passed, 0 failed, 2 skipped
 ```
 
 ## Not verified
 
 | Claim               | Why not                                                                                                                                                                       |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pay_link_paid`     | Pay links are built and unit-tested, but no link has been paid with real funds yet.                                                                                           |
 | `invoices_paid`     | Invoices are built and unit-tested; no funded run has paid two pay links from one Zcash payment yet.                                                                          |
 | `pocket_held_spent` | A Pocket held ZEC for 2 hours on Dec 23, paid three people and sent the rest back to Zcash; it has not spent into the pool, which takes at least 0.02 BNB (about 0.0126 ZEC). |
