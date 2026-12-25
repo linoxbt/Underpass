@@ -32,6 +32,8 @@ const world = {
   minOutBps: 9_900n,
   /** How long the intent 1Click builds stays valid, past now. */
   intentLifeMs: 600_000,
+  /** 1Click's own words when it refuses a quote. */
+  quoteRefusal: undefined as string | undefined,
 };
 
 vi.mock("../env", async (orig) => {
@@ -60,6 +62,11 @@ vi.mock("../oneclick", async (orig) => {
     ...actual,
     getQuote: (body: Record<string, string | boolean>) => {
       world.quotes.push(body);
+      if (world.quoteRefusal) {
+        return Promise.reject(
+          new actual.OneClickError("1Click can't quote this.", false, 400, world.quoteRefusal),
+        );
+      }
       const depositAddress = `deposit-${String(world.quotes.length)}`;
       const amountIn =
         body.swapType === "EXACT_OUTPUT" ? world.perPayout : BigInt(body.amount as string);
@@ -145,6 +152,7 @@ beforeEach(() => {
   world.greedy = undefined;
   world.minOutBps = 9_900n;
   world.intentLifeMs = 600_000;
+  world.quoteRefusal = undefined;
 });
 
 const zcash = { shieldedAddress: ua.full, transparentAddress: null };
@@ -542,6 +550,23 @@ describe("pay a group", () => {
     t = await run(t);
     expect(t.step).toBe("paid");
     expect(t.facts.groupLeft).toBe("50000");
+  });
+
+  it("ends as paid when 1Click calls the leftover too low, and stops on any other refusal", async () => {
+    let t = await funded();
+    const everyonePaid = (t.facts.group ?? []).map((p) => ({ ...p, status: "paid" as const }));
+    t = { ...t, facts: { ...t.facts, group: everyonePaid } };
+    await saveTransfer(vault, t);
+    world.held = 150_000n;
+    world.quoteRefusal = "No liquidity available";
+    const stopped = await run(t);
+    expect(stopped.step).not.toBe("paid");
+    expect(stopped.facts.groupLeft).toBeUndefined();
+    world.quoteRefusal = "Amount is too low for bridge, try at least 165657";
+    const ended = await run(t);
+    expect(ended.step).toBe("paid");
+    expect(ended.facts.groupLeft).toBe("150000");
+    expect(world.submitted).toBe(0);
   });
 
   it("waits, signing nothing, when the account can't cover the next payment", async () => {

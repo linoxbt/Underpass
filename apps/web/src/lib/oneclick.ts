@@ -44,6 +44,10 @@ export class OneClickError extends Error {
   }
 }
 
+/** 1Click refused the amount as below its minimum ("Amount is too low for bridge, try at least …"). */
+export const amountTooLow = (e: unknown): boolean =>
+  e instanceof OneClickError && /amount is too low/i.test(e.detail ?? "");
+
 let configured = false;
 
 /** Calls go through this site's proxy, which adds the partner key server-side. */

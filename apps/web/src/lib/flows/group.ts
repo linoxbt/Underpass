@@ -31,7 +31,13 @@ import {
 import { readHeldZec } from "../confidential";
 import { newOneTimeKey, oneTimeAccount, type OneTimeKey } from "../keys";
 import { network } from "../network";
-import { generatePayoutIntent, getQuote, getStatus, submitPayoutIntent } from "../oneclick";
+import {
+  amountTooLow,
+  generatePayoutIntent,
+  getQuote,
+  getStatus,
+  submitPayoutIntent,
+} from "../oneclick";
 import { withTransferLock } from "../locks";
 import {
   loadOneTimeKey,
@@ -909,19 +915,32 @@ async function finishGroup(
     };
   }
   const to = t.facts.groupRestTo;
-  if (!to || held <= REST_MIN_ZAT) {
-    if (held === 0n) return done("Everyone is paid.");
-    // Too little to send back, or nowhere shielded to send it: the one-time key recovers it.
-    return save(
+  // Too little to send back, or nowhere shielded to send it: the one-time key recovers it.
+  const keepsRest = () =>
+    save(
       applyEvent(t, "group_paid", Date.now(), {
         facts: { groupLeft: held.toString() },
         note: `Everyone is paid; ${zatsToZecString(held)} ZEC stays in the private account.`,
       }),
     );
+  if (held === 0n) return done("Everyone is paid.");
+  if (!to || held <= REST_MIN_ZAT) return keepsRest();
+  let q: Awaited<ReturnType<typeof getQuote>>;
+  try {
+    q = await getQuote(
+      holdPayoutQuote({
+        dry: false,
+        now: Date.now(),
+        amountZec: held,
+        account,
+        zcashRecipient: to,
+      }),
+    );
+  } catch (e) {
+    // 1Click's own minimum moves with the price of ZEC and can be above REST_MIN_ZAT.
+    if (amountTooLow(e)) return keepsRest();
+    throw e;
   }
-  const q = await getQuote(
-    holdPayoutQuote({ dry: false, now: Date.now(), amountZec: held, account, zcashRecipient: to }),
-  );
   if (!q.depositAddress) throw new Error("1Click returned no deposit address for the return.");
   // ZEC back to ZEC loses only 1Click's fee: a return quoted for much less waits, as a held
   // payout does, a day at the close limit and then at a wider one.
