@@ -5,6 +5,7 @@ import {
   ANONYMITY_GATE_DEFAULTS,
   estimateGateWait,
   evaluateGate,
+  type GateRule,
   type PoolSizes,
   type SizeCounts,
 } from "@underpass/core";
@@ -53,14 +54,19 @@ function dayList(v: unknown, at: unknown): AssetStats["days"] {
 export function atAmount(
   s: AssetStats | null | undefined,
   amount: bigint | null,
+  rule: GateRule = ANONYMITY_GATE_DEFAULTS,
 ): { wait: number | null; crowd: number } | undefined {
   if (!s?.recent || !s.crowd || amount === null || amount <= 0n) return undefined;
   const rate = s.recent.filter((v) => v >= amount).length / 30;
   const now = 0;
   return {
-    wait: estimateGateWait(evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS), rate),
+    wait: estimateGateWait(evaluateGate(now, 0, now, rule), rate),
     crowd: s.crowd.filter((v) => v >= amount).length,
   };
+}
+/** The likely wait at the pool's overall pace, when no amount is known. */
+export function waitAtRate(s: AssetStats | null | undefined, rule: GateRule): number | null {
+  return s ? estimateGateWait(evaluateGate(0, 0, 0, rule), s.rate) : null;
 }
 /** The same values counted by size, for the same-size crowd and the amount presets. */
 export function sizesOf(s: AssetStats | null | undefined): PoolSizes | null {

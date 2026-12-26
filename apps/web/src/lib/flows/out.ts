@@ -1,5 +1,4 @@
 import {
-  ANONYMITY_GATE_DEFAULTS,
   applyEvent,
   retryTransfer,
   bridgeOutQuote,
@@ -7,6 +6,7 @@ import {
   laterDepositTimes,
   pickReleaseDelaySeconds,
   releaseWaitSeconds,
+  releaseWindowOf,
   depositRatePerDay,
   estimateGateWait,
   ownCommitments,
@@ -42,6 +42,7 @@ import {
   isDelegatedEoaCode,
   MIN_QUOTE_LIFE_TO_RELAY_MS,
   SPLIT_MIN_PART_WEI,
+  waitRuleOf,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
 import { formatEther, getAddress, TransactionNotFoundError, type Address, type Hex } from "viem";
@@ -204,6 +205,8 @@ export async function startBridgeOut(
     hold?: boolean;
     /** Go once the ASP approves, without the anonymity gate. */
     fast?: boolean;
+    /** Wait for the shorter standard rule instead of the full one. Ignored with `fast`. */
+    standard?: boolean;
     /** The estimate the user saw: its ZEC out for its BNB in sets the rate floor. */
     estimate?: { zecOut: bigint; swapIn: bigint };
     /** Pay in USDT: `amountWei` is then the most USDT to spend, in its 18-decimal unit. */
@@ -241,13 +244,17 @@ export async function startBridgeOut(
   if (!floor) {
     throw new Error("No rate to hold the swap to yet. Wait for the estimate, then try again.");
   }
+  const standardWait = input.standard === true && !input.fast;
   let t = createTransfer("out", network.network, newTransferId(), Date.now(), {
     amountIn: input.amountWei.toString(),
     zcashRecipient,
     minZecPerBnb: floor.toString(),
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
-    ...(input.fast ? { fastMode: true } : {}),
-    releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
+    ...(input.fast ? { fastMode: true } : standardWait ? { standardWait } : {}),
+    releaseDelaySeconds: pickReleaseDelaySeconds(
+      secureRandom01(),
+      releaseWindowOf({ standardWait }),
+    ),
     ...(usdt ? { payToken: "USDT" as const, usdtIn: input.amountWei.toString() } : {}),
     ...(split && splitRecipients ? { splitParts: split.parts, splitRecipients } : {}),
   });
@@ -591,7 +598,8 @@ async function advanceBridgeOutStep(
           dep.value,
         );
         const later = times.length;
-        const gate = evaluateGate(dep.timestamp, later, nowSec, ANONYMITY_GATE_DEFAULTS);
+        const rule = waitRuleOf(t.facts);
+        const gate = evaluateGate(dep.timestamp, later, nowSec, rule);
         if (gate.ready && !t.facts.fastMode) {
           // The gate opens at a moment anyone can compute from public data. Going then would
           // pair the withdrawal with this deposit, so it waits its own random delay first.
@@ -600,11 +608,14 @@ async function advanceBridgeOutStep(
             // A transfer started before the delay existed gets one now.
             const drawn = {
               ...t.facts,
-              releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
+              releaseDelaySeconds: pickReleaseDelaySeconds(
+                secureRandom01(),
+                releaseWindowOf(t.facts),
+              ),
             };
             return save({ ...t, facts: drawn, updatedAt: Date.now() }, { waitMs: SECOND });
           }
-          const wait = releaseWaitSeconds(dep.timestamp, times, nowSec, delay);
+          const wait = releaseWaitSeconds(dep.timestamp, times, nowSec, delay, rule);
           if (wait > 0) {
             return {
               transfer: t,
@@ -663,13 +674,13 @@ async function advanceBridgeOutStep(
         const parts = [];
         if (gate.depositsNeeded > 0) {
           parts.push(
-            `${String(later)} of ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} later deposits`,
+            `${String(later)} of ${String(rule.minLaterDeposits)} later ${rule.minLaterDeposits === 1 ? "deposit" : "deposits"}`,
           );
         }
         if (gate.secondsNeeded > 0) {
           parts.push(
             `${String(Math.ceil(gate.secondsNeeded / 3600))} h left of the ${String(
-              ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
+              rule.minAgeSeconds / 3600,
             )} h wait`,
           );
         }
@@ -1279,6 +1290,7 @@ async function advanceSplit(
       ...(t.facts.minZecPerBnb ? { minZecPerBnb: t.facts.minZecPerBnb } : {}),
       ...(t.facts.holdRequested ? { holdRequested: true } : {}),
       ...(t.facts.fastMode ? { fastMode: true } : {}),
+      ...(t.facts.standardWait ? { standardWait: true } : {}),
       ...(gate
         ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
         : {}),
@@ -1360,6 +1372,31 @@ export async function goFast(vault: Vault, given: OutTransfer): Promise<OutTrans
   const t = ((await loadTransfer(vault, given.id)) as Transfer | undefined) ?? given;
   if (!canGoFast(t)) throw new Error("This transfer can't switch to fast mode now.");
   const next = { ...t, facts: { ...t.facts, fastMode: true }, updatedAt: Date.now() };
+  await saveTransfer(vault, next);
+  return next;
+}
+
+/** A bridge out on the full wait that can still move to the shorter standard one. */
+export function canGoStandard(t: Transfer): t is OutTransfer {
+  return canGoFast(t) && !t.facts.standardWait;
+}
+
+/** Moves a waiting transfer to the standard rule, with a random wait drawn for that rule. */
+export async function goStandard(vault: Vault, given: OutTransfer): Promise<OutTransfer> {
+  const t = ((await loadTransfer(vault, given.id)) as Transfer | undefined) ?? given;
+  if (!canGoStandard(t)) throw new Error("This transfer can't switch to the standard wait now.");
+  const next = {
+    ...t,
+    facts: {
+      ...t.facts,
+      standardWait: true,
+      releaseDelaySeconds: pickReleaseDelaySeconds(
+        secureRandom01(),
+        releaseWindowOf({ standardWait: true }),
+      ),
+    },
+    updatedAt: Date.now(),
+  };
   await saveTransfer(vault, next);
   return next;
 }

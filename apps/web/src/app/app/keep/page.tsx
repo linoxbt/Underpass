@@ -17,6 +17,7 @@ import {
   ZEC_DECIMALS,
   orchardRefundAddress,
   shieldedPayoutAddress,
+  STANDARD_WAIT,
   type Transfer,
 } from "@underpass/core";
 import Link from "next/link";
@@ -35,11 +36,20 @@ import { exitKnown } from "@/lib/flows/exit";
 import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { groupPayAvailable, POCKET_MIN_ZAT, startPocket } from "@/lib/flows/group";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import { ago, cleanAmountInput, duration, fmtZec, fmtOutIn, inTitle, short } from "@/lib/format";
+import {
+  ago,
+  cleanAmountInput,
+  duration,
+  fmtZec,
+  fmtOutIn,
+  inTitle,
+  ruleText,
+  short,
+} from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
-import { atAmount, sizesOf, usePoolNumbers } from "@/lib/pool-stats";
+import { atAmount, sizesOf, usePoolNumbers, waitAtRate } from "@/lib/pool-stats";
 import { AmountPresets, RareAmount } from "@/components/app/crowd";
 // The fee alone needs no Privacy Pools SDK: read it from the SDK-free half of the relayer code.
 import { relayerFeeBps } from "@/lib/relayer-details";
@@ -122,7 +132,10 @@ function Bridge() {
   /** The Zcash recipient as typed; null until touched, when it shows NoirWallet's address. */
   const [recipient, setRecipient] = useState<string | null>(null);
   const [hold, setHold] = useState(false);
-  const [fast, setFast] = useState(false);
+  const [level, setLevel] = useState<WaitLevel>("standard");
+  const fast = level === "fast";
+  // Bring back has no standard wait: its delivery goes by the full rule or by Fast.
+  const rule = level === "standard" && dir === "out" ? STANDARD_WAIT : ANONYMITY_GATE_DEFAULTS;
   /** Bridge out in parts: how many, and the shielded addresses after the first. */
   const [split, setSplit] = useState(false);
   // Amount, then Check; signing is the third step. A change of direction starts at Amount again.
@@ -209,7 +222,8 @@ function Bridge() {
   const usdtIn = dir === "out" && payUsdt;
   // The rule counts only later deposits at least this large, so the wait and the crowd depend
   // on the amount: a rare size waits longer and hides among fewer.
-  const sized = atAmount(usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb, wei);
+  const sized = atAmount(usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb, wei, rule);
+  const paceWait = waitAtRate(usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb, rule);
   /** BNB deposits by size: how many share an amount exactly, the hardest to tell apart. */
   const bnbSizes = sizesOf(poolNumbers?.bnb);
   const same = bnbSizes && wei !== null && !usdtIn ? crowdFor(bnbSizes, wei).same : null;
@@ -470,6 +484,7 @@ function Bridge() {
               zcashRecipient: payout.address,
               hold,
               fast,
+              standard: level === "standard",
               ...(usdtIn ? { payToken: "USDT" as const } : {}),
               ...(splitOn
                 ? {
@@ -712,9 +727,7 @@ function Bridge() {
                     note: fast
                       ? "soon"
                       : (() => {
-                          const w = sized
-                            ? sized.wait
-                            : (usdtIn ? poolNumbers?.ppUsdt : poolNumbers?.bnb)?.gateWait;
+                          const w = sized ? sized.wait : paceWait;
                           return w ? `~${duration(w)}` : "—";
                         })(),
                   },
@@ -747,7 +760,7 @@ function Bridge() {
       dir={dir}
       title={title}
       // One wait on the page: the one for the amount being typed.
-      wait={dir === "out" ? sized?.wait : undefined}
+      wait={dir === "out" ? (fast ? null : sized?.wait) : undefined}
       amount={`${amount.trim()} ${inUnit}`}
       side={
         <>
@@ -1005,7 +1018,16 @@ function Bridge() {
                     }
                   />
                   {usdtIn && <Line k="Pool" v="ppUSDT" />}
-                  <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                  <Line
+                    k="Privacy"
+                    v={
+                      <PrivacyChoice
+                        level={level}
+                        levels={["full", "standard", "fast"]}
+                        onChange={setLevel}
+                      />
+                    }
+                  />
                   {splitOn && (
                     <Line
                       k="Parts"
@@ -1034,13 +1056,7 @@ function Bridge() {
                   )}
                   <Line
                     k="Wait"
-                    v={
-                      fast ? (
-                        <span className="text-accent-ink">Pool check</span>
-                      ) : (
-                        `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`
-                      )
-                    }
+                    v={fast ? <span className="text-accent-ink">Pool check</span> : ruleText(rule)}
                   />
                 </>
               ) : pocketOn ? (
@@ -1085,11 +1101,17 @@ function Bridge() {
                   )}
                   {delivery.address && (
                     <>
-                      <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
                       <Line
-                        k="Ready"
-                        v={readyIn(fast, sized ? sized.wait : poolNumbers?.bnb.gateWait)}
+                        k="Privacy"
+                        v={
+                          <PrivacyChoice
+                            level={fast ? "fast" : "full"}
+                            levels={["full", "fast"]}
+                            onChange={setLevel}
+                          />
+                        }
                       />
+                      <Line k="Ready" v={readyIn(fast, sized ? sized.wait : paceWait)} />
                     </>
                   )}
                 </>
@@ -1435,35 +1457,54 @@ function readyIn(fast: boolean, gateWait: number | null | undefined): string {
   return gateWait === null ? "—" : `~${duration(gateWait)}`;
 }
 
-/** Full privacy (wait for the crowd) or Fast (go once the ASP approves). */
-function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (f: boolean) => void }) {
-  const opt = (on: boolean, label: string, title: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={fast === on}
-      tabIndex={fast === on ? 0 : -1}
-      title={title}
-      onClick={() => onChange(on)}
-    >
-      {label}
-    </button>
-  );
+type WaitLevel = "full" | "standard" | "fast";
+const LEVEL_LABELS: Record<WaitLevel, string> = {
+  full: "Full",
+  standard: "Standard",
+  fast: "Fast",
+};
+
+/** How long to wait for a crowd: the full rule, the standard one, or none (Fast). */
+function PrivacyChoice({
+  level,
+  levels,
+  onChange,
+}: {
+  level: WaitLevel;
+  levels: readonly WaitLevel[];
+  onChange: (l: WaitLevel) => void;
+}) {
   return (
     <span
       role="radiogroup"
       aria-label="Privacy"
       className="seg"
       onKeyDown={(e) => {
-        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+        const step = ["ArrowRight", "ArrowDown"].includes(e.key)
+          ? 1
+          : ["ArrowLeft", "ArrowUp"].includes(e.key)
+            ? -1
+            : 0;
+        if (!step) return;
         e.preventDefault();
-        onChange(!fast);
-        const radios = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-        radios[fast ? 0 : 1]?.focus();
+        const i = (levels.indexOf(level) + step + levels.length) % levels.length;
+        const next = levels[i];
+        if (next) onChange(next);
+        e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[i]?.focus();
       }}
     >
-      {opt(false, "Full", "Full")}
-      {opt(true, "Fast", "Fast")}
+      {levels.map((l) => (
+        <button
+          key={l}
+          type="button"
+          role="radio"
+          aria-checked={l === level}
+          tabIndex={l === level ? 0 : -1}
+          onClick={() => onChange(l)}
+        >
+          {LEVEL_LABELS[l]}
+        </button>
+      ))}
     </span>
   );
 }

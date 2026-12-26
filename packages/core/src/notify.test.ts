@@ -99,6 +99,24 @@ describe("evaluateWatch", () => {
     });
   });
 
+  it("follows the standard rule and its random wait for a watch that asked for it", () => {
+    const dep = NOW - 10 * 3600;
+    const w = { ...watch(dep), standard: true };
+    expect(evaluateWatch(w, tickWith([dep]), NOW)).toMatchObject({
+      ready: false,
+      depositsNeeded: 1,
+      secondsNeeded: 0,
+    });
+    const one = tickWith([dep, dep + 60]);
+    expect(evaluateWatch(w, one, NOW).ready).toBe(true);
+    expect(evaluateWatch(watch(dep), one, NOW).ready).toBe(false);
+    // Opened 4 h ago (at 6 h old), with a 5 h random wait on top: 1 h to go.
+    expect(evaluateWatch({ ...w, releaseDelay: 5 * 3600 }, one, NOW)).toMatchObject({
+      ready: false,
+      secondsNeeded: 3600,
+    });
+  });
+
   it("is ready at once in fast mode, waiting only on the ASP", () => {
     const young = NOW - 600;
     const empty = tickWith([young]);

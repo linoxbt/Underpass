@@ -1,12 +1,18 @@
 "use client";
 
-import { ZEC_DECIMALS, formatAmount, parseAmount, type Transfer } from "@underpass/core";
+import {
+  STANDARD_WAIT,
+  ZEC_DECIMALS,
+  formatAmount,
+  parseAmount,
+  type Transfer,
+} from "@underpass/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Stat, StatStrip } from "@/components/app/ui";
 import { duration, fmtBnb, fmtUsdt } from "@/lib/format";
 import { holdings } from "@/lib/holdings";
-import { usePoolNumbers } from "@/lib/pool-stats";
+import { usePoolNumbers, waitAtRate } from "@/lib/pool-stats";
 import { useSession } from "@/lib/session";
 import { groupAttention } from "@/lib/split-view";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
@@ -79,7 +85,7 @@ export function KeptBalance({
 }) {
   const s = useSession();
   const pool = usePoolNumbers();
-  const waits = wait === undefined ? pool?.bnb.gateWait : wait;
+  const waits = wait === undefined ? waitAtRate(pool?.bnb, STANDARD_WAIT) : wait;
 
   // Keep transfers still moving on this device, by what was paid in.
   const { bnb, usdt, count: moving } = holdings(s.transfers).toZcash;

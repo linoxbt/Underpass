@@ -7,6 +7,7 @@ import {
   type InTransfer,
   type OutTransfer,
   type Transfer,
+  STANDARD_WAIT,
 } from "@underpass/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorNotice, ExtLink, Notice } from "@/components/app/ui";
 import { ZecPay } from "@/components/app/zec-pay";
 import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
-import { bscTx, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
+import { bscTx, fmtBnb, fmtUsdt, fmtZec, ruleText, short } from "@/lib/format";
 import {
   cancelPayLink,
   fundBridgeIn,
@@ -27,10 +28,12 @@ import {
 import {
   acceptLowQuote,
   canGoFast,
+  canGoStandard,
   canStopForward,
   canStopQuote,
   discardDraftOut,
   goFast,
+  goStandard,
   hasWaitingPart,
   ragequitOut,
   resumeDraftDeposit,
@@ -214,13 +217,25 @@ export function TransferActions({ t }: { t: Transfer }) {
       </div>
     </div>
   ) : (
-    <button
-      type="button"
-      className="text-sm text-accent-ink underline-offset-4 hover:underline"
-      onClick={() => setConfirmFast(true)}
-    >
-      Go fast
-    </button>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      {canGoStandard(t) && (
+        <button
+          type="button"
+          className="text-sm text-accent-ink underline-offset-4 hover:underline"
+          disabled={busy}
+          onClick={() => run(() => goStandard(vault, t))}
+        >
+          {`Standard: ${ruleText(STANDARD_WAIT)}`}
+        </button>
+      )}
+      <button
+        type="button"
+        className="text-sm text-accent-ink underline-offset-4 hover:underline"
+        onClick={() => setConfirmFast(true)}
+      >
+        Go fast
+      </button>
+    </div>
   );
   /** What this transfer moves on BNB Chain: BNB, or USDT for a bridge out paid in USDT. */
   const token = t.facts.payToken ?? "BNB";

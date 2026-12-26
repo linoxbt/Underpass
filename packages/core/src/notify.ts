@@ -2,10 +2,10 @@ import {
   countLaterDeposits,
   evaluateGate,
   releaseWaitSeconds,
+  waitRuleOf,
   type GateRule,
   type PoolDepositEvent,
 } from "./gate";
-import { ANONYMITY_GATE_DEFAULTS } from "./pool";
 
 /**
  * Ready notifications without a server that knows whose deposit is whose.
@@ -104,6 +104,8 @@ export type Watch = {
   ownLaterCount?: number;
   /** The user chose to go once the ASP approves, so only the review is waited on. */
   fast?: boolean;
+  /** The transfer waits for the shorter standard rule. */
+  standard?: boolean;
   /** The transfer's random wait after the gate opens, in seconds (see releaseDelaySeconds). */
   releaseDelay?: number;
 };
@@ -233,7 +235,7 @@ export function evaluateWatch(
   watch: Watch,
   tick: PoolTick,
   now: number,
-  rule: GateRule = ANONYMITY_GATE_DEFAULTS,
+  rule: GateRule = waitRuleOf({ standardWait: watch.standard === true }),
 ): WatchStatus {
   const sameAsset = watch.asset.toLowerCase() === tick.asset;
   // The deposits large enough to count for this one, by the same rule the app applies.

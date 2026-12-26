@@ -47,7 +47,7 @@ Most deposits are approved within an hour, and review can take up to 7 days. Not
 
 ### "Waiting" for days
 
-This is expected on a quiet pool. The wait needs 24 hours and 5 later BNB deposits. See [The anonymity wait](/privacy/anonymity-wait) to estimate when yours ends.
+This is expected on a quiet pool. Standard needs 6 hours and 1 later BNB deposit at least as large as yours; Full needs 24 hours and 5. A transfer on Full can move to Standard from its own page. See [The anonymity wait](/privacy/anonymity-wait) to estimate when yours ends.
 
 ### "Needs attention"
 

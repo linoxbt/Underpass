@@ -79,7 +79,7 @@ features:
   </a>
   <a class="card" href="/docs/privacy/anonymity-wait">
     <strong>When will my transfer finish?</strong>
-    <span class="card-body">At least 24 hours, and after 5 more deposits by other people.</span>
+    <span class="card-body">At least 6 hours and one more deposit by someone else. Full waits for 5 and 24 hours.</span>
   </a>
   <a class="card" href="/docs/guides/fees">
     <strong>Why is the minimum 0.02 BNB?</strong>

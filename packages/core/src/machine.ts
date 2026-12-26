@@ -462,6 +462,11 @@ export type TransferFacts = {
    */
   fastMode?: boolean;
   /**
+   * Bridge out: waits for the shorter standard rule (STANDARD_WAIT). Unset means the full
+   * rule, so a transfer started before the choice existed keeps the wait it was started with.
+   */
+  standardWait?: boolean;
+  /**
    * Seconds to wait after the anonymity gate opens before the note is spent, drawn at random
    * when the transfer starts so the withdrawal's time can't be computed from public data.
    */

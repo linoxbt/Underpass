@@ -26,7 +26,7 @@ Not by Underpass or by you. 0xbow runs the ASP, and the pool contract only accep
 
 ### Why does a transfer take days?
 
-Because of the anonymity wait, not the ASP. Underpass waits for 24 hours and 5 later BNB deposits so your withdrawal can't be paired with your deposit by timing. With about one BNB deposit a day, that is usually 3 to 6 days. See [The anonymity wait](/privacy/anonymity-wait).
+Because of the anonymity wait, not the ASP. Underpass waits for other people's deposits so yours isn't the only one a watcher could pair with the withdrawal. Standard waits for one and 6 hours, usually about a day in all. Full waits for five and 24 hours, usually 3 to 7 days. See [The anonymity wait](/privacy/anonymity-wait).
 
 ### Can I skip the anonymity wait?
 

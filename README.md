@@ -51,7 +51,7 @@ No install, no key, no wallet.
 - **Some results rest on 1Click's word.** 1Click stopped showing a confidential swap's status without a partner key, so what it reported is kept in [the records](evidence/chain) and can't be asked again in public. The chain transactions beside them still can.
 - **NoirWallet's Shield leaves a timing trail.** The test wallet shielded its ZEC minutes before the two payments, so the transparent address that shielded is a likely payer.
 - **The crowd is a count, not proof of anonymity.** <!--n:claims.bridge_out_candidates.value-->72<!--/n--> earlier deposits could have funded the withdrawal, <!--n:claims.bridge_out_same_size.value-->29<!--/n--> of them the same size, after leaving out the <!--n:claims.bridge_out_exited.value-->47<!--/n--> that ragequits name. Matching amounts and timing leaves fewer, and the counts include the owner's own deposits: this transfer's and the Dec 22 test deposit. From the deposit's side the crowd is smaller: [Trace](https://underpass.linoxbt.tech/app/trace#transactions) counts only the later withdrawals it could have paid for.
-- **The pool is quiet:** <!--n:claims.pool_deposits_30d.value-->32<!--/n--> deposits in 30 days, so the <!--n:code.laterDeposits-->5<!--/n-->-deposit wait takes days.
+- **The pool is quiet:** <!--n:claims.pool_deposits_30d.value-->32<!--/n--> deposits in 30 days. Keep starts on the Standard wait, <!--n:code.standardDeposits-->1<!--/n--> later deposit and <!--n:code.standardHours-->6<!--/n--> hours, which is faster and leaves fewer people to hide among. The Full wait, <!--n:code.laterDeposits-->5<!--/n--> deposits and <!--n:code.waitHours-->24<!--/n--> hours, takes days.
 - **The Dec 22 run skipped the pool and the wait.** It shows the NEAR and Zcash half only. Its run record, which is never edited, still names its 1Click deposit addresses, and 1Click's status for them, now shown only with a partner key, names the Zcash address it paid.
 - **The Bring back transfer (ZEC → BNB) is in the pool but not withdrawn.** Its BNB reached Privacy Pools after <!--n:claims.browser_hold_in_minutes.unit#1-->6<!--/n--> h <!--n:claims.browser_hold_in_minutes.unit#2-->54<!--/n--> min on NEAR's private shard; it now waits for <!--n:code.laterDeposits-->5<!--/n--> later deposits and <!--n:code.waitHours-->24<!--/n--> hours.
 - **The largest group paid is three.** They were paid minutes apart, close enough to guess one payer. Lists of up to <!--n:code.maxPayees-->20<!--/n--> have not run with real funds; the random wait between people has run once, with two.
@@ -62,6 +62,7 @@ No install, no key, no wallet.
 <!-- prettier-ignore-start -->
 <!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
 - **Not shown yet:** a payment in USDT on BNB Chain, instead of BNB, is kept in shielded Zcash: it is built and unit-tested; no funded run has paid in with USDT.
+- **Not shown yet:** a Keep in Zcash transfer leaves the pool on the Standard wait: one later deposit and 6 hours: it is built and unit-tested; no funded transfer has used it yet.
 - **Not shown yet:** one deposit is kept in parts, each withdrawn at its own time to shielded Zcash: a deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn.
 <!-- unverified:end -->
 <!-- prettier-ignore-end -->
@@ -151,7 +152,7 @@ Start here, one line per track:
 
 ## How it works
 
-**Keep in Zcash (BNB → shielded ZEC).** Your wallet deposits BNB into Privacy Pools v2. After the ASP approves it and <!--n:code.laterDeposits-->5<!--/n--> later deposits and <!--n:code.waitHours-->24<!--/n--> hours have passed, the 0xbow relayer withdraws the note to a one-time address made in your browser. That address pays 1Click, and 1Click pays ZEC to your shielded address. With the hold on, the ZEC first waits a random <!--n:code.holdMinHours-->2<!--/n-->–<!--n:code.holdMaxHours-->12<!--/n--> h on NEAR's private shard.
+**Keep in Zcash (BNB → shielded ZEC).** Your wallet deposits BNB into Privacy Pools v2. After the ASP approves it and the wait has passed (<!--n:code.standardDeposits-->1<!--/n--> later deposit and <!--n:code.standardHours-->6<!--/n--> hours on Standard, <!--n:code.laterDeposits-->5<!--/n--> and <!--n:code.waitHours-->24<!--/n--> on Full, then a random delay), the 0xbow relayer withdraws the note to a one-time address made in your browser. That address pays 1Click, and 1Click pays ZEC to your shielded address. With the hold on, the ZEC first waits a random <!--n:code.holdMinHours-->2<!--/n-->–<!--n:code.holdMaxHours-->12<!--/n--> h on NEAR's private shard.
 
 **Bring back to BNB Chain (shielded ZEC → BNB).** NoirWallet pays a 1Click quote from its shielded balance. The BNB lands on a one-time address, which deposits it into the pool as a note no wallet of yours owns. **Withdraw** sends it later to any address you name.
 
@@ -171,7 +172,7 @@ Every transfer is a state machine (`packages/core/src/machine.ts`) saved in an e
 | Which wallet owns a Bring back note (one-time account) | Your IP address, to the RPC, ASP, relayer, 1Click and the site host |
 
 - **1Click** sees which one-time address paid which Zcash address, and NearBlocks shows the Zcash address inside the swap's intent. **0xbow** runs the ASP and the relayer, so your IP can tie your deposit to your withdrawal unless you withdraw from another network.
-- **A quiet pool weakens timing.** <!--n:claims.pool_deposits_30d.value-->32<!--/n--> deposits in 30 days means the <!--n:code.laterDeposits-->5<!--/n-->-deposit wait takes days.
+- **A quiet pool weakens timing.** With <!--n:claims.pool_deposits_30d.value-->32<!--/n--> deposits in 30 days, the Standard wait may put only <!--n:code.standardDeposits-->1<!--/n--> other deposit between yours and its withdrawal. Full asks for <!--n:code.laterDeposits-->5<!--/n--> and takes days.
 - **Every 1Click quote is checked** against 1Click's signature and the exact request before funds move.
 - **Keys live only in the browser.** Clearing site data without the encrypted backup in Settings loses them.
 

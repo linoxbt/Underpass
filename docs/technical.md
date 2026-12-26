@@ -8,7 +8,7 @@ The README keeps the short version. This file has every step, what each service 
 
 1. Your wallet deposits BNB into the pool (public).
 2. The ASP reviews the deposit.
-3. The anonymity wait holds the note until **5 later deposits and 24 hours** have passed, counted from the ASP's public event snapshot.
+3. The anonymity wait holds the note until **1 later deposit and 6 hours** (Standard, the default) or **5 later deposits and 24 hours** (Full) have passed, counted from the ASP's public event snapshot.
 4. A fresh one-time BSC key is made in the browser. The 0xbow relayer withdraws the note to it; your wallet signs nothing on-chain.
 5. 1Click quotes BNB → ZEC for what arrived (refunds go back to the one-time address) and the one-time key forwards the BNB to the quote's deposit address.
 6. 1Click pays ZEC straight to your shielded address.
@@ -77,7 +77,7 @@ What each service sees, beyond what is public:
 
 Residual risks:
 
-- **Timing and amount on a quiet pool.** The BNB pool took 32 deposits in the 30 days to Dec 23, 2026, about 1 a day, so the wait for 5 later deposits takes 3 to 5 days. A forced early exit is allowed but warned against, and its receipt says so.
+- **Timing and amount on a quiet pool.** The BNB pool took 32 deposits in the 30 days to Dec 23, 2026, about 1 a day, so the Full wait for 5 later deposits takes days. The Standard wait takes about a day and may leave a single other deposit between yours and its withdrawal. A forced early exit is allowed but warned against, and its receipt says so.
 - **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
 - **1Click calls go through `/api/1click`.** The function adds the partner key (`ONE_CLICK_API_KEY`, set in Netlify with the Functions scope) so the key never reaches browsers. It forwards only the endpoints the app uses and logs nothing, but it sees what 1Click sees.
 - **Every 1Click quote is checked before funds move.** It must carry 1Click's ed25519 signature (key pinned in the SDK) and echo the exact request: assets, amount, recipient, refund address, slippage and confidentiality. A quote that fails either check is refused and nothing is sent. This proves the quote came from 1Click for this transfer; it can't prove 1Click itself will honour it. 1Click's signature covers the amounts and addresses but not the `confidentiality` field, so that field is checked only as an echo, first in the quote and again in 1Click's status once the swap runs. Both are 1Click's word: no on-chain proof shows a swap ran confidentially.

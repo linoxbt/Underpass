@@ -9,7 +9,7 @@
 | Not started          | A draft. The deposit was prepared but may not have been sent.     |
 | Depositing           | The deposit is sent and being confirmed.                          |
 | Checking             | The ASP hasn't approved the deposit yet.                          |
-| Waiting              | Approved. Waiting for 24 hours and 5 later deposits.              |
+| Waiting              | Approved. Waiting for later deposits (1 on Standard, 5 on Full).  |
 | Getting a swap quote | A one-time address is made and 1Click quotes the swap.            |
 | Withdrawing          | The relayer is withdrawing the note to the one-time address.      |
 | Swapping             | 1Click is swapping BNB for ZEC.                                   |

@@ -1,4 +1,4 @@
-import { ANONYMITY_GATE_DEFAULTS } from "./pool";
+import { ANONYMITY_GATE_DEFAULTS, STANDARD_WAIT } from "./pool";
 
 export type GateRule = { minLaterDeposits: number; minAgeSeconds: number };
 
@@ -84,6 +84,22 @@ export function gateOpenedAt(
  * lands minutes after a moment any observer can compute for every deposit, which pairs them.
  */
 export const RELEASE_DELAY = { minSeconds: 3_600, maxSeconds: 12 * 3_600 } as const;
+
+/** The same random wait under the standard rule: shorter, so the whole wait stays under a day or so. */
+export const STANDARD_RELEASE_DELAY = { minSeconds: 3_600, maxSeconds: 6 * 3_600 } as const;
+
+/** The rule a transfer waits for: the full one unless it chose the standard wait. */
+export function waitRuleOf(facts: { standardWait?: boolean }): GateRule {
+  return facts.standardWait ? STANDARD_WAIT : ANONYMITY_GATE_DEFAULTS;
+}
+
+/** The random wait that goes with {@link waitRuleOf}. */
+export function releaseWindowOf(facts: { standardWait?: boolean }): {
+  minSeconds: number;
+  maxSeconds: number;
+} {
+  return facts.standardWait ? STANDARD_RELEASE_DELAY : RELEASE_DELAY;
+}
 
 /** A uniform draw in the release window; pass a cryptographic `random01` in [0, 1). */
 export function pickReleaseDelaySeconds(

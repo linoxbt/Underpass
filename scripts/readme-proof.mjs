@@ -36,6 +36,17 @@ export function codeConstants() {
   return {
     laterDeposits: num(pool, /minLaterDeposits: (\d+)/, "minLaterDeposits"),
     waitHours: num(pool, /minAgeSeconds: (\d+) \* (\d+) \* (\d+)/, "minAgeSeconds") / 3600,
+    standardDeposits: num(
+      pool,
+      /STANDARD_WAIT = \{\s*minLaterDeposits: (\d+)/,
+      "STANDARD_WAIT deposits",
+    ),
+    standardHours:
+      num(
+        pool,
+        /STANDARD_WAIT = \{[^}]*minAgeSeconds: (\d+) \* (\d+) \* (\d+)/,
+        "STANDARD_WAIT hours",
+      ) / 3600,
     releaseMinHours: num(gate, /RELEASE_DELAY = \{ minSeconds: ([\d_]+)/, "RELEASE_DELAY") / 3600,
     releaseMaxHours: num(gate, /maxSeconds: (\d+) \* ([\d_]+)/, "RELEASE_DELAY") / 3600,
     holdMinHours: num(hold, /minHoldMs: (\d+) \* ([\d_]+)/, "HOLD_DEFAULTS") / 3_600_000,

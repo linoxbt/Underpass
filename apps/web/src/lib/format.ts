@@ -58,6 +58,12 @@ export function ago(ms: number): string {
   return `${String(Math.round(s / 86_400))}d ago`;
 }
 
+/** A waiting rule in a few words: "5 deposits + 24 h". */
+export function ruleText(r: { minLaterDeposits: number; minAgeSeconds: number }): string {
+  const n = r.minLaterDeposits;
+  return `${String(n)} ${n === 1 ? "deposit" : "deposits"} + ${String(r.minAgeSeconds / 3600)} h`;
+}
+
 export function duration(seconds: number): string {
   if (seconds < 3600) return `${String(Math.max(1, Math.round(seconds / 60)))} min`;
   if (seconds < 86_400 * 2) return `${String(Math.round(seconds / 3600))} h`;

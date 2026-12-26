@@ -1,8 +1,9 @@
 "use client";
 
-import { ANONYMITY_GATE_DEFAULTS, attention, STEP_LABELS, type Transfer } from "@underpass/core";
+import { attention, STEP_LABELS, waitRuleOf, type Transfer } from "@underpass/core";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/app/ui";
+import { ruleText } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { groupAttention } from "@/lib/split-view";
 
@@ -13,10 +14,10 @@ const IN_LINK_BASE = ["requested", "received", "depositing", "awaiting_asp", "in
 
 const EXPLAIN: Record<string, string> = {
   awaiting_asp: "Up to 7 days",
-  gated: `${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(
-    ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600,
-  )} h`,
 };
+
+const explain = (t: Transfer, step: string) =>
+  step === "gated" ? ruleText(waitRuleOf(t.facts)) : EXPLAIN[step];
 
 /** Steps worth a "so far" clock: the ones a user waits on. */
 const WAITS = new Set([
@@ -167,8 +168,8 @@ export function Timeline({ t, detail }: { t: Transfer; detail?: string | undefin
               >
                 {STEP_LABELS[s as keyof typeof STEP_LABELS]}
               </p>
-              {current && (detail ?? EXPLAIN[s]) && (
-                <p className="mt-1 text-sm leading-relaxed text-dim">{detail ?? EXPLAIN[s]}</p>
+              {current && (detail ?? explain(t, s)) && (
+                <p className="mt-1 text-sm leading-relaxed text-dim">{detail ?? explain(t, s)}</p>
               )}
               {current && !finalDone && t.step !== "failed" && WAITS.has(s) && (
                 <StepClock t={t} step={s} />

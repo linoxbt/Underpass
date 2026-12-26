@@ -15,12 +15,12 @@ Safari only delivers notifications to a site on the Home Screen. Tap **Share →
 
 ## What you'll get
 
-| Notification                       | When                                                                                      |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| A transfer is waiting for the pool | Quietly, when the pool changes or every few hours. It shows progress.                     |
-| Your transfer is ready to finish   | When the 24 hours have passed and 5 later deposits big enough to hide yours have arrived. |
-| Your transfer may be ready         | The same, for a deposit the ASP hadn't approved when you last looked.                     |
-| Ready for a Withdraw               | When a Bring back note has waited the same way.                                           |
+| Notification                       | When                                                                                                           |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| A transfer is waiting for the pool | Quietly, when the pool changes or every few hours. It shows progress.                                          |
+| Your transfer is ready to finish   | When the transfer's own wait is over: 1 later deposit on Standard, 5 on Full, each at least as large as yours. |
+| Your transfer may be ready         | The same, for a deposit the ASP hadn't approved when you last looked.                                          |
+| Ready for a Withdraw               | When a Bring back note has waited the same way.                                                                |
 
 The ready notification rings again every 6 hours while the transfer is still waiting for you.
 

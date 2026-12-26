@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ANONYMITY_GATE_DEFAULTS as WAIT } from "@underpass/core";
+import { ANONYMITY_GATE_DEFAULTS as WAIT, STANDARD_WAIT } from "@underpass/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CodeCard, CopyChip } from "@/components/landing/code-card";
@@ -202,7 +202,7 @@ const SEEN = [
 const FAQ = [
   [
     "How long?",
-    `${String(WAIT.minLaterDeposits)} later deposits and ${String(WAIT.minAgeSeconds / 3600)} hours, at least. The published run took ${day(deposit.time)} to ${day(zcashPayout.time)}.`,
+    `Standard waits for ${String(STANDARD_WAIT.minLaterDeposits)} later deposit and ${String(STANDARD_WAIT.minAgeSeconds / 3600)} hours, at least. Full waits for ${String(WAIT.minLaterDeposits)} and ${String(WAIT.minAgeSeconds / 3600)}: the published run took ${day(deposit.time)} to ${day(zcashPayout.time)}.`,
     "/docs/privacy/anonymity-wait",
   ],
   ["Can I leave early?", "Yes. An early exit is public: it names your wallet.", "/docs/"],

@@ -1,6 +1,6 @@
 "use client";
 
-import { ANONYMITY_GATE_DEFAULTS as WAIT } from "@underpass/core";
+import { STANDARD_WAIT as WAIT } from "@underpass/core";
 import { useLandingStats, type Live } from "./pool-stats";
 
 const show = <T,>(v: Live<T>, f: (x: T) => string) =>
@@ -17,7 +17,7 @@ export function LiveStats() {
     [
       "Wait",
       `${String(WAIT.minAgeSeconds / 3600)}h+`,
-      `${String(WAIT.minLaterDeposits)} later deposits`,
+      `${String(WAIT.minLaterDeposits)} later deposit`,
     ],
     ["Fee", show(fee, (f) => f), note(fee)],
   ] as const;

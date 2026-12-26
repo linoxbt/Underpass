@@ -1,3 +1,4 @@
+import { waitRuleOf } from "./gate";
 import { ANONYMITY_GATE_DEFAULTS } from "./pool";
 import type { Transfer } from "./machine";
 
@@ -9,16 +10,18 @@ import type { Transfer } from "./machine";
 export type ReceiptRow = { event: string; pairsWith: string; weak?: boolean };
 export type Receipt = { rows: ReceiptRow[]; summary: string; weak: boolean };
 
+const count = (n: number) => `${String(n)} later ${n === 1 ? "deposit" : "deposits"}`;
+
 const crowd = (n: number | undefined) =>
-  n === undefined ? "the pool's other deposits" : `any of ${String(n)} later deposits`;
+  n === undefined ? "the pool's other deposits" : `any of ${count(n)}`;
 
 /** One hundredth of a BNB: amounts on this grid are common, anything finer stands out. */
 const ROUND_WEI = 10n ** 16n;
 
 export function privacyReceipt(
   t: Transfer,
-  minLater: number = ANONYMITY_GATE_DEFAULTS.minLaterDeposits,
-  minAgeSeconds: number = ANONYMITY_GATE_DEFAULTS.minAgeSeconds,
+  minLater: number = waitRuleOf(t.facts).minLaterDeposits,
+  minAgeSeconds: number = waitRuleOf(t.facts).minAgeSeconds,
 ): Receipt {
   const f = t.facts;
   const rows: ReceiptRow[] = [];
@@ -114,15 +117,18 @@ export function privacyReceipt(
   } else if (f.sweepTx) {
     summary = "The recovery is public: it links the one-time address to where it was sent.";
   } else if (f.fastMode && (few || soon)) {
-    summary = `You chose speed: spent after ${String(f.laterDepositsAtSpend ?? 0)} later deposits and ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h, under the gate's ${String(minLater)} deposits and ${String(minAgeSeconds / 3600)} h. A small crowd to hide in.`;
+    summary = `You chose speed: spent after ${count(f.laterDepositsAtSpend ?? 0)} and ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h, under the gate's ${String(minLater)} deposits and ${String(minAgeSeconds / 3600)} h. A small crowd to hide in.`;
   } else if (few) {
-    summary = `Spent after ${String(f.laterDepositsAtSpend)} later deposits, under the ${String(minLater)} the gate asks for: a small crowd to hide in.`;
+    summary = `Spent after ${count(f.laterDepositsAtSpend ?? 0)}, under the ${String(minLater)} the gate asks for: a small crowd to hide in.`;
   } else if (soon) {
     summary = `Spent ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h after the deposit, under the ${String(minAgeSeconds / 3600)} h the gate asks for: easier to pair by timing.`;
   } else if (rows.length === 0) {
     summary = "Nothing public yet.";
   } else if (distinctive && spent) {
     summary = `Nothing links ${ownSide} on-chain, but the amount is unusual and can pair the deposit with the withdrawal.`;
+  } else if (f.standardWait && f.laterDepositsAtSpend !== undefined && spent) {
+    const full = ANONYMITY_GATE_DEFAULTS;
+    summary = `Nothing links ${ownSide} on-chain. Standard wait: spent after ${count(f.laterDepositsAtSpend)} and ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h. Full waits for ${String(full.minLaterDeposits)} and ${String(full.minAgeSeconds / 3600)} h, a larger crowd.`;
   } else {
     summary = `Nothing links ${ownSide}.`;
   }

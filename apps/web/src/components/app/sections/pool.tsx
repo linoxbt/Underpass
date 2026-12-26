@@ -1,16 +1,11 @@
 "use client";
 
-import {
-  ANONYMITY_GATE_DEFAULTS,
-  depositRatePerDay,
-  estimateGateWait,
-  evaluateGate,
-} from "@underpass/core";
+import { STANDARD_WAIT, depositRatePerDay, estimateGateWait, evaluateGate } from "@underpass/core";
 import { useEffect, useState } from "react";
 import { DepositChart, type DayCount } from "@/components/app/deposit-chart";
 import { Card, ErrorNotice, Notice, SectionHead, Stat, StatStrip } from "@/components/app/ui";
 import { loadPoolActivity, type PoolActivity } from "@/lib/asp";
-import { duration, fmtBnb, fmtPpUsdt, utcTime } from "@/lib/format";
+import { duration, ruleText, fmtBnb, fmtPpUsdt, utcTime } from "@/lib/format";
 import { network } from "@/lib/network";
 
 /** The window the pool section counts deposits over, and the wait estimate's pace. */
@@ -43,7 +38,7 @@ export function PoolSection() {
   const now = loaded?.now ?? 0;
   const same = a?.deposits.filter((d) => d.asset.toLowerCase() === asset) ?? [];
   const rate = a ? depositRatePerDay(a.deposits, asset, now) : 0;
-  const fresh = evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS);
+  const fresh = evaluateGate(now, 0, now, STANDARD_WAIT);
   const wait = estimateGateWait(fresh, rate);
   const total = same.reduce((s, d) => s + d.value, 0n);
 
@@ -106,7 +101,7 @@ export function PoolSection() {
             <Stat
               label="Wait"
               value={a ? (wait === null ? "—" : `~${duration(wait)}`) : "…"}
-              sub={`${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)} deposits + ${String(ANONYMITY_GATE_DEFAULTS.minAgeSeconds / 3600)} h`}
+              sub={ruleText(STANDARD_WAIT)}
             />
             <Stat
               label="Snapshot"

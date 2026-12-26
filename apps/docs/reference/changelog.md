@@ -1,5 +1,10 @@
 # Changelog
 
+## December 26, 2026
+
+- **Keep takes about a day, not most of a week.** Keep now starts on a **Standard** wait: one later deposit by someone else, 6 hours and a random 1 to 6 hours. Replayed over the last 30 days, a 0.02 BNB deposit left after about 20 hours, against 5.7 days before. It hides among fewer people; **Full** keeps the old wait of 5 deposits and 24 hours. A transfer already waiting keeps its rule until you press **Standard** on its page.
+- **Trace compares the two waits.** The timing panel shows Standard and Full side by side, from the pool's own deposits.
+
 ## December 25, 2026
 
 - **Your BNB wallet connects through Dynamic,** in place of Reown's WalletConnect. The list shows the wallets in your browser, and on a phone it opens Underpass inside your wallet. Connect once more after this change; your vault and transfers open as before, with the same signatures. The QR codes for phone wallets, which had stopped working, are gone. Dynamic is contacted only when you open the list, and isn't sent your address.

@@ -249,6 +249,7 @@ export function watchFor(
     size: coarseWatchSize(dep.value),
     ...(t.step === "awaiting_asp" ? { inReview: true } : {}),
     ...(t.facts.fastMode ? { fast: true } : {}),
+    ...(t.facts.standardWait ? { standard: true } : {}),
     ...(delay ? { releaseDelay: Math.ceil(delay / 3600) * 3600 } : {}),
     ...ownLaterCountOf(own, dep),
   };

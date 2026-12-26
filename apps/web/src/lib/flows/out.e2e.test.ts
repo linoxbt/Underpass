@@ -392,7 +392,9 @@ const {
   stopQuoteOut,
   stopStep,
   discardDraftOut,
+  canGoStandard,
   goFast,
+  goStandard,
   ragequitOut,
   draftMayHaveDeposited,
   resumeDraftDeposit,
@@ -484,7 +486,7 @@ async function tick(id: string) {
 }
 
 /** Lets the deposit land on-chain and the ASP approve it, with a gate that is already open. */
-async function depositedAndApproved(hold = false, estimate = EST) {
+async function depositedAndApproved(hold = false, estimate = EST, standard = false) {
   const send = vi.fn((tx: { value: Hex }) => {
     const h = hex(1000 + seq);
     world.receipts.set(h, "success");
@@ -493,7 +495,7 @@ async function depositedAndApproved(hold = false, estimate = EST) {
   });
   const t = await startBridgeOut(
     ctx(),
-    { amountWei: NOTE, zcashRecipient: ua.full, hold, estimate },
+    { amountWei: NOTE, zcashRecipient: ua.full, hold, estimate, standard },
     send,
   );
   expect(send).toHaveBeenCalledTimes(1);
@@ -1508,6 +1510,53 @@ describe("bridge out, end to end", () => {
     const receipt = privacyReceipt(r.transfer);
     expect(receipt.weak).toBe(true);
     expect(receipt.summary).toMatch(/You chose speed/);
+  });
+
+  it("leaves after one later deposit and its random wait under the standard rule", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved(false, EST, true);
+    expect(t.facts.standardWait).toBe(true);
+    expect(t.facts.releaseDelaySeconds).toBeGreaterThanOrEqual(3_600);
+    expect(t.facts.releaseDelaySeconds).toBeLessThanOrEqual(6 * 3_600);
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    await tick(t.id);
+
+    // Old enough, but nobody has deposited since: it stays.
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.detail).toContain("0 of 1 later deposit");
+
+    // Someone has, a minute ago: only the random wait is left.
+    addLaterDeposits(1, nowSec - 60);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.detail).toMatch(/Leaves at a random time/);
+
+    world.deposits.pop();
+    addLaterDeposits(1, nowSec - 7 * 3600);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    expect(r.transfer.facts.laterDepositsAtSpend).toBe(1);
+    expect(privacyReceipt(r.transfer).weak).toBe(false);
+  });
+
+  it("moves a waiting transfer from the full rule to the standard one only when asked", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved();
+    world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
+    addLaterDeposits(1, nowSec - 20 * 3600);
+    await tick(t.id);
+    let r = await tick(t.id);
+    expect(r.transfer.step).toBe("gated");
+    expect(r.detail).toContain("1 of 5 later deposits");
+
+    expect(canGoStandard(r.transfer)).toBe(true);
+    const moved = await goStandard(vault, r.transfer as OutTransfer);
+    expect(canGoStandard(moved)).toBe(false);
+    expect(canGoFast(moved)).toBe(true);
+    expect(moved.facts.releaseDelaySeconds).toBeLessThanOrEqual(6 * 3_600);
+    await expect(goStandard(vault, moved)).rejects.toThrow(/can't switch/);
+    r = await tick(t.id);
+    expect(r.transfer.step).toBe("quoting");
+    expect(r.transfer.facts.laterDepositsAtSpend).toBe(1);
   });
 
   it("settles a withdrawal to another wallet whose relayer call failed after it landed", async () => {

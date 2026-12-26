@@ -64,8 +64,26 @@ describe("privacyReceipt", () => {
     );
     expect(r.weak).toBe(true);
     expect(r.summary).toBe(
-      "You chose speed: spent after 1 later deposits and 3 h, under the gate's 5 deposits and 24 h. A small crowd to hide in.",
+      "You chose speed: spent after 1 later deposit and 3 h, under the gate's 5 deposits and 24 h. A small crowd to hide in.",
     );
+  });
+
+  it("names the standard wait and how much larger the full crowd is", () => {
+    const facts = {
+      depositTx: "0x1",
+      withdrawTx: "0x2",
+      standardWait: true,
+      laterDepositsAtSpend: 1,
+      ageAtSpendSeconds: 9 * 3600,
+    };
+    const r = privacyReceipt(make("out", facts));
+    expect(r.rows.map((x) => x.pairsWith)).toContain("any of 1 later deposit");
+    expect(r.summary).toBe(
+      "Nothing links your BSC and Zcash wallets on-chain. Standard wait: spent after 1 later deposit and 9 h. Full waits for 5 and 24 h, a larger crowd.",
+    );
+    // Below its own rule it is weak, and so is the same spend under the full rule.
+    expect(privacyReceipt(make("out", { ...facts, laterDepositsAtSpend: 0 })).weak).toBe(true);
+    expect(privacyReceipt(make("out", { ...facts, standardWait: false })).weak).toBe(true);
   });
 
   it("lists a stopped bridge out's withdrawal to the user's own wallet", () => {

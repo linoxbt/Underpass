@@ -663,6 +663,17 @@
       "why": "it is built and unit-tested; no funded run has paid in with USDT",
       "tracks": ["Privacy Pools", "NEAR Intents"]
     },
+    "standard_wait": {
+      "text": "A Keep in Zcash transfer leaves the pool on the Standard wait: one later deposit and 6 hours",
+      "value": null,
+      "unit": "not shown",
+      "file": "apps/web/src/lib/flows/out.ts",
+      "command": "pnpm verify",
+      "date": "2026-12-26",
+      "status": "UNVERIFIED",
+      "why": "it is built and unit-tested; no funded transfer has used it yet",
+      "tracks": ["Privacy Pools"]
+    },
     "split_keep": {
       "text": "One deposit is kept in parts, each withdrawn at its own time to shielded Zcash",
       "value": null,

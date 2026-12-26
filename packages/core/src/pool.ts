@@ -13,3 +13,13 @@ export const ANONYMITY_GATE_DEFAULTS = {
   minLaterDeposits: 5,
   minAgeSeconds: 24 * 60 * 60,
 } as const;
+
+/**
+ * The shorter rule Keep starts with. Replayed over the 30 days to Dec 26, 2026, a 0.02 BNB
+ * deposit left the pool after about 20 hours under it, against 5.7 days under the full rule.
+ * Someone else has always deposited in between, but fewer people have.
+ */
+export const STANDARD_WAIT = {
+  minLaterDeposits: 1,
+  minAgeSeconds: 6 * 60 * 60,
+} as const;

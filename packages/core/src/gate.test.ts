@@ -9,8 +9,12 @@ import {
   ownCommitments,
   pickReleaseDelaySeconds,
   RELEASE_DELAY,
+  releaseWindowOf,
   releaseWaitSeconds,
+  STANDARD_RELEASE_DELAY,
+  waitRuleOf,
 } from "./gate";
+import { ANONYMITY_GATE_DEFAULTS, STANDARD_WAIT } from "./pool";
 
 const BNB = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const DAY = 86_400;
@@ -116,5 +120,24 @@ describe("release delay", () => {
       { asset: "B", timestamp: 40, commitment: 4n },
     ];
     expect(laterDepositTimes(deps, "A", 5, new Set([2n]))).toEqual([10, 30]);
+  });
+});
+
+describe("wait levels", () => {
+  it("keeps the full rule for a transfer that never chose one", () => {
+    expect(waitRuleOf({})).toBe(ANONYMITY_GATE_DEFAULTS);
+    expect(releaseWindowOf({})).toBe(RELEASE_DELAY);
+  });
+
+  it("gives the standard wait its own rule and random window", () => {
+    expect(waitRuleOf({ standardWait: true })).toBe(STANDARD_WAIT);
+    expect(releaseWindowOf({ standardWait: true })).toBe(STANDARD_RELEASE_DELAY);
+  });
+
+  it("never lets a standard wait leave with no one else's deposit after it", () => {
+    expect(STANDARD_WAIT.minLaterDeposits).toBeGreaterThanOrEqual(1);
+    expect(evaluateGate(0, 0, 30 * DAY, STANDARD_WAIT).ready).toBe(false);
+    expect(evaluateGate(0, 1, STANDARD_WAIT.minAgeSeconds, STANDARD_WAIT).ready).toBe(true);
+    expect(evaluateGate(0, 1, STANDARD_WAIT.minAgeSeconds - 1, STANDARD_WAIT).ready).toBe(false);
   });
 });

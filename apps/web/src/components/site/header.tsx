@@ -1,5 +1,6 @@
 "use client";
 
+import { STANDARD_WAIT } from "@underpass/core";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -7,7 +8,7 @@ import { ThemeSwitch } from "@/components/app/theme-switch";
 import { Logo } from "@/components/logo";
 import { duration } from "@/lib/format";
 import { network } from "@/lib/network";
-import { usePoolNumbersState } from "@/lib/pool-stats";
+import { usePoolNumbersState, waitAtRate } from "@/lib/pool-stats";
 
 /** `own` pages show one person's transfers: they join the menu once a wallet is connected. */
 export const APP_PAGES = [
@@ -70,6 +71,7 @@ function LiveStatus() {
   const mainnet = network.network === "mainnet";
   const bnb = s.state === "ok" ? s.numbers.bnb : null;
   const keep = usePathname().startsWith("/app/keep");
+  const pace = waitAtRate(bnb, STANDARD_WAIT);
   return (
     <span className="flex items-center gap-3 text-xs whitespace-nowrap">
       <span className="flex items-center gap-1.5">
@@ -81,9 +83,7 @@ function LiveStatus() {
       </span>
       <span className="num">Pool {bnb ? bnb.total : "…"}</span>
       {/* Keep shows the wait for the amount typed there, so the header doesn't show another. */}
-      {bnb?.gateWait && !keep ? (
-        <span className="num text-dim">Wait ~{duration(bnb.gateWait)}</span>
-      ) : null}
+      {pace && !keep ? <span className="num text-dim">Wait ~{duration(pace)}</span> : null}
     </span>
   );
 }

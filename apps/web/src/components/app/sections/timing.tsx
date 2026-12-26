@@ -1,6 +1,11 @@
 "use client";
 
-import { ANONYMITY_GATE_DEFAULTS, timingExposure, type TimingRow } from "@underpass/core";
+import {
+  ANONYMITY_GATE_DEFAULTS,
+  STANDARD_WAIT,
+  timingExposure,
+  type TimingRow,
+} from "@underpass/core";
 import { useEffect, useState } from "react";
 import { Card, ErrorNotice, Notice, SectionHead } from "@/components/app/ui";
 import { loadPoolActivity } from "@/lib/asp";
@@ -8,7 +13,10 @@ import { duration } from "@/lib/format";
 import { network } from "@/lib/network";
 
 const DAYS = 90;
-const RULE = "Underpass";
+const RULES = [
+  { label: "Standard", ...STANDARD_WAIT },
+  { label: "Full", ...ANONYMITY_GATE_DEFAULTS },
+];
 const WINDOWS = [
   { label: "35 min", seconds: 35 * 60 },
   { label: "1 day", seconds: 86_400 },
@@ -37,14 +45,9 @@ export function TimingSection() {
           .filter((d) => d.asset.toLowerCase() === native && d.exited !== true)
           .map((d) => ({ timestamp: d.timestamp, value: d.value }));
         setErr(null);
+        const now = Math.floor(Date.now() / 1000);
         setRows(
-          timingExposure(
-            deps,
-            Math.floor(Date.now() / 1000),
-            WINDOWS,
-            { label: RULE, ...ANONYMITY_GATE_DEFAULTS },
-            DAYS * 86_400,
-          ),
+          RULES.flatMap((r, i) => timingExposure(deps, now, i ? [] : WINDOWS, r, DAYS * 86_400)),
         );
       },
       (e: unknown) => setErr(e ?? new Error("The pool data didn't load.")),
@@ -65,11 +68,11 @@ export function TimingSection() {
           }}
         />
       ) : (
-        <div className="grid gap-5 md:grid-cols-3" data-testid="timing">
-          {[...WINDOWS.map((w) => w.label), RULE].map((label) => {
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-testid="timing">
+          {[...WINDOWS, ...RULES].map(({ label }) => {
             const row = rows?.find((x) => x.label === label) ?? null;
             const r = { label };
-            const rule = r.label === RULE;
+            const rule = RULES.some((x) => x.label === label);
             return (
               <Card key={r.label} className={rule ? "border-accent-line" : ""}>
                 <p className="text-sm font-medium">{r.label}</p>

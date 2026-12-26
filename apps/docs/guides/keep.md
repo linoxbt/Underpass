@@ -3,7 +3,7 @@
 <p class="lead">Send BNB or USDT from your wallet and receive ZEC at a shielded Zcash address, with no on-chain link between the two.</p>
 
 ::: info Time to complete
-A few minutes of your time, then usually **3 to 6 days** of waiting while the pool gathers other deposits around yours. The wait is what makes the transfer private. See [The anonymity wait](/privacy/anonymity-wait).
+A few minutes of your time, then usually **about a day** of waiting while the pool gathers other deposits around yours. The wait is what makes the transfer private. See [The anonymity wait](/privacy/anonymity-wait).
 :::
 
 ## Prerequisites
@@ -31,13 +31,13 @@ Once the deposit is sent, the card switches to your transfer's stages. The [Acti
 | --- | -------------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
 | 1   | Depositing           | Your deposit is being mined and recorded in your pool account.                | Under a minute                      |
 | 2   | Checking             | 0xbow's ASP is reviewing the deposit.                                         | Usually under an hour, up to 7 days |
-| 3   | Waiting              | Underpass waits for 24 hours and 5 later BNB deposits.                        | 1 to 6 days                         |
+| 3   | Waiting              | Underpass waits for 6 hours and 1 later BNB deposit (5 and 24 hours on Full). | About a day; 3 to 7 days on Full    |
 | 4   | Getting a swap quote | A one-time address is made and 1Click quotes BNB → ZEC.                       | Seconds                             |
 | 5   | Withdrawing          | The relayer withdraws your note to the one-time address.                      | 1 to 2 minutes                      |
 | 6   | Swapping             | The one-time address pays 1Click, which swaps and pays your shielded address. | 3 to 8 minutes                      |
 | 7   | Delivered            | ZEC is at your shielded address.                                              | —                                   |
 
-Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit, not from approval.
+Stages 2 and 3 overlap: the hours and the deposits count from your deposit, not from approval.
 
 ## While you wait
 
@@ -48,11 +48,23 @@ Stages 2 and 3 overlap: the 24 hours and the 5 deposits count from your deposit,
 - **Don't start the same deposit twice.** If your wallet errors after sending, Underpass looks for the deposit on-chain and adopts it. The Bridge button reads **Open deposit** until it does. **Discard** and **Check deposit** on a draft wait 10 minutes after it was prepared and refuse while your wallet has a transaction pending, so a deposit still on its way isn't sent twice or forgotten. A discarded draft whose deposit lands later comes back on its own.
 - **Changed your mind?** See [Stop a Keep in Zcash transfer](#stop-a-keep-in-zcash-transfer).
 
+## Choose the wait
+
+**Privacy** on the Keep card sets how long the payout waits for other people's deposits:
+
+| Choice       | Waits for                                   | 0.02 BNB, typically | Hides among                        |
+| ------------ | ------------------------------------------- | ------------------- | ---------------------------------- |
+| **Standard** | 1 later deposit, 6 hours, a random 1–6 h    | About a day         | At least one deposit after yours   |
+| **Full**     | 5 later deposits, 24 hours, a random 1–12 h | 3 to 7 days         | At least five deposits after yours |
+| **Fast**     | The ASP's approval only                     | Often under an hour | Possibly no deposit after yours    |
+
+Keep starts on Standard. Choose Full when privacy matters more than speed. The earlier deposits of your size are possible sources in every case, but the closer a withdrawal follows your deposit, the likelier a watcher is to pair the two.
+
+A transfer keeps the wait it started with. One on Full can move to Standard from its own page, and any waiting transfer can **Go fast**.
+
 ## Fast mode
 
-By default the payout waits for the [anonymity wait](/privacy/anonymity-wait): 5 later deposits and 24 hours. On a quiet pool that can take days.
-
-Set **Privacy** to **Fast** on the Keep card to send the payout as soon as the ASP approves the deposit. A transfer that's already waiting can switch with **Go once the ASP approves**. Either way:
+Fast sends the payout as soon as the ASP approves the deposit:
 
 - The withdrawal hides among fewer deposits, so it is easier to pair with yours.
 - The [privacy receipt](/privacy/receipt) says the crowd was small.
@@ -95,7 +107,7 @@ While the deposit waits for ASP review or for the crowd, **Don't want to bridge 
 | **Wallet I deposited from** | A ragequit. Available at any point while it waits. Public: anyone can link the withdrawal to your deposit.                                       |
 | **Another wallet**          | Paste a BNB Chain address. The relayer withdraws to it privately, like the normal bridge, minus the relayer fee. Needs the ASP's approval first. |
 
-A withdrawal to another wallet refuses contracts, the pool's own addresses and your one-time addresses. Before 24 hours and 5 later deposits have passed, it asks you to confirm, because a small crowd makes the deposit and the withdrawal easier to pair. Nothing goes to 1Click: the transfer ends at **Withdrawn**, and its [privacy receipt](/privacy/receipt) records how many deposits it hid among.
+A withdrawal to another wallet refuses contracts, the pool's own addresses and your one-time addresses. Before 24 hours and 5 later deposits have passed, whichever wait the transfer uses, it asks you to confirm, because a small crowd makes the deposit and the withdrawal easier to pair. Nothing goes to 1Click: the transfer ends at **Withdrawn**, and its [privacy receipt](/privacy/receipt) records how many deposits it hid among.
 
 Sending to the wallet you sent from through **Another wallet** links them as well, just less obviously. Use a fresh address if you want the two kept apart.
 

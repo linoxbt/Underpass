@@ -1,5 +1,6 @@
 "use client";
 
+import { STANDARD_WAIT } from "@underpass/core";
 import Link from "next/link";
 import { erc20Abi } from "viem";
 import { useAccount, useBalance, useReadContract } from "wagmi";
@@ -11,7 +12,7 @@ import { LockScreen, UnlockInline } from "@/components/app/unlock";
 import { duration, fmtBnb, fmtUsdt } from "@/lib/format";
 import { holdings } from "@/lib/holdings";
 import { network } from "@/lib/network";
-import { usePoolNumbersState } from "@/lib/pool-stats";
+import { usePoolNumbersState, waitAtRate } from "@/lib/pool-stats";
 import { useSession } from "@/lib/session";
 import { transfersOnDevice, useLockedTransferCount } from "@/lib/use-stored-transfers";
 
@@ -183,6 +184,7 @@ function PoolCard() {
   const p = usePoolNumbersState();
   if (p.state === "off") return null;
   const bnb = p.state === "ok" ? p.numbers.bnb : null;
+  const pace = waitAtRate(bnb, STANDARD_WAIT);
   const blank = p.state === "loading" ? "…" : "—";
   return (
     <Card>
@@ -197,7 +199,7 @@ function PoolCard() {
         Pool
       </CardTitle>
       <div className="mb-6 grid grid-cols-2 gap-4">
-        <Stat label="Wait" value={bnb?.gateWait ? `~${duration(bnb.gateWait)}` : blank} />
+        <Stat label="Wait" value={pace ? `~${duration(pace)}` : blank} />
         <Stat label="30 days" value={bnb ? bnb.month : blank} sub="deposits" />
       </div>
       {bnb?.days && <DepositChart data={bnb.days} compact />}
