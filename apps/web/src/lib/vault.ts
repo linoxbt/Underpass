@@ -163,6 +163,12 @@ export function backupOwnerTag(owner: Address, salt?: Hex): Hex {
   return keccak256(salt ? concat([salt, who]) : who);
 }
 
+/**
+ * A backup of a vault no wallet opens (see device-vault.ts): it carries the secret that opens
+ * it, so it is only ever written wrapped under a passphrase.
+ */
+export type DeviceBackup = { deviceSecret: Hex; backup: VaultBackup };
+
 /** A backup wrapped under a passphrase: the whole file is sealed a second time. */
 export type WrappedBackup = {
   format: typeof BACKUP_FORMAT;
@@ -189,7 +195,10 @@ async function passphraseKey(passphrase: string, salt: Uint8Array<ArrayBuffer>) 
  * Seals a backup under a passphrase, so the file is useless without it even to someone who
  * also gets the wallet's unlock signature.
  */
-export async function wrapBackup(backup: VaultBackup, passphrase: string): Promise<WrappedBackup> {
+export async function wrapBackup(
+  backup: VaultBackup | DeviceBackup,
+  passphrase: string,
+): Promise<WrappedBackup> {
   if (passphrase.length < 8) throw new Error("Use a passphrase of at least 8 characters.");
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -384,6 +393,37 @@ export class Vault {
 
   async delete(name: string): Promise<void> {
     await tx(this.db, "readwrite", (s) => s.delete(this.id(name)));
+  }
+
+  /**
+   * Moves records into another vault in this browser: they are sealed for it first, then
+   * written there and removed here in one transaction, so a transfer never exists in both and
+   * can't be run twice. A record the other vault already has is kept there and only removed here.
+   */
+  async moveTo(target: Vault, names: readonly string[]): Promise<void> {
+    const moves: { from: string; to: string; sealed: Sealed | null }[] = [];
+    for (const name of names) {
+      const value = await this.get<unknown>(name);
+      if (value === undefined) continue;
+      const taken = (await target.getSealed(name)) !== undefined;
+      moves.push({
+        from: this.id(name),
+        to: target.id(name),
+        sealed: taken ? null : await target.seal(name, value),
+      });
+    }
+    if (moves.length === 0) return;
+    await new Promise<void>((resolve, reject) => {
+      const t = this.db.transaction(STORE, "readwrite");
+      const s = t.objectStore(STORE);
+      for (const m of moves) {
+        if (m.sealed) s.put(m.sealed, m.to);
+        s.delete(m.from);
+      }
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error ?? new Error("IndexedDB request failed"));
+      t.onabort = () => reject(t.error ?? new Error("IndexedDB request aborted"));
+    });
   }
 
   /** Names stored under a prefix for this owner, such as every `transfer/` record. */

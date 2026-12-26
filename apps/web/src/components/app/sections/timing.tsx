@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  ANONYMITY_GATE_DEFAULTS,
-  STANDARD_WAIT,
-  timingExposure,
-  type TimingRow,
-} from "@underpass/core";
+import { timingExposure, waitRule, type TimingRow } from "@underpass/core";
 import { useEffect, useState } from "react";
 import { Card, ErrorNotice, Notice, SectionHead } from "@/components/app/ui";
 import { loadPoolActivity } from "@/lib/asp";
@@ -14,8 +9,8 @@ import { network } from "@/lib/network";
 
 const DAYS = 90;
 const RULES = [
-  { label: "Standard", ...STANDARD_WAIT },
-  { label: "Full", ...ANONYMITY_GATE_DEFAULTS },
+  { label: "1 deposit", ...waitRule(1) },
+  { label: "5 deposits", ...waitRule(5) },
 ];
 const WINDOWS = [
   { label: "35 min", seconds: 35 * 60 },

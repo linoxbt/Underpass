@@ -35,7 +35,7 @@ describe("checkGroup", () => {
         to: `0x${String(i + 1).padStart(40, "0")}`,
         amount: 1n,
       })),
-      /at most 20/,
+      /at most 30/,
     ],
     [[{ to: "0x1234", amount: 1n }], /not a BNB Chain address/],
     [[{ to: A.replace("aAcde", "aacde"), amount: 1n }], /typo/],

@@ -33,10 +33,10 @@ export const ABOUT = {
   shielded: "The shielded ZEC in the Zcash wallet you connect.",
   pool: "The shared pool your deposits hide in. Wait is how long a new deposit takes to blend in, and the bars are everyone's BNB deposits by day.",
   recent: "Your latest transfers. Pick one to see its steps.",
-  pay: "One line per person: their BNB address and the amount. One ZEC payment covers everyone.",
+  pay: "One line per person: their BNB address and the amount. Fast pays everyone at once. Private pays each at a random time, so the payments are harder to match.",
   cost: "The ZEC this takes at the live rate, with every fee included.",
   pocket:
-    "A private balance on NEAR. Hold ZEC there for a while, then pay from it, so paying in and paying out happen at different times.",
+    "A private balance on NEAR. Fill it ahead of time and payments leave from it at once, with no Zcash transfer to wait for.",
   notifications: "A browser alert when a transfer is ready for you.",
   vault:
     "Your transfers and their one-time keys, encrypted on this device. Back it up: on a new device, the file and this wallet bring them back.",

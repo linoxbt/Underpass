@@ -10,7 +10,7 @@ export function useLockedTransferCount(): number | null {
   const { address } = useAccount();
   const s = useSession();
   const [seen, setSeen] = useState<{ owner: string; n: number } | null>(null);
-  const locked = !s.vault;
+  const locked = s.locked;
   useEffect(() => {
     if (!address || !locked) return;
     let live = true;

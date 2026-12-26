@@ -1,5 +1,4 @@
 import { waitRuleOf } from "./gate";
-import { ANONYMITY_GATE_DEFAULTS } from "./pool";
 import type { Transfer } from "./machine";
 
 /**
@@ -126,9 +125,8 @@ export function privacyReceipt(
     summary = "Nothing public yet.";
   } else if (distinctive && spent) {
     summary = `Nothing links ${ownSide} on-chain, but the amount is unusual and can pair the deposit with the withdrawal.`;
-  } else if (f.standardWait && f.laterDepositsAtSpend !== undefined && spent) {
-    const full = ANONYMITY_GATE_DEFAULTS;
-    summary = `Nothing links ${ownSide} on-chain. Standard wait: spent after ${count(f.laterDepositsAtSpend)} and ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h. Full waits for ${String(full.minLaterDeposits)} and ${String(full.minAgeSeconds / 3600)} h, a larger crowd.`;
+  } else if (f.waitDeposits !== undefined && f.laterDepositsAtSpend !== undefined && spent) {
+    summary = `Nothing links ${ownSide} on-chain. Spent after ${count(f.laterDepositsAtSpend)} and ${String(Math.floor((f.ageAtSpendSeconds ?? 0) / 3600))} h; the wait was set to ${String(minLater)}. More later deposits make a larger crowd.`;
   } else {
     summary = `Nothing links ${ownSide}.`;
   }

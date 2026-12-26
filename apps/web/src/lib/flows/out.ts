@@ -1,4 +1,5 @@
 import {
+  clampWaitDeposits,
   applyEvent,
   retryTransfer,
   bridgeOutQuote,
@@ -42,6 +43,7 @@ import {
   isDelegatedEoaCode,
   MIN_QUOTE_LIFE_TO_RELAY_MS,
   SPLIT_MIN_PART_WEI,
+  WAIT_DEPOSITS,
   waitRuleOf,
 } from "@underpass/core";
 import type { AccountExport, PreparedTransaction } from "@0xbow/privacy-pools-v2-sdk";
@@ -205,8 +207,8 @@ export async function startBridgeOut(
     hold?: boolean;
     /** Go once the ASP approves, without the anonymity gate. */
     fast?: boolean;
-    /** Wait for the shorter standard rule instead of the full one. Ignored with `fast`. */
-    standard?: boolean;
+    /** How many later deposits to wait for; one when left out. Ignored with `fast`. */
+    waitDeposits?: number;
     /** The estimate the user saw: its ZEC out for its BNB in sets the rate floor. */
     estimate?: { zecOut: bigint; swapIn: bigint };
     /** Pay in USDT: `amountWei` is then the most USDT to spend, in its 18-decimal unit. */
@@ -244,16 +246,17 @@ export async function startBridgeOut(
   if (!floor) {
     throw new Error("No rate to hold the swap to yet. Wait for the estimate, then try again.");
   }
-  const standardWait = input.standard === true && !input.fast;
+  const waitDeposits = clampWaitDeposits(input.waitDeposits ?? WAIT_DEPOSITS.start);
   let t = createTransfer("out", network.network, newTransferId(), Date.now(), {
     amountIn: input.amountWei.toString(),
     zcashRecipient,
     minZecPerBnb: floor.toString(),
     ...(input.hold && holdAvailable ? { holdRequested: true } : {}),
-    ...(input.fast ? { fastMode: true } : standardWait ? { standardWait } : {}),
+    waitDeposits,
+    ...(input.fast ? { fastMode: true } : {}),
     releaseDelaySeconds: pickReleaseDelaySeconds(
       secureRandom01(),
-      releaseWindowOf({ standardWait }),
+      releaseWindowOf({ waitDeposits }),
     ),
     ...(usdt ? { payToken: "USDT" as const, usdtIn: input.amountWei.toString() } : {}),
     ...(split && splitRecipients ? { splitParts: split.parts, splitRecipients } : {}),
@@ -1274,7 +1277,9 @@ async function advanceSplit(
       return { transfer: t, waitMs: 2 * MINUTE, detail: "Waiting for the pool to list the rest" };
     }
     const amount = nextSplitAmount(BigInt(note.value), plan);
-    const gate = t.facts.noteCommitment ? await gateFor(t.facts.noteCommitment, all) : null;
+    const gate = t.facts.noteCommitment
+      ? await gateFor(t.facts.noteCommitment, all, waitRuleOf(t.facts))
+      : null;
     const now = Date.now();
     const facts = {
       noteCommitment: note.commitment,
@@ -1290,7 +1295,7 @@ async function advanceSplit(
       ...(t.facts.minZecPerBnb ? { minZecPerBnb: t.facts.minZecPerBnb } : {}),
       ...(t.facts.holdRequested ? { holdRequested: true } : {}),
       ...(t.facts.fastMode ? { fastMode: true } : {}),
-      ...(t.facts.standardWait ? { standardWait: true } : {}),
+      ...(t.facts.waitDeposits !== undefined ? { waitDeposits: t.facts.waitDeposits } : {}),
       ...(gate
         ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
         : {}),
@@ -1376,27 +1381,26 @@ export async function goFast(vault: Vault, given: OutTransfer): Promise<OutTrans
   return next;
 }
 
-/** A bridge out on the full wait that can still move to the shorter standard one. */
-export function canGoStandard(t: Transfer): t is OutTransfer {
-  return canGoFast(t) && !t.facts.standardWait;
+/** Whether the number of deposits a transfer waits for can still be changed. */
+export function canSetWait(t: Transfer): boolean {
+  if (t.facts.fastMode) return false;
+  return t.direction === "out" ? canGoFast(t) : t.step === "in_pool" && Boolean(t.facts.deliverTo);
 }
 
-/** Moves a waiting transfer to the standard rule, with a random wait drawn for that rule. */
-export async function goStandard(vault: Vault, given: OutTransfer): Promise<OutTransfer> {
-  const t = ((await loadTransfer(vault, given.id)) as Transfer | undefined) ?? given;
-  if (!canGoStandard(t)) throw new Error("This transfer can't switch to the standard wait now.");
-  const next = {
-    ...t,
-    facts: {
-      ...t.facts,
-      standardWait: true,
-      releaseDelaySeconds: pickReleaseDelaySeconds(
-        secureRandom01(),
-        releaseWindowOf({ standardWait: true }),
-      ),
-    },
-    updatedAt: Date.now(),
+/** Changes how many later deposits a transfer waits for, with a new random wait to match. */
+export async function setWait(vault: Vault, given: Transfer, deposits: number): Promise<Transfer> {
+  const t = (await loadTransfer(vault, given.id)) ?? given;
+  if (!canSetWait(t)) throw new Error("This transfer's wait can't be changed now.");
+  const waitDeposits = clampWaitDeposits(deposits);
+  const facts = {
+    ...t.facts,
+    waitDeposits,
+    releaseDelaySeconds: pickReleaseDelaySeconds(
+      secureRandom01(),
+      releaseWindowOf({ waitDeposits }),
+    ),
   };
+  const next: Transfer = { ...t, facts, updatedAt: Date.now() };
   await saveTransfer(vault, next);
   return next;
 }
@@ -2423,7 +2427,7 @@ async function withdrawOutToLocked(
   }
   let cur = t.step === "awaiting_asp" ? applyEvent(t, "asp_approved", Date.now()) : t;
 
-  const gate = await gateFor(deposited, transfers);
+  const gate = await gateFor(deposited, transfers, waitRuleOf(t.facts));
   if (!opts.force && !splitting && !gate?.ready) {
     throw new Error("Few deposits have come in since yours. Confirm to withdraw anyway.");
   }

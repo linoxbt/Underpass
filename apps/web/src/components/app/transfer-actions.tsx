@@ -7,7 +7,7 @@ import {
   type InTransfer,
   type OutTransfer,
   type Transfer,
-  STANDARD_WAIT,
+  waitRuleOf,
 } from "@underpass/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,7 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorNotice, ExtLink, Notice } from "@/components/app/ui";
 import { ZecPay } from "@/components/app/zec-pay";
 import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
-import { bscTx, fmtBnb, fmtUsdt, fmtZec, ruleText, short } from "@/lib/format";
+import { bscTx, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
 import {
   cancelPayLink,
   fundBridgeIn,
@@ -28,12 +28,12 @@ import {
 import {
   acceptLowQuote,
   canGoFast,
-  canGoStandard,
+  canSetWait,
   canStopForward,
   canStopQuote,
   discardDraftOut,
   goFast,
-  goStandard,
+  setWait,
   hasWaitingPart,
   ragequitOut,
   resumeDraftDeposit,
@@ -49,6 +49,7 @@ import { withTransferLock } from "@/lib/locks";
 import { extraOnOneTime, sweepExtra, sweepOneTime, type Extra } from "@/lib/flows/sweep";
 import { archiveDraft, loadOneTimeKey, loadTransfer, saveTransfer } from "@/lib/transfers";
 import { SplitParts } from "@/components/app/split-parts";
+import { WaitChoice } from "@/components/app/wait-choice";
 import { GroupPayees } from "@/components/app/group-payees";
 import { PocketPanel } from "@/components/app/pocket";
 import { PayLinkShare } from "@/components/app/pay-link";
@@ -113,7 +114,7 @@ export function TransferActions({ t }: { t: Transfer }) {
   useEffect(() => {
     if (!wantsGate || !commitment) return;
     let live = true;
-    gateFor(commitment, s.transfers).then(
+    gateFor(commitment, s.transfers, waitRuleOf(t.facts)).then(
       (g) => live && setGateRead({ key: commitment, gate: g }),
       () => live && setGateRead({ key: commitment, gate: null }),
     );
@@ -218,15 +219,15 @@ export function TransferActions({ t }: { t: Transfer }) {
     </div>
   ) : (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-      {canGoStandard(t) && (
-        <button
-          type="button"
-          className="text-sm text-accent-ink underline-offset-4 hover:underline"
-          disabled={busy}
-          onClick={() => run(() => goStandard(vault, t))}
-        >
-          {`Standard: ${ruleText(STANDARD_WAIT)}`}
-        </button>
+      {canSetWait(t) && (
+        <span className="flex items-center gap-3 text-sm text-dim">
+          Deposits
+          <WaitChoice
+            value={waitRuleOf(t.facts).minLaterDeposits}
+            disabled={busy}
+            onChange={(n) => run(() => setWait(vault, t, n))}
+          />
+        </span>
       )}
       <button
         type="button"
@@ -824,6 +825,16 @@ export function TransferActions({ t }: { t: Transfer }) {
           Delivers{t.facts.deliverToken === "USDT" ? " as USDT" : ""} to{" "}
           <span className="font-mono text-fg">{short(to)}</span>
         </p>
+        {canSetWait(t) && (
+          <p className="mt-4 flex items-center gap-3 text-sm text-dim">
+            Deposits
+            <WaitChoice
+              value={waitRuleOf(t.facts).minLaterDeposits}
+              disabled={busy}
+              onChange={(n) => run(() => setWait(vault, t, n))}
+            />
+          </p>
+        )}
         {newTo === null ? (
           <div className="mt-4 flex flex-wrap gap-3">
             <button

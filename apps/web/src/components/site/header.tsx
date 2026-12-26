@@ -1,6 +1,6 @@
 "use client";
 
-import { STANDARD_WAIT } from "@underpass/core";
+import { DEFAULT_WAIT } from "@underpass/core";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -71,7 +71,7 @@ function LiveStatus() {
   const mainnet = network.network === "mainnet";
   const bnb = s.state === "ok" ? s.numbers.bnb : null;
   const keep = usePathname().startsWith("/app/keep");
-  const pace = waitAtRate(bnb, STANDARD_WAIT);
+  const pace = waitAtRate(bnb, DEFAULT_WAIT);
   return (
     <span className="flex items-center gap-3 text-xs whitespace-nowrap">
       <span className="flex items-center gap-1.5">
@@ -161,11 +161,14 @@ function AppMenu() {
 export function Header({
   wallet,
   connected = false,
+  activity = false,
   inert = false,
 }: {
   wallet?: ReactNode;
   /** A BNB wallet is connected, so the pages about its own transfers are listed. */
   connected?: boolean;
+  /** Payments made without a BNB wallet are in this browser, so Activity is listed. */
+  activity?: boolean;
   inert?: boolean;
 }) {
   const path = usePathname();
@@ -195,7 +198,13 @@ export function Header({
     };
   }, [open]);
 
-  const pages = (connected ? APP_PAGES : OPEN_PAGES).map((p) => [p.href, p.label] as const);
+  const pages = (
+    connected
+      ? APP_PAGES
+      : activity
+        ? APP_PAGES.filter((p) => !p.own || p.href === "/app/activity")
+        : OPEN_PAGES
+  ).map((p) => [p.href, p.label] as const);
   const links = app ? pages : SITE_LINKS;
   const sheet = app ? [...pages, [DOCS_URL, "Docs"] as const] : [...pages, ...SITE_LINKS.slice(1)];
 

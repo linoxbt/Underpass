@@ -392,9 +392,9 @@ const {
   stopQuoteOut,
   stopStep,
   discardDraftOut,
-  canGoStandard,
+  canSetWait,
   goFast,
-  goStandard,
+  setWait,
   ragequitOut,
   draftMayHaveDeposited,
   resumeDraftDeposit,
@@ -486,7 +486,7 @@ async function tick(id: string) {
 }
 
 /** Lets the deposit land on-chain and the ASP approve it, with a gate that is already open. */
-async function depositedAndApproved(hold = false, estimate = EST, standard = false) {
+async function depositedAndApproved(hold = false, estimate = EST, waitDeposits = 5) {
   const send = vi.fn((tx: { value: Hex }) => {
     const h = hex(1000 + seq);
     world.receipts.set(h, "success");
@@ -495,7 +495,7 @@ async function depositedAndApproved(hold = false, estimate = EST, standard = fal
   });
   const t = await startBridgeOut(
     ctx(),
-    { amountWei: NOTE, zcashRecipient: ua.full, hold, estimate, standard },
+    { amountWei: NOTE, zcashRecipient: ua.full, hold, estimate, waitDeposits },
     send,
   );
   expect(send).toHaveBeenCalledTimes(1);
@@ -1512,9 +1512,9 @@ describe("bridge out, end to end", () => {
     expect(receipt.summary).toMatch(/You chose speed/);
   });
 
-  it("leaves after one later deposit and its random wait under the standard rule", async () => {
-    const { t, commitment, nowSec } = await depositedAndApproved(false, EST, true);
-    expect(t.facts.standardWait).toBe(true);
+  it("leaves after one later deposit and its random wait when one is chosen", async () => {
+    const { t, commitment, nowSec } = await depositedAndApproved(false, EST, 1);
+    expect(t.facts.waitDeposits).toBe(1);
     expect(t.facts.releaseDelaySeconds).toBeGreaterThanOrEqual(3_600);
     expect(t.facts.releaseDelaySeconds).toBeLessThanOrEqual(6 * 3_600);
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
@@ -1539,7 +1539,7 @@ describe("bridge out, end to end", () => {
     expect(privacyReceipt(r.transfer).weak).toBe(false);
   });
 
-  it("moves a waiting transfer from the full rule to the standard one only when asked", async () => {
+  it("changes how many deposits a waiting transfer waits for only when asked", async () => {
     const { t, commitment, nowSec } = await depositedAndApproved();
     world.notes.get(commitment.toLowerCase())!.status = "ACTIVE";
     addLaterDeposits(1, nowSec - 20 * 3600);
@@ -1548,12 +1548,12 @@ describe("bridge out, end to end", () => {
     expect(r.transfer.step).toBe("gated");
     expect(r.detail).toContain("1 of 5 later deposits");
 
-    expect(canGoStandard(r.transfer)).toBe(true);
-    const moved = await goStandard(vault, r.transfer as OutTransfer);
-    expect(canGoStandard(moved)).toBe(false);
-    expect(canGoFast(moved)).toBe(true);
+    expect(canSetWait(r.transfer)).toBe(true);
+    const moved = await setWait(vault, r.transfer, 1);
+    expect(moved.facts.waitDeposits).toBe(1);
     expect(moved.facts.releaseDelaySeconds).toBeLessThanOrEqual(6 * 3_600);
-    await expect(goStandard(vault, moved)).rejects.toThrow(/can't switch/);
+    // Never none, whatever is asked for.
+    expect((await setWait(vault, moved, 0)).facts.waitDeposits).toBe(1);
     r = await tick(t.id);
     expect(r.transfer.step).toBe("quoting");
     expect(r.transfer.facts.laterDepositsAtSpend).toBe(1);

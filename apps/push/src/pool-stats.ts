@@ -1,5 +1,5 @@
 import {
-  ANONYMITY_GATE_DEFAULTS,
+  DEFAULT_WAIT,
   depositRatePerDay,
   estimateGateWait,
   evaluateGate,
@@ -45,7 +45,7 @@ export function poolStats(
     total: same.length,
     month: same.filter((d) => d.timestamp > now - 30 * 86_400).length,
     rate,
-    gateWait: estimateGateWait(evaluateGate(now, 0, now, ANONYMITY_GATE_DEFAULTS), rate),
+    gateWait: estimateGateWait(evaluateGate(now, 0, now, DEFAULT_WAIT), rate),
     recent: wei(kept.filter((d) => d.timestamp > now - 30 * 86_400)),
     crowd: wei(kept),
     days,

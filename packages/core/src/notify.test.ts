@@ -99,9 +99,9 @@ describe("evaluateWatch", () => {
     });
   });
 
-  it("follows the standard rule and its random wait for a watch that asked for it", () => {
+  it("follows the chosen number of deposits and its random wait", () => {
     const dep = NOW - 10 * 3600;
-    const w = { ...watch(dep), standard: true };
+    const w = { ...watch(dep), waitDeposits: 1 };
     expect(evaluateWatch(w, tickWith([dep]), NOW)).toMatchObject({
       ready: false,
       depositsNeeded: 1,

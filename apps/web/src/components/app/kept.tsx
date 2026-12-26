@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  STANDARD_WAIT,
+  DEFAULT_WAIT,
   ZEC_DECIMALS,
   formatAmount,
   parseAmount,
@@ -85,7 +85,7 @@ export function KeptBalance({
 }) {
   const s = useSession();
   const pool = usePoolNumbers();
-  const waits = wait === undefined ? waitAtRate(pool?.bnb, STANDARD_WAIT) : wait;
+  const waits = wait === undefined ? waitAtRate(pool?.bnb, DEFAULT_WAIT) : wait;
 
   // Keep transfers still moving on this device, by what was paid in.
   const { bnb, usdt, count: moving } = holdings(s.transfers).toZcash;

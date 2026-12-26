@@ -53,9 +53,9 @@ describe("atAmount", () => {
       recent: ["20", "20", "50"],
       crowd: ["20", "20", "20", "50", "100"],
     });
-    // 3 deposits of 20 or more in 30 days: 5 take 50 days. Only 1 of 50 or more: 150 days.
-    expect(atAmount(n?.bnb, 20n)).toEqual({ wait: 50 * 86_400, crowd: 5 });
-    expect(atAmount(n?.bnb, 50n)).toEqual({ wait: 150 * 86_400, crowd: 2 });
+    // 3 deposits of 20 or more in 30 days: one takes 10 days. Only 1 of 50 or more: 30 days.
+    expect(atAmount(n?.bnb, 20n)).toEqual({ wait: 10 * 86_400, crowd: 5 });
+    expect(atAmount(n?.bnb, 50n)).toEqual({ wait: 30 * 86_400, crowd: 2 });
     expect(atAmount(n?.bnb, 200n)).toEqual({ wait: null, crowd: 0 });
   });
 

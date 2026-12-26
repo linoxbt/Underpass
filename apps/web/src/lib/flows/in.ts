@@ -21,6 +21,10 @@ import {
   PAY_LINK_MAX_WEI,
   type InTransfer,
   canAutoRetry,
+  clampWaitDeposits,
+  releaseWindowOf,
+  WAIT_DEPOSITS,
+  waitRuleOf,
   isTerminal,
   nextStep,
   READ_ONLY_STEPS,
@@ -169,6 +173,8 @@ type Delivery = {
   depositWei: bigint;
   deliverTo?: string;
   fast?: boolean;
+  /** How many later deposits it waits for before delivering; one when left out. */
+  waitDeposits?: number;
   deliverToken?: "USDT";
 };
 
@@ -191,11 +197,16 @@ async function checkDelivery(ctx: InContext, input: Delivery): Promise<Address |
 }
 
 function deliveryFacts(deliverTo: Address | undefined, input: Delivery) {
+  const waitDeposits = clampWaitDeposits(input.waitDeposits ?? WAIT_DEPOSITS.start);
   return deliverTo
     ? {
         deliverTo,
+        waitDeposits,
         ...(input.fast ? { fastMode: true } : {}),
-        releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()),
+        releaseDelaySeconds: pickReleaseDelaySeconds(
+          secureRandom01(),
+          releaseWindowOf({ waitDeposits }),
+        ),
         ...(input.deliverToken ? { deliverToken: input.deliverToken } : {}),
       }
     : {};
@@ -301,6 +312,8 @@ export async function startBridgeIn(
     deliverTo?: string;
     /** With deliverTo: go once the ASP approves, without the anonymity gate. */
     fast?: boolean;
+    /** How many later deposits it waits for before delivering; one when left out. */
+    waitDeposits?: number;
     /** With deliverTo: arrive as USDT, swapped by the relayer in the exit transaction. */
     deliverToken?: "USDT";
     /** Hold the ZEC on NEAR's private shard for a few hours before it becomes BNB. */
@@ -619,7 +632,8 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
         }
         return {
           transfer: t,
-          waitMs: 30 * SECOND,
+          // A payout to people waits on this: once the ZEC is sent, look often.
+          waitMs: (t.facts.group && fundingInFlight(t) ? 5 : 30) * SECOND,
           ...(fundingInFlight(t) ? { detail: "Looking for your ZEC at 1Click" } : {}),
         };
       }
@@ -669,7 +683,8 @@ async function advanceBridgeInStep(ctx: InContext, t: InTransfer): Promise<Advan
           default:
             return {
               transfer: t,
-              waitMs: 20 * SECOND,
+              // Someone is waiting to be paid from this ZEC: look often.
+              waitMs: (t.facts.group ? 5 : 20) * SECOND,
               detail: `1Click: ${status.toLowerCase().replaceAll("_", " ")}`,
             };
         }
@@ -1193,14 +1208,15 @@ export async function setDelivery(
 async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTransfer>> {
   const to = t.facts.deliverTo;
   if (!to || !t.facts.noteCommitment) return { transfer: t };
-  const gate = await gateFor(t.facts.noteCommitment, await loadTransfers(ctx.vault));
+  const rule = waitRuleOf(t.facts);
+  const gate = await gateFor(t.facts.noteCommitment, await loadTransfers(ctx.vault), rule);
   if (!gate) return { transfer: t, waitMs: 5 * MINUTE, detail: "Waiting for the ASP snapshot" };
   if (!gate.ready && !t.facts.fastMode) {
     const eta = gate.etaSeconds === null ? "quiet pool" : `~${duration(gate.etaSeconds)}`;
     return {
       transfer: t,
       waitMs: 5 * MINUTE,
-      detail: `Delivers once the wait ends: ${String(gate.laterDeposits)} of 5 deposits, ${eta}`,
+      detail: `Delivers once the wait ends: ${String(gate.laterDeposits)} of ${String(rule.minLaterDeposits)} deposits, ${eta}`,
     };
   }
   if (!t.facts.fastMode) {
@@ -1208,7 +1224,10 @@ async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTra
     // computed from the deposit's.
     const delay = t.facts.releaseDelaySeconds;
     if (delay === undefined) {
-      const facts = { ...t.facts, releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01()) };
+      const facts = {
+        ...t.facts,
+        releaseDelaySeconds: pickReleaseDelaySeconds(secureRandom01(), releaseWindowOf(t.facts)),
+      };
       const next = { ...t, facts, updatedAt: Date.now() };
       await saveTransfer(ctx.vault, next);
       return { transfer: next, waitMs: SECOND };
@@ -1218,6 +1237,7 @@ async function deliverNote(ctx: InContext, t: InTransfer): Promise<Advance<InTra
       gate.laterTimes,
       Math.floor(Date.now() / 1000),
       delay,
+      rule,
     );
     if (wait > 0) {
       return {

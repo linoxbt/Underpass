@@ -4,7 +4,7 @@ import { isTerminal, type Transfer, privacyReceipt } from "@underpass/core";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { RequireUnlock, UnlockInline } from "@/components/app/unlock";
+import { LockScreen, RequireUnlock, UnlockInline } from "@/components/app/unlock";
 import { Card, ExtLink, Notice, PageHead, Row } from "@/components/app/ui";
 import { StepBadge, Timeline } from "@/components/app/timeline";
 import { TransferActions as Actions } from "@/components/app/transfer-actions";
@@ -14,7 +14,7 @@ import { useSession } from "@/lib/session";
 
 export default function TransferPage() {
   return (
-    <RequireUnlock needsBridge={false} title="Transfer">
+    <RequireUnlock needsBridge={false} anyVault title="Transfer">
       <Suspense>
         <TransferView />
       </Suspense>
@@ -26,6 +26,8 @@ function TransferView() {
   const id = useSearchParams().get("id");
   const s = useSession();
   const t = s.transfers.find((x) => x.id === id);
+  // Not among this browser's own payments: it is in the vault of the locked wallet.
+  if (!t && s.locked) return <LockScreen title="Transfer" page />;
   if (!t) {
     return (
       <>

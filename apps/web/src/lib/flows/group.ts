@@ -26,6 +26,7 @@ import {
   type GroupRest,
   type GroupToken,
   type InTransfer,
+  type PocketToken,
   type QuoteBody,
 } from "@underpass/core";
 import { readHeldZec } from "../confidential";
@@ -106,8 +107,28 @@ async function refuseLinkedRecipients(
   }
 }
 
-/** Price quotes asked at once; a longer list goes in turns, under the site's request limit. */
-const QUOTES_AT_ONCE = 5;
+/** Requests to 1Click open at once; a longer list goes in turns, under the site's limit. */
+const AT_ONCE = 10;
+
+/** Runs `job` over `items`, {@link AT_ONCE} at a time, and says how each one ended. */
+async function inTurns<T, R>(
+  items: readonly T[],
+  job: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = new Array<PromiseSettledResult<R>>(items.length);
+  let next = 0;
+  const worker = async () => {
+    for (let i = next++; i < items.length; i = next++) {
+      try {
+        out[i] = { status: "fulfilled", value: await job(items[i] as T) };
+      } catch (reason) {
+        out[i] = { status: "rejected", reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, items.length) }, worker));
+  return out;
+}
 
 /**
  * What a group costs today, in zatoshis: each person's exact payout, quoted from a
@@ -123,23 +144,20 @@ export async function quoteGroup(
   const byAmount = new Map(group.map((p) => [p.amount, p.to]));
   const asks = [...byAmount];
   const cost = new Map<string, bigint>();
-  for (let i = 0; i < asks.length; i += QUOTES_AT_ONCE) {
-    await Promise.all(
-      asks.slice(i, i + QUOTES_AT_ONCE).map(async ([amount, recipient]) => {
-        const q = await getQuote(
-          groupPayoutQuote({
-            dry: true,
-            now: Date.now(),
-            amountOut: BigInt(amount),
-            token: input.token,
-            account,
-            recipient,
-          }),
-        );
-        cost.set(amount, q.amountIn);
+  const answers = await inTurns(asks, async ([amount, recipient]) => {
+    const q = await getQuote(
+      groupPayoutQuote({
+        dry: true,
+        now: Date.now(),
+        amountOut: BigInt(amount),
+        token: input.token,
+        account,
+        recipient,
       }),
     );
-  }
+    cost.set(amount, q.amountIn);
+  });
+  for (const r of answers) if (r.status === "rejected") throw r.reason;
   const perPerson = group.map((p) => cost.get(p.amount) ?? 0n);
   const sum = perPerson.reduce((a, b) => a + b, 0n);
   return {
@@ -363,13 +381,53 @@ export async function addPocketSpend(
       const cost = await costToday(checked.to, BigInt(checked.amount), spend.token);
       next = { ...checked, token: spend.token, quotedIn: cost.toString() };
     }
-    const saved: InTransfer = {
-      ...t,
-      facts: { ...t.facts, group: [...group, next] },
-      updatedAt: Date.now(),
-    };
+    const facts = { ...t.facts, group: [...group, next] };
+    // A spend of one's own goes now, whatever the last list from this Pocket did.
+    delete facts.groupSpread;
+    delete facts.groupNextAt;
+    const saved: InTransfer = { ...t, facts, updatedAt: Date.now() };
     await saveTransfer(ctx.vault, saved);
     return link ? { pocket: saved, link } : { pocket: saved };
+  });
+}
+
+/**
+ * Pays a list from an open Pocket: the ZEC is already on the private shard, so nothing waits
+ * for Zcash and everyone is paid at once, or at random times with `spread`. `perPerson` is what
+ * each one cost when the user saw the price; it becomes the plan no payment goes far above.
+ */
+export async function payFromPocket(
+  ctx: InContext,
+  id: string,
+  input: Pick<GroupInput, "payees" | "token" | "spread"> & { perPerson?: readonly bigint[] },
+): Promise<InTransfer> {
+  const added = checkGroup(input.payees, input.token);
+  await refuseLinkedRecipients(ctx, added);
+  await checkInvoices(added, input.token);
+  const perPerson =
+    input.perPerson?.length === added.length && input.perPerson.every((z) => z > 0n)
+      ? input.perPerson
+      : (await quoteGroup(input)).perPerson;
+  return withTransferLock(id, async () => {
+    const t = await loadTransfer(ctx.vault, id);
+    if (t?.direction !== "in" || !t.facts.pocket || t.step !== "pocket") {
+      throw new Error("This Pocket isn't open.");
+    }
+    if (t.facts.pocketClosing) throw new Error("This Pocket is being emptied.");
+    const group = t.facts.group ?? [];
+    if (nextGroupPayee(group) !== -1) throw new GroupError("Wait for the last spend to finish.");
+    const next = added.map((p, i): GroupPayee => ({
+      ...p,
+      token: input.token,
+      quotedIn: (perPerson[i] ?? 0n).toString(),
+    }));
+    const facts = { ...t.facts, group: [...group, ...next] };
+    delete facts.groupNextAt;
+    if (input.spread) facts.groupSpread = true;
+    else delete facts.groupSpread;
+    const saved: InTransfer = { ...t, facts, updatedAt: Date.now() };
+    await saveTransfer(ctx.vault, saved);
+    return saved;
   });
 }
 
@@ -587,17 +645,17 @@ type Save = (
 const REST_MIN_ZAT = 2n * ZEC_PAYOUT_FEE_ZAT;
 
 /**
- * Signs and submits the intent that funds `quote` from the private account. The intent may
- * not outlive its quote: after the quote ends the payment is quoted again, and an intent still
- * valid then could pay it twice.
+ * Signs the intent that funds `quote` from the private account; nothing leaves the device yet.
+ * The intent may not outlive its quote: after the quote ends the payment is quoted again, and
+ * an intent still valid then could pay it twice.
  */
-async function fundFromAccount(
+async function signFunding(
   key: OneTimeKey,
   account: string,
   depositAddress: string,
   maxAmount: bigint,
   quoteDeadline: number,
-): Promise<string> {
+): Promise<{ payload: string; signature: string }> {
   const payload = await generatePayoutIntent(depositAddress, account);
   checkPayoutIntent(payload, {
     signerId: account,
@@ -607,7 +665,302 @@ async function fundFromAccount(
     quoteDeadline,
   });
   const signature = await oneTimeAccount(key).signMessage({ message: payload });
-  return submitPayoutIntent(payload, encodeErc191Signature(signature));
+  return { payload, signature: encodeErc191Signature(signature) };
+}
+
+/** Signs and submits the intent that funds a quote from the private account. */
+async function fundFromAccount(...args: Parameters<typeof signFunding>): Promise<string> {
+  const { payload, signature } = await signFunding(...args);
+  return submitPayoutIntent(payload, signature);
+}
+
+/** How soon a payment is looked at after it was sent, and then again until it lands. */
+const FIRST_LOOK_MS = 8 * SECOND;
+const LOOK_AGAIN_MS = 4 * SECOND;
+
+/** The live quote that pays `p` from the private account. */
+function payoutQuote(p: GroupPayee, token: PocketToken, account: string): QuoteBody {
+  return token === "ZEC"
+    ? holdPayoutQuote({
+        dry: false,
+        now: Date.now(),
+        amountZec: BigInt(p.amount),
+        account,
+        zcashRecipient: p.to,
+      })
+    : groupPayoutQuote({
+        dry: false,
+        now: Date.now(),
+        amountOut: BigInt(p.amount),
+        token,
+        account,
+        recipient: p.to,
+      });
+}
+
+/**
+ * Why a live quote isn't signed on its own: its price is far from the plan. A ZEC spend must
+ * deliver close to what it sends, and a payout may cost little more than it did when it was
+ * planned. The payment waits for the rate or for the user: a ZEC spend a day at the close
+ * limit and then a wider one; a payout at its planned cost until the user accepts the higher
+ * one or cancels it. Nothing was signed, so either can be. Null when the price is fine.
+ */
+function priceRefusal(
+  p: GroupPayee,
+  q: { amountIn: bigint; minAmountOut: bigint },
+  token: PocketToken,
+  who: string,
+): { why: string; costNow?: string } | null {
+  if (token === "ZEC") {
+    const late = !holdFloorApplies(p.floorSince);
+    const floor = holdOutFloor(BigInt(p.amount), late ? HOLD_LATE_FLOOR_BPS : HOLD_OUT_FLOOR_BPS);
+    if (q.minAmountOut >= floor) return null;
+    return {
+      why: `Sending ${who} would deliver ${zatsToZecString(q.minAmountOut)} ZEC, below the ${zatsToZecString(floor)} expected.`,
+    };
+  }
+  if (!p.quotedIn || q.amountIn <= costCeiling(BigInt(p.quotedIn))) return null;
+  return {
+    why: `Paying ${who} now costs ${zatsToZecString(q.amountIn)} ZEC, more than the ${zatsToZecString(BigInt(p.quotedIn))} planned.`,
+    costNow: q.amountIn.toString(),
+  };
+}
+
+/** `p` with its live quote, ready to be saved before anything is signed for it. */
+function withQuote(
+  p: GroupPayee,
+  q: { amountIn: bigint; depositAddress?: string | undefined; deadline?: string | undefined },
+  token: PocketToken,
+): GroupPayee & { depositAddress: string } {
+  if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payment.");
+  return {
+    ...identity(p),
+    // A payment planned without a cost (an older one) keeps its first live quote as the
+    // plan, so a later quote can't cost more than that without the user's OK.
+    ...(token !== "ZEC" && !p.quotedIn ? { quotedIn: q.amountIn.toString() } : {}),
+    status: "pending",
+    depositAddress: q.depositAddress,
+    quotedAt: Date.now(),
+    ...(q.deadline ? { quoteDeadline: q.deadline } : {}),
+    ...(p.attempts !== undefined ? { attempts: p.attempts } : {}),
+  };
+}
+
+/**
+ * Pays everyone who is left at the same time, from the private-shard account. Every person has
+ * their own quote and their own signed intent, so one that waits or fails holds nobody else up.
+ * All the quotes' deposit addresses are saved before the first intent is signed, so a reload
+ * tracks the payments instead of sending any of them twice.
+ */
+async function payTogether(
+  ctx: InContext,
+  given: InTransfer,
+  key: OneTimeKey,
+  account: string,
+  save: Save,
+): Promise<Advance<InTransfer>> {
+  let t = given;
+  const people = () => t.facts.group ?? [];
+  const groupToken = t.facts.groupToken ?? "BNB";
+  const tokenOf = (p: GroupPayee): PocketToken => p.token ?? groupToken;
+  const who = (i: number) => `person ${String(i + 1)}`;
+  // Answers come back in any order; each is written into the newest copy, one save at a time.
+  let writes: Promise<void> = Promise.resolve();
+  const put = (i: number, p: GroupPayee): Promise<void> => {
+    t = withPayee(t, people(), i, p);
+    const copy = t;
+    writes = writes.then(() => saveTransfer(ctx.vault, copy));
+    return writes;
+  };
+  const errors: unknown[] = [];
+  const note = (rs: PromiseSettledResult<unknown>[]) => {
+    for (const r of rs) if (r.status === "rejected") errors.push(r.reason);
+  };
+  const open = () =>
+    people()
+      .map((p, i) => ({ p, i }))
+      .filter(({ p }) => p.status !== "paid" && p.status !== "skipped");
+
+  // 1. What became of the payments that already have a quote.
+  const waiting = new Set<number>();
+  note(
+    await inTurns(
+      open().filter(({ p }) => p.depositAddress),
+      async ({ p, i }) => {
+        // Until 1Click answers, this payment counts as on its way: it is never quoted again.
+        waiting.add(i);
+        const s = await getStatus(p.depositAddress as string);
+        const outcome = swapOutcome(s.status);
+        if (p.status !== "sent") {
+          // Quoted before a reload, with the intent maybe out and its answer lost.
+          if (outcome === "success" || IN_FLIGHT.has(s.status)) {
+            return put(i, { ...p, status: "sent" });
+          }
+          if (!payoutMaySettle(p.quotedAt, Date.now(), p.quoteDeadline)) waiting.delete(i);
+          return;
+        }
+        if (outcome === "success") {
+          waiting.delete(i);
+          return put(i, {
+            ...p,
+            status: "paid",
+            ...(s.payoutTxHash ? { payoutTx: s.payoutTxHash } : {}),
+            ...(s.confidentiality ? { confidentiality: s.confidentiality } : {}),
+          });
+        }
+        if (outcome === "refunded" || outcome === "failed") {
+          // The refund lands back in the private account; the payment is quoted again below.
+          waiting.delete(i);
+          return put(i, {
+            ...identity(p),
+            status: "pending",
+            attempts: (p.attempts ?? 0) + 1,
+          });
+        }
+      },
+    ),
+  );
+
+  // 2. Invoices someone else paid since the start are skipped, so none is paid twice.
+  const fresh = () => open().filter(({ p, i }) => p.status !== "sent" && !waiting.has(i));
+  const unread = new Set<number>();
+  note(
+    await inTurns(
+      fresh().filter(({ p }) => p.invoice),
+      async ({ p, i }) => {
+        unread.add(i);
+        const state = await linkState(p.to, BigInt(p.amount));
+        unread.delete(i);
+        if (state !== "open") await put(i, { ...p, status: "skipped" });
+      },
+    ),
+  );
+
+  // 3. A live quote for everyone else, all at once.
+  const stuck: number[] = [];
+  const next = fresh().filter(({ p, i }) => {
+    if (unread.has(i)) return false;
+    if ((p.attempts ?? 0) < MAX_PAYOUT_ATTEMPTS) return true;
+    stuck.push(i);
+    return false;
+  });
+  let short: string | null = null;
+  if (next.length > 0) {
+    let held: bigint;
+    try {
+      held = await readHeldZec(key, account);
+    } catch (e) {
+      return save(t, {
+        waitMs: 10 * SECOND,
+        detail: `Can't read the private account yet (${errorMessage(e)}); retrying`,
+      });
+    }
+    // What is on its way may not have left the balance yet: it is never counted as spare.
+    let spare = open().reduce(
+      (sum, { p, i }) =>
+        p.status === "sent" || waiting.has(i) ? sum - BigInt(p.zecIn ?? p.quotedIn ?? "0") : sum,
+      held,
+    );
+    if (held === 0n) short = "Waiting for the ZEC to show in the private account";
+    const quotes = held === 0n ? [] : next;
+    const answers = await inTurns(quotes, ({ p }) => getQuote(payoutQuote(p, tokenOf(p), account)));
+    note(answers);
+    const ready: { i: number; p: GroupPayee & { depositAddress: string }; cap: bigint }[] = [];
+    let ask: { index: number; amountIn: string } | undefined;
+    quotes.forEach(({ p, i }, n) => {
+      const r = answers[n];
+      if (r?.status !== "fulfilled") return;
+      const q = r.value;
+      if (q.amountIn > spare) {
+        short ??= `Paying ${who(i)} needs ${zatsToZecString(q.amountIn)} ZEC; the account has ${zatsToZecString(spare > 0n ? spare : 0n)} spare. Waiting for the rate.`;
+        return;
+      }
+      const refusal = priceRefusal(p, q, tokenOf(p), who(i));
+      if (refusal) {
+        t = withPayee(t, people(), i, { ...p, floorSince: p.floorSince ?? Date.now() });
+        if (refusal.costNow) ask ??= { index: i, amountIn: refusal.costNow };
+        short ??= `${refusal.why} Waiting for the rate.`;
+        return;
+      }
+      // A quote that ran out unpaid counts as a try, so one 1Click never takes ends in the open.
+      const tries = p.depositAddress ? { attempts: (p.attempts ?? 0) + 1 } : {};
+      const quoted = withQuote({ ...p, ...tries }, q, tokenOf(p));
+      spare -= q.amountIn;
+      t = withPayee(t, people(), i, quoted);
+      // The intent may move only what this payment costs, never the rest of the account.
+      ready.push({ i, p: quoted, cap: tokenOf(p) === "ZEC" ? BigInt(p.amount) : q.amountIn });
+    });
+    const facts = { ...t.facts };
+    if (ask) facts.groupCostNow = ask;
+    else delete facts.groupCostNow;
+    t = { ...t, facts, updatedAt: Date.now() };
+    await saveTransfer(ctx.vault, t);
+
+    // 4. One signed intent each.
+    note(
+      await inTurns(ready, async ({ i, p, cap }) => {
+        let signed: { payload: string; signature: string };
+        try {
+          signed = await signFunding(
+            key,
+            account,
+            p.depositAddress,
+            cap,
+            quoteEnd(p.quotedAt ?? Date.now(), p.quoteDeadline),
+          );
+        } catch (e) {
+          // Nothing was signed or sent for this quote, so the person can be quoted again.
+          await put(i, {
+            ...identity(p),
+            status: "pending",
+            ...(p.attempts !== undefined ? { attempts: p.attempts } : {}),
+          });
+          throw e;
+        }
+        let intentHash: string;
+        try {
+          intentHash = await submitPayoutIntent(signed.payload, signed.signature);
+        } catch {
+          // The intent may be out with only its answer lost: watch this quote, send nothing more.
+          waiting.add(i);
+          return;
+        }
+        await put(i, { ...p, status: "sent", intentHash, zecIn: cap.toString() });
+      }),
+    );
+  }
+  await writes;
+
+  const left = open();
+  const moving = left.filter(({ p }) => p.status === "sent").length;
+  const paid = people().filter((p) => p.status === "paid").length;
+  // Nobody's payment is moving and something went wrong: stop where the user can see it. The
+  // ZEC of everyone not paid is still in the private account.
+  if (moving === 0 && waiting.size === 0) {
+    if (errors.length > 0) throw errors[0];
+    if (stuck.length > 0 && stuck.length === left.length) {
+      const i = stuck[0] ?? 0;
+      throw new Error(
+        `Paying ${who(i)} failed ${String(people()[i]?.attempts)} times. The ZEC is still in the private account; try again later.`,
+      );
+    }
+  }
+  if (left.length === 0) return save(t, { waitMs: SECOND, detail: "Everyone is paid" });
+  const sentNow = moving > (given.facts.group ?? []).filter((p) => p.status === "sent").length;
+  return save(t, {
+    waitMs:
+      moving > 0
+        ? sentNow
+          ? FIRST_LOOK_MS
+          : LOOK_AGAIN_MS
+        : waiting.size > 0
+          ? 10 * SECOND
+          : MINUTE,
+    detail:
+      moving > 0 || short === null
+        ? `Paid ${String(paid)} of ${String(paid + left.length)}`
+        : short,
+  });
 }
 
 /**
@@ -641,6 +994,10 @@ export async function payGroup(
   }
   const p = group[i];
   if (!p) throw new Error("This group has no such person.");
+  // Fast: everyone who is left goes out together. One person, or a random time between
+  // people, goes through the steps below.
+  const left = group.filter((x) => x.status !== "paid" && x.status !== "skipped").length;
+  if (left > 1 && !t.facts.groupSpread) return payTogether(ctx, t, key, account, save);
   const who = t.facts.pocket
     ? `spend ${String(i + 1)}`
     : `person ${String(i + 1)} of ${String(group.length)}`;
@@ -679,7 +1036,7 @@ export async function payGroup(
       default:
         return {
           transfer: t,
-          waitMs: 15 * SECOND,
+          waitMs: LOOK_AGAIN_MS,
           detail: `Paying ${who}: ${s.status.toLowerCase().replaceAll("_", " ")}`,
         };
     }
@@ -702,7 +1059,7 @@ export async function payGroup(
 
   // Spread out: nothing is quoted or signed for this person until their time comes. A payment
   // that was refunded has already waited, so it goes again at once.
-  if (t.facts.groupSpread && !t.facts.pocket && !p.depositAddress && !p.attempts) {
+  if (t.facts.groupSpread && !p.depositAddress && !p.attempts) {
     const now = Date.now();
     const at = t.facts.groupNextAt;
     // No time drawn yet, or one the device's clock has jumped far behind: draw it now.
@@ -749,24 +1106,7 @@ export async function payGroup(
       detail: "Waiting for the ZEC to show in the private account",
     };
   }
-  const quote: QuoteBody =
-    spendToken === "ZEC"
-      ? holdPayoutQuote({
-          dry: false,
-          now: Date.now(),
-          amountZec: BigInt(p.amount),
-          account,
-          zcashRecipient: p.to,
-        })
-      : groupPayoutQuote({
-          dry: false,
-          now: Date.now(),
-          amountOut: BigInt(p.amount),
-          token: spendToken,
-          account,
-          recipient: p.to,
-        });
-  const q = await getQuote(quote);
+  const q = await getQuote(payoutQuote(p, spendToken, account));
   if (!q.depositAddress) throw new Error("1Click returned no deposit address for the payment.");
   if (q.amountIn > held) {
     // The rate moved past the margin. Nothing was signed; the ZEC stays in the account.
@@ -776,27 +1116,9 @@ export async function payGroup(
       detail: `Paying ${who} needs ${zatsToZecString(q.amountIn)} ZEC; the account holds ${zatsToZecString(held)}. Waiting for the rate.`,
     };
   }
-  // Nothing is signed on its own at a price far from the plan: a ZEC spend must deliver close
-  // to what it sends, and a payout may cost little more than it did when it was planned. The
-  // payment waits for the rate or for the user: a ZEC spend a day at the close limit and then
-  // a wider one; a payout at its planned cost until the user accepts the higher one or
-  // cancels it. Nothing was signed, so either can be.
-  const late = !holdFloorApplies(p.floorSince);
-  let refusal: string | null = null;
-  let costNow: string | undefined;
-  if (spendToken === "ZEC") {
-    const floor = holdOutFloor(BigInt(p.amount), late ? HOLD_LATE_FLOOR_BPS : HOLD_OUT_FLOOR_BPS);
-    if (q.minAmountOut < floor) {
-      refusal = `Sending ${who} would deliver ${zatsToZecString(q.minAmountOut)} ZEC, below the ${zatsToZecString(floor)} expected.`;
-    }
-  } else if (p.quotedIn) {
-    const ceiling = costCeiling(BigInt(p.quotedIn));
-    if (q.amountIn > ceiling) {
-      refusal = `Paying ${who} now costs ${zatsToZecString(q.amountIn)} ZEC, more than the ${zatsToZecString(BigInt(p.quotedIn))} planned.`;
-      costNow = q.amountIn.toString();
-    }
-  }
-  if (refusal) {
+  const refused = priceRefusal(p, q, spendToken, who);
+  if (refused) {
+    const { why: refusal, costNow } = refused;
     const detail = costNow
       ? `${refusal} Waiting for the rate; accept the higher price, or cancel it to keep the ZEC.`
       : `${refusal} Waiting for the rate; cancel it to keep the ZEC.`;
@@ -812,17 +1134,7 @@ export async function payGroup(
     else delete facts.groupCostNow;
     return save({ ...waiting, facts }, { waitMs: 10 * MINUTE, detail });
   }
-  const fresh: GroupPayee = {
-    ...identity(p),
-    // A payment planned without a cost (an older one) keeps its first live quote as the
-    // plan, so a later quote can't cost more than that without the user's OK.
-    ...(spendToken !== "ZEC" && !p.quotedIn ? { quotedIn: q.amountIn.toString() } : {}),
-    status: "pending",
-    depositAddress: q.depositAddress,
-    quotedAt: Date.now(),
-    ...(q.deadline ? { quoteDeadline: q.deadline } : {}),
-    ...(p.attempts !== undefined ? { attempts: p.attempts } : {}),
-  };
+  const fresh = withQuote(p, q, spendToken);
   const quoted = withPayee(t, group, i, fresh);
   delete quoted.facts.groupCostNow;
   await saveTransfer(ctx.vault, quoted);
@@ -841,7 +1153,7 @@ export async function payGroup(
     intentHash,
     zecIn: q.amountIn.toString(),
   });
-  return save(sent, { waitMs: 15 * SECOND, detail: `Paying ${who}` });
+  return save(sent, { waitMs: FIRST_LOOK_MS, detail: `Paying ${who}` });
 }
 
 /** Everyone is paid: send what is left back to the payer's shielded address, then finish. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { STANDARD_WAIT, depositRatePerDay, estimateGateWait, evaluateGate } from "@underpass/core";
+import { DEFAULT_WAIT, depositRatePerDay, estimateGateWait, evaluateGate } from "@underpass/core";
 import { useEffect, useState } from "react";
 import { DepositChart, type DayCount } from "@/components/app/deposit-chart";
 import { Card, ErrorNotice, Notice, SectionHead, Stat, StatStrip } from "@/components/app/ui";
@@ -38,7 +38,7 @@ export function PoolSection() {
   const now = loaded?.now ?? 0;
   const same = a?.deposits.filter((d) => d.asset.toLowerCase() === asset) ?? [];
   const rate = a ? depositRatePerDay(a.deposits, asset, now) : 0;
-  const fresh = evaluateGate(now, 0, now, STANDARD_WAIT);
+  const fresh = evaluateGate(now, 0, now, DEFAULT_WAIT);
   const wait = estimateGateWait(fresh, rate);
   const total = same.reduce((s, d) => s + d.value, 0n);
 
@@ -101,7 +101,7 @@ export function PoolSection() {
             <Stat
               label="Wait"
               value={a ? (wait === null ? "—" : `~${duration(wait)}`) : "…"}
-              sub={ruleText(STANDARD_WAIT)}
+              sub={ruleText(DEFAULT_WAIT)}
             />
             <Stat
               label="Snapshot"

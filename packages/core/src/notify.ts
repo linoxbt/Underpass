@@ -104,8 +104,8 @@ export type Watch = {
   ownLaterCount?: number;
   /** The user chose to go once the ASP approves, so only the review is waited on. */
   fast?: boolean;
-  /** The transfer waits for the shorter standard rule. */
-  standard?: boolean;
+  /** How many later deposits the transfer waits for, when the user chose. */
+  waitDeposits?: number;
   /** The transfer's random wait after the gate opens, in seconds (see releaseDelaySeconds). */
   releaseDelay?: number;
 };
@@ -235,7 +235,7 @@ export function evaluateWatch(
   watch: Watch,
   tick: PoolTick,
   now: number,
-  rule: GateRule = waitRuleOf({ standardWait: watch.standard === true }),
+  rule: GateRule = waitRuleOf(watch),
 ): WatchStatus {
   const sameAsset = watch.asset.toLowerCase() === tick.asset;
   // The deposits large enough to count for this one, by the same rule the app applies.

@@ -68,22 +68,22 @@ describe("privacyReceipt", () => {
     );
   });
 
-  it("names the standard wait and how much larger the full crowd is", () => {
+  it("names the wait the user chose and the crowd it gave", () => {
     const facts = {
       depositTx: "0x1",
       withdrawTx: "0x2",
-      standardWait: true,
+      waitDeposits: 1,
       laterDepositsAtSpend: 1,
       ageAtSpendSeconds: 9 * 3600,
     };
     const r = privacyReceipt(make("out", facts));
     expect(r.rows.map((x) => x.pairsWith)).toContain("any of 1 later deposit");
     expect(r.summary).toBe(
-      "Nothing links your BSC and Zcash wallets on-chain. Standard wait: spent after 1 later deposit and 9 h. Full waits for 5 and 24 h, a larger crowd.",
+      "Nothing links your BSC and Zcash wallets on-chain. Spent after 1 later deposit and 9 h; the wait was set to 1. More later deposits make a larger crowd.",
     );
-    // Below its own rule it is weak, and so is the same spend under the full rule.
+    // Below its own rule it is weak, and so is the same spend after asking for more.
     expect(privacyReceipt(make("out", { ...facts, laterDepositsAtSpend: 0 })).weak).toBe(true);
-    expect(privacyReceipt(make("out", { ...facts, standardWait: false })).weak).toBe(true);
+    expect(privacyReceipt(make("out", { ...facts, waitDeposits: 3 })).weak).toBe(true);
   });
 
   it("lists a stopped bridge out's withdrawal to the user's own wallet", () => {

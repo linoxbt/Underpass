@@ -1,11 +1,12 @@
 "use client";
 
-import { ANONYMITY_GATE_DEFAULTS, checkExitRecipient, type InTransfer } from "@underpass/core";
+import { checkExitRecipient, WAIT_DEPOSITS, waitRule, type InTransfer } from "@underpass/core";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { type Address } from "viem";
 import { RequireUnlock } from "@/components/app/unlock";
+import { WaitChoice } from "@/components/app/wait-choice";
 import { Card, ErrorNotice, Notice, PageHead, Row } from "@/components/app/ui";
 import {
   exitInFlight,
@@ -71,16 +72,21 @@ function ExitCard({ t }: { t: InTransfer }) {
   const [asUsdt, setAsUsdt] = useState(false);
   /** Bumped by Retry after a failed wait check. */
   const [checks, setChecks] = useState(0);
+  /** How many later deposits to wait for: the ones asked for so far, or one. */
+  const [waitDeposits, setWaitDeposits] = useState<number>(
+    t.facts.waitDeposits ?? WAIT_DEPOSITS.start,
+  );
 
   useEffect(() => {
     const commitment = t.facts.noteCommitment;
     if (!commitment) return;
-    const load = () => gateFor(commitment, s.transfers).then(setGate, () => setGate(null));
+    const load = () =>
+      gateFor(commitment, s.transfers, waitRule(waitDeposits)).then(setGate, () => setGate(null));
     void load();
     const timer = window.setInterval(() => void load(), 2 * 60_000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on the timer, not on every transfer save
-  }, [t.facts.noteCommitment, checks]);
+  }, [t.facts.noteCommitment, checks, waitDeposits]);
 
   const exit = (recipient: Address, opts: { force: boolean; token: "BNB" | "USDT" }) => {
     if (!s.vault) return;
@@ -91,7 +97,7 @@ function ExitCard({ t }: { t: InTransfer }) {
     withTransferLock(t.id, async () => {
       const now = await loadTransfer(vault, t.id);
       if (now?.direction !== "in") throw new Error("Not on this device.");
-      return exitNote(vault, now, recipient, opts);
+      return exitNote(vault, now, recipient, { ...opts, waitDeposits });
     })
       .then((n) => s.upsert(n))
       .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
@@ -168,10 +174,14 @@ function ExitCard({ t }: { t: InTransfer }) {
       </div>
       <div className="mt-4 rounded-xl border border-line bg-soft px-4">
         <Row
+          k="Deposits"
+          v={<WaitChoice value={waitDeposits} onChange={setWaitDeposits} disabled={busy} />}
+        />
+        <Row
           k="Crowd"
           v={
             gate
-              ? `${String(gate.laterDeposits)} / ${String(ANONYMITY_GATE_DEFAULTS.minLaterDeposits)}`
+              ? `${String(gate.laterDeposits)} / ${String(waitDeposits)}`
               : gate === null
                 ? "unknown"
                 : "…"

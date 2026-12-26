@@ -1,9 +1,9 @@
 "use client";
 
+import { WaitChoice } from "@/components/app/wait-choice";
 import {
   crowdFor,
   checkExitRecipient,
-  ANONYMITY_GATE_DEFAULTS,
   BNB_DECIMALS,
   HOLD_DEFAULTS,
   canBridge,
@@ -17,7 +17,8 @@ import {
   ZEC_DECIMALS,
   orchardRefundAddress,
   shieldedPayoutAddress,
-  STANDARD_WAIT,
+  WAIT_DEPOSITS,
+  waitRule,
   type Transfer,
 } from "@underpass/core";
 import Link from "next/link";
@@ -36,16 +37,7 @@ import { exitKnown } from "@/lib/flows/exit";
 import { createPayLink, startBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { groupPayAvailable, POCKET_MIN_ZAT, startPocket } from "@/lib/flows/group";
 import { draftMayHaveDeposited, holdAvailable, startBridgeOut } from "@/lib/flows/out";
-import {
-  ago,
-  cleanAmountInput,
-  duration,
-  fmtZec,
-  fmtOutIn,
-  inTitle,
-  ruleText,
-  short,
-} from "@/lib/format";
+import { ago, cleanAmountInput, duration, fmtZec, fmtOutIn, inTitle, short } from "@/lib/format";
 import { watchable } from "@/lib/notify";
 import { plainError } from "@/lib/errors";
 import { network } from "@/lib/network";
@@ -65,7 +57,7 @@ import {
   useZcashWrongNetwork,
 } from "@/lib/zcash";
 import { KeepNav, KeptBalance, MoneyStages, PrivacyPath } from "@/components/app/kept";
-import { Card, CardTitle, PageHead } from "@/components/app/ui";
+import { Card, CardTitle, onRadioKeys, PageHead } from "@/components/app/ui";
 
 type Dir = "out" | "in";
 
@@ -132,10 +124,10 @@ function Bridge() {
   /** The Zcash recipient as typed; null until touched, when it shows NoirWallet's address. */
   const [recipient, setRecipient] = useState<string | null>(null);
   const [hold, setHold] = useState(false);
-  const [level, setLevel] = useState<WaitLevel>("standard");
-  const fast = level === "fast";
-  // Bring back has no standard wait: its delivery goes by the full rule or by Fast.
-  const rule = level === "standard" && dir === "out" ? STANDARD_WAIT : ANONYMITY_GATE_DEFAULTS;
+  const [fast, setFast] = useState(false);
+  /** How many later deposits to wait for, as the user picks. */
+  const [waitDeposits, setWaitDeposits] = useState<number>(WAIT_DEPOSITS.start);
+  const rule = waitRule(waitDeposits);
   /** Bridge out in parts: how many, and the shielded addresses after the first. */
   const [split, setSplit] = useState(false);
   // Amount, then Check; signing is the third step. A change of direction starts at Amount again.
@@ -394,7 +386,7 @@ function Bridge() {
       label: switching ? "Switching…" : "Switch to BNB Chain",
       run: () => switchChain({ chainId: network.bsc.id }),
     };
-  else if (!s.vault)
+  else if (!s.vault || s.locked)
     action = {
       label: unlockLabel(s),
       run: () => void s.unlock(),
@@ -484,7 +476,7 @@ function Bridge() {
               zcashRecipient: payout.address,
               hold,
               fast,
-              standard: level === "standard",
+              waitDeposits,
               ...(usdtIn ? { payToken: "USDT" as const } : {}),
               ...(splitOn
                 ? {
@@ -519,6 +511,7 @@ function Bridge() {
                 ? {
                     deliverTo: delivery.address,
                     fast,
+                    waitDeposits,
                     ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
                   }
                 : {}),
@@ -546,6 +539,7 @@ function Bridge() {
                 ? {
                     deliverTo: delivery.address,
                     fast,
+                    waitDeposits,
                     ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
                   }
                 : {}),
@@ -1018,16 +1012,13 @@ function Bridge() {
                     }
                   />
                   {usdtIn && <Line k="Pool" v="ppUSDT" />}
-                  <Line
-                    k="Privacy"
-                    v={
-                      <PrivacyChoice
-                        level={level}
-                        levels={["full", "standard", "fast"]}
-                        onChange={setLevel}
-                      />
-                    }
-                  />
+                  <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                  {!fast && (
+                    <Line
+                      k="Deposits"
+                      v={<WaitChoice value={waitDeposits} onChange={setWaitDeposits} />}
+                    />
+                  )}
                   {splitOn && (
                     <Line
                       k="Parts"
@@ -1056,7 +1047,13 @@ function Bridge() {
                   )}
                   <Line
                     k="Wait"
-                    v={fast ? <span className="text-accent-ink">Pool check</span> : ruleText(rule)}
+                    v={
+                      fast ? (
+                        <span className="text-accent-ink">Pool check</span>
+                      ) : (
+                        `${String(rule.minAgeSeconds / 3600)} h+`
+                      )
+                    }
                   />
                 </>
               ) : pocketOn ? (
@@ -1101,16 +1098,13 @@ function Bridge() {
                   )}
                   {delivery.address && (
                     <>
-                      <Line
-                        k="Privacy"
-                        v={
-                          <PrivacyChoice
-                            level={fast ? "fast" : "full"}
-                            levels={["full", "fast"]}
-                            onChange={setLevel}
-                          />
-                        }
-                      />
+                      <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                      {!fast && (
+                        <Line
+                          k="Deposits"
+                          v={<WaitChoice value={waitDeposits} onChange={setWaitDeposits} />}
+                        />
+                      )}
                       <Line k="Ready" v={readyIn(fast, sized ? sized.wait : paceWait)} />
                     </>
                   )}
@@ -1173,6 +1167,7 @@ function Bridge() {
                               ? {
                                   deliverTo: delivery.address,
                                   fast,
+                                  waitDeposits,
                                   ...(asUsdt ? { deliverToken: "USDT" as const } : {}),
                                 }
                               : {}),
@@ -1278,7 +1273,7 @@ function ActivityPanel({
       </CardTitle>
       {list.length === 0 ? (
         <p className="text-sm text-faint">
-          {s.vault ? (
+          {s.vault && !s.locked ? (
             "None"
           ) : (
             <button
@@ -1457,52 +1452,25 @@ function readyIn(fast: boolean, gateWait: number | null | undefined): string {
   return gateWait === null ? "—" : `~${duration(gateWait)}`;
 }
 
-type WaitLevel = "full" | "standard" | "fast";
-const LEVEL_LABELS: Record<WaitLevel, string> = {
-  full: "Full",
-  standard: "Standard",
-  fast: "Fast",
-};
-
-/** How long to wait for a crowd: the full rule, the standard one, or none (Fast). */
-function PrivacyChoice({
-  level,
-  levels,
-  onChange,
-}: {
-  level: WaitLevel;
-  levels: readonly WaitLevel[];
-  onChange: (l: WaitLevel) => void;
-}) {
+/** Fast leaves as soon as the pool's check is done; Private waits for later deposits first. */
+function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (fast: boolean) => void }) {
   return (
-    <span
-      role="radiogroup"
-      aria-label="Privacy"
-      className="seg"
-      onKeyDown={(e) => {
-        const step = ["ArrowRight", "ArrowDown"].includes(e.key)
-          ? 1
-          : ["ArrowLeft", "ArrowUp"].includes(e.key)
-            ? -1
-            : 0;
-        if (!step) return;
-        e.preventDefault();
-        const i = (levels.indexOf(level) + step + levels.length) % levels.length;
-        const next = levels[i];
-        if (next) onChange(next);
-        e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[i]?.focus();
-      }}
-    >
-      {levels.map((l) => (
+    <span role="radiogroup" aria-label="Privacy" className="seg" onKeyDown={onRadioKeys}>
+      {(
+        [
+          [false, "Private"],
+          [true, "Fast"],
+        ] as const
+      ).map(([v, name]) => (
         <button
-          key={l}
+          key={name}
           type="button"
           role="radio"
-          aria-checked={l === level}
-          tabIndex={l === level ? 0 : -1}
-          onClick={() => onChange(l)}
+          aria-checked={fast === v}
+          tabIndex={fast === v ? 0 : -1}
+          onClick={() => onChange(v)}
         >
-          {LEVEL_LABELS[l]}
+          {name}
         </button>
       ))}
     </span>

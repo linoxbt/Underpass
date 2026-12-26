@@ -11,10 +11,9 @@ import {
   RELEASE_DELAY,
   releaseWindowOf,
   releaseWaitSeconds,
-  STANDARD_RELEASE_DELAY,
   waitRuleOf,
 } from "./gate";
-import { ANONYMITY_GATE_DEFAULTS, STANDARD_WAIT } from "./pool";
+import { ANONYMITY_GATE_DEFAULTS, DEFAULT_WAIT, WAIT_DEPOSITS, waitRule } from "./pool";
 
 const BNB = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const DAY = 86_400;
@@ -123,21 +122,31 @@ describe("release delay", () => {
   });
 });
 
-describe("wait levels", () => {
-  it("keeps the full rule for a transfer that never chose one", () => {
+describe("the chosen wait", () => {
+  it("keeps the older rule for a transfer that never chose one", () => {
     expect(waitRuleOf({})).toBe(ANONYMITY_GATE_DEFAULTS);
     expect(releaseWindowOf({})).toBe(RELEASE_DELAY);
   });
 
-  it("gives the standard wait its own rule and random window", () => {
-    expect(waitRuleOf({ standardWait: true })).toBe(STANDARD_WAIT);
-    expect(releaseWindowOf({ standardWait: true })).toBe(STANDARD_RELEASE_DELAY);
+  it("starts at one later deposit, and each one more adds to the shortest wait", () => {
+    expect(DEFAULT_WAIT).toEqual({ minLaterDeposits: 1, minAgeSeconds: 6 * 3600 });
+    expect(waitRuleOf({ waitDeposits: 3 })).toEqual({
+      minLaterDeposits: 3,
+      minAgeSeconds: 18 * 3600,
+    });
+    expect(waitRuleOf({ waitDeposits: 8 })).toEqual({ minLaterDeposits: 8, minAgeSeconds: DAY });
+    expect(releaseWindowOf({ waitDeposits: 1 })).toEqual({
+      minSeconds: 3600,
+      maxSeconds: 6 * 3600,
+    });
+    expect(releaseWindowOf({ waitDeposits: 2 })).toEqual(RELEASE_DELAY);
   });
 
-  it("never lets a standard wait leave with no one else's deposit after it", () => {
-    expect(STANDARD_WAIT.minLaterDeposits).toBeGreaterThanOrEqual(1);
-    expect(evaluateGate(0, 0, 30 * DAY, STANDARD_WAIT).ready).toBe(false);
-    expect(evaluateGate(0, 1, STANDARD_WAIT.minAgeSeconds, STANDARD_WAIT).ready).toBe(true);
-    expect(evaluateGate(0, 1, STANDARD_WAIT.minAgeSeconds - 1, STANDARD_WAIT).ready).toBe(false);
+  it("never lets a wait leave with no one else's deposit after it", () => {
+    for (const n of [0, -3, 0.2, Number.NaN]) expect(waitRule(n).minLaterDeposits).toBe(1);
+    expect(waitRule(99).minLaterDeposits).toBe(WAIT_DEPOSITS.max);
+    expect(evaluateGate(0, 0, 30 * DAY, DEFAULT_WAIT).ready).toBe(false);
+    expect(evaluateGate(0, 1, DEFAULT_WAIT.minAgeSeconds, DEFAULT_WAIT).ready).toBe(true);
+    expect(evaluateGate(0, 1, DEFAULT_WAIT.minAgeSeconds - 1, DEFAULT_WAIT).ready).toBe(false);
   });
 });

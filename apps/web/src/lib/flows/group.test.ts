@@ -32,6 +32,8 @@ const world = {
   minOutBps: 9_900n,
   /** How long the intent 1Click builds stays valid, past now. */
   intentLifeMs: 600_000,
+  /** When set, submitting an intent gets no answer. */
+  submitFails: false,
   /** 1Click's own words when it refuses a quote. */
   quoteRefusal: undefined as string | undefined,
 };
@@ -108,6 +110,7 @@ vi.mock("../oneclick", async (orig) => {
         }),
       ),
     submitPayoutIntent: () => {
+      if (world.submitFails) return Promise.reject(new Error("The answer was lost."));
       world.submitted++;
       return Promise.resolve(`intent-${String(world.submitted)}`);
     },
@@ -119,6 +122,7 @@ const {
   quoteGroup,
   startPocket,
   addPocketSpend,
+  payFromPocket,
   closePocket,
   cancelPayment,
   payRestNow,
@@ -153,6 +157,7 @@ beforeEach(() => {
   world.minOutBps = 9_900n;
   world.intentLifeMs = 600_000;
   world.quoteRefusal = undefined;
+  world.submitFails = false;
 });
 
 const zcash = { shieldedAddress: ua.full, transparentAddress: null };
@@ -232,37 +237,109 @@ describe("pay a group", () => {
     expect(world.quotes).toHaveLength(0);
   });
 
-  it("pays each person exactly, one intent each, then returns the rest and finishes", async () => {
+  it("pays everyone at once, exactly, one intent each, then keeps the small rest", async () => {
     let t = await funded();
     expect(t.step).toBe("paying_group");
+    const planned = world.quotes.length;
 
-    t = await run(t); // person 1: quote, sign, submit
-    expect(t.facts.group?.[0]?.status).toBe("sent");
-    expect(world.submitted).toBe(1);
-    const payout1 = world.quotes.at(-1);
-    expect(payout1).toMatchObject({
-      dry: false,
-      swapType: "EXACT_OUTPUT",
-      amount: "300000000000000000",
-      recipient: A,
-      refundType: "CONFIDENTIAL_INTENTS",
-    });
-    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
-    t = await run(t);
-    expect(t.facts.group?.[0]?.status).toBe("paid");
-    expect(t.facts.group?.[0]?.payoutTx).toMatch(/^0xpaid-/);
-
-    world.held -= world.perPayout;
-    t = await run(t); // person 2
+    const r = await advanceBridgeIn({ vault }, t); // both: quote, sign, submit
+    t = r.transfer;
+    expect(t.facts.group?.map((p) => p.status)).toEqual(["sent", "sent"]);
     expect(world.submitted).toBe(2);
-    world.status.set(t.facts.group?.[1]?.depositAddress ?? "", "SUCCESS");
+    expect(r.waitMs).toBeLessThanOrEqual(8_000);
+    expect(world.quotes.slice(planned)).toMatchObject([
+      { dry: false, swapType: "EXACT_OUTPUT", amount: "300000000000000000", recipient: A },
+      { dry: false, swapType: "EXACT_OUTPUT", amount: "350000000000000000", recipient: B },
+    ]);
+    for (const q of world.quotes.slice(planned)) {
+      expect(q.refundType).toBe("CONFIDENTIAL_INTENTS");
+    }
+    for (const p of t.facts.group ?? []) world.status.set(p.depositAddress ?? "", "SUCCESS");
+    world.held -= 2n * world.perPayout; // the margin is left, below the return floor
     t = await run(t);
-    expect(t.facts.group?.[1]?.status).toBe("paid");
-
-    world.held -= world.perPayout; // the margin is left: 30,000 zat, below the return floor
+    expect(t.facts.group?.map((p) => p.status)).toEqual(["paid", "paid"]);
+    expect(t.facts.group?.[0]?.payoutTx).toMatch(/^0xpaid-/);
     t = await run(t);
     expect(t.step).toBe("paid");
     expect(t.history.at(-1)?.note).toMatch(/stays in the private account/);
+    expect(world.submitted).toBe(2);
+  });
+
+  it("pays thirty people in two passes, each once", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      to: `0x${String(i + 1).padStart(40, "0")}`,
+      amount: BigInt(i + 1) * E17,
+    }));
+    const t0 = await startGroupPay({ vault }, { payees: many, token: "USDT", zcash });
+    world.status.set(t0.facts.oneClickDepositAddress ?? "", "SUCCESS");
+    let t = await run(t0, 2);
+    world.held = groupFundAmount(30n * world.perPayout);
+    t = await run(t);
+    expect(world.submitted).toBe(30);
+    const deposits = (t.facts.group ?? []).map((p) => p.depositAddress ?? "");
+    expect(new Set(deposits).size).toBe(30);
+    const saved = (await loadTransfer(vault, t.id)) as InTransfer;
+    expect(saved.facts.group?.every((p) => p.status === "sent" && p.intentHash)).toBe(true);
+    for (const d of deposits) world.status.set(d, "SUCCESS");
+    t = await run(t);
+    expect(t.facts.group?.every((p) => p.status === "paid")).toBe(true);
+    expect(world.submitted).toBe(30);
+  });
+
+  it("refuses a thirty-first person", async () => {
+    const many = Array.from({ length: 31 }, (_, i) => ({
+      to: `0x${String(i + 1).padStart(40, "0")}`,
+      amount: E17,
+    }));
+    await expect(quoteGroup({ payees: many, token: "USDT" })).rejects.toThrow(/at most 30/);
+  });
+
+  it("lets nobody hold up the others: one refunded is paid again, the rest are done", async () => {
+    let t = await funded();
+    t = await run(t);
+    const [one, two] = t.facts.group ?? [];
+    world.status.set(one?.depositAddress ?? "", "REFUNDED");
+    world.status.set(two?.depositAddress ?? "", "SUCCESS");
+    world.held -= world.perPayout;
+    t = await run(t);
+    expect(t.facts.group?.[1]?.status).toBe("paid");
+    expect(t.facts.group?.[0]).toMatchObject({ status: "sent", attempts: 1 });
+    expect(t.facts.group?.[0]?.depositAddress).not.toBe(one?.depositAddress);
+    expect(world.submitted).toBe(3);
+  });
+
+  it("never spends what is already on its way: a short balance pays who it covers", async () => {
+    let t = await funded();
+    world.held = 2n * world.perPayout - 1n;
+    t = await run(t);
+    expect(t.facts.group?.map((p) => p.status)).toEqual(["sent", "pending"]);
+    // The first payment has not left the balance yet; the same ZEC must not be promised again.
+    t = await run(t);
+    expect(world.submitted).toBe(1);
+    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
+    world.held = world.perPayout;
+    t = await run(t);
+    expect(t.facts.group?.map((p) => p.status)).toEqual(["paid", "sent"]);
+  });
+
+  it("saves every deposit address before the first intent, so a crash pays nobody twice", async () => {
+    let t = await funded();
+    world.submitFails = true; // the answer to every submit is lost
+    t = await run(t);
+    const saved = (await loadTransfer(vault, t.id)) as InTransfer;
+    const deposits = (saved.facts.group ?? []).map((p) => p.depositAddress);
+    expect(deposits.every(Boolean)).toBe(true);
+    world.submitFails = false;
+    const quotes = world.quotes.length;
+    // The intents may be with 1Click: nothing is quoted or sent again while they can land.
+    expect(saved.step).toBe("paying_group");
+    t = await run(saved, 2);
+    expect(world.quotes).toHaveLength(quotes);
+    for (const d of deposits) world.status.set(d ?? "", "SUCCESS");
+    world.held = 0n;
+    t = await run(t, 3);
+    expect(t.facts.group?.map((p) => p.status)).toEqual(["paid", "paid"]);
+    expect(world.quotes).toHaveLength(quotes);
   });
 
   it("spread out, signs nothing for a person until their random time", async () => {
@@ -349,35 +426,31 @@ describe("pay a group", () => {
     expect(t.facts.group?.[0]?.status).toBe("pending");
     expect(t.facts.group?.[0]?.floorSince).toBeTypeOf("number");
     expect(t.facts.groupCostNow).toEqual({ index: 0, amountIn: "550000" });
-    // Within 3% it goes.
-    world.perPayout = 510_000n;
-    t = await run(t);
-    expect(world.submitted).toBe(1);
-    expect(t.facts.groupCostNow).toBeUndefined();
-
-    // A day on, the limit is not widened on its own: the next person waits for the user.
-    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
-    t = await run(t);
-    world.perPayout = 550_000n;
-    t = await run(t);
-    expect(world.submitted).toBe(1);
-    const group = (t.facts.group ?? []).map((p, i) =>
-      i === 1 ? { ...p, floorSince: Date.now() - 25 * 3_600_000 } : p,
-    );
+    // A day on, the limit is not widened on its own: everyone still waits for the user.
+    world.held = 1_200_000n;
+    const group = (t.facts.group ?? []).map((p) => ({
+      ...p,
+      floorSince: Date.now() - 25 * 3_600_000,
+    }));
     t = { ...t, facts: { ...t.facts, group } };
     await saveTransfer(vault, t);
     t = await run(t);
-    expect(world.submitted).toBe(1);
-    expect(t.facts.groupCostNow).toEqual({ index: 1, amountIn: "550000" });
+    expect(world.submitted).toBe(0);
     // Only the price the user was shown is accepted.
-    await expect(acceptHigherPrice({ vault }, t.id, 1, "600000")).rejects.toThrow(/price changed/);
-    await expect(acceptHigherPrice({ vault }, t.id, 0, "550000")).rejects.toThrow(/price changed/);
-    t = await acceptHigherPrice({ vault }, t.id, 1, "550000");
-    expect(t.facts.group?.[1]?.quotedIn).toBe("550000");
-    expect(t.facts.group?.[1]?.floorSince).toBeUndefined();
+    await expect(acceptHigherPrice({ vault }, t.id, 0, "600000")).rejects.toThrow(/price changed/);
+    await expect(acceptHigherPrice({ vault }, t.id, 1, "550000")).rejects.toThrow(/price changed/);
+    t = await acceptHigherPrice({ vault }, t.id, 0, "550000");
+    expect(t.facts.group?.[0]?.quotedIn).toBe("550000");
+    expect(t.facts.group?.[0]?.floorSince).toBeUndefined();
     expect(t.facts.groupCostNow).toBeUndefined();
     t = await run(t);
+    expect(t.facts.group?.map((p) => p.status)).toEqual(["sent", "pending"]);
+    expect(t.facts.groupCostNow).toEqual({ index: 1, amountIn: "550000" });
+    // Within 3% of the plan the other one goes too.
+    world.perPayout = 510_000n;
+    t = await run(t);
     expect(world.submitted).toBe(2);
+    expect(t.facts.groupCostNow).toBeUndefined();
   });
 
   it("takes a payment's first live quote as its plan when it was planned without one", async () => {
@@ -391,14 +464,8 @@ describe("pay a group", () => {
     t = { ...t, facts: { ...t.facts, group } };
     await saveTransfer(vault, t);
     t = await run(t);
-    expect(world.submitted).toBe(1);
-    expect(t.facts.group?.[0]?.quotedIn).toBe("500000");
-    // The next one too: its first quote becomes its plan.
-    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "SUCCESS");
-    t = await run(t);
-    t = await run(t);
     expect(world.submitted).toBe(2);
-    expect(t.facts.group?.[1]?.quotedIn).toBe("500000");
+    expect(t.facts.group?.map((p) => p.quotedIn)).toEqual(["500000", "500000"]);
   });
 
   it("refunds a group's funding into the one-time account, never to the payer's address", async () => {
@@ -471,18 +538,6 @@ describe("pay a group", () => {
     expect(world.submitted).toBe(0);
     expect(t.step).toBe("failed");
     expect(t.error).toMatch(/stays valid after its quote expires/);
-  });
-
-  it("re-quotes a refunded payment, counting the attempt", async () => {
-    let t = await funded();
-    t = await run(t);
-    world.status.set(t.facts.group?.[0]?.depositAddress ?? "", "REFUNDED");
-    t = await run(t);
-    expect(t.facts.group?.[0]).toMatchObject({ status: "pending", attempts: 1 });
-    expect(t.facts.group?.[0]?.depositAddress).toBeUndefined();
-    t = await run(t);
-    expect(t.facts.group?.[0]?.status).toBe("sent");
-    expect(world.submitted).toBe(2);
   });
 
   it("refuses an intent that would move more than the payment costs", async () => {
@@ -588,8 +643,8 @@ describe("pay a group", () => {
     await saveTransfer(vault, t);
     world.status.set("deposit-lost", "PROCESSING");
     t = await run(t);
-    expect(t.facts.group?.[0]?.status).toBe("sent");
-    expect(world.submitted).toBe(0);
+    expect(t.facts.group?.[0]).toMatchObject({ status: "sent", depositAddress: "deposit-lost" });
+    expect(world.submitted).toBe(1); // the other person only
   });
 
   it("after a reload, waits out a quote whose intent may still land, then pays once", async () => {
@@ -607,10 +662,11 @@ describe("pay a group", () => {
     await saveTransfer(vault, t);
     world.status.set("deposit-lost", "PENDING_DEPOSIT");
     const quotesBefore = world.quotes.length;
-    const r = await advanceBridgeIn({ vault }, t);
-    expect(world.submitted).toBe(0);
-    expect(world.quotes).toHaveLength(quotesBefore);
-    expect(r.detail).toMatch(/after the reload/);
+    t = await run(t);
+    // The other person is paid; the one whose intent may still land is left alone.
+    expect(world.submitted).toBe(1);
+    expect(world.quotes).toHaveLength(quotesBefore + 1);
+    expect(t.facts.group?.[0]).toMatchObject({ status: "pending", depositAddress: "deposit-lost" });
     // Past the deadline and its margin, a late intent would be refunded: quote and pay again.
     const old = Date.now() - 40 * 60_000;
     t = {
@@ -619,7 +675,8 @@ describe("pay a group", () => {
     };
     await saveTransfer(vault, t);
     t = await run(t);
-    expect(world.submitted).toBe(1);
+    expect(t.facts.group?.[0]?.status).toBe("sent");
+    expect(t.facts.group?.[0]?.depositAddress).not.toBe("deposit-lost");
   });
 
   it("pays an invoice like a person, and refuses one already paid or asked for in USDT", async () => {
@@ -656,8 +713,7 @@ describe("pay a group", () => {
     world.linkStates.set(A, "paid");
     t = await run(t);
     expect(t.facts.group?.[0]?.status).toBe("skipped");
-    expect(world.submitted).toBe(0);
-    t = await run(t);
+    expect(world.submitted).toBe(1);
     expect(t.facts.group?.[1]?.status).toBe("sent");
     expect(world.quotes.at(-1)).toMatchObject({ recipient: B });
   });
@@ -678,6 +734,47 @@ describe("Pocket", () => {
     return t;
   }
   const reload = async (t: InTransfer) => (await loadTransfer(vault, t.id)) as InTransfer;
+
+  it("pays a whole list from the Pocket at once, with no Zcash payment to wait for", async () => {
+    let t = await filled();
+    world.held = 2_000_000n;
+    const before = world.quotes.length;
+    t = await payFromPocket({ vault }, t.id, { payees, token: "USDT" });
+    expect(t.facts.group?.map((p) => [p.to, p.token, p.quotedIn])).toEqual([
+      [A, "USDT", "500000"],
+      [B, "USDT", "500000"],
+    ]);
+    t = await run(t);
+    expect(world.submitted).toBe(2);
+    for (const q of world.quotes.slice(before)) expect(q.recipientType).toBe("DESTINATION_CHAIN");
+    // Another list waits for this one.
+    await expect(
+      payFromPocket({ vault }, t.id, { payees: [{ to: OWNER, amount: E17 }], token: "USDT" }),
+    ).rejects.toThrow(/last spend/);
+    for (const p of t.facts.group ?? []) world.status.set(p.depositAddress ?? "", "SUCCESS");
+    world.held = 1_000_000n;
+    t = await run(t);
+    expect(t.facts.group?.every((p) => p.status === "paid")).toBe(true);
+    // The Pocket stays open for the next one.
+    t = await run(t);
+    expect(t.step).toBe("pocket");
+    t = await payFromPocket({ vault }, t.id, {
+      payees: [{ to: OWNER, amount: E17 }],
+      token: "BNB",
+      perPerson: [500_000n],
+    });
+    expect(t.facts.group).toHaveLength(3);
+    t = await run(t);
+    expect(world.submitted).toBe(3);
+  });
+
+  it("pays a list from the Pocket at random times when asked to", async () => {
+    let t = await filled();
+    t = await payFromPocket({ vault }, t.id, { payees, token: "USDT", spread: true });
+    t = await run(t);
+    expect(world.submitted).toBe(0);
+    expect(t.facts.groupNextAt).toBeGreaterThan(Date.now());
+  });
 
   it("refuses a Pocket below the minimum or without a shielded address", async () => {
     await expect(startPocket({ vault }, { amountZec: 1_000n, zcash })).rejects.toThrow(/at least/);

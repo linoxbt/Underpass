@@ -73,13 +73,15 @@ export function RequireUnlock({
   children,
   needsBridge = true,
   title,
+  anyVault = false,
 }: {
   children: ReactNode;
   needsBridge?: boolean;
+  /** Also open for a payment made without a wallet while a connected wallet is locked. */
+  anyVault?: boolean;
   /** The page's name, on the lock screen. The page draws its own heading once it is open. */
   title: string;
 }) {
-  const { isConnected } = useAccount();
   const s = useSession();
   if (needsBridge && !canBridge(network)) {
     return (
@@ -89,7 +91,7 @@ export function RequireUnlock({
       </>
     );
   }
-  if (!isConnected || !s.vault) return <LockScreen title={title} page />;
+  if (!s.vault || (s.locked && !anyVault)) return <LockScreen title={title} page />;
   return <>{children}</>;
 }
 

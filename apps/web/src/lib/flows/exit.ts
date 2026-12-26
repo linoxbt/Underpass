@@ -1,5 +1,4 @@
 import {
-  ANONYMITY_GATE_DEFAULTS,
   checkExitRecipient,
   isDelegatedEoaCode,
   WITHDRAW_GRACE_MS,
@@ -11,6 +10,8 @@ import {
   evaluateGate,
   MIN_QUOTE_LIFE_TO_RELAY_MS,
   applyEvent,
+  waitRuleOf,
+  type GateRule,
   type GateStatus,
   type InTransfer,
 } from "@underpass/core";
@@ -38,7 +39,8 @@ export type GateView = GateStatus & {
  */
 export async function gateFor(
   commitment: string,
-  own: readonly Transfer[] = [],
+  own: readonly Transfer[],
+  rule: GateRule,
 ): Promise<GateView | null> {
   const activity = await loadPoolActivity();
   const dep = findDeposit(activity, commitment as Hex);
@@ -52,7 +54,7 @@ export async function gateFor(
     // Only deposits as large as this note could have paid its withdrawal.
     dep.value,
   );
-  const status = evaluateGate(dep.timestamp, laterTimes.length, now, ANONYMITY_GATE_DEFAULTS);
+  const status = evaluateGate(dep.timestamp, laterTimes.length, now, rule);
   const ratePerDay = depositRatePerDay(activity.deposits, dep.asset, now, 30, dep.value);
   return {
     ...status,
@@ -95,7 +97,7 @@ export async function exitNote(
   vault: Vault,
   t: InTransfer,
   recipient: Address,
-  opts: { force?: boolean; token?: "BNB" | "USDT" } = {},
+  opts: { force?: boolean; token?: "BNB" | "USDT"; waitDeposits?: number } = {},
 ): Promise<InTransfer> {
   const token = opts.token ?? "BNB";
   if (t.step !== "in_pool" || !t.facts.noteCommitment)
@@ -125,7 +127,11 @@ export async function exitNote(
     throw new Error("That address is a contract. Exit to a plain wallet address.");
   }
 
-  const gate = await gateFor(t.facts.noteCommitment, await loadTransfers(vault));
+  const gate = await gateFor(
+    t.facts.noteCommitment,
+    await loadTransfers(vault),
+    waitRuleOf(opts.waitDeposits === undefined ? t.facts : { waitDeposits: opts.waitDeposits }),
+  );
   if (!opts.force) {
     if (!gate)
       throw new Error("This note's deposit isn't in the ASP snapshot yet; try again shortly.");
@@ -147,6 +153,7 @@ export async function exitNote(
       exitRecipient: recipient,
       relayerFee: fee.toString(),
       ...(swap ? { exitToken: "USDT" as const, exitMinOut: swap.minOut.toString() } : {}),
+      ...(opts.waitDeposits !== undefined ? { waitDeposits: opts.waitDeposits } : {}),
       ...(gate
         ? { laterDepositsAtSpend: gate.laterDeposits, ageAtSpendSeconds: gate.ageSeconds }
         : {}),

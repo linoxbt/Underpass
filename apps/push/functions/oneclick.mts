@@ -15,5 +15,6 @@ export default secured((req: Request) => proxyOneClick(req, { key: key(), spend:
 export const config: Config = {
   path: "/api/1click/*",
   method: ["GET", "POST"],
-  rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ["ip", "domain"] },
+  // Paying thirty people at once is about a hundred requests, then a look every few seconds.
+  rateLimit: { windowLimit: 400, windowSize: 60, aggregateBy: ["ip", "domain"] },
 };

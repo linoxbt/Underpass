@@ -14,11 +14,11 @@ import { getStore } from "@netlify/blobs";
 
 /** Requests a day, site-wide. Several times what a busy day of real transfers sends. */
 export const DAILY_BUDGET = {
-  "1click-quote": 6_000,
-  "1click-status": 30_000,
-  "1click-deposit-submit": 1_500,
-  "1click-generate-intent": 1_500,
-  "1click-submit-intent": 1_500,
+  "1click-quote": 12_000,
+  "1click-status": 90_000,
+  "1click-deposit-submit": 3_000,
+  "1click-generate-intent": 6_000,
+  "1click-submit-intent": 6_000,
   "1click-auth": 3_000,
   "1click-balances": 10_000,
   "lifi-quote": 2_000,

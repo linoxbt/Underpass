@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  ANONYMITY_GATE_DEFAULTS,
+  DEFAULT_WAIT,
   estimateGateWait,
   evaluateGate,
   type GateRule,
@@ -54,7 +54,7 @@ function dayList(v: unknown, at: unknown): AssetStats["days"] {
 export function atAmount(
   s: AssetStats | null | undefined,
   amount: bigint | null,
-  rule: GateRule = ANONYMITY_GATE_DEFAULTS,
+  rule: GateRule = DEFAULT_WAIT,
 ): { wait: number | null; crowd: number } | undefined {
   if (!s?.recent || !s.crowd || amount === null || amount <= 0n) return undefined;
   const rate = s.recent.filter((v) => v >= amount).length / 30;

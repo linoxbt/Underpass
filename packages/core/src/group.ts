@@ -69,7 +69,7 @@ export type GroupRest = {
   attempts?: number;
 };
 
-export const MAX_GROUP_PAYEES = 20;
+export const MAX_GROUP_PAYEES = 30;
 
 /** ZEC paid in above what the payouts cost today, for the rate to move before they go. */
 export const GROUP_MARGIN_BPS = 300n;

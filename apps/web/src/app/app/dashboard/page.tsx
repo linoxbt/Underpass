@@ -1,6 +1,6 @@
 "use client";
 
-import { STANDARD_WAIT } from "@underpass/core";
+import { DEFAULT_WAIT } from "@underpass/core";
 import Link from "next/link";
 import { erc20Abi } from "viem";
 import { useAccount, useBalance, useReadContract } from "wagmi";
@@ -74,7 +74,7 @@ function Money({ address }: { address: `0x${string}` }) {
   const way = h.toZcash.bnb + h.toPool.bnb;
   const moving = h.toZcash.count + h.toPool.count;
   // Locked, this device's transfers can't be read, and 0 would say there are none.
-  const open = s.vault !== null;
+  const open = !s.locked;
   return (
     <StatStrip label="Money">
       <Stat
@@ -157,7 +157,7 @@ function Latest() {
           Activity
         </CardTitle>
       </div>
-      {!s.vault ? (
+      {s.locked ? (
         <div className="grid gap-4 px-5 pb-6 sm:px-6">
           {!!stored && <p className="num text-sm text-dim">{transfersOnDevice(stored)}</p>}
           <UnlockInline />
@@ -184,7 +184,7 @@ function PoolCard() {
   const p = usePoolNumbersState();
   if (p.state === "off") return null;
   const bnb = p.state === "ok" ? p.numbers.bnb : null;
-  const pace = waitAtRate(bnb, STANDARD_WAIT);
+  const pace = waitAtRate(bnb, DEFAULT_WAIT);
   const blank = p.state === "loading" ? "…" : "—";
   return (
     <Card>

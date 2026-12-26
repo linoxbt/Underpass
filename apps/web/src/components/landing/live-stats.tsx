@@ -1,6 +1,6 @@
 "use client";
 
-import { STANDARD_WAIT as WAIT } from "@underpass/core";
+import { DEFAULT_WAIT as WAIT } from "@underpass/core";
 import { useLandingStats, type Live } from "./pool-stats";
 
 const show = <T,>(v: Live<T>, f: (x: T) => string) =>

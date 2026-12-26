@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ANONYMITY_GATE_DEFAULTS as WAIT, STANDARD_WAIT } from "@underpass/core";
+import { DEFAULT_WAIT, WAIT_DEPOSITS } from "@underpass/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CodeCard, CopyChip } from "@/components/landing/code-card";
@@ -90,7 +90,7 @@ const STEPS: StoryStep[] = [
   },
   {
     title: "Wait",
-    note: `${String(WAIT.minLaterDeposits)} deposits + ${String(WAIT.minAgeSeconds / 3600)} h`,
+    note: `${String(WAIT_DEPOSITS.min)} to ${String(WAIT_DEPOSITS.max)} deposits`,
     text: "More people deposit after you. The more there are, the harder it is to tell whose money leaves next.",
     head: "Wait",
     tag: `${day(deposit.time)} – ${day(withdrawal.time)}`,
@@ -202,7 +202,7 @@ const SEEN = [
 const FAQ = [
   [
     "How long?",
-    `Standard waits for ${String(STANDARD_WAIT.minLaterDeposits)} later deposit and ${String(STANDARD_WAIT.minAgeSeconds / 3600)} hours, at least. Full waits for ${String(WAIT.minLaterDeposits)} and ${String(WAIT.minAgeSeconds / 3600)}: the published run took ${day(deposit.time)} to ${day(zcashPayout.time)}.`,
+    `You choose how many later deposits to wait for, ${String(WAIT_DEPOSITS.min)} to ${String(WAIT_DEPOSITS.max)}. One takes ${String(DEFAULT_WAIT.minAgeSeconds / 3600)} hours at least. The published run waited ${day(deposit.time)} to ${day(zcashPayout.time)}.`,
     "/docs/privacy/anonymity-wait",
   ],
   ["Can I leave early?", "Yes. An early exit is public: it names your wallet.", "/docs/"],

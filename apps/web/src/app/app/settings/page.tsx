@@ -73,24 +73,27 @@ export default function SettingsPage() {
             <NotifyToggle variant="setting" />
           </Card>
         )}
-        {s.vault ? (
+        {s.vault || !address ? (
           <Card className="lg:col-span-2">
             <Eyebrow about="vault" className="mb-2">
               Vault
             </Eyebrow>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-sm">Unlocked</span>
-              <button type="button" className="btn btn-ghost" onClick={s.lock}>
-                Lock
-              </button>
+              <span className="font-mono text-sm">
+                {s.vault && !s.device ? "Unlocked" : "This browser"}
+              </span>
+              {s.vault && !s.device && (
+                <button type="button" className="btn btn-ghost" onClick={s.lock}>
+                  Lock
+                </button>
+              )}
             </div>
             <div className="mt-6 border-t border-line pt-6">
               <VaultBackup />
             </div>
           </Card>
-        ) : (
-          address && <LockScreen title="Vault" />
-        )}
+        ) : null}
+        {address && s.locked && <LockScreen title="Vault" />}
       </div>
     </>
   );

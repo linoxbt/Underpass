@@ -25,6 +25,7 @@ import { draftMayHaveDeposited } from "./flows/draft";
 import { network } from "./network";
 import { NOTIFY_CHANGED, renewNotify, syncWatches, watchKey } from "./notify";
 import type { PoolSession } from "./pools";
+import { ensureDeviceVault, moveVault, openDeviceVault } from "./device-vault";
 import { tryTransferLock } from "./locks";
 import { plainError } from "./errors";
 import { loadTransfer, loadTransfers, pausedTransfers, resumeTransfer } from "./transfers";
@@ -61,7 +62,14 @@ const MIN_STEP_GAP_MS = 3_000;
 
 type SessionValue = {
   owner: Address | undefined;
+  /** The open vault: the connected wallet's, or this browser's own (see `device`). */
   vault: Vault | null;
+  /** The open vault is this browser's own, holding payments made without a BNB wallet. */
+  device: boolean;
+  /** A BNB wallet is connected and its vault is still to be unlocked. */
+  locked: boolean;
+  /** The vault to pay from, making this browser's own when none is open. Asks for nothing. */
+  openForPay(): Promise<Vault>;
   pool: PoolSession | null;
   /**
    * The vault is open but the pool account isn't: after a reload the pool signature is asked
@@ -100,6 +108,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const [vault, setVault] = useState<Vault | null>(null);
+  /**
+   * Whose vault is open: the connected wallet's, or this browser's own, which holds payments
+   * made without a BNB wallet (see device-vault).
+   */
+  const [device, setDevice] = useState(false);
+  const device$ = useRef(false);
   const [pool, setPool] = useState<PoolSession | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -114,6 +128,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => {
     epoch$.current++;
+    device$.current = false;
+    setDevice(false);
     setVault(null);
     setPool(null);
     setTransfers([]);
@@ -147,7 +163,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         onChange(account, prev) {
           if (account.address?.toLowerCase() === prev.address?.toLowerCase()) return;
           // A reload connects from nothing: only leaving a wallet forgets its unlock.
-          if (prev.address) lock();
+          // This browser's own vault belongs to no wallet, so its payments carry on.
+          if (device$.current) void forgetUnlocks();
+          else if (prev.address) lock();
           else close();
         },
       }),
@@ -183,8 +201,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         // Already unlocked for this wallet (say the pool signature was declined): only the pool
         // step is left.
-        const epoch = epoch$.current;
-        let v = vault && vault.owner.toLowerCase() === address.toLowerCase() ? vault : null;
+        let epoch = epoch$.current;
+        let v =
+          vault && !device && vault.owner.toLowerCase() === address.toLowerCase() ? vault : null;
         if (!v) {
           // A first vault in this browser: ask twice and compare, before anything is stored.
           // A wallet that signs differently each time would lock its owner out on the next visit.
@@ -206,7 +225,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (epoch !== epoch$.current) return;
           // Kept only once the vault opened with it, so a reload never reuses a bad signature.
           if (!kept) await rememberVaultUnlock(address, sig);
-          v = guardVault(opened, () => epoch === epoch$.current);
+          // Payments made before a BNB wallet was there move into its vault, each once the
+          // step it is in has finished. What can't move now stays and moves at the next unlock.
+          const own = await openDeviceVault().catch(() => null);
+          if (own) await moveVault(own, opened).catch(() => undefined);
+          if (epoch !== epoch$.current) return;
+          epoch = ++epoch$.current;
+          const mine = epoch;
+          v = guardVault(opened, () => mine === epoch$.current);
+          device$.current = false;
+          setDevice(false);
+          setLive({});
           setVault(v);
           setTransfers(await loadTransfers(v));
           setPaused(await pausedTransfers(v));
@@ -258,18 +287,47 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setRestoring(false);
       }
     },
-    [address, walletClient, vault, pool],
+    [address, walletClient, vault, device, pool],
   );
 
   const unlock = useCallback(() => open(false), [open]);
 
   // A reload in the same tab: reopen the vault from the sealed signature, no wallet prompt.
   useEffect(() => {
-    if (!address || !walletClient || vault) return;
+    if (!address || !walletClient || (vault && !device)) return;
     if (!hasRememberedUnlock(address)) return;
     const t = window.setTimeout(() => void open(true), 0);
     return () => window.clearTimeout(t);
-  }, [address, walletClient, vault, open]);
+  }, [address, walletClient, vault, device, open]);
+
+  /** Puts this browser's own vault to use, unless a wallet's opened in the meantime. */
+  const adopt = useCallback(async (v: Vault): Promise<Vault | null> => {
+    const epoch = epoch$.current;
+    const guarded = guardVault(v, () => epoch === epoch$.current);
+    const [stored, held] = await Promise.all([loadTransfers(guarded), pausedTransfers(guarded)]);
+    if (epoch !== epoch$.current) return null;
+    device$.current = true;
+    setDevice(true);
+    setVault(guarded);
+    setTransfers(stored);
+    setPaused(held);
+    return guarded;
+  }, []);
+
+  // Payments made without a BNB wallet carry on by themselves on every visit.
+  useEffect(() => {
+    if (vault) return;
+    let off = false;
+    void openDeviceVault()
+      .then(async (v) => {
+        if (!v || off || (await v.list("transfer/")).length === 0 || off) return;
+        await adopt(v);
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, [vault, adopt]);
 
   // While the vault is open, keep this tab's unlock key from expiring.
   useEffect(() => {
@@ -314,10 +372,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [vault],
   );
 
+  const usable = Boolean(vault && (device || vault.owner.toLowerCase() === address?.toLowerCase()));
+
+  /** The vault to pay from: the open one, or this browser's own. Never asks for a signature. */
+  const openForPay = useCallback(async (): Promise<Vault> => {
+    if (vault && usable) return vault;
+    const v = await adopt(await ensureDeviceVault());
+    if (!v) throw new Error("Your wallet changed. Press Pay again.");
+    return v;
+  }, [vault, usable, adopt]);
+
   // Background runner: advance every unfinished transfer, one at a time per transfer.
   const running = useRef(new Set<string>());
   useEffect(() => {
-    if (!vault || vault.owner.toLowerCase() !== address?.toLowerCase()) return;
+    if (!vault || !usable) return;
     const timers: number[] = [];
     for (const t of transfers) {
       // Terminal steps and steps that wait for the user (a draft, a rejected deposit, a note
@@ -410,7 +478,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       );
     }
     return () => timers.forEach((id) => window.clearTimeout(id));
-  }, [transfers, vault, pool, live, paused, upsert, address]);
+  }, [transfers, vault, usable, pool, live, paused, upsert]);
 
   // A discarded draft whose deposit reached the chain after all comes back, so its funds
   // aren't left in the pool unseen. Checked on unlock and every 10 minutes.
@@ -440,7 +508,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [transfers]);
   const watching = watchKey(transfers);
   useEffect(() => {
-    if (!vaultOwner || vaultOwner.toLowerCase() !== address?.toLowerCase()) return;
+    if (!vaultOwner || !usable) return;
     const run = () => {
       const v = vault$.current;
       if (v) void syncWatches(v, transfers$.current).catch(() => undefined);
@@ -452,7 +520,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.clearInterval(id);
       window.removeEventListener(NOTIFY_CHANGED, run);
     };
-  }, [vaultOwner, address, watching]);
+  }, [vaultOwner, usable, watching]);
 
   // The notification subscription is renewed on its own schedule, whether or not anything is
   // watched and whether or not the vault is open, so renewals say nothing about transfers.
@@ -464,8 +532,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // A different wallet means a different vault and pool account: treat it as locked.
-  const sameOwner = Boolean(vault && vault.owner.toLowerCase() === address?.toLowerCase());
-  const poolLocked = sameOwner && !pool && Boolean(network.privacyPools);
+  const sameOwner = usable;
+  const poolLocked = sameOwner && !device && !pool && Boolean(network.privacyPools);
   // An out transfer the runner would move, held only because the pool account isn't open
   // (after a reload): its line says so.
   const shown = useMemo(() => {
@@ -486,6 +554,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       owner: address,
       vault: sameOwner ? vault : null,
+      device: sameOwner && device,
+      locked: Boolean(address) && !(sameOwner && !device),
+      openForPay,
       pool: sameOwner ? pool : null,
       poolLocked,
       unlocking,
@@ -506,6 +577,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       resume,
       address,
       sameOwner,
+      device,
+      openForPay,
       vault,
       pool,
       unlocking,

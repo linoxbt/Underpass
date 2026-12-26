@@ -17,13 +17,13 @@ describe("poolStats", () => {
     const s = poolStats(deposits, BNB, now);
     expect(s).toMatchObject({ total: 3, month: 2, rate: 2 / 30, at: now });
     // 5 later deposits at 2 per 30 days take 75 days, longer than the 24 hours.
-    expect(s.gateWait).toBe(75 * DAY);
+    expect(s.gateWait).toBe(15 * DAY);
   });
 
   it("waits the 24 hours on a busy pool and has no estimate on a silent one", () => {
     const now = 100 * DAY;
     const busy = Array.from({ length: 300 }, (_, i) => ({ asset: BNB, timestamp: now - i * 8000 }));
-    expect(poolStats(busy, BNB, now).gateWait).toBe(DAY);
+    expect(poolStats(busy, BNB, now).gateWait).toBe(DAY / 4);
     expect(poolStats([], BNB, now).gateWait).toBeNull();
   });
 });

@@ -15,8 +15,7 @@ import {
 } from "@underpass/core";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useConnectBnb } from "@/components/app/connect";
-import { useAccount, useSwitchChain } from "wagmi";
+import { PocketCard, usePocket } from "@/components/app/pocket-card";
 import {
   CardTitle,
   Card,
@@ -26,12 +25,16 @@ import {
   PageHead,
   onRadioKeys,
 } from "@/components/app/ui";
-import { groupPayAvailable, quoteGroup, startGroupPay } from "@/lib/flows/group";
-import { TransparentRefundNeeded } from "@/lib/flows/in";
+import { groupPayAvailable, payFromPocket, quoteGroup, startGroupPay } from "@/lib/flows/group";
+import { fundBridgeIn, TransparentRefundNeeded } from "@/lib/flows/in";
 import { cleanAmountInput, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
 import { network } from "@/lib/network";
-import { unlockLabel, useSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import { useConnectZcash, useShieldedBalance, useZcashWallet } from "@/lib/zcash";
+
+/** How long a payment takes: measured from a filled Pocket, and with the ZEC still to arrive. */
+const FROM_POCKET = "~30 s";
+const FROM_WALLET = "~3 min";
 
 /** A row: an address and amount typed in, or an invoice read from a pasted pay link. */
 type Line = { to: string; amount: string; invoice?: true; bad?: string };
@@ -101,10 +104,10 @@ function parseRefund(refundTo: string): { address: string | null; bad: boolean }
 }
 
 /**
- * Pay a group from shielded ZEC: one approval in NoirWallet pays up to twenty people on BNB
- * Chain an exact amount each, in BNB or USDT. The ZEC lands in a private-shard account on
- * NEAR first; each person is paid from there by a 1Click solver, at a random time unless the
- * payer asks for all at once.
+ * Pay up to thirty people on BNB Chain from shielded ZEC, an exact amount each, in USDT or
+ * BNB. With enough ZEC in the Pocket nothing waits for Zcash: everyone is paid at once from
+ * the private-shard account. Otherwise one approval in NoirWallet sends the ZEC there first.
+ * No BNB wallet is needed; Private pays each person at a random time instead.
  */
 export default function SendPage() {
   const router = useRouter();
@@ -112,21 +115,26 @@ export default function SendPage() {
   const z = useZcashWallet();
   const connectZcash = useConnectZcash();
   const shielded = useShieldedBalance();
-  const { isConnected, chainId } = useAccount();
-  const connectBnb = useConnectBnb();
-  const { switchChain, isPending: switching } = useSwitchChain();
+  const { pocket, filling } = usePocket();
   const [token, setToken] = useState<GroupToken>("USDT");
   const [lines, setLines] = useState<Line[]>([{ to: "", amount: "" }]);
-  const [spread, setSpread] = useState(true);
+  const [spread, setSpread] = useState(false);
   const [refundTo, setRefundTo] = useState("");
   /** The inputs a transparent-refund question was asked for; it lapses when they change. */
   const [askedFor, setAskedFor] = useState<string | null>(null);
   /** A connected NoirWallet with no shielded refund address: refunds go to a pasted one. */
   const [ownRefund, setOwnRefund] = useState(false);
+  /** Paying from a Zcash wallet other than NoirWallet: its ZEC is sent by hand. */
+  const [otherWallet, setOtherWallet] = useState(false);
   const refundInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const [cost, setCost] = useState<{ key: string; zat: bigint | null; err?: string } | null>(null);
+  const [cost, setCost] = useState<{
+    key: string;
+    zat: bigint | null;
+    each?: bigint[];
+    err?: string;
+  } | null>(null);
   const [retries, setRetries] = useState(0);
 
   const parsed = useMemo(() => parseLines(lines, token), [lines, token]);
@@ -144,7 +152,7 @@ export default function SendPage() {
     let live = true;
     const id = setTimeout(() => {
       quoteGroup({ payees: group, token, spread })
-        .then((r) => live && setCost({ key: costKey, zat: r.total }))
+        .then((r) => live && setCost({ key: costKey, zat: r.total, each: r.perPerson }))
         .catch((e: unknown) => live && setCost({ key: costKey, zat: null, err: first(e) }));
     }, 500);
     return () => {
@@ -154,7 +162,31 @@ export default function SendPage() {
   }, [costKey, parsed.group, token, spread, retries]);
   const zat = cost?.key === costKey ? cost.zat : undefined;
   const costErr = cost?.key === costKey ? cost.err : undefined;
-  const pasteRefund = !z.isConnected || ownRefund;
+  // The Pocket pays when it covers everyone: its ZEC is already where payments leave from.
+  const each = cost?.key === costKey ? cost.each : undefined;
+  const pocketCovers =
+    pocket && !pocket.busy && each !== undefined && zat
+      ? pocket.held >= (each.reduce((a, b) => a + b, 0n) * 101n) / 100n
+      : false;
+  const pasteRefund = !pocketCovers && ((!z.isConnected && otherWallet) || ownRefund);
+  /** Puts a pasted list in place of row `at`, or after the filled rows. */
+  const addList = (text: string, at?: number) => {
+    const rows = readList(text);
+    if (!rows.length) return;
+    setLines((ls) =>
+      at === undefined
+        ? [...ls.filter((l) => l.to || l.amount), ...rows]
+        : [...ls.slice(0, at), ...rows, ...ls.slice(at + 1)],
+    );
+    if (rows.some((r) => r.invoice)) setToken("BNB");
+  };
+  const pasteList = async () => {
+    try {
+      addList(await navigator.clipboard.readText());
+    } catch {
+      setErr("The browser didn't share the clipboard. Paste the list into an address box.");
+    }
+  };
   const askKey = `${costKey ?? ""}|${refundTo}|${String(pasteRefund)}`;
   const askTransparent = askedFor === askKey;
   // NoirWallet would refuse to sign more than it holds; say so before the quote is locked.
@@ -170,27 +202,60 @@ export default function SendPage() {
     };
   }, [z.isConnected, shielded]);
 
-  const start = (allowTransparentRefund = false) => {
-    if (!s.vault || !parsed.group) return;
-    const vault = s.vault;
+  /** Everything Pay does: the payment is made, and the wallet is asked for it, in one press. */
+  const pay = async (allowTransparentRefund: boolean) => {
     const payees = parsed.group;
-    setBusy(true);
-    setErr(null);
-    startGroupPay(
+    if (!payees) return;
+    const vault = await s.openForPay();
+    if (pocketCovers && pocket) {
+      const t = await payFromPocket({ vault }, pocket.id, {
+        payees,
+        token,
+        spread,
+        ...(each ? { perPerson: each } : {}),
+      });
+      s.upsert(t);
+      router.push(`/app/transfer?id=${t.id}`);
+      return;
+    }
+    const t = await startGroupPay(
       { vault },
       {
         payees,
         token,
         spread,
-        // Refunds go to a pasted shielded address when there is one; the ZEC is sent later.
+        // Refunds go to a pasted shielded address when there is one.
         zcash: pasteRefund ? { shieldedAddress: refund.address, transparentAddress: null } : z,
         allowTransparentRefund,
       },
-    )
-      .then((t) => {
-        s.upsert(t);
-        router.push(`/app/transfer?id=${t.id}`);
-      })
+    );
+    // From another wallet the ZEC is sent by hand, on the next page.
+    if (!z.isConnected) {
+      s.upsert(t);
+      router.push(`/app/transfer?id=${t.id}`);
+      return;
+    }
+    // This page stays until the wallet has answered, so there is only one Pay button at a time.
+    // Whatever it answered, the payment's own page says what happened and offers what is next.
+    try {
+      s.upsert(
+        await fundBridgeIn({ vault }, t, {
+          shieldedAddress: z.shieldedAddress,
+          transparentAddress: z.transparentAddress,
+          shieldedBalance: shielded,
+          chainId: z.chainId,
+          signAndSendTransaction: (tx) => z.signAndSendTransaction(tx),
+        }),
+      );
+    } catch {
+      await s.refresh();
+    }
+    router.push(`/app/transfer?id=${t.id}`);
+  };
+  const start = (allowTransparentRefund = false) => {
+    setBusy(true);
+    setErr(null);
+    pay(allowTransparentRefund)
       .catch((e: unknown) => {
         if (e instanceof TransparentRefundNeeded) setAskedFor(askKey);
         else setErr(e);
@@ -203,26 +268,19 @@ export default function SendPage() {
   if (!canBridge(network)) action = { label: "Mainnet only" };
   else if (!groupPayAvailable) action = { label: "Unavailable" };
   else if (parsed.problem) action = { label: parsed.problem };
-  else if (pasteRefund && !refund.address)
-    action = refund.bad
-      ? { label: "Check the refund address" }
-      : z.isConnected
-        ? { label: "Enter refund address" }
-        : {
-            label: "Connect NoirWallet",
-            run: () => void connectZcash().catch((e: unknown) => setErr(e)),
-          };
-  else if (!isConnected) action = { label: "Connect BNB wallet", run: connectBnb };
-  else if (chainId !== network.bsc.id)
-    action = {
-      label: switching ? "Switching…" : "Switch to BNB Chain",
-      run: () => switchChain({ chainId: network.bsc.id }),
-    };
-  else if (!s.vault) action = { label: unlockLabel(s), run: () => void s.unlock() };
   else if (zat === undefined) action = { label: "One moment…" };
   else if (zat === null) action = { label: cost?.err ? "No rate" : "One moment…" };
-  else if (busy) action = { label: "One moment…" };
-  else if (z.isConnected && shieldedZat !== null && shieldedZat < zat)
+  else if (busy) action = { label: pocketCovers || !z.isConnected ? "One moment…" : "Confirm…" };
+  // The Pocket may cover this: say nothing about NoirWallet until its balance is in.
+  else if (pocket === undefined) action = { label: "One moment…" };
+  else if (!pocketCovers && !z.isConnected && !otherWallet)
+    action = {
+      label: "Connect NoirWallet",
+      run: () => void connectZcash().catch((e: unknown) => setErr(e)),
+    };
+  else if (pasteRefund && !refund.address)
+    action = { label: refund.bad ? "Check the refund address" : "Enter refund address" };
+  else if (!pocketCovers && z.isConnected && shieldedZat !== null && shieldedZat < zat)
     action = { label: "Not enough ZEC" };
   else action = { label: "Pay", run: () => start() };
 
@@ -273,9 +331,7 @@ export default function SendPage() {
                     const text = e.clipboardData.getData("text");
                     if (l.invoice || !/\S\s*\n\s*\S/.test(text)) return;
                     e.preventDefault();
-                    const rows = readList(text);
-                    setLines((ls) => [...ls.slice(0, i), ...rows, ...ls.slice(i + 1)]);
-                    if (rows.some((r) => r.invoice)) setToken("BNB");
+                    addList(text, i);
                   }}
                   placeholder="Address"
                   className={`field flex-1 ${l.invoice ? "text-ok" : ""}`}
@@ -330,6 +386,13 @@ export default function SendPage() {
               >
                 + Address
               </button>
+              <button
+                type="button"
+                onClick={() => void pasteList()}
+                className="text-sm underline-offset-4 hover:text-dim hover:underline"
+              >
+                Paste list
+              </button>
             </p>
           )}
 
@@ -342,8 +405,8 @@ export default function SendPage() {
             >
               {(
                 [
-                  [true, "Spread"],
-                  [false, "Now"],
+                  [false, "Fast"],
+                  [true, "Private"],
                 ] as const
               ).map(([v, name]) => (
                 <button
@@ -411,6 +474,15 @@ export default function SendPage() {
               {action.label}
             </button>
           )}
+          {!pocketCovers && !z.isConnected && !askTransparent && (
+            <button
+              type="button"
+              className="mt-3 w-full text-center text-sm text-faint underline-offset-4 hover:text-dim hover:underline"
+              onClick={() => setOtherWallet((o) => !o)}
+            >
+              {otherWallet ? "NoirWallet" : "Other wallet"}
+            </button>
+          )}
           {/* A disabled button can't be focused, so say what it is waiting for out loud. */}
           <p className="sr-only" aria-live="polite">
             {askTransparent
@@ -432,51 +504,68 @@ export default function SendPage() {
         </Card>
 
         {/* What it costs, beside the form: the ZEC to approve and the ZEC there is. */}
-        <Card className="lg:sticky lg:top-24">
-          <Eyebrow about="cost">Cost</Eyebrow>
-          <p className="num mt-1 truncate text-4xl font-medium tracking-tight">
-            {zat ? `≈ ${formatAmount(zat, ZEC_DECIMALS, 6)}` : "—"}
-            <span className="ml-1 text-sm font-normal text-faint">ZEC</span>
-          </p>
-          <dl className="mt-6 divide-y divide-line border-t border-line text-sm">
-            <div className="flex min-h-12 items-center justify-between gap-4" data-testid="kept">
-              <dt className="text-dim">Kept</dt>
-              <dd className="num" aria-live="polite">
-                {!z.isConnected ? (
-                  <button
-                    type="button"
-                    className="link-accent font-sans"
-                    onClick={() => void connectZcash().catch((e: unknown) => setErr(e))}
-                  >
-                    Connect
-                  </button>
-                ) : shieldedZat !== null ? (
-                  fmtZec(shieldedZat, 5)
-                ) : balanceLate ? (
-                  "—"
-                ) : (
-                  "…"
-                )}
-              </dd>
-            </div>
-            {parsed.group?.map((p, i) => (
-              <div key={i} className="flex min-h-12 items-center justify-between gap-4">
-                <dt className="num text-dim">{short(p.to)}</dt>
-                <dd className="num">
-                  {token === "USDT" ? fmtUsdt(p.amount) : fmtBnb(p.amount, 5)}
+        <div className="grid gap-5 lg:sticky lg:top-24">
+          <Card>
+            <Eyebrow about="cost">Cost</Eyebrow>
+            <p className="num mt-1 truncate text-4xl font-medium tracking-tight">
+              {zat ? `≈ ${formatAmount(zat, ZEC_DECIMALS, 6)}` : "—"}
+              <span className="ml-1 text-sm font-normal text-faint">ZEC</span>
+            </p>
+            <dl className="mt-6 divide-y divide-line border-t border-line text-sm">
+              <div className="flex min-h-12 items-center justify-between gap-4" data-testid="kept">
+                <dt className="text-dim">Kept</dt>
+                <dd className="num" aria-live="polite">
+                  {!z.isConnected ? (
+                    <button
+                      type="button"
+                      className="link-accent font-sans"
+                      onClick={() => void connectZcash().catch((e: unknown) => setErr(e))}
+                    >
+                      Connect
+                    </button>
+                  ) : shieldedZat !== null ? (
+                    fmtZec(shieldedZat, 5)
+                  ) : balanceLate ? (
+                    "—"
+                  ) : (
+                    "…"
+                  )}
                 </dd>
               </div>
-            ))}
-            {spread && n > 0 && (
-              <div className="flex min-h-12 items-center justify-between gap-4">
-                <dt className="text-dim">Over</dt>
-                <dd className="num" data-testid="timing-note">
-                  {`${spell(groupSpreadRange(n).minMs)} – ${spell(groupSpreadRange(n).maxMs)}`}
-                </dd>
-              </div>
-            )}
-          </dl>
-        </Card>
+              {parsed.group?.map((p, i) => (
+                <div key={i} className="flex min-h-12 items-center justify-between gap-4">
+                  <dt className="num text-dim">{short(p.to)}</dt>
+                  <dd className="num">
+                    {token === "USDT" ? fmtUsdt(p.amount) : fmtBnb(p.amount, 5)}
+                  </dd>
+                </div>
+              ))}
+              {spread && n > 0 && (
+                <div className="flex min-h-12 items-center justify-between gap-4">
+                  <dt className="text-dim">Time</dt>
+                  <dd className="num" data-testid="timing-note">
+                    {`${spell(groupSpreadRange(n).minMs)} – ${spell(groupSpreadRange(n).maxMs)}`}
+                  </dd>
+                </div>
+              )}
+              {!spread && n > 0 && (
+                <div className="flex min-h-12 items-center justify-between gap-4">
+                  <dt className="text-dim">Time</dt>
+                  <dd className="num" data-testid="timing-note">
+                    {pocketCovers ? FROM_POCKET : FROM_WALLET}
+                  </dd>
+                </div>
+              )}
+              {n > 0 && zat ? (
+                <div className="flex min-h-12 items-center justify-between gap-4">
+                  <dt className="text-dim">From</dt>
+                  <dd>{pocketCovers ? "Pocket" : z.isConnected ? "NoirWallet" : "Zcash"}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </Card>
+          {groupPayAvailable && <PocketCard pocket={pocket} filling={filling} />}
+        </div>
       </div>
     </>
   );

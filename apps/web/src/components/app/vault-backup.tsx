@@ -3,6 +3,7 @@
 import { isTerminal } from "@underpass/core";
 import { useRef, useState } from "react";
 import { useSession } from "@/lib/session";
+import { exportDeviceVault, isDeviceBackup, restoreDeviceBackup } from "@/lib/device-vault";
 import { loadTransfers, pauseTransfer } from "@/lib/transfers";
 import { isWrappedBackup, unwrapBackup, wrapBackup } from "@/lib/vault";
 import { Notice } from "./ui";
@@ -13,7 +14,8 @@ type Msg = { tone: "ok" | "bad"; text: string };
  * Download and restore the encrypted vault. The file holds only ciphertext that opens with
  * the same wallet's signature, and names the wallet only by a hash. Anyone who gets both the
  * file and that signature (a phishing page that asks for it, say) can read the one-time keys,
- * so the file can also be sealed under a passphrase.
+ * so the file can also be sealed under a passphrase. A vault no wallet opens has its own secret
+ * in the file, so there the passphrase is needed.
  */
 export function VaultBackup() {
   const s = useSession();
@@ -22,17 +24,16 @@ export function VaultBackup() {
   const [msg, setMsg] = useState<Msg | null>(null);
   const [passphrase, setPassphrase] = useState("");
   const vault = s.vault;
-  if (!vault) {
-    return null;
-  }
-
   async function download() {
     if (!vault) return;
     setBusy(true);
     setMsg(null);
     try {
-      const backup = await vault.exportBackup();
-      const file = passphrase ? await wrapBackup(backup, passphrase) : backup;
+      const file = s.device
+        ? await wrapBackup(await exportDeviceVault(vault), passphrase)
+        : passphrase
+          ? await wrapBackup(await vault.exportBackup(), passphrase)
+          : await vault.exportBackup();
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }),
       );
@@ -46,7 +47,7 @@ export function VaultBackup() {
       a.click();
       // Some browsers start the download after click() returns; free the blob a little later.
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      const n = backup.records.length - 1;
+      const n = (await vault.list("")).length;
       setMsg({
         tone: "ok",
         text: `Saved (${String(n)})`,
@@ -59,10 +60,10 @@ export function VaultBackup() {
   }
 
   async function restore(file: File) {
-    if (!vault) return;
     setBusy(true);
     setMsg(null);
     try {
+      const vault = await s.openForPay();
       let json: unknown;
       try {
         json = JSON.parse(await file.text());
@@ -75,7 +76,12 @@ export function VaultBackup() {
         json = await unwrapBackup(json, pass);
       }
       const before = new Map((await loadTransfers(vault)).map((t) => [t.id, t.updatedAt]));
-      const r = await vault.restoreBackup(json);
+      let restored: number;
+      if (isDeviceBackup(json)) restored = await restoreDeviceBackup(vault, json);
+      else {
+        const r = await vault.restoreBackup(json);
+        restored = r.added + r.updated;
+      }
       // An unfinished transfer the backup added or brought forward may still be running in
       // the browser it came from. Two browsers signing for one transfer can double-send, so
       // it starts paused here until you resume it.
@@ -86,7 +92,7 @@ export function VaultBackup() {
       await s.refresh();
       setMsg({
         tone: "ok",
-        text: `Restored ${String(r.added + r.updated)}`,
+        text: `Restored ${String(restored)}`,
       });
     } catch (e) {
       setMsg({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
@@ -102,7 +108,7 @@ export function VaultBackup() {
         <button
           type="button"
           className="btn btn-ghost"
-          disabled={busy}
+          disabled={busy || !vault || (s.device && passphrase.length < 8)}
           onClick={() => void download()}
         >
           Back up
@@ -128,7 +134,9 @@ export function VaultBackup() {
         />
       </div>
       <label className="grid gap-1.5 text-sm">
-        <span className="text-dim">Passphrase (optional, 8+)</span>
+        <span className="text-dim">
+          {s.device ? "Passphrase (8+)" : "Passphrase (optional, 8+)"}
+        </span>
         <input
           type="password"
           value={passphrase}
