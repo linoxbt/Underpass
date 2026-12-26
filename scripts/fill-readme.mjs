@@ -54,12 +54,14 @@ function fillMarks(text) {
 }
 
 const want = render(claims);
+const limitsPath = join(ROOT, "docs/limits.md");
+const limits = readFileSync(limitsPath, "utf8");
 const wantLimits = renderUnverified(claims);
 const wantAll = renderAll(claims);
 if (process.argv.includes("--check")) {
   if (
     current(readme) !== want ||
-    current(readme, LIMITS_START, LIMITS_END) !== wantLimits ||
+    current(limits, LIMITS_START, LIMITS_END) !== wantLimits ||
     current(readme, ALL_START, ALL_END) !== wantAll ||
     fillMarks(readme) !== readme
   ) {
@@ -71,11 +73,9 @@ if (process.argv.includes("--check")) {
   writeFileSync(
     path,
     fillMarks(
-      readme
-        .replace(current(readme), want)
-        .replace(current(readme, LIMITS_START, LIMITS_END), wantLimits)
-        .replace(current(readme, ALL_START, ALL_END), wantAll),
+      readme.replace(current(readme), want).replace(current(readme, ALL_START, ALL_END), wantAll),
     ),
   );
+  writeFileSync(limitsPath, limits.replace(current(limits, LIMITS_START, LIMITS_END), wantLimits));
   console.log("README.md results block written from evidence/claims.json");
 }

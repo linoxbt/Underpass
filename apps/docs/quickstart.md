@@ -19,7 +19,7 @@ Distinctive amounts like 0.0731 BNB are easy to pair with their withdrawal. Unde
 <li>Open <a href="/app/keep">the app</a> and choose <strong>Connect BNB wallet</strong>. Switch to BNB Chain if asked.</li>
 <li>Choose <strong>Unlock</strong> and sign the two messages your wallet shows. The first opens your encrypted vault; the second derives your Privacy Pools keys. Neither costs anything or sends a transaction.</li>
 <li>Enter an amount of at least 0.02 BNB. Connect NoirWallet in the header, or paste a <code>u1…</code> address into the recipient field.</li>
-<li>Check the quote: the ZEC you'll receive, the relayer fee, and the wait (1 deposit + 6 h on Standard).</li>
+<li>Check the quote: the ZEC you'll receive, the relayer fee, and the wait for the number of later deposits you pick.</li>
 <li>Choose <strong>Keep</strong> and confirm in your wallet. The first time, your wallet may ask for two transactions: a one-time pool registration and the deposit.</li>
 </ol>
 

@@ -27,15 +27,15 @@ Once the deposit is sent, the card switches to your transfer's stages. The [Acti
 
 ## The stages
 
-| #   | Stage                | What is happening                                                             | Typical time                        |
-| --- | -------------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
-| 1   | Depositing           | Your deposit is being mined and recorded in your pool account.                | Under a minute                      |
-| 2   | Checking             | 0xbow's ASP is reviewing the deposit.                                         | Usually under an hour, up to 7 days |
-| 3   | Waiting              | Underpass waits for 6 hours and 1 later BNB deposit (5 and 24 hours on Full). | About a day; 3 to 7 days on Full    |
-| 4   | Getting a swap quote | A one-time address is made and 1Click quotes BNB → ZEC.                       | Seconds                             |
-| 5   | Withdrawing          | The relayer withdraws your note to the one-time address.                      | 1 to 2 minutes                      |
-| 6   | Swapping             | The one-time address pays 1Click, which swaps and pays your shielded address. | 3 to 8 minutes                      |
-| 7   | Delivered            | ZEC is at your shielded address.                                              | —                                   |
+| #   | Stage                | What is happening                                                               | Typical time                        |
+| --- | -------------------- | ------------------------------------------------------------------------------- | ----------------------------------- |
+| 1   | Depositing           | Your deposit is being mined and recorded in your pool account.                  | Under a minute                      |
+| 2   | Checking             | 0xbow's ASP is reviewing the deposit.                                           | Usually under an hour, up to 7 days |
+| 3   | Waiting              | Underpass waits for the later BNB deposits you asked for, and at least 6 hours. | About a day for 1 deposit           |
+| 4   | Getting a swap quote | A one-time address is made and 1Click quotes BNB → ZEC.                         | Seconds                             |
+| 5   | Withdrawing          | The relayer withdraws your note to the one-time address.                        | 1 to 2 minutes                      |
+| 6   | Swapping             | The one-time address pays 1Click, which swaps and pays your shielded address.   | 3 to 8 minutes                      |
+| 7   | Delivered            | ZEC is at your shielded address.                                                | —                                   |
 
 Stages 2 and 3 overlap: the hours and the deposits count from your deposit, not from approval.
 
@@ -50,17 +50,16 @@ Stages 2 and 3 overlap: the hours and the deposits count from your deposit, not 
 
 ## Choose the wait
 
-**Privacy** on the Keep card sets how long the payout waits for other people's deposits:
+**Privacy** on the Keep card has two choices:
 
-| Choice       | Waits for                                   | 0.02 BNB, typically | Hides among                        |
-| ------------ | ------------------------------------------- | ------------------- | ---------------------------------- |
-| **Standard** | 1 later deposit, 6 hours, a random 1–6 h    | About a day         | At least one deposit after yours   |
-| **Full**     | 5 later deposits, 24 hours, a random 1–12 h | 3 to 7 days         | At least five deposits after yours |
-| **Fast**     | The ASP's approval only                     | Often under an hour | Possibly no deposit after yours    |
+| Choice      | Waits for                                            | 0.02 BNB, typically           | Hides among                             |
+| ----------- | ---------------------------------------------------- | ----------------------------- | --------------------------------------- |
+| **Private** | The number of later deposits you pick under Deposits | About a day for 1, days for 5 | At least that many deposits after yours |
+| **Fast**    | The ASP's approval only                              | Often under an hour           | Possibly no deposit after yours         |
 
-Keep starts on Standard. Choose Full when privacy matters more than speed. The earlier deposits of your size are possible sources in every case, but the closer a withdrawal follows your deposit, the likelier a watcher is to pair the two.
+**Deposits** goes from 1 to 10 and starts at 1. More of them make a larger crowd and a longer wait; the card shows the estimate as you change it. The earlier deposits of your size are possible sources in every case, but the closer a withdrawal follows your deposit, the likelier a watcher is to pair the two.
 
-A transfer keeps the wait it started with. One on Full can move to Standard from its own page, and any waiting transfer can **Go fast**.
+You can change the number on the transfer's own page while it waits, or **Go fast**. See [The anonymity wait](/privacy/anonymity-wait).
 
 ## Fast mode
 
@@ -107,7 +106,7 @@ While the deposit waits for ASP review or for the crowd, **Don't want to bridge 
 | **Wallet I deposited from** | A ragequit. Available at any point while it waits. Public: anyone can link the withdrawal to your deposit.                                       |
 | **Another wallet**          | Paste a BNB Chain address. The relayer withdraws to it privately, like the normal bridge, minus the relayer fee. Needs the ASP's approval first. |
 
-A withdrawal to another wallet refuses contracts, the pool's own addresses and your one-time addresses. Before 24 hours and 5 later deposits have passed, whichever wait the transfer uses, it asks you to confirm, because a small crowd makes the deposit and the withdrawal easier to pair. Nothing goes to 1Click: the transfer ends at **Withdrawn**, and its [privacy receipt](/privacy/receipt) records how many deposits it hid among.
+A withdrawal to another wallet refuses contracts, the pool's own addresses and your one-time addresses. Before the wait you picked is over, it asks you to confirm, because a small crowd makes the deposit and the withdrawal easier to pair. Nothing goes to 1Click: the transfer ends at **Withdrawn**, and its [privacy receipt](/privacy/receipt) records how many deposits it hid among.
 
 Sending to the wallet you sent from through **Another wallet** links them as well, just less obviously. Use a fresh address if you want the two kept apart.
 

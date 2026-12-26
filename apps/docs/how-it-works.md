@@ -15,7 +15,7 @@
 <ol class="steps">
 <li><strong>Deposit.</strong> Your BNB wallet deposits into the Privacy Pools pool. This transaction is public: anyone can see your wallet deposited.</li>
 <li><strong>ASP review.</strong> 0xbow's ASP reviews the deposit. Approval is usually within an hour and can take up to 7 days. See <a href="/docs/privacy/asp-review">ASP review</a>.</li>
-<li><strong>Anonymity wait.</strong> Underpass holds your note in the pool until other BNB deposits have arrived after yours: 1 and 6 hours on Standard, 5 and 24 hours on Full, so your deposit has company. See <a href="/docs/privacy/anonymity-wait">the anonymity wait</a>.</li>
+<li><strong>Anonymity wait.</strong> Underpass holds your note in the pool until as many other BNB deposits as you picked have arrived after yours, so your deposit has company. See <a href="/docs/privacy/anonymity-wait">the anonymity wait</a>.</li>
 <li><strong>Relayed withdrawal.</strong> Your browser makes a fresh one-time BNB address. 0xbow's relayer withdraws your note to it, paying the gas. Your wallet signs nothing here, so nothing on-chain ties the withdrawal to you.</li>
 <li><strong>Swap.</strong> 1Click quotes BNB → ZEC for the amount that arrived, and the one-time key sends the BNB to 1Click's deposit address.</li>
 <li><strong>Payout.</strong> 1Click pays ZEC straight to your shielded Zcash address. Underpass removes any transparent receiver from your address first, so the ZEC can only land shielded.</li>

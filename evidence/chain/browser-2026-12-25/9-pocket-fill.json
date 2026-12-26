@@ -24,8 +24,8 @@
       "6v1BqJm5E18rABgeZ9wLnkLbkM6sPg184XtwC4ZHqmaU"
     ]
   },
-  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
-  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C and a NoirWallet restored from its own seed",
+  "browser": "Chromium, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and a BNB Chain wallet",
+  "wallets": "BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C and a NoirWallet restored from its own seed",
   "next": "evidence/chain/browser-2026-12-25/10-pocket-pool-bnb.json",
   "run": "evidence/runs/2026-12-25T22-31Z-pocket-pool-PASS.json"
 }

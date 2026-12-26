@@ -19,7 +19,7 @@ If you clear this site's data, use a private window that closes, or switch brows
 ## Back up your vault
 
 <ol class="steps">
-<li>Open <strong>Settings</strong> from the menu and unlock.</li>
+<li>Open <strong>Settings</strong> from the menu and unlock. With no BNB wallet connected, Settings backs up the payments this browser keeps, sealed with a passphrase you choose.</li>
 <li>Choose <strong>Download encrypted backup</strong>. A file named <code>underpass-vault-….json</code> downloads.</li>
 <li>Keep it somewhere private. It holds only ciphertext, but with your wallet's signature it opens your one-time keys.</li>
 </ol>

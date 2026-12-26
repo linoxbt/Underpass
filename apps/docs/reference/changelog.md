@@ -2,8 +2,11 @@
 
 ## December 26, 2026
 
-- **Keep takes about a day, not most of a week.** Keep now starts on a **Standard** wait: one later deposit by someone else, 6 hours and a random 1 to 6 hours. Replayed over the last 30 days, a 0.02 BNB deposit left after about 20 hours, against 5.7 days before. It hides among fewer people; **Full** keeps the old wait of 5 deposits and 24 hours. A transfer already waiting keeps its rule until you press **Standard** on its page.
-- **Trace compares the two waits.** The timing panel shows Standard and Full side by side, from the pool's own deposits.
+- **Spend is one screen and one press.** Add addresses, or **Paste list**, and press **Pay**. There is no BNB wallet to connect and nothing to unlock. A list holds up to 30 people.
+- **Fast pays everyone at the same moment.** From a filled Pocket the payments start when you press, with no Zcash block to wait for. **Private** keeps a random 5 to 30 minutes between people. See [Pay people](/guides/pay-people).
+- **The Pocket sits on Spend.** Add ZEC to it with one approval; Spend uses it by itself when it holds enough.
+- **You choose how many deposits Keep waits for,** from 1 to 10, and can change it while a transfer waits. It starts at 1: replayed over the last 30 days, a 0.02 BNB deposit left after about 20 hours, against 5.7 days with 5. More deposits make a larger crowd. Bring back and Withdraw have the same choice. A transfer already waiting keeps its rule until you change it.
+- **Trace compares waits.** The timing panel shows waiting for 1 and for 5 deposits side by side, from the pool's own deposits.
 
 ## December 25, 2026
 
@@ -18,7 +21,7 @@
 
 ## December 24, 2026
 
-- **Earn, Keep, Spend, shown with real receipts.** The landing page's three steps are now the owner's own mainnet run: the public BNB wallet, the 0.02 BNB that left it for the pool, the shielded ZEC that arrived, and the three USDT payments of Dec 23. Every number and link comes from the evidence folder. "How it works" shows the way to Zcash, with bringing it back as a note under it.
+- **Earn, Keep, Spend, shown with real receipts.** The landing page's three steps are now a real mainnet run: the public BNB wallet, the 0.02 BNB that left it for the pool, the shielded ZEC that arrived, and the three USDT payments of Dec 23. Every number and link comes from the evidence folder. "How it works" shows the way to Zcash, with bringing it back as a note under it.
 - **Keep goes one way.** The arrow between Keep's panels no longer flips the direction. _Bring it back_ under the card does. The details read in plain words: "34 others this size", "about 5 days · the wait hides you", **Split into parts** and **Hold 2–12 h first**.
 - **Spend shows what you kept.** Your shielded ZEC sits at the top of Spend, before who you are paying.
 - **Find who paid.** A new page, [underpass.linoxbt.tech/replay](https://underpass.linoxbt.tech/replay), replays a real payment to three people and lets anyone look for the payer in the public records. It needs no wallet.
@@ -27,7 +30,7 @@
 - **Ready notifications know the amount.** Your device checks that later deposits are big enough before it says a transfer is ready.
 - **WalletConnect loads only when you connect.** Opening Underpass no longer contacts WalletConnect's servers. They are reached once you open WalletConnect in the wallet list, or if it was the last wallet you used.
 - **What 1Click ran, not only what we asked for.** A transfer's receipt shows the confidentiality 1Click's own status reports for the swap.
-- **Replay a real transfer.** Trace plays the owner's Dec 18–22 Keep in Zcash transfer step by step from its public records, with every other deposit that entered the pool while it waited, and marks the 24 hours and the fifth later deposit. No wallet needed.
+- **Replay a real transfer.** Trace plays the Dec 18–22 Keep in Zcash transfer step by step from its public records, with every other deposit that entered the pool while it waited, and marks the 24 hours and the fifth later deposit. No wallet needed.
 - **What a quick withdrawal gives away.** A panel on Trace measures every BNB deposit of the last 90 days from the ASP's snapshot: withdrawn 35 minutes later, more than half would have had no other deposit in between; withdrawn after Underpass's wait, none. It also shows what the wait costs: a median of about 3 days.
 - **The mainnet-fork test passes.** Deposit and ragequit on a local fork of BNB Chain mainnet, driven through the live site. The failed runs before it are kept.
 - **A held Bring back, released.** The 0.01329954 ZEC paid from NoirWallet on Dec 23 waited 6 h 54 min on NEAR's private shard, then the live app deposited 0.02 BNB into Privacy Pools v2 from a one-time address, with only the tab left open. It is number 28 on Trace.

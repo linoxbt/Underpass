@@ -77,7 +77,7 @@ async function steps(page) {
     await page.goto(BASE + "/replay", { waitUntil: "domcontentloaded", timeout: 60000 });
     const verdict = page.getByTestId("verdict");
     for (const [suspect, want] of [
-      ["Test account 1", "1 of 3 payouts"],
+      ["Address 1", "1 of 3 payouts"],
       ["Payer's BNB wallet", "0 of 3 payouts"],
     ]) {
       await page.getByRole("button", { name: suspect }).click();

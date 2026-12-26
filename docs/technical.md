@@ -8,7 +8,7 @@ The README keeps the short version. This file has every step, what each service 
 
 1. Your wallet deposits BNB into the pool (public).
 2. The ASP reviews the deposit.
-3. The anonymity wait holds the note until **1 later deposit and 6 hours** (Standard, the default) or **5 later deposits and 24 hours** (Full) have passed, counted from the ASP's public event snapshot.
+3. The anonymity wait holds the note until **the number of later deposits the user picked** (1 to 10, 1 to start) and **6 hours for each, up to 24,** have passed (`waitRule` in `packages/core/src/pool.ts`), counted from the ASP's public event snapshot.
 4. A fresh one-time BSC key is made in the browser. The 0xbow relayer withdraws the note to it; your wallet signs nothing on-chain.
 5. 1Click quotes BNB → ZEC for what arrived (refunds go back to the one-time address) and the one-time key forwards the BNB to the quote's deposit address.
 6. 1Click pays ZEC straight to your shielded address.
@@ -28,9 +28,9 @@ The README keeps the short version. This file has every step, what each service 
 
 **Pay people (one shielded payment, several exact payouts)**
 
-1. 1Click quotes each person's exact payout (`EXACT_OUTPUT`, BNB or USDT on BNB Chain) from a Confidential Intents account owned by a fresh one-time key, and the app adds 3% for the rate to move, or 5% when payments are spread out. A list holds up to 20 people.
+1. 1Click quotes each person's exact payout (`EXACT_OUTPUT`, BNB or USDT on BNB Chain) from a Confidential Intents account owned by a fresh one-time key, and the app adds 3% for the rate to move, or 5% when payments are spread out. A list holds up to 30 people, and needs no BNB wallet: without one, the transfer is kept in a vault sealed by a key this browser makes and can't export (`apps/web/src/lib/device-vault.ts`), and moves into the wallet's vault when one is unlocked.
 2. NoirWallet pays that sum once, from the shielded balance, into the account on NEAR's private shard.
-3. For each person, the one-time key signs one intent that funds their payout; the browser checks the intent moves at most the held ZEC, only to that quote. Each person is paid by a 1Click solver, so none sees the payer or the others. By default a random 5 to 30 minutes passes before each person (`pickGroupGap` in `packages/core/src/group.ts`), because payments minutes apart look like one payroll.
+3. For each person, the one-time key signs one intent that funds their payout; the browser checks the intent moves at most the held ZEC, only to that quote. Each person is paid by a 1Click solver, so none sees the payer or the others. On Fast, the default, every payout is quoted, saved, signed and sent at the same time (`payTogether` in `apps/web/src/lib/flows/group.ts`); a payout whose answer is lost keeps its quote and is never quoted again while that one could still settle. On Private a random 5 to 30 minutes passes before each person (`pickGroupGap` in `packages/core/src/group.ts`), because payments close together look like one payroll. When a Pocket holds enough, the list is paid from it and step 2 is skipped.
 4. Leftover ZEC goes back to the payer's shielded address.
 
 A pasted pay link is an invoice: it fills a row with the freelancer's one-time address and the exact BNB it asks for, and their own Underpass puts that BNB into the pool as their note. An invoice already paid is refused, and one paid by someone else before its turn is skipped.
@@ -77,7 +77,7 @@ What each service sees, beyond what is public:
 
 Residual risks:
 
-- **Timing and amount on a quiet pool.** The BNB pool took 32 deposits in the 30 days to Dec 23, 2026, about 1 a day, so the Full wait for 5 later deposits takes days. The Standard wait takes about a day and may leave a single other deposit between yours and its withdrawal. A forced early exit is allowed but warned against, and its receipt says so.
+- **Timing and amount on a quiet pool.** The BNB pool took 32 deposits in the 30 days to Dec 23, 2026, about 1 a day, so waiting for 5 later deposits takes days. Waiting for 1 takes about a day and may leave a single other deposit between yours and its withdrawal. A forced early exit is allowed but warned against, and its receipt says so.
 - **The relayer withdrawal pairs with the 1Click payout** by timing. Neither names you; the pool is what breaks the link.
 - **1Click calls go through `/api/1click`.** The function adds the partner key (`ONE_CLICK_API_KEY`, set in Netlify with the Functions scope) so the key never reaches browsers. It forwards only the endpoints the app uses and logs nothing, but it sees what 1Click sees.
 - **Every 1Click quote is checked before funds move.** It must carry 1Click's ed25519 signature (key pinned in the SDK) and echo the exact request: assets, amount, recipient, refund address, slippage and confidentiality. A quote that fails either check is refused and nothing is sent. This proves the quote came from 1Click for this transfer; it can't prove 1Click itself will honour it. 1Click's signature covers the amounts and addresses but not the `confidentiality` field, so that field is checked only as an echo, first in the quote and again in 1Click's status once the swap runs. Both are 1Click's word: no on-chain proof shows a swap ran confidentially.
@@ -136,7 +136,7 @@ To try it: install NoirWallet, open the app, and choose **Connect NoirWallet** i
 
 ## Pages
 
-The landing page (`/`) and the recorded payment (`/replay`) stand alone and load no wallet code, and their links into the app don't prefetch it. The app (`/app/*`) has a hamburger menu with: Keep, Spend, Activity, Withdraw, Trace and Settings. Spend pays people from shielded ZEC. The Pocket is a choice on Keep's Bring back side, since it moves your own money. Withdraw is in the menu and opens from Activity, and Pool, Privacy and Status are sections of Trace. A transfer's progress and receipt live at `/app/transfer?id=…`.
+The landing page (`/`) and the recorded payment (`/replay`) stand alone and load no wallet code, and their links into the app don't prefetch it. The app (`/app/*`) has a hamburger menu with: Keep, Spend, Activity, Withdraw, Trace and Settings. Spend pays people from shielded ZEC. The Pocket is filled and shown on Spend, which pays from it when it holds enough, and is also a choice on Keep's Bring back side. Withdraw is in the menu and opens from Activity, and Pool, Privacy and Status are sections of Trace. A transfer's progress and receipt live at `/app/transfer?id=…`.
 
 The landing page takes its direction from the Minta template on the Framer marketplace: a near-black page, a single beam of light through an underpass arch, large display type, mono labels in small pills, grain, and sections that rise into view as you scroll. Everything is rebuilt from scratch; no Minta or Framer assets are used. The app pages are terse on purpose: a Keep card, a timeline, a receipt and the transfer's links. The logo is original: an arch crossing from violet (public BNB Chain) to teal (shielded Zcash) over its own faint reflection, which together read as the U of Underpass.
 

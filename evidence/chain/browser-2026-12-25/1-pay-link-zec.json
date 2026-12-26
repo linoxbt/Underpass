@@ -27,7 +27,7 @@
       "BeWMaoAuf4MQtQdSHQ4YMhi3tGi6uXkC3dPG3irZdjsN"
     ]
   },
-  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and throwaway BNB Chain test wallets",
-  "wallets": "throwaway test wallets funded by the owner for these runs. The payer and the person paid were both Underpass's own test wallets, in separate browser profiles",
+  "browser": "Chromium, on https://underpass.linoxbt.tech, with the NoirWallet extension from the Chrome Web Store and BNB Chain wallets",
+  "wallets": "one payer and one address paid, in separate browser profiles",
   "run": "evidence/runs/2026-12-25T19-39Z-pay-link-PASS.json"
 }

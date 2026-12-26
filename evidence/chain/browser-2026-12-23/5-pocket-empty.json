@@ -23,6 +23,6 @@
   "cost": "0.00064 ZEC of the 0.00660277 went to 1Click's swap and Zcash fee, about 10% of so small a return.",
   "recipient": "withheld: the test NoirWallet's shielded address",
   "screens": ["screens/9-pocket-empty-pressed.png"],
-  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension and the throwaway BNB Chain test wallet 0x761bC7Ad577f38b14d77a3C64927330364cA117C",
+  "browser": "Chromium, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension and BNB Chain wallet 0x761bC7Ad577f38b14d77a3C64927330364cA117C",
   "run": "evidence/runs/2026-12-23T21-25Z-pocket-empty-PASS.json"
 }

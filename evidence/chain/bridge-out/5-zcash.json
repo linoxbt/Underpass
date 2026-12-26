@@ -1,5 +1,5 @@
 {
-  "what": "Step 5: the ZEC payout to the owner's shielded Zcash address.",
+  "what": "Step 5: the ZEC payout to a shielded Zcash address.",
   "proves": "The payout is a Zcash mainnet transaction into the shielded pool. No explorer shows the recipient.",
   "txid": "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",
   "explorer": "https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",

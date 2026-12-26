@@ -26,7 +26,7 @@ const RECEIPT_RPCS =
  * Every answer on the page is computed from those reads; nothing is typed in.
  */
 
-// The Dec 18 bridge out in evidence/runs/bridge-out.json, published by its owner.
+// The Dec 18 bridge out in evidence/runs/bridge-out.json.
 const EXAMPLE = {
   wallet: "0x747df176962e1495355562fe30b65f276f0b8404",
   zcashTx: "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",

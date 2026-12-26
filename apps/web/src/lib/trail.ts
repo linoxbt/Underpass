@@ -181,7 +181,7 @@ export const TRAIL: TrailRun[] = [
           ["1Click status", "SUCCESS"],
         ],
         sees: ["A payment out of the shielded pool to 1Click's deposit address, and its amount."],
-        hidden: ["Who paid", "That it pays two people"],
+        hidden: ["Who paid", "That it pays two addresses"],
       },
       {
         n: 33,
@@ -273,8 +273,7 @@ export const TRAIL: TrailRun[] = [
         hash: "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e4782",
         label: "Shield",
         at: "2026-12-23T18:51:27Z",
-        about:
-          "NoirWallet's Shield button moves the test wallet's public ZEC into the shielded pool.",
+        about: "NoirWallet's Shield button moves a wallet's public ZEC into the shielded pool.",
         proves:
           "The ZEC that paid both Underpass runs was shielded first, so the payments below spend from the shielded pool.",
         record: "evidence/chain/browser-2026-12-23/1-shield.json",
@@ -284,7 +283,7 @@ export const TRAIL: TrailRun[] = [
           ["Fee", "0.00003600 ZEC"],
           ["Block", "3707953"],
         ],
-        sees: ["The test wallet's public t1 address moving its ZEC into the shielded pool."],
+        sees: ["The wallet's public t1 address moving its ZEC into the shielded pool."],
         hidden: ["Nothing"],
       },
       {
@@ -349,7 +348,7 @@ export const TRAIL: TrailRun[] = [
         label: "1.00 USDT paid",
         at: "2026-12-23T20:01:21Z",
         about:
-          "NEAR Intents' contract on BNB Chain pays one of three people an exact USDT amount, spent from the Pocket.",
+          "NEAR Intents' contract on BNB Chain pays one of three addresses an exact USDT amount, spent from the Pocket.",
         proves:
           "The transfer log moves exactly 1.00 USDT to the payee. Nothing on BNB Chain names the Zcash wallet that paid.",
         record: "evidence/chain/pay-people/payouts.json",
@@ -369,7 +368,7 @@ export const TRAIL: TrailRun[] = [
         label: "2.00 USDT paid",
         at: "2026-12-23T20:05:39Z",
         about:
-          "NEAR Intents' contract on BNB Chain pays one of three people an exact USDT amount, spent from the Pocket.",
+          "NEAR Intents' contract on BNB Chain pays one of three addresses an exact USDT amount, spent from the Pocket.",
         proves:
           "The transfer log moves exactly 2.00 USDT to the payee. Nothing on BNB Chain names the Zcash wallet that paid.",
         record: "evidence/chain/pay-people/payouts.json",
@@ -389,7 +388,7 @@ export const TRAIL: TrailRun[] = [
         label: "3.00 USDT paid",
         at: "2026-12-23T20:09:06Z",
         about:
-          "NEAR Intents' contract on BNB Chain pays one of three people an exact USDT amount, spent from the Pocket.",
+          "NEAR Intents' contract on BNB Chain pays one of three addresses an exact USDT amount, spent from the Pocket.",
         proves:
           "The transfer log moves exactly 3.00 USDT to the payee. Nothing on BNB Chain names the Zcash wallet that paid.",
         record: "evidence/chain/pay-people/payouts.json",
@@ -519,12 +518,12 @@ export const TRAIL: TrailRun[] = [
         label: "Deposit, 0.02 BNB",
         at: "2026-12-23T18:32:40Z",
         about:
-          "Underpass keeps it in Zcash: the browser presses Keep in Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from the test wallet.",
+          "Underpass keeps it in Zcash: the browser presses Keep in Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from a BNB Chain wallet.",
         proves:
           "A real mainnet deposit to the official Privacy Pools v2 Entrypoint, made by the live app in a browser.",
         record: "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",
         facts: [
-          ["From", "0x761b…117c (throwaway test wallet (not the owner's wallet))"],
+          ["From", "0x761b…117c (the depositing wallet)"],
           ["To", "Privacy Pools v2 Entrypoint"],
           ["Amount", "0.02 BNB"],
           ["Block", "141073288"],
@@ -671,12 +670,12 @@ export const TRAIL: TrailRun[] = [
         label: "Deposit, 0.02 BNB",
         at: "2026-12-22T09:28:32Z",
         about:
-          "The Underpass live app deposits 0.02 BNB into Privacy Pools v2 on BNB Chain mainnet, from a throwaway test wallet.",
+          "The Underpass live app deposits 0.02 BNB into Privacy Pools v2 on BNB Chain mainnet, from a BNB Chain wallet.",
         proves:
           "The pool deposit is a real mainnet transaction to the official Privacy Pools v2 Entrypoint, and the pool already held 116 earlier BNB deposits when it landed.",
         record: "evidence/chain/bsc-pool-deposit.json",
         facts: [
-          ["From", "0x5b86…8b74 (throwaway test wallet (not the owner's wallet))"],
+          ["From", "0x5b86…8b74 (the depositing wallet)"],
           ["To", "Privacy Pools v2 Entrypoint"],
           ["Amount", "0.02 BNB"],
           ["Block", "140808865"],
@@ -759,20 +758,17 @@ export const TRAIL: TrailRun[] = [
         label: "Deposit, 0.02 BNB",
         at: "2026-12-18T15:59:43Z",
         about:
-          "Step 1 of a real Keep in Zcash transfer made in the Underpass app: 0.02 BNB deposited into Privacy Pools v2 from the project owner's own wallet.",
+          "Step 1 of a real Keep in Zcash transfer made in the Underpass app: 0.02 BNB deposited into Privacy Pools v2 from a BNB Chain wallet.",
         proves:
           "The money starts at a known public wallet. Everything after this step has to be checked for a public link back to it.",
         record: "evidence/chain/bridge-out/1-deposit.json",
         facts: [
-          [
-            "From",
-            "0x747d…8404 (the project owner's own wallet, published with the owner's consent)",
-          ],
+          ["From", "0x747d…8404 (the depositing wallet)"],
           ["To", "Privacy Pools v2 Entrypoint"],
           ["Amount", "0.02 BNB"],
           ["Block", "140093314"],
         ],
-        sees: ["The owner's public wallet depositing 0.02 BNB into Privacy Pools."],
+        sees: ["A public BNB wallet depositing 0.02 BNB into Privacy Pools."],
         hidden: ["Which withdrawal spends it"],
       },
       {
@@ -911,7 +907,7 @@ export const TRAIL: TrailRun[] = [
         hash: "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",
         label: "Payout, 0.01415297 ZEC",
         at: "2026-12-22T15:28:59Z",
-        about: "Step 5: the ZEC payout to the owner's shielded Zcash address.",
+        about: "Step 5: the ZEC payout to a shielded Zcash address.",
         proves:
           "The payout is a Zcash mainnet transaction into the shielded pool. Zcash explorers don't show the recipient; NearBlocks does, inside the swap's intent.",
         record: "evidence/chain/bridge-out/5-zcash.json",

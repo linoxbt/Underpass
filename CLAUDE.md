@@ -8,25 +8,25 @@ Underpass is judged by people who give it about 90 seconds. Every change serves 
 
 ## Proof
 
-- The README quotes only numbers from `evidence/claims.json`. The results table and the unverified list are generated: edit the claim, then run `pnpm readme`. Never type a number into the README by hand.
+- The README quotes only numbers from `evidence/claims.json`. The README's results table and the unverified list in docs/limits.md are generated: edit the claim, then run `pnpm readme`. Never type a number into the README by hand.
 - Every claim has a value, unit, file, command, date, status and tracks. `pnpm verify` rechecks each VERIFIED claim from public data with no wallet and no key. Paste its real output into `evidence/verify.md`.
-- A result that did not run is UNVERIFIED, and the README lists it under Limits. Never invent an output.
+- A result that did not run is UNVERIFIED, and docs/limits.md lists it. Never invent an output.
 - `evidence/runs/` is append-only: one record per run, pass or fail. Never edit or delete one.
 - `evidence/frozen/` is fixed before the run, with its sha256 in claims.json. A change is logged inside the file with its reason.
 - Simulated results (unit tests, the mainnet fork) are labelled as simulated.
 
 ## README order
 
-Above Limits: the name, the sentence in bold, the job line under it, the one person, the links line, What it has done, 4 clicks for judges, Limits. Nothing else: no architecture, contract tables, setup, file paths or "has not run" sentences.
+First: the name, the sentence in bold, the job line under it, the one person, the links line, What it has done, 4 clicks for judges. Nothing else: no architecture, contract tables, setup, file paths or "has not run" sentences.
 
-After Limits: For the judges (one row per published criterion, with its exact name and weight, and a function name that exists in the file named), how it works, threat model, sponsor primitives, contracts, run it yourself, license.
+Then: For the judges (one row per published criterion, with its exact name and weight, and a function name that exists in the file named), how it works, threat model, sponsor primitives, contracts, run it yourself, license.
 
 ## Words on the site and in the app
 
 - App labels name the thing and stop: Keep, Spend, Pay, Address, Amount, Wait. No qualifier on a label ("Address", not "Shielded address").
 - App explanations stay behind the small "i" button beside a page or card title (`apps/web/src/components/app/about.tsx`). None sits on the page itself. One or two plain sentences each.
 - The landing page has one or two plain sentences per section and card, no more. Every number in them is read from evidence.
-- No sentence claims more than Limits allows: say what the chain does not show, not that nothing can be known.
+- No sentence claims more than docs/limits.md allows: say what the chain does not show, not that nothing can be known.
 - Numbers, explorer links and warnings about losing money or privacy stay, in as few words as possible.
 - Dashboard, Activity, Withdraw and the vault appear in menus and Settings only once a wallet is connected.
 
@@ -45,7 +45,7 @@ After Limits: For the judges (one row per published criterion, with its exact na
 ## Privacy
 
 - Never publish a Zcash recipient address, a key, or the owner's private data in code, evidence, screenshots or videos. The hook blocks the owner's known addresses.
-- The Dec 18–22 bridge out is the owner's own wallet, published with consent. Every other receipt comes from a throwaway wallet.
+- The Dec 18–22 Keep is published with consent. Call the wallets and payees in the evidence addresses: don't say who holds them or who ran a transfer, and never claim an outside user.
 
 ## Last day
 

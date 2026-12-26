@@ -26,7 +26,7 @@ Not by Underpass or by you. 0xbow runs the ASP, and the pool contract only accep
 
 ### Why does a transfer take days?
 
-Because of the anonymity wait, not the ASP. Underpass waits for other people's deposits so yours isn't the only one a watcher could pair with the withdrawal. Standard waits for one and 6 hours, usually about a day in all. Full waits for five and 24 hours, usually 3 to 7 days. See [The anonymity wait](/privacy/anonymity-wait).
+Because of the anonymity wait, not the ASP. Underpass waits for other people's deposits so yours isn't the only one a watcher could pair with the withdrawal. You pick how many. Waiting for one takes about a day in all; waiting for five, usually 3 to 7 days. See [The anonymity wait](/privacy/anonymity-wait).
 
 ### Can I skip the anonymity wait?
 

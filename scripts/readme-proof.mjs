@@ -7,7 +7,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Renders the README's results block from evidence/claims.json. Used by scripts/fill-readme.mjs
 // (writes it) and scripts/verify.mjs (fails if the README no longer matches). Values come only
 // from VERIFIED claims; a row whose claim is not VERIFIED is left out, and UNVERIFIED claims
-// are listed in a second block, under Limits.
+// are listed in docs/limits.md, between its own markers.
 
 // Prettier leaves the block alone, so the README holds exactly what render() returns.
 export const START =
@@ -21,7 +21,7 @@ const link = (label, url) => `[${label}](${url})`;
 // An evidence file, linked by what it is rather than by its path.
 const rec = (f, label = "record") => `[${label}](${f})`;
 // Product rules quoted in prose come from the core source, read as text so this script needs
-// no build: `code.laterDeposits` is the anonymity wait's deposit count, and so on.
+// no build: `code.waitStart` is the number of later deposits a new transfer waits for, and so on.
 export function codeConstants() {
   const src = (f) => readFileSync(join(ROOT, "packages/core/src", f), "utf8");
   const num = (text, re, name) => {
@@ -34,19 +34,11 @@ export function codeConstants() {
   const hold = src("hold.ts");
   const group = src("group.ts");
   return {
-    laterDeposits: num(pool, /minLaterDeposits: (\d+)/, "minLaterDeposits"),
-    waitHours: num(pool, /minAgeSeconds: (\d+) \* (\d+) \* (\d+)/, "minAgeSeconds") / 3600,
-    standardDeposits: num(
-      pool,
-      /STANDARD_WAIT = \{\s*minLaterDeposits: (\d+)/,
-      "STANDARD_WAIT deposits",
-    ),
-    standardHours:
-      num(
-        pool,
-        /STANDARD_WAIT = \{[^}]*minAgeSeconds: (\d+) \* (\d+) \* (\d+)/,
-        "STANDARD_WAIT hours",
-      ) / 3600,
+    waitMin: num(pool, /WAIT_DEPOSITS = \{ min: (\d+)/, "WAIT_DEPOSITS min"),
+    waitMax: num(pool, /WAIT_DEPOSITS = \{ min: \d+, max: (\d+)/, "WAIT_DEPOSITS max"),
+    waitStart: num(pool, /WAIT_DEPOSITS = .*start: (\d+)/, "WAIT_DEPOSITS start"),
+    waitHoursEach:
+      num(pool, /WAIT_SECONDS_EACH = (\d+) \* (\d+) \* (\d+)/, "WAIT_SECONDS_EACH") / 3600,
     releaseMinHours: num(gate, /RELEASE_DELAY = \{ minSeconds: ([\d_]+)/, "RELEASE_DELAY") / 3600,
     releaseMaxHours: num(gate, /maxSeconds: (\d+) \* ([\d_]+)/, "RELEASE_DELAY") / 3600,
     holdMinHours: num(hold, /minHoldMs: (\d+) \* ([\d_]+)/, "HOLD_DEFAULTS") / 3_600_000,
@@ -176,7 +168,7 @@ const ROWS = [
   [
     "group_paid",
     "Dec 23",
-    "Paid from a Pocket in a browser on the live site: USDT three people on BNB Chain received, from one NoirWallet payment",
+    "Paid from a Pocket in a browser on the live site: USDT three BNB Chain addresses received, from one NoirWallet payment",
     (c) => c.value,
     (c) =>
       `${PAYOUTS.map((h, i) => link(`payout ${String(i + 1)}`, bsc(h))).join(" · ")} · ${rec(c.file)}`,
@@ -187,6 +179,13 @@ const ROWS = [
     "Minutes the ZEC sat on NEAR's private shard between the NoirWallet payment and the first payout",
     (c) => n(c.value),
     (c) => rec(c.file),
+  ],
+  [
+    "pocket_payout_seconds",
+    "Dec 23",
+    "Pressing Spend on a filled Pocket to USDT paid on BNB Chain: the slowest of three",
+    (c) => `${n(c.value)} seconds`,
+    () => link("record", "evidence/chain/pay-people/payouts.json"),
   ],
   [
     "pocket_returned",
@@ -236,14 +235,14 @@ const ROWS = [
   [
     "browser_shield",
     "Dec 23",
-    "ZEC that NoirWallet's Shield moved into the shielded pool first, from the throwaway test wallet",
+    "ZEC that NoirWallet's Shield moved into the shielded pool first",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(SHIELD_ZEC))} · ${rec(c.file)}`,
   ],
   [
     "browser_bridge_out_deposit",
     "Dec 23",
-    "A Keep in Zcash transfer pressed in the same browser: BNB deposited into Privacy Pools v2 from a throwaway test wallet, still waiting for the ASP",
+    "A Keep in Zcash transfer pressed in the same browser: BNB deposited into Privacy Pools v2 from a BNB Chain wallet, still waiting for the ASP",
     (c) => bnb(c.value),
     (c) => `${link("BscScan", bsc(BROWSER_DEPOSIT))} · ${rec(c.file)} · ${rec(BROWSER_RUN, "run")}`,
   ],
@@ -370,7 +369,7 @@ const ROWS = [
   [
     "crowd_at_deposit",
     "Dec 22",
-    "A second Keep in Zcash transfer through the live app, from a throwaway test wallet: BNB deposits already in the pool when its 0.02 BNB went in",
+    "A second Keep in Zcash transfer through the live app: BNB deposits already in the pool when its 0.02 BNB went in",
     (c) => n(c.value),
     () => `${link("BscScan", bsc(TEST_DEPOSIT))} · ${rec("evidence/chain/bsc-pool-deposit.json")}`,
   ],
@@ -431,7 +430,7 @@ export const LIMITS_START =
   "<!-- prettier-ignore-start -->\n<!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->";
 export const LIMITS_END = "<!-- unverified:end -->\n<!-- prettier-ignore-end -->";
 
-/** The claims that are not VERIFIED, as Limits bullets. */
+/** The claims that are not VERIFIED, as bullets for docs/limits.md. */
 export function renderUnverified(claims) {
   const items = Object.values(claims.claims)
     .filter((c) => c.status !== "VERIFIED")
@@ -446,10 +445,17 @@ const HEADLINE = [
   [
     "group_paid",
     "Dec 23",
-    "Spent from shielded ZEC with one NoirWallet approval, held on NEAR's private shard, then paid to three people on BNB Chain in a browser on the live site: USDT each received",
+    "Spent from shielded ZEC with one NoirWallet approval, held on NEAR's private shard, then paid to three BNB Chain addresses in a browser on the live site: USDT each received",
     (c) => c.value,
     () =>
       `${link("Zcash payment", zec(POCKET_ZEC))} · ${PAYOUTS.map((h, i) => link(`payout ${String(i + 1)}`, bsc(h))).join(" · ")} · ${link("record", PAY_RECORD)}`,
+  ],
+  [
+    "pocket_payout_seconds",
+    "Dec 23",
+    "Pressing Spend on a filled Pocket to USDT paid on BNB Chain: the slowest of three",
+    (c) => `${n(c.value)} seconds`,
+    () => link("record", "evidence/chain/pay-people/payouts.json"),
   ],
   [
     "browser_pocket_transparent_inputs",
@@ -501,7 +507,7 @@ const HEADLINE = [
     "bridge_out_same_size",
     "Dec 18–22",
     (C) =>
-      `The limit on that privacy: deposits of exactly ${bnb(C.bridge_out_deposit.value)} the withdrawal could have spent, its own included, in a pool that takes about ${n(Math.round(C.pool_deposits_30d.value / 30))} BNB deposit a day`,
+      `Its crowd: deposits of exactly ${bnb(C.bridge_out_deposit.value)} the withdrawal could have spent, its own included, in a pool that takes about ${n(Math.round(C.pool_deposits_30d.value / 30))} BNB deposit a day`,
     (c, C) => `${n(c.value)} same size; ${n(C.pool_deposits_30d.value)} deposits in 30 days`,
     () => link("trace it yourself", "https://underpass.linoxbt.tech/app/trace"),
   ],
@@ -556,7 +562,7 @@ export function render(claims) {
     throw new Error("the lead line assumes a confidential swap");
   const lead =
     `On Dec 23, 2026 one approval in NoirWallet spent shielded ZEC into a Pocket on NEAR's private shard. ` +
-    `${n(C.pocket_wait_minutes.value)} minutes later it paid three people on BNB Chain exactly ${C.group_paid.value.replace(/, (?=[^,]*$)/, " and ")} USDT. ` +
+    `${n(C.pocket_wait_minutes.value)} minutes later it paid three addresses on BNB Chain exactly ${C.group_paid.value.replace(/, (?=[^,]*$)/, " and ")} USDT. ` +
     `The Zcash payment has ${n(C.browser_pocket_transparent_inputs.value)} transparent inputs, so no Zcash explorer names who paid. ` +
     `Before that, on Dec 18, ${bnb(C.bridge_out_deposit.value)} left a public wallet and arrived on Dec 22 as ${zats(C.bridge_out_delivered.value)} shielded, ` +
     `through ${C.bridge_out_unlinked.unit.match(/of (\d+)/)[1]} addresses, none of them that wallet.`;
@@ -569,13 +575,13 @@ export function render(claims) {
     "| --- | --- | --- | --- |",
     ...rowsOf(HEADLINE, C),
     "",
-    "Each row is a VERIFIED claim in [the claims file](evidence/claims.json); every checked result is [after Limits](#every-checked-result).",
+    "Each row is a VERIFIED claim in [the claims file](evidence/claims.json); every checked result is [listed below](#every-checked-result).",
     "",
     END,
   ].join("\n");
 }
 
-/** Every VERIFIED result, rechecked by pnpm verify, for the section after Limits. */
+/** Every VERIFIED result, rechecked by pnpm verify, for its own section. */
 export function renderAll(claims) {
   const C = claims.claims;
   return [

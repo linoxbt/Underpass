@@ -38,7 +38,7 @@ Last, it renders the README's results block from `claims.json` and fails if the 
 
 Any mismatch prints FAIL and the command exits 1. Claims marked UNVERIFIED are listed as SKIP and never counted.
 
-## Output on Dec 25, 2026
+## Output on Dec 26, 2026
 
 The last online run, `NODE_USE_ENV_PROXY=1 node scripts/verify.mjs`, exit code 0 (the variable only makes Node use this sandbox's proxy; elsewhere `pnpm verify` is enough):
 
@@ -83,12 +83,15 @@ PASS  invoices_paid: 2499376 zatoshis (0.02499376 ZEC) (from public data)
 PASS  invoices_transparent_inputs: 0 inputs (from public data)
 PASS  invoice_first_deposited: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  invoice_second_deposited: 20000000000000000 wei (0.02 BNB) (from public data)
-PASS  group_paid: 1.00, 2.00, 3.00 USDT, to three people, from one NoirWallet payment (from public data)
+PASS  group_paid: 1.00, 2.00, 3.00 USDT, to three addresses, from one NoirWallet payment (from public data)
+PASS  pocket_payout_seconds: 28 seconds; the other two took 27 (from a file in this repo)
 PASS  pocket_pool_paid: 1400000 zatoshis (0.014 ZEC) (from public data)
 PASS  pocket_pool_transparent_inputs: 0 inputs (from public data)
 PASS  pocket_pool_deposited: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  pocket_pool_minutes: 127 minutes (2 h 7 min) (from public data)
 SKIP  usdt_pay_in: UNVERIFIED (it is built and unit-tested; no funded run has paid in with USDT)
+SKIP  standard_wait: UNVERIFIED (it is built and unit-tested; no funded transfer has used it yet)
+SKIP  fast_group: UNVERIFIED (it is built and unit-tested; the funded payments so far went one after another)
 SKIP  split_keep: UNVERIFIED (a deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn)
 PASS  browser_pocket_transparent_inputs: 0 inputs (spent from the shielded pool) (from public data)
 PASS  browser_hold_in_transparent_inputs: 0 inputs (from public data)
@@ -100,14 +103,16 @@ PASS  browser_shield: 3546400 zatoshis (from public data)
 PASS  browser_bridge_out_deposit: 20000000000000000 wei (0.02 BNB) (from public data)
 PASS  pocket_wait_minutes: 62 minutes (from public data)
 PASS  pocket_returned: 596277 zatoshis (0.00596277 ZEC) (from a file in this repo)
-PASS  readme: headline, results table and unverified list match evidence/claims.json
+PASS  readme: headline and results table match evidence/claims.json
 
-56 passed, 0 failed, 2 skipped
+57 passed, 0 failed, 4 skipped
 ```
 
 ## Not verified
 
-| Claim         | Why not                                                                                             |
-| ------------- | --------------------------------------------------------------------------------------------------- |
-| `usdt_pay_in` | It is built and unit-tested; no funded run has paid in with USDT.                                   |
-| `split_keep`  | A deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn. |
+| Claim           | Why not                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `usdt_pay_in`   | It is built and unit-tested; no funded run has paid in with USDT.                                                                        |
+| `standard_wait` | A Keep that leaves after the number of later deposits its user picked: built and unit-tested, no funded transfer has used it yet.        |
+| `fast_group`    | A Fast payment that pays everyone at once, up to 30 addresses: built and unit-tested; the funded payments so far went one after another. |
+| `split_keep`    | A deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn.                                      |

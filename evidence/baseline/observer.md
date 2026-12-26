@@ -1,6 +1,6 @@
 # What an observer can still link
 
-The method: start from public data only (BscScan, the ASP's public event snapshot, NearBlocks, Blockchair) and try to get from the depositing BNB wallet to the Zcash payout. The worked example is the Dec 18 bridge out in [`../runs/bridge-out.json`](../runs/bridge-out.json). Every number below is a claim in [`../claims.json`](../claims.json), rechecked by `pnpm verify`. The crowd counts include the owner's own deposits (this one and the Dec 22 test deposit). The [trace page](https://underpass.linoxbt.tech/app/trace) runs the same steps in a browser.
+The method: start from public data only (BscScan, the ASP's public event snapshot, NearBlocks, Blockchair) and try to get from the depositing BNB wallet to the Zcash payout. The worked example is the Dec 18 bridge out in [`../runs/bridge-out.json`](../runs/bridge-out.json). Every number below is a claim in [`../claims.json`](../claims.json), rechecked by `pnpm verify`. The crowd counts include the deposits of the addresses in these records (this one and the Dec 22 deposit). The [trace page](https://underpass.linoxbt.tech/app/trace) runs the same steps in a browser.
 
 ## Without the pool (the baseline)
 
@@ -22,4 +22,4 @@ A wallet pays 1Click straight ([`bsc-direct-swap.json`](../chain/bsc-direct-swap
 
 - **Timing and amount.** On a pool with about 1 deposit a day, an observer who matches sizes and dates has far fewer than 72 candidates: 29 share the amount, and notes already spent privately can't be subtracted from either number. The 47 earlier deposits that ragequits name are already left out.
 - **1Click** knows which one-time address paid which Zcash address, and NearBlocks shows the Zcash address inside the swap's intent. The relayer sees the recipient and the IP address that asked.
-- **This transfer is public on purpose.** The owner published both ends in this folder. A user's transfer has no such record.
+- **This transfer is public on purpose.** Both ends are in this folder. A user's transfer has no such record.

@@ -1,5 +1,5 @@
 {
-  "what": "The relayer withdraws the Dec 22 test deposit's note from the pool to a fresh one-time address, once the anonymity wait was over.",
+  "what": "The relayer withdraws the Dec 22 deposit's note from the pool to a fresh one-time address, once the anonymity wait was over.",
   "proves": "The withdrawal is sent by the relayer, not by the wallet that deposited. 7 other BNB deposits entered the pool between the deposit and this withdrawal.",
   "chainId": 56,
   "hash": "0x5dd814f66aefd6b6d4839c6b2a43efc09431107294032a1cd0544f904512ed28",

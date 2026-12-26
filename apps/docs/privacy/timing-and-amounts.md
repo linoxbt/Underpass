@@ -13,7 +13,7 @@ Amounts on BNB Chain are public. A deposit of 0.0731 BNB followed later by a wit
 
 ## Timing
 
-Underpass separates your deposit and withdrawal with the [anonymity wait](/privacy/anonymity-wait): 1 later deposit and 6 hours on Standard, 5 and 24 hours on Full.
+Underpass separates your deposit and withdrawal with the [anonymity wait](/privacy/anonymity-wait): 1 to 10 later deposits, as you choose, and at least 6 hours.
 
 After the wait, the relayer's withdrawal, the one-time address's payment to 1Click and 1Click's Zcash payout happen within minutes. That chain of events is public on BNB Chain, but none of it names your wallet. The link to your wallet is broken in the pool.
 

@@ -18,7 +18,7 @@ const COLS = [
       ["Trace", "/app/trace"],
       ["Replay", "/replay"],
       ["Evidence", `${REPO}/tree/main/evidence`],
-      ["Limits", `${REPO}#limits`],
+      ["Limits", `${REPO}/blob/main/docs/limits.md`],
     ],
   ],
   [

@@ -436,17 +436,16 @@ try {
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
   if (current(readme) !== render(claims))
     throw new Error("README.md differs from evidence/claims.json (run pnpm readme)");
-  if (current(readme, LIMITS_START, LIMITS_END) !== renderUnverified(claims))
+  const limits = readFileSync(join(ROOT, "docs/limits.md"), "utf8");
+  if (current(limits, LIMITS_START, LIMITS_END) !== renderUnverified(claims))
     throw new Error(
-      "README.md's unverified list differs from evidence/claims.json (run pnpm readme)",
+      "docs/limits.md's unverified list differs from evidence/claims.json (run pnpm readme)",
     );
   if (current(readme, ALL_START, ALL_END) !== renderAll(claims))
     throw new Error(
       "README.md's results table differs from evidence/claims.json (run pnpm readme)",
     );
-  console.log(
-    "PASS  readme: headline, results table and unverified list match evidence/claims.json",
-  );
+  console.log("PASS  readme: headline and results table match evidence/claims.json");
   pass++;
 } catch (e) {
   console.log(`FAIL  readme: ${e.message}`);

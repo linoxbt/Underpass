@@ -1,6 +1,6 @@
 {
   "what": "The Bring back transfer paid on Dec 23 (0.01329954 ZEC, Zcash transaction fea6c23e\u2026) was held on NEAR's private shard for 6 h 54 min, then released as BNB to a one-time address the browser made, which deposited 0.02 BNB into Privacy Pools v2.",
-  "proves": "The release happened and the BNB entered the pool as a new note. The depositor is a one-time address that sent nothing before the release; it is not the test wallet or the Zcash wallet.",
+  "proves": "The release happened and the BNB entered the pool as a new note. The depositor is a one-time address that sent nothing before the release; it is not the connected BNB wallet or the Zcash wallet.",
   "chainId": 56,
   "hash": "0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765",
   "explorer": "https://bscscan.com/tx/0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765",
@@ -25,7 +25,7 @@
   ],
   "transferPageNote": "The live app's page for this transfer, read in the same browser at 02:14 UTC, lists these four links and says: Held on the private shard, Releasing from the private shard, BNB received, Depositing into the pool, all done; Waiting for the pool check.",
   "next": "The pool check, then a withdrawal, are recorded in their own run when they happen.",
-  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
-  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "browser": "Chromium, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a BNB Chain wallet",
+  "wallets": "BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
   "run": "evidence/runs/2026-12-24T01-58Z-hold-in-release-PASS.json"
 }

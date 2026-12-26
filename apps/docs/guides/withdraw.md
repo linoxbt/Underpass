@@ -7,9 +7,9 @@
 A note can leave privately when both are true:
 
 1. The ASP has **approved** the deposit.
-2. The **anonymity wait** is over: at least 24 hours and 5 later BNB deposits since yours.
+2. The **anonymity wait** is over: as many later BNB deposits as you pick under **Deposits**, 1 to 10, and at least 6 hours.
 
-The Withdraw page shows the wait's progress for each note: **Later deposits** (for example 3 / 5), the note's **Age**, and when the **Wait** ends.
+The Withdraw page shows the wait's progress for each note: **Later deposits** (for example 1 / 3), the note's **Age**, and when the **Wait** ends.
 
 ## Exit
 

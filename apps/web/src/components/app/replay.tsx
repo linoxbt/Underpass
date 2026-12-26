@@ -9,7 +9,7 @@ import { bscTx, fmtBnb } from "@/lib/format";
 import { network } from "@/lib/network";
 import { TRAIL, type TrailTx } from "@/lib/trail";
 
-/** The run the replay plays: the owner's own Keep in Zcash transfer, Dec 18–22. */
+/** The run the replay plays: a Keep in Zcash transfer, Dec 18–22. */
 const RUN = TRAIL.find((r) => r.title.startsWith("Dec 18–22"));
 const STEP_MS = 1300;
 

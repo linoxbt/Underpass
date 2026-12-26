@@ -195,7 +195,7 @@ const SEEN = [
     s: "The services that move the money see part of it.",
     art: <EyeDrawing />,
     items: ["1Click: addresses", "0xbow, RPC, host: IP address"],
-    link: ["Limits", `${REPO}#limits`],
+    link: ["Limits", `${REPO}/blob/main/docs/limits.md`],
   },
 ] as const;
 
@@ -209,10 +209,10 @@ const FAQ = [
   [
     "Who can link me?",
     "1Click sees the addresses it swaps between. The chains show each step, not the link.",
-    `${REPO}#limits`,
+    `${REPO}/blob/main/docs/limits.md`,
   ],
   ["Who holds the money?", "Your keys, on your device. Back them up in Settings.", "/app/settings"],
-  ["Audited?", "Underpass is not audited. Start small.", `${REPO}#limits`],
+  ["Audited?", "Underpass is not audited. Start small.", `${REPO}/blob/main/docs/limits.md`],
 ] as const;
 
 /** The recorded output of the last `pnpm verify`, and the claim behind the headline number. */
@@ -379,9 +379,7 @@ function Proof() {
     ["Swap", "BNB → ZEC", forward.explorer],
     ["NEAR", "intents", nearUrl],
     ["Payout", `${landed} ZEC`, zcashPayout.explorer],
-    ...payPeople.payouts.map(
-      (x, i) => [`Test account ${String(i + 1)}`, x.amount, x.explorer] as const,
-    ),
+    ...payPeople.payouts.map((x, i) => [`Address ${String(i + 1)}`, x.amount, x.explorer] as const),
   ] as const;
   return (
     <section id="proof" className="border-y border-line bg-raised">
@@ -543,7 +541,7 @@ function Privacy() {
         title="What"
         muted="is seen."
         text="No privacy tool hides everything. This is what Underpass hides, and what it does not."
-        link={["Limits", `${REPO}#limits`]}
+        link={["Limits", `${REPO}/blob/main/docs/limits.md`]}
       />
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {SEEN.map((x, i) => (

@@ -1,6 +1,6 @@
 /**
  * The Dec 23 payment, as recorded in evidence/chain/pay-people/payouts.json: one shielded
- * Zcash payment, then three people paid on BNB Chain. The replay page shows it and lets a
+ * Zcash payment, then three addresses paid on BNB Chain. The replay page shows it and lets a
  * visitor look for the payer. Nothing here signs or sends anything.
  */
 const RPC = "https://bsc-dataseed.bnbchain.org";
@@ -28,7 +28,7 @@ export const SHIELD_MINUTES = Math.round(
 
 export const PAID_BY = "0x073c8a225c8cf9d3f9157f5c1a1dbe02407f5720";
 export const RELAYER = "0xae6118f695e078da03d7c59ad84a6a810d37b707";
-/** The throwaway BNB Chain test wallet that was signed in to Underpass during the run. */
+/** The BNB Chain wallet that was signed in to Underpass during the run. */
 export const SIGNED_IN = "0x761bc7ad577f38b14d77a3c64927330364ca117c";
 
 export const PAYOUTS = [

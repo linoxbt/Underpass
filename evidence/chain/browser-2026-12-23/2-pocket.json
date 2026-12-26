@@ -20,8 +20,8 @@
       "5KQ18guJpteY8jKnAhrENhzGRfwDBwdoCXk42fJybgpM"
     ]
   },
-  "next": "The Pocket's spends to three people on BNB Chain are recorded in their own run when they happen.",
-  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a throwaway BNB Chain test wallet",
-  "wallets": "throwaway test wallets funded by the owner for these runs: BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
+  "next": "The Pocket's spends to three addresses on BNB Chain are recorded in their own run when they happen.",
+  "browser": "Chromium, on https://underpass.linoxbt.tech, with the NoirWallet 2.3.0 extension from the Chrome Web Store and a BNB Chain wallet",
+  "wallets": "BNB Chain 0x761bC7Ad577f38b14d77a3C64927330364cA117C, Zcash t1T4kzdzJJgRPt6sLNthz2S1RFnJs6WMH2r (restored into NoirWallet from its seed)",
   "run": "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json"
 }
