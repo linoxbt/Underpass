@@ -40,34 +40,6 @@ No install, no key, no wallet.
 3. **The other direction.** [Zcash transaction 53ee577e…](https://blockchair.com/zcash/transaction/53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644): BNB that entered Privacy Pools v2 from a public wallet on Dec 18 arrives as shielded ZEC on Dec 22. Zcash explorers don't show the recipient; the swap's intent on NEAR does (see Limits).
 4. **Try to link them.** [Find who paid](https://underpass.linoxbt.tech/replay) walks through this payment and checks any address you paste against its public records. [Trace](https://underpass.linoxbt.tech/app/trace#transactions) traces the Dec 18 Keep in Zcash transfer from public data only.
 
-## Limits
-
-- **No second person has used Underpass yet.** The three payees are the owner's own throwaway test accounts, and their USDT goes back to the owner.
-- **The Dec 18 Keep in Zcash transfer is public on purpose.** It is the owner's own wallet; a user's transfer has no such page.
-- **Where a withdrawal went is public.** NearBlocks shows, inside the swap's intent on NEAR, which Zcash address it paid. So the Zcash address the Dec 18 Keep in Zcash transfer paid is public, tied to the owner's wallet by this repo. The pool hides which deposit funded a withdrawal, not where the withdrawal went.
-- **0xbow sees your IP at both ends.** It runs the ASP and the relayer, so it can match the IP that checks a deposit's approval with the IP that relays its withdrawal. Withdraw from another network (a VPN or Tor) to stop that.
-- **1Click can tie Bring back and the Pocket to their other side.** The hold hides the timing on chain, but 1Click's status for the Zcash payment names the BNB address or private account it paid. 1Click shows it to callers with a partner key, not to the public (checked Dec 25). It also names the Zcash refund address the payer gave, so a Pocket fill, a Bring back and a Pocket emptied back to Zcash from the same wallet are tied together.
-- **The Pocket's payouts are tied to it by 1Click, not by the chain.** The three USDT payments come from NEAR Intents' contract; that they were the Pocket's rests on the run record, which was read from 1Click's status.
-- **Some results rest on 1Click's word.** 1Click stopped showing a confidential swap's status without a partner key, so what it reported is kept in [the records](evidence/chain) and can't be asked again in public. The chain transactions beside them still can.
-- **NoirWallet's Shield leaves a timing trail.** The test wallet shielded its ZEC minutes before the two payments, so the transparent address that shielded is a likely payer.
-- **The crowd is a count, not proof of anonymity.** <!--n:claims.bridge_out_candidates.value-->72<!--/n--> earlier deposits could have funded the withdrawal, <!--n:claims.bridge_out_same_size.value-->29<!--/n--> of them the same size, after leaving out the <!--n:claims.bridge_out_exited.value-->47<!--/n--> that ragequits name. Matching amounts and timing leaves fewer, and the counts include the owner's own deposits: this transfer's and the Dec 22 test deposit. From the deposit's side the crowd is smaller: [Trace](https://underpass.linoxbt.tech/app/trace#transactions) counts only the later withdrawals it could have paid for.
-- **The pool is quiet:** <!--n:claims.pool_deposits_30d.value-->32<!--/n--> deposits in 30 days, so the <!--n:code.laterDeposits-->5<!--/n-->-deposit wait takes days.
-- **The Dec 22 run skipped the pool and the wait.** It shows the NEAR and Zcash half only. Its run record, which is never edited, still names its 1Click deposit addresses, and 1Click's status for them, now shown only with a partner key, names the Zcash address it paid.
-- **The Bring back transfer (ZEC → BNB) is in the pool but not withdrawn.** Its BNB reached Privacy Pools after <!--n:claims.browser_hold_in_minutes.unit#1-->6<!--/n--> h <!--n:claims.browser_hold_in_minutes.unit#2-->54<!--/n--> min on NEAR's private shard; it now waits for <!--n:code.laterDeposits-->5<!--/n--> later deposits and <!--n:code.waitHours-->24<!--/n--> hours.
-- **The largest group paid is three.** They were paid minutes apart, close enough to guess one payer. Lists of up to <!--n:code.maxPayees-->20<!--/n--> have not run with real funds; the random wait between people has run once, with two.
-- **Confidentiality is 1Click's word.** Its status reports `advanced`; its signature doesn't cover that field.
-- **USDT has run only as a payout,** and Withdraw is unit-tested but not run with real funds.
-- **Not audited.** It has no contracts of its own and uses the official Privacy Pools v2 contracts.
-
-<!-- prettier-ignore-start -->
-<!-- unverified:start (written by scripts/fill-readme.mjs from evidence/claims.json; do not edit by hand) -->
-- **Not shown yet:** a payment in USDT on BNB Chain, instead of BNB, is kept in shielded Zcash: it is built and unit-tested; no funded run has paid in with USDT.
-- **Not shown yet:** one deposit is kept in parts, each withdrawn at its own time to shielded Zcash: a deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn.
-<!-- unverified:end -->
-<!-- prettier-ignore-end -->
-
-The full list is in [docs/limits.md](docs/limits.md).
-
 ## For the judges
 
 Start here, one line per track:
