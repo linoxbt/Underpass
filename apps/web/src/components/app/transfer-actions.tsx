@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ErrorNotice, ExtLink, Notice } from "@/components/app/ui";
+import { UnlockInline } from "@/components/app/unlock";
 import { ZecPay } from "@/components/app/zec-pay";
 import { exitKnown, gateFor, hasExited, type GateView } from "@/lib/flows/exit";
 import { bscTx, fmtBnb, fmtUsdt, fmtZec, short } from "@/lib/format";
@@ -169,6 +170,16 @@ export function TransferActions({ t }: { t: Transfer }) {
         : ragequitIn({ vault }, t as InTransfer),
     );
   const ragequitBlocked = busy || (t.direction === "out" && (!s.pool || !s.owner));
+
+  /**
+   * A reload reopens the vault but not the pool account, and these actions need it. Without a
+   * way to sign here, their buttons just stay off.
+   */
+  const askSign =
+    t.direction === "out" &&
+    !s.pool &&
+    !s.live[t.id]?.sign &&
+    (confirmBack || t.step === "draft" || t.step === "rejected");
 
   /**
    * Stopping a bridge out while it waits. Back to the depositing wallet is a ragequit:
@@ -1117,6 +1128,11 @@ export function TransferActions({ t }: { t: Transfer }) {
     <div className="mt-8 border-t border-line pt-6">
       {provingNote}
       {body}
+      {askSign && (
+        <div className="mt-4">
+          <UnlockInline label="Sign" primary />
+        </div>
+      )}
       {higherPrice}
       {payees}
       {extraPanel}

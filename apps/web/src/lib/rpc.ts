@@ -40,8 +40,39 @@ export const poolAccountRpcUrl = env.NEXT_PUBLIC_BSC_WALLET_RPC_URL ?? bscRpcUrl
  */
 const RETRY = { retryCount: 5, retryDelay: 400 } as const;
 
+/**
+ * A public RPC is many nodes behind one address. One names the newest block, and the next, a
+ * block or two behind, refuses an event query up to it ("block range extends beyond current
+ * head block"). viem takes that for a bad request and never retries it, which failed every
+ * withdrawal it hit. The block is real, so the same query is asked again until the node has it.
+ */
+const BEHIND =
+  /beyond (the )?(current )?head|block range extends|after (the )?last (accepted )?block/i;
+const BEHIND_TRIES = 15;
+
+export function patientLogs(inner: Transport, waitMs = 600): Transport {
+  return (params) => {
+    const t = inner(params);
+    const request = async (args: { method: string }) => {
+      for (let tries = 0; ; tries++) {
+        try {
+          return await t.request(args as never);
+        } catch (e) {
+          const text =
+            e instanceof Error
+              ? `${e.message} ${String((e as { details?: unknown }).details ?? "")}`
+              : "";
+          if (args.method !== "eth_getLogs" || tries >= BEHIND_TRIES || !BEHIND.test(text)) throw e;
+          await new Promise((r) => setTimeout(r, waitMs));
+        }
+      }
+    };
+    return { ...t, request: request as typeof t.request };
+  };
+}
+
 function transportFor(urls: readonly string[]): Transport {
-  const list = [...new Set(urls)].map((u) => http(u, RETRY));
+  const list = [...new Set(urls)].map((u) => patientLogs(http(u, RETRY)));
   const [only] = list;
   return list.length === 1 && only ? only : fallback(list, { rank: false });
 }
