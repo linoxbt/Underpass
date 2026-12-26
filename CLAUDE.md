@@ -24,7 +24,7 @@ Then: For the judges (one row per published criterion, with its exact name and w
 ## Words on the site and in the app
 
 - App labels name the thing and stop: Keep, Spend, Pay, Address, Amount, Wait. No qualifier on a label ("Address", not "Shielded address").
-- App explanations stay behind the small "i" button beside a page or card title (`apps/web/src/components/app/about.tsx`). None sits on the page itself. One or two plain sentences each.
+- Every page, card and choice in the app has one short sentence under its name, ten words or so (`LINES` in `apps/web/src/components/app/about.tsx`). Longer explanations stay behind the small "i" button beside the name, one or two plain sentences each.
 - The landing page has one or two plain sentences per section and card, no more. Every number in them is read from evidence.
 - No sentence claims more than docs/limits.md allows: say what the chain does not show, not that nothing can be known.
 - Numbers, explorer links and warnings about losing money or privacy stay, in as few words as possible.

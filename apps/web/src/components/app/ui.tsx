@@ -1,6 +1,6 @@
 "use client";
 
-import { About, type AboutKey } from "@/components/app/about";
+import { About, lineFor, type AboutKey } from "@/components/app/about";
 import type { KeyboardEvent, ReactNode } from "react";
 import { plainError } from "@/lib/errors";
 
@@ -19,7 +19,10 @@ export function SectionHead({
       id={id}
       className="mt-16 mb-6 flex scroll-mt-24 flex-wrap items-end justify-between gap-4 border-b border-line pb-5"
     >
-      <h2 className="h-section">{title}</h2>
+      <div className="min-w-0">
+        <h2 className="h-section">{title}</h2>
+        {lineFor(id) && <p className="mt-2 text-[15px] text-dim">{lineFor(id)}</p>}
+      </div>
       {aside && <div>{aside}</div>}
     </header>
   );
@@ -38,11 +41,16 @@ export function PageHead({
 }) {
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <h1 className="h-display min-w-0 text-4xl sm:text-[44px]">
-          <span>{title}</span>
-        </h1>
-        {about && <About of={about} name={typeof title === "string" ? title : "this page"} />}
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="h-display min-w-0 text-4xl sm:text-[44px]">
+            <span>{title}</span>
+          </h1>
+          {about && <About of={about} name={typeof title === "string" ? title : "this page"} />}
+        </div>
+        {lineFor(about) && (
+          <p className="mt-2 text-[15px] text-dim sm:text-[16px]">{lineFor(about)}</p>
+        )}
       </div>
       {aside}
     </header>
@@ -64,9 +72,14 @@ export function CardTitle({
 }) {
   return (
     <div className="mb-5 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-2.5">
-        <h2 className="text-[15px] font-semibold tracking-tight">{children}</h2>
-        {about && <About of={about} name={typeof children === "string" ? children : "this card"} />}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-[15px] font-semibold tracking-tight">{children}</h2>
+          {about && (
+            <About of={about} name={typeof children === "string" ? children : "this card"} />
+          )}
+        </div>
+        {lineFor(about) && <p className="mt-0.5 text-[13px] text-dim">{lineFor(about)}</p>}
       </div>
       {aside}
     </div>
@@ -96,9 +109,12 @@ export function Eyebrow({
   className?: string;
 }) {
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      <p className="eyebrow">{children}</p>
-      <About of={about} name={children} />
+    <div className={className}>
+      <div className="flex items-center gap-2">
+        <p className="eyebrow">{children}</p>
+        <About of={about} name={children} />
+      </div>
+      {lineFor(about) && <p className="mt-0.5 text-[13px] text-dim">{lineFor(about)}</p>}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { canBridge } from "@underpass/core";
+import { lineFor } from "@/components/app/about";
 import { LogoMark } from "@/components/logo";
 import { network } from "@/lib/network";
 import { unlockLabel, useSession } from "@/lib/session";
@@ -36,6 +37,9 @@ export function LockScreen({ title, page = false }: { title: string; page?: bool
       <div className="relative flex w-full max-w-xs flex-col items-center">
         <LogoMark size={76} className="rounded-[18px] shadow-card" />
         <Title className="h-section mt-7 text-3xl">{title}</Title>
+        {lineFor(title.toLowerCase()) && (
+          <p className="mt-2 text-sm text-balance text-dim">{lineFor(title.toLowerCase())}</p>
+        )}
         {isConnected && !!stored && (
           <p className="num mt-2 text-xs text-dim">{transfersOnDevice(stored)}</p>
         )}

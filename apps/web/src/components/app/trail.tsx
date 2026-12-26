@@ -54,7 +54,10 @@ export function TrailList() {
       {/* The README's older links point here. */}
       <span id="live-runs" />
       <div className="flex items-baseline justify-between gap-3 border-b border-line pb-5">
-        <h2 className="h-section">Transactions</h2>
+        <div>
+          <h2 className="h-section">Transactions</h2>
+          <p className="mt-2 text-[15px] text-dim">Every public step of every real transfer.</p>
+        </div>
         <span className="font-mono text-xs text-faint">{TRAIL_TXS.length}</span>
       </div>
       <ol data-testid="transactions" className="gap-x-5 lg:columns-2">

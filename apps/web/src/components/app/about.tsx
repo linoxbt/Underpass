@@ -46,6 +46,40 @@ export const ABOUT = {
 
 export type AboutKey = keyof typeof ABOUT;
 
+/** The one line under a page's, card's or section's name. The button beside the name says more. */
+export const LINES = {
+  keep: "Move what you earned into shielded Zcash.",
+  bringBack: "Turn shielded ZEC back into BNB.",
+  spend: "Pay up to 30 people on BNB Chain from shielded ZEC.",
+  activity: "Every transfer, and where it is now.",
+  withdraw: "Send your money from the pool to any BNB address.",
+  trace: "Look for a link between two wallets, as a stranger would.",
+  transaction: "One public transaction from a real transfer.",
+  settings: "Your vault, alerts and the network this app uses.",
+  transfer: "Where this money is now, step by step.",
+  payLink: "Pay in ZEC. They receive BNB.",
+  dashboard: "What you hold, what is moving and what needs you.",
+  amount: "How much to move.",
+  check: "Look it over before you approve.",
+  recent: "Your latest transfers.",
+  pool: "Everyone's deposits, day by day.",
+  pay: "Each person gets the exact amount you enter.",
+  cost: "What you pay, fees included.",
+  pocket: "ZEC set aside, so payments leave in seconds.",
+  notifications: "Hear when a transfer is ready.",
+  vault: "Your transfers and keys, encrypted on this device.",
+  network: "The chains this app runs on.",
+  services: "Who a transfer passes through.",
+  replay: "Watch a real transfer cross, step by step.",
+  timing: "How often leaving early gives you away.",
+  privacy: "What a transfer hides, and what stays public.",
+  status: "Whether each service is up right now.",
+} as const;
+
+/** The line for a name that has one. */
+export const lineFor = (key: string | undefined): string | undefined =>
+  key && key in LINES ? LINES[key as keyof typeof LINES] : undefined;
+
 /**
  * A small button that slides out what the thing beside it is for: on hover with a mouse, on a
  * tap or a key press otherwise. It floats, so opening it never moves the page.

@@ -384,7 +384,8 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
       </div>
 
       <Card>
-        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Deposit</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Deposit</h2>
+        <p className="mt-0.5 mb-2 text-[13px] text-dim">What went into the pool.</p>
         <Row k="Wallet" v={<ExtLink href={bscAddress(wallet)}>{short(wallet)}</ExtLink>} />
         <Row
           k="Amount"
@@ -395,7 +396,8 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
       </Card>
 
       <Card>
-        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Withdrawals</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Withdrawals</h2>
+        <p className="mt-0.5 mb-2 text-[13px] text-dim">What came out after it.</p>
         <Row k="After the deposit" v={String(t.later.length)} />
         <Row k="Candidates" v={String(t.laterLargeEnough)} />
         <Row k="Name this wallet" v={String(t.laterNamingWallet.length)} />
@@ -403,7 +405,8 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
       </Card>
 
       <Card>
-        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Payout</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Payout</h2>
+        <p className="mt-0.5 mb-2 text-[13px] text-dim">What reached Zcash.</p>
         <Row
           k="Transaction"
           v={
@@ -432,7 +435,8 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
 
       {t.nearest && (
         <Card>
-          <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Timing</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Timing</h2>
+          <p className="mt-0.5 mb-2 text-[13px] text-dim">What the clock gives away.</p>
           <Row k="Last hour" v={String(t.nearest.inHour)} />
           <Row
             k="Closest"
@@ -448,7 +452,8 @@ function Result({ t, wallet, zcashTx }: { t: Trace; wallet: string; zcashTx: str
       )}
 
       <Card className={t.nearest ? "lg:col-span-2" : ""}>
-        <h2 className="mb-2 text-[15px] font-semibold tracking-tight">Linkable</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Linkable</h2>
+        <p className="mt-0.5 mb-2 text-[13px] text-dim">What a stranger can still connect.</p>
         <Row k="Withdrawal and swap" v="same address" />
         <Row k="Swap and payout" v="1Click status" />
         <Row k="Deposit and withdrawal" v={`1 of ${String(t.laterLargeEnough)}`} />

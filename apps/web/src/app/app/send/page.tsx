@@ -422,6 +422,9 @@ export default function SendPage() {
                 </button>
               ))}
             </div>
+            <p className="mt-2 text-[13px] text-dim">
+              {spread ? "A random wait before each person." : "Everyone is paid at once."}
+            </p>
           </div>
 
           {pasteRefund && (

@@ -678,6 +678,13 @@ function Bridge() {
   const outcome = (
     <Card>
       <p className="eyebrow">Receive</p>
+      <p className="mt-0.5 text-[13px] text-dim">
+        {dir === "out"
+          ? "What lands in your Zcash wallet."
+          : pocketOn
+            ? "What fills your Pocket."
+            : "What lands in the pool."}
+      </p>
       <p className="num mt-1 truncate text-4xl font-medium tracking-tight">
         {dir === "in" && pocketOn ? (
           pocketZat ? (
@@ -995,6 +1002,15 @@ function Bridge() {
                     h
                   </button>
                 )}
+                <p className="w-full text-[13px] text-dim">
+                  {split && dir === "out" && !usdtIn && hold && holdAvailable
+                    ? "Leaves in parts, after a rest out of sight."
+                    : split && dir === "out" && !usdtIn
+                      ? "Leaves in parts, at different times."
+                      : hold && holdAvailable && !byLink && !pocketOn
+                        ? "Rests out of sight before it pays out."
+                        : "Extra steps that make you harder to match."}
+                </p>
               </div>
             )}
             <dl className="mt-5 divide-y divide-line border-y border-line text-sm">
@@ -1012,10 +1028,19 @@ function Bridge() {
                     }
                   />
                   {usdtIn && <Line k="Pool" v="ppUSDT" />}
-                  <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                  <Line
+                    k="Privacy"
+                    note={
+                      fast
+                        ? "Leaves once the pool check is done."
+                        : "Waits for others to deposit after you."
+                    }
+                    v={<PrivacyChoice fast={fast} onChange={setFast} />}
+                  />
                   {!fast && (
                     <Line
                       k="Deposits"
+                      note="More deposits, a larger crowd."
                       v={<WaitChoice value={waitDeposits} onChange={setWaitDeposits} />}
                     />
                   )}
@@ -1098,10 +1123,19 @@ function Bridge() {
                   )}
                   {delivery.address && (
                     <>
-                      <Line k="Privacy" v={<PrivacyChoice fast={fast} onChange={setFast} />} />
+                      <Line
+                        k="Privacy"
+                        note={
+                          fast
+                            ? "Leaves once the pool check is done."
+                            : "Waits for others to deposit after you."
+                        }
+                        v={<PrivacyChoice fast={fast} onChange={setFast} />}
+                      />
                       {!fast && (
                         <Line
                           k="Deposits"
+                          note="More deposits, a larger crowd."
                           v={<WaitChoice value={waitDeposits} onChange={setWaitDeposits} />}
                         />
                       )}
@@ -1477,10 +1511,13 @@ function PrivacyChoice({ fast, onChange }: { fast: boolean; onChange: (fast: boo
   );
 }
 
-function Line({ k, v }: { k: string; v: ReactNode }) {
+function Line({ k, v, note }: { k: string; v: ReactNode; note?: string }) {
   return (
     <div className="flex min-h-11 items-center justify-between gap-4 py-2">
-      <dt className="text-dim">{k}</dt>
+      <dt className="min-w-0 text-dim">
+        {k}
+        {note && <span className="mt-0.5 block text-[13px] leading-snug text-faint">{note}</span>}
+      </dt>
       <dd className="num text-right">{v}</dd>
     </div>
   );
