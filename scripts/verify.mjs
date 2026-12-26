@@ -161,6 +161,34 @@ const CHECKS = {
     }
     return at(got, c.check.field);
   },
+  // Relayed withdrawals to one address: each succeeded, was sent by the relayer to the relay
+  // contract, and that contract's log pays the recorded recipient. Returns the BNB paid in all.
+  "relayed-withdrawals": async (c) => {
+    const rec = readJson(c.file);
+    const topic = `0x${"0".repeat(24)}${lc(rec.recipient).slice(2)}`;
+    const paid = await Promise.all(
+      rec.withdrawals.map(async (w) => {
+        const [tx, rc] = await Promise.all([
+          bsc("eth_getTransactionByHash", [w.hash]),
+          bsc("eth_getTransactionReceipt", [w.hash]),
+        ]);
+        if (!tx || rc?.status !== "0x1") throw new Error(`${w.hash} is missing or reverted`);
+        if (lc(tx.from) !== lc(rec.from) || lc(tx.to) !== lc(rec.to))
+          throw new Error(`${w.hash} is not from the relayer to the relay contract`);
+        if (parseInt(rc.blockNumber, 16) !== w.block) throw new Error(`${w.hash}: another block`);
+        const log = rc.logs.find(
+          (l) => lc(l.address) === lc(rec.to) && l.topics.some((t) => lc(t) === topic),
+        );
+        if (!log) throw new Error(`${w.hash} does not pay ${rec.recipient}`);
+        const wei = BigInt(log.data.slice(0, 66));
+        if (wei.toString() !== w.withdrawnValueWei) throw new Error(`${w.hash} paid ${wei} wei`);
+        return wei;
+      }),
+    );
+    if (new Set(rec.withdrawals.map((w) => w.hash)).size !== paid.length)
+      throw new Error("a withdrawal is listed twice");
+    return paid.reduce((a, b) => a + b, 0n).toString();
+  },
   // How many wallets could have paid this swap? A direct send has one: the transaction's own sender,
   // a plain wallet (no contract code). Returns 1 when that holds.
   "direct-sender": async (c) => {

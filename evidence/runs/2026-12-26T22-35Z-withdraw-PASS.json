@@ -1,0 +1,56 @@
+{
+  "label": "WITHDRAW",
+  "date": "2026-12-26",
+  "status": "PASS",
+  "what": "Every deposit still in the pool from these records withdrawn in the browser to one BNB Chain address, 0.139433 BNB in all.",
+  "browser": "Chromium in the build sandbox, on https://underpass.linoxbt.tech. The first withdrawal ran the published app; the other six ran newer builds with the fixes below.",
+  "found": [
+    "Withdraw failed with \"No connection. Try again.\" when a public BNB node was a block behind the newest one. Three attempts on the Bring back transfer failed this way (22:11, 22:12 and 22:15 UTC); nothing was sent. The next build asks again until the node has the block.",
+    "On a Keep or Split transfer, Withdraw BNB stayed off after a page reload, because the pool account was not open. The next build shows Sign there."
+  ],
+  "steps": [
+    {
+      "at": "2026-12-26T22:19:51Z",
+      "step": "0.02 BNB from pay link withdrawn; 0.019919 BNB arrives",
+      "result": "PASS",
+      "proof": "0x8d947876339d254064232ab26373017304c4288893ec5e5d8e70eaebee5823ae"
+    },
+    {
+      "at": "2026-12-26T22:21:34Z",
+      "step": "0.02 BNB from pay link withdrawn; 0.019919 BNB arrives",
+      "result": "PASS",
+      "proof": "0xa42b31829b88d3a49e7241ad3bc1020794a788e5231d2a6e44a420e0abcc40af"
+    },
+    {
+      "at": "2026-12-26T22:23:07Z",
+      "step": "0.02 BNB from pay link withdrawn; 0.019919 BNB arrives",
+      "result": "PASS",
+      "proof": "0x0e090258d5c92f741cf217ce6f7f4b152634ad8540153f466ac18bcb136c5783"
+    },
+    {
+      "at": "2026-12-26T22:24:23Z",
+      "step": "0.02 BNB from the Pocket's spend into the pool withdrawn; 0.019919 BNB arrives",
+      "result": "PASS",
+      "proof": "0x2eacae01765e28095dcc6cca7f3aef5909213200bc4c2dc5ec5ec7ad83f753b6"
+    },
+    {
+      "at": "2026-12-26T22:26:48Z",
+      "step": "0.02 BNB from the held Bring back transfer of Dec 23 withdrawn; 0.019919 BNB arrives",
+      "result": "PASS",
+      "proof": "0x66677e9d098b4006ee30c6b4ea5c52c8c5a86d70fdc22e7385ff752578a20e1a"
+    },
+    {
+      "at": "2026-12-26T22:34:20Z",
+      "step": "0.02 BNB from the Keep in Zcash transfer of Dec 23, stopped before its payout withdrawn; 0.019919 BNB arrives",
+      "result": "PASS",
+      "proof": "0x18e3b77e137d8d956b11c2276f56473897813a48f6583ceb23b9a968930786b9"
+    },
+    {
+      "at": "2026-12-26T22:35:17Z",
+      "step": "0.02 BNB from the split transfer of Dec 25, stopped before any part left withdrawn; 0.019919 BNB arrives",
+      "result": "PASS",
+      "proof": "0xfe5799a04028fa2a3027faeaaebcf416415e177f8c76c98d0a59a46192e1cede"
+    }
+  ],
+  "endedEarly": "The Bring back transfer was withdrawn before 5 later deposits by other addresses had come in. The Keep and the split transfer were stopped, so neither paid out in ZEC."
+}

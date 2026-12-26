@@ -705,9 +705,9 @@
       "unit": "not shown",
       "file": "apps/web/src/lib/flows/out.ts",
       "command": "pnpm verify",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "status": "UNVERIFIED",
-      "why": "a deposit to be split in two entered the pool on Dec 25 and is waiting; no part has been withdrawn",
+      "why": "it is built and unit-tested; the one deposit made to be split was withdrawn whole on Dec 26, before any part left",
       "tracks": ["Privacy Pools", "NEAR Intents"]
     },
     "browser_pocket_transparent_inputs": {
@@ -846,6 +846,19 @@
         "path": "oneClick.amountOut"
       },
       "tracks": ["NEAR Intents", "Zcash × NoirWallet"]
+    },
+    "withdraw_run": {
+      "text": "BNB withdrawn from the pool to one BNB Chain address by the pool's relayer, from the app's Withdraw, in seven withdrawals",
+      "value": "139433000000000000",
+      "unit": "wei (0.139433 BNB)",
+      "file": "evidence/chain/browser-2026-12-26/1-withdrawals.json",
+      "command": "pnpm verify",
+      "date": "2026-12-26",
+      "status": "VERIFIED",
+      "check": {
+        "type": "relayed-withdrawals"
+      },
+      "tracks": ["Privacy Pools"]
     }
   },
   "gates": {

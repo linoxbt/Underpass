@@ -1,0 +1,80 @@
+{
+  "what": "Seven deposits of 0.02 BNB withdrawn from Privacy Pools v2 to one BNB Chain address, each by the pool's relayer, from the app's Withdraw page and transfer page.",
+  "proves": "Withdraw works with real funds: the relayer sends each withdrawal, so no depositing address signs or pays for it.",
+  "doesNotProve": "Privacy. All seven went to one address within 16 minutes, most after only a day in a quiet pool, so an observer can tie them to each other and guess the deposits.",
+  "chainId": 56,
+  "from": "0x9e2f1b234953f46c6091636290e9035618ea3c07",
+  "fromRole": "Privacy Pools relayer",
+  "to": "0x01a8fa4dbb60187ad8d3c3d08e7fb8c14198a461",
+  "toRole": "Privacy Pools relay contract",
+  "recipient": "0x747df176962e1495355562fe30b65f276f0b8404",
+  "withdrawnValueWei": "139433000000000000",
+  "valueHow": "amount and fee in the relay contract's log of each transaction",
+  "noteSource": "which deposit each withdrawal spent rests on the run record; the chain does not show it",
+  "withdrawals": [
+    {
+      "hash": "0x8d947876339d254064232ab26373017304c4288893ec5e5d8e70eaebee5823ae",
+      "explorer": "https://bscscan.com/tx/0x8d947876339d254064232ab26373017304c4288893ec5e5d8e70eaebee5823ae",
+      "block": 141679260,
+      "time": "2026-12-26T22:19:51Z",
+      "note": "pay link",
+      "withdrawnValueWei": "19919000000000000",
+      "relayFeeWei": "80919000000000"
+    },
+    {
+      "hash": "0xa42b31829b88d3a49e7241ad3bc1020794a788e5231d2a6e44a420e0abcc40af",
+      "explorer": "https://bscscan.com/tx/0xa42b31829b88d3a49e7241ad3bc1020794a788e5231d2a6e44a420e0abcc40af",
+      "block": 141679489,
+      "time": "2026-12-26T22:21:34Z",
+      "note": "pay link",
+      "withdrawnValueWei": "19919000000000000",
+      "relayFeeWei": "80919000000000"
+    },
+    {
+      "hash": "0x0e090258d5c92f741cf217ce6f7f4b152634ad8540153f466ac18bcb136c5783",
+      "explorer": "https://bscscan.com/tx/0x0e090258d5c92f741cf217ce6f7f4b152634ad8540153f466ac18bcb136c5783",
+      "block": 141679696,
+      "time": "2026-12-26T22:23:07Z",
+      "note": "pay link",
+      "withdrawnValueWei": "19919000000000000",
+      "relayFeeWei": "80919000000000"
+    },
+    {
+      "hash": "0x2eacae01765e28095dcc6cca7f3aef5909213200bc4c2dc5ec5ec7ad83f753b6",
+      "explorer": "https://bscscan.com/tx/0x2eacae01765e28095dcc6cca7f3aef5909213200bc4c2dc5ec5ec7ad83f753b6",
+      "block": 141679863,
+      "time": "2026-12-26T22:24:23Z",
+      "note": "the Pocket's spend into the pool",
+      "withdrawnValueWei": "19919000000000000",
+      "relayFeeWei": "80919000000000"
+    },
+    {
+      "hash": "0x66677e9d098b4006ee30c6b4ea5c52c8c5a86d70fdc22e7385ff752578a20e1a",
+      "explorer": "https://bscscan.com/tx/0x66677e9d098b4006ee30c6b4ea5c52c8c5a86d70fdc22e7385ff752578a20e1a",
+      "block": 141680185,
+      "time": "2026-12-26T22:26:48Z",
+      "note": "the held Bring back transfer of Dec 23",
+      "withdrawnValueWei": "19919000000000000",
+      "relayFeeWei": "80919000000000"
+    },
+    {
+      "hash": "0x18e3b77e137d8d956b11c2276f56473897813a48f6583ceb23b9a968930786b9",
+      "explorer": "https://bscscan.com/tx/0x18e3b77e137d8d956b11c2276f56473897813a48f6583ceb23b9a968930786b9",
+      "block": 141681190,
+      "time": "2026-12-26T22:34:20Z",
+      "note": "the Keep in Zcash transfer of Dec 23, stopped before its payout",
+      "withdrawnValueWei": "19919000000000000",
+      "relayFeeWei": "80919000000000"
+    },
+    {
+      "hash": "0xfe5799a04028fa2a3027faeaaebcf416415e177f8c76c98d0a59a46192e1cede",
+      "explorer": "https://bscscan.com/tx/0xfe5799a04028fa2a3027faeaaebcf416415e177f8c76c98d0a59a46192e1cede",
+      "block": 141681318,
+      "time": "2026-12-26T22:35:17Z",
+      "note": "the split transfer of Dec 25, stopped before any part left",
+      "withdrawnValueWei": "19919000000000000",
+      "relayFeeWei": "80919000000000"
+    }
+  ],
+  "run": "evidence/runs/2026-12-26T22-35Z-withdraw-PASS.json"
+}

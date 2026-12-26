@@ -242,9 +242,17 @@ const ROWS = [
   [
     "browser_bridge_out_deposit",
     "Dec 23",
-    "A Keep in Zcash transfer pressed in the same browser: BNB deposited into Privacy Pools v2 from a BNB Chain wallet, still waiting for the ASP",
+    "A Keep in Zcash transfer pressed in the same browser: BNB deposited into Privacy Pools v2 from a BNB Chain wallet, then stopped on Dec 26 before its payout",
     (c) => bnb(c.value),
     (c) => `${link("BscScan", bsc(BROWSER_DEPOSIT))} · ${rec(c.file)} · ${rec(BROWSER_RUN, "run")}`,
+  ],
+  [
+    "withdraw_run",
+    "Dec 26",
+    "Withdraw in the app: BNB taken out of Privacy Pools v2 by its relayer, in seven withdrawals to one address, which ties those seven together",
+    (c) => bnb(c.value),
+    (c) =>
+      `${link("first", bsc("0x8d947876339d254064232ab26373017304c4288893ec5e5d8e70eaebee5823ae"))} · ${link("last", bsc("0xfe5799a04028fa2a3027faeaaebcf416415e177f8c76c98d0a59a46192e1cede"))} · ${rec(c.file)} · ${rec("evidence/runs/2026-12-26T22-35Z-withdraw-PASS.json", "run")}`,
   ],
   [
     "bridge_out_unlinked",
@@ -542,6 +550,7 @@ export const NETWORK_CHECKS = new Set([
   "bep20-transfers",
   "gap-minutes",
   "shared-addresses",
+  "relayed-withdrawals",
   "http",
   "near-txs",
   "zcash-tx",
