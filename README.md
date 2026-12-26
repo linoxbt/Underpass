@@ -6,7 +6,12 @@ Get paid in BNB and hold it as shielded Zcash, with no link on chain to that wal
 
 For a freelancer paid in BNB who doesn't want that wallet to become their Zcash balance.
 
-**Live app:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech) · **Video:** [demo, 2:49](https://youtu.be/_NFZiRZFoWE) · **Code:** [github.com/linoxbt/Underpass](https://github.com/linoxbt/Underpass) · **Verify:** [what `pnpm verify` checks, and its output](evidence/verify.md) · **Trace it yourself:** [underpass.linoxbt.tech/app/trace](https://underpass.linoxbt.tech/app/trace) · **Find who paid:** [underpass.linoxbt.tech/replay](https://underpass.linoxbt.tech/replay)
+**Live app:** [underpass.linoxbt.tech](https://underpass.linoxbt.tech)
+· **Video:** [demo, 2:49](https://youtu.be/_NFZiRZFoWE)
+· **Code:** [github.com/linoxbt/Underpass](https://github.com/linoxbt/Underpass)
+· **Verify:** [what `pnpm verify` checks, and its output](evidence/verify.md)
+· **Trace it yourself:** [underpass.linoxbt.tech/app/trace](https://underpass.linoxbt.tech/app/trace)
+· **Find who paid:** [underpass.linoxbt.tech/replay](https://underpass.linoxbt.tech/replay)
 
 ## What it has done
 
