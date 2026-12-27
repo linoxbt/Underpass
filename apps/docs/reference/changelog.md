@@ -3,7 +3,7 @@
 ## December 26, 2026
 
 - **Withdraw no longer fails when a BNB node is a block behind.** It stopped with "No connection. Try again." and sent nothing; no money was at risk. Underpass now asks again until the node catches up, usually within a second. The same error could stop a Keep just before its payout.
-- **A Keep or Split you withdraw after a reload shows Sign.** Its **Withdraw BNB** button used to stay off without saying why. Both faults were found by withdrawing real funds.
+- **A Keep or Split you withdraw after a reload shows Sign.** Its **Withdraw BNB** button used to stay off without saying why.
 - **Spend is one screen and one press.** Add addresses, or **Paste list**, and press **Pay**. There is no BNB wallet to connect and nothing to unlock. A list holds up to 30 people.
 - **Fast pays everyone at the same moment.** From a filled Pocket the payments start when you press, with no Zcash block to wait for. **Private** keeps a random 5 to 30 minutes between people. See [Pay people](/guides/pay-people).
 - **The Pocket sits on Spend.** Add ZEC to it with one approval; Spend uses it by itself when it holds enough.

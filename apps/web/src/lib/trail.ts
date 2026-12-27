@@ -1,5 +1,5 @@
 /**
- * Every public transaction behind Underpass's results, numbered, grouped by run, newest run first.
+ * The public transactions behind Underpass's results, numbered, grouped by run, newest run first.
  * Written from the records in evidence/chain/; each one is checked by `pnpm verify`.
  * Zcash recipients are shielded and never listed.
  */
@@ -32,7 +32,7 @@ export const TRAIL: TrailRun[] = [
     title: "Dec 25 · Pocket",
     txs: [
       {
-        n: 40,
+        n: 39,
         chain: "zec",
         hash: "500f6da5bae329ff92816b9470f8e7ffa3b9950c41cd5468ae7fdec5ae3207fa",
         label: "Fill",
@@ -53,7 +53,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid", "That it is held"],
       },
       {
-        n: 41,
+        n: 40,
         chain: "bnb",
         hash: "0xc1d7658cba33ed245a416665085f08a4963330c6076ce9099d86b7fe15a6648a",
         label: "Payout",
@@ -72,7 +72,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["The Pocket"],
       },
       {
-        n: 42,
+        n: 41,
         chain: "bnb",
         hash: "0x88bc96f8cb23248fb3dfa0f7092e264a21fdbcacac738038209451158a924ddb",
         label: "Deposit",
@@ -96,7 +96,7 @@ export const TRAIL: TrailRun[] = [
     title: "Dec 25 · Pay link",
     txs: [
       {
-        n: 37,
+        n: 36,
         chain: "zec",
         hash: "35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635",
         label: "Payment",
@@ -118,7 +118,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid"],
       },
       {
-        n: 38,
+        n: 37,
         chain: "bnb",
         hash: "0x657e7906ed6b37f1db1a7c9c1bfe2a3b402cdfc7d749091bb5c5407a6dc0fc44",
         label: "Payout",
@@ -137,7 +137,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid"],
       },
       {
-        n: 39,
+        n: 38,
         chain: "bnb",
         hash: "0xa3e10ba74b5870c5cbd3b1b10e7bf85077a873c0ddacd7a393370e38ea6f8d01",
         label: "Deposit",
@@ -162,7 +162,7 @@ export const TRAIL: TrailRun[] = [
     title: "Dec 25 · Two pay links",
     txs: [
       {
-        n: 32,
+        n: 31,
         chain: "zec",
         hash: "5d8210c9ef76e59a36c2457fc7f5dce9ecbab519b6c6905d8e555e3d3893244f",
         label: "Payment",
@@ -184,7 +184,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid", "That it pays two addresses"],
       },
       {
-        n: 33,
+        n: 32,
         chain: "bnb",
         hash: "0x091069f0925bee7698260faab8bcee167e8103bd4dc5530cdb0bbb0d49146e36",
         label: "Payout 1",
@@ -203,7 +203,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid"],
       },
       {
-        n: 34,
+        n: 33,
         chain: "bnb",
         hash: "0xe635a88aa1f64897469d2dd7592a39f278c50b52bb6da6488cc99519808f9bdc",
         label: "Deposit 1",
@@ -223,7 +223,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid", "Which withdrawal spends it"],
       },
       {
-        n: 35,
+        n: 34,
         chain: "bnb",
         hash: "0xdeca78a1479892b22ef7f853a3530f9f80762530847216519a29d00a1c2c9e67",
         label: "Payout 2",
@@ -243,7 +243,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Who paid"],
       },
       {
-        n: 36,
+        n: 35,
         chain: "bnb",
         hash: "0x53fcf783bf9c2cf59f3042c6939dfb4bc3278e26dc9a3ffcf5f5161c2089bdbb",
         label: "Deposit 2",
@@ -485,7 +485,7 @@ export const TRAIL: TrailRun[] = [
         signer: "intents.near",
       },
       {
-        n: 28,
+        n: 27,
         chain: "bnb",
         hash: "0x5c07fee0dedcbff2aead3b15a66450e25c8d574599660e9a3e092f0087a9a765",
         label: "Deposit",
@@ -509,35 +509,10 @@ export const TRAIL: TrailRun[] = [
     ],
   },
   {
-    title: "Dec 23 · Keep, waiting",
-    txs: [
-      {
-        n: 12,
-        chain: "bnb",
-        hash: "0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87",
-        label: "Deposit, 0.02 BNB",
-        at: "2026-12-23T18:32:40Z",
-        about:
-          "Underpass keeps it in Zcash: the browser presses Keep in Zcash, the app proves and deposits 0.02 BNB into Privacy Pools v2 from a BNB Chain wallet.",
-        proves:
-          "A real mainnet deposit to the official Privacy Pools v2 Entrypoint, made by the live app in a browser.",
-        record: "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",
-        facts: [
-          ["From", "0x761b…117c (the depositing wallet)"],
-          ["To", "Privacy Pools v2 Entrypoint"],
-          ["Amount", "0.02 BNB"],
-          ["Block", "141073288"],
-        ],
-        sees: ["This wallet depositing 0.02 BNB into Privacy Pools."],
-        hidden: ["Which withdrawal spends it"],
-      },
-    ],
-  },
-  {
     title: "Dec 22 · Without the pool",
     txs: [
       {
-        n: 13,
+        n: 12,
         chain: "bnb",
         hash: "0x3722a919a79f72c2f4231e5ccd94dbdef07d366b53f3b7360fb41adfe553e276",
         label: "Swap deposit",
@@ -559,7 +534,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Nothing"],
       },
       {
-        n: 14,
+        n: 13,
         chain: "near",
         hash: "8g3VXeGp3RR3nVF2QzQ5RvvxTkATivdNrhrvX7zePqQK",
         label: "Arrival on NEAR",
@@ -579,7 +554,7 @@ export const TRAIL: TrailRun[] = [
         signer: "omni-relayer.bridge.near",
       },
       {
-        n: 15,
+        n: 14,
         chain: "near",
         hash: "FXsJw1bjSmwYs8YLNAqgQthakesbCQfzPvdpyugAxpiw",
         label: "Swap",
@@ -599,7 +574,7 @@ export const TRAIL: TrailRun[] = [
         signer: "intents.near",
       },
       {
-        n: 16,
+        n: 15,
         chain: "near",
         hash: "7okiX5yPTRH2ck5Rec5HaFW6mt6vBn517MV3d59Y6iFz",
         label: "Release",
@@ -619,7 +594,7 @@ export const TRAIL: TrailRun[] = [
         signer: "intents.near",
       },
       {
-        n: 17,
+        n: 16,
         chain: "near",
         hash: "HGu9oYqzxu8UiYTTwoLzt3LzgjuAk1t4FJdg2oMWEN7a",
         label: "Settlement",
@@ -639,7 +614,7 @@ export const TRAIL: TrailRun[] = [
         signer: "intents.near",
       },
       {
-        n: 18,
+        n: 17,
         chain: "zec",
         hash: "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546e06d68",
         label: "Payout, 0.01028171 ZEC",
@@ -664,7 +639,7 @@ export const TRAIL: TrailRun[] = [
     title: "Dec 22–24 · Keep",
     txs: [
       {
-        n: 19,
+        n: 18,
         chain: "bnb",
         hash: "0xbec85837c5ff06f4525b6e53ca98db7df14cc74a413b0ad6c0c7aaced43d4334",
         label: "Deposit, 0.02 BNB",
@@ -684,7 +659,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Which withdrawal spends it"],
       },
       {
-        n: 29,
+        n: 28,
         chain: "bnb",
         hash: "0x5dd814f66aefd6b6d4839c6b2a43efc09431107294032a1cd0544f904512ed28",
         label: "Withdrawal",
@@ -705,7 +680,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Which deposit"],
       },
       {
-        n: 30,
+        n: 29,
         chain: "bnb",
         hash: "0xb19a6fc4c31e02b136cfc143aa7755290617443ade8b0f4e15b24f99e10238ce",
         label: "Swap deposit",
@@ -726,7 +701,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Where it goes next"],
       },
       {
-        n: 31,
+        n: 30,
         chain: "zec",
         hash: "85794a87002907fcaead96d076f57ccbac6dda3231ce551eab430796c9e54409",
         label: "Payout, 0.01193738 ZEC",
@@ -752,7 +727,7 @@ export const TRAIL: TrailRun[] = [
     title: "Dec 18–22 · Keep",
     txs: [
       {
-        n: 20,
+        n: 19,
         chain: "bnb",
         hash: "0x1ecccc99425616b85eb2e58d30971480466c515eb0c6eb7bd4938541943c4167",
         label: "Deposit, 0.02 BNB",
@@ -772,7 +747,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Which withdrawal spends it"],
       },
       {
-        n: 21,
+        n: 20,
         chain: "bnb",
         hash: "0x7d933903f458d7a06fa86aa49fec210bf98fa5b884f6b99eeeadf06ff24120f7",
         label: "Withdrawal",
@@ -800,7 +775,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["Which deposit"],
       },
       {
-        n: 22,
+        n: 21,
         chain: "bnb",
         hash: "0x4b03f18e1cdaec8bd43ad30aefdde7209f3dc8e9063c769cd2508efda0dfb29c",
         label: "Swap deposit",
@@ -822,7 +797,7 @@ export const TRAIL: TrailRun[] = [
         hidden: ["The depositing wallet"],
       },
       {
-        n: 23,
+        n: 22,
         chain: "near",
         hash: "4z4GYA4atQsViNv1EFwurmZcyWcNgHFSwQkMngGBY3eF",
         label: "Arrival on NEAR",
@@ -842,7 +817,7 @@ export const TRAIL: TrailRun[] = [
         signer: "omni-relayer.bridge.near",
       },
       {
-        n: 24,
+        n: 23,
         chain: "near",
         hash: "u8uzUNv1uk8YKkaFzLYvkQStXPRtQcw2sh5S3nkBxgK",
         label: "Swap",
@@ -862,7 +837,7 @@ export const TRAIL: TrailRun[] = [
         signer: "intents.near",
       },
       {
-        n: 25,
+        n: 24,
         chain: "near",
         hash: "5f4py3HsT5dqbK4qrTTCFfaD2yNj3c8zao5GtPEVT3ZP",
         label: "Swap",
@@ -882,7 +857,7 @@ export const TRAIL: TrailRun[] = [
         signer: "intents.near",
       },
       {
-        n: 26,
+        n: 25,
         chain: "near",
         hash: "J6s1gRF2d842tZMZpFpPo5H4TK6exreJJbYbChSxkk6h",
         label: "Settlement",
@@ -902,7 +877,7 @@ export const TRAIL: TrailRun[] = [
         signer: "intents.near",
       },
       {
-        n: 27,
+        n: 26,
         chain: "zec",
         hash: "53ee577edf2fa915d4fbfb41775ada67549f0770a33c9f0792bf65638d8ac644",
         label: "Payout, 0.01415297 ZEC",
