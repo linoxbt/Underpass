@@ -66,8 +66,6 @@ const DEC22_PAYOUT = "808acd4ee0998d45bc4f22b2ce281936e67c3cfae55c27e0a2056e0546
 const POCKET_ZEC = "143ef9444e042c359d12637469abd510e8adc07f95971c6255e255960713a8b0";
 const HOLD_ZEC = "fea6c23e5687e9f21de049cc750d5bbb5904ba5caadee1d22dcd26cac6cd7cce";
 const SHIELD_ZEC = "83552a71cf7827821bee605420fd98addded532c700db65a2f4e0d76997e4782";
-const BROWSER_DEPOSIT = "0x90827af35662752b7cb4938aeac9a15b62322d5226dc0f00b44ccc6bb6f95a87";
-const BROWSER_RUN = "evidence/runs/2026-12-23T19-08Z-browser-noirwallet-PASS.json";
 const SCREENS = "evidence/chain/browser-2026-12-23/screens/";
 // Dec 25: a pay link paid from NoirWallet, in browsers on the live site.
 const LINK_ZEC = "35ed367ae57cabc9917bf1b765b5f9e86d9bb04382e593fbbae570081b8bc635";
@@ -238,21 +236,6 @@ const ROWS = [
     "ZEC that NoirWallet's Shield moved into the shielded pool first",
     (c) => zats(c.value),
     (c) => `${link("Zcash transaction", zec(SHIELD_ZEC))} · ${rec(c.file)}`,
-  ],
-  [
-    "browser_bridge_out_deposit",
-    "Dec 23",
-    "A Keep in Zcash transfer pressed in the same browser: BNB deposited into Privacy Pools v2 from a BNB Chain wallet, then stopped on Dec 26 before its payout",
-    (c) => bnb(c.value),
-    (c) => `${link("BscScan", bsc(BROWSER_DEPOSIT))} · ${rec(c.file)} · ${rec(BROWSER_RUN, "run")}`,
-  ],
-  [
-    "withdraw_run",
-    "Dec 26",
-    "Withdraw in the app: BNB taken out of Privacy Pools v2 by its relayer, in seven withdrawals to one address, which ties those seven together",
-    (c) => bnb(c.value),
-    (c) =>
-      `${link("first", bsc("0x8d947876339d254064232ab26373017304c4288893ec5e5d8e70eaebee5823ae"))} · ${link("last", bsc("0xfe5799a04028fa2a3027faeaaebcf416415e177f8c76c98d0a59a46192e1cede"))} · ${rec(c.file)} · ${rec("evidence/runs/2026-12-26T22-35Z-withdraw-PASS.json", "run")}`,
   ],
   [
     "bridge_out_unlinked",
@@ -550,7 +533,6 @@ export const NETWORK_CHECKS = new Set([
   "bep20-transfers",
   "gap-minutes",
   "shared-addresses",
-  "relayed-withdrawals",
   "http",
   "near-txs",
   "zcash-tx",

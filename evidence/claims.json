@@ -806,20 +806,6 @@
       },
       "tracks": ["Zcash × NoirWallet"]
     },
-    "browser_bridge_out_deposit": {
-      "text": "A Keep in Zcash transfer pressed in a browser on the live site: BNB deposited into Privacy Pools v2 from a BNB Chain wallet",
-      "value": "20000000000000000",
-      "unit": "wei (0.02 BNB)",
-      "file": "evidence/chain/browser-2026-12-23/4-bridge-out-deposit.json",
-      "command": "pnpm verify",
-      "date": "2026-12-23",
-      "status": "VERIFIED",
-      "check": {
-        "type": "bsc-tx",
-        "field": "valueWei"
-      },
-      "tracks": ["Privacy Pools"]
-    },
     "pocket_wait_minutes": {
       "text": "Minutes the ZEC sat on NEAR's private shard between the NoirWallet payment and the first payout",
       "value": 62,
@@ -846,19 +832,6 @@
         "path": "oneClick.amountOut"
       },
       "tracks": ["NEAR Intents", "Zcash × NoirWallet"]
-    },
-    "withdraw_run": {
-      "text": "BNB withdrawn from the pool to one BNB Chain address by the pool's relayer, from the app's Withdraw, in seven withdrawals",
-      "value": "139433000000000000",
-      "unit": "wei (0.139433 BNB)",
-      "file": "evidence/chain/browser-2026-12-26/1-withdrawals.json",
-      "command": "pnpm verify",
-      "date": "2026-12-26",
-      "status": "VERIFIED",
-      "check": {
-        "type": "relayed-withdrawals"
-      },
-      "tracks": ["Privacy Pools"]
     }
   },
   "gates": {
